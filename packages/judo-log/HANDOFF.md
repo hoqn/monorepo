@@ -9,7 +9,8 @@
 ## 1. 지금 상태
 
 `hoqn/monorepo`의 `packages/judo-log`. Astryx 기반 React + **TypeScript** 앱.
-**통합 앱(가칭 「매트밖」) 0단계(통합 기반)까지 끝난 상태**다(브랜치 `feat/judo-phase0`).
+**통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
+영상 자동 재생)까지 얹은 상태**다(브랜치 `feat/judo-guides`, 그 아래 `feat/judo-design-pass`).
 judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
 하단 Dock + 톱니 시트다. 상태는 localStorage(`judo-log:state:v2`)에 저장된다.
 
@@ -19,7 +20,12 @@ pnpm --filter @hoqn/judo-log dev
 pnpm --filter @hoqn/judo-log test       # vitest. 마이그레이션·주 버튼 규칙·라우터·기술 DB
 pnpm --filter @hoqn/judo-log build      # 커밋 전 반드시 통과시킬 것
 pnpm --filter @hoqn/judo-log exec astryx doctor
+node packages/judo-log/scripts/ui-check.mjs      # dev 서버 떠 있을 때. 가로 넘침·영상 16:9(320·375·768·1280)
+node packages/judo-log/scripts/shoot-r4.mjs      # 4라운드 스크린샷 다시 찍기(docs/design-pass/r4-*.png)
 ```
+
+`scripts/*.mjs`는 의존성 없이 헤드리스 Chrome(DevTools Protocol, Node 22 내장 WebSocket)을 쓴다. macOS 기본 경로가
+아니면 `CHROME_PATH`를 준다.
 
 배포는 `.github/workflows/pages-deploy.yml`이 맡는다. GitHub Pages는 매 배포마다 사이트
 전체를 교체하므로 워크플로 하나에서 judo와 judo-log를 함께 조립한다. 서비스를 추가할 때는
@@ -50,21 +56,27 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 | 경로 | 내용 |
 |---|---|
 | `src/App.tsx` | 셸(AppShell + TopNav 톱니) · `Layout` + 한 줄 Dock · 해시 라우트별 화면과 시트 |
-| `src/screens/ThisWeek.tsx` | 「이번 주」: 주간 띠, 다음 할 일, 다음 수련, 지난 기록(주 단위) |
+| `src/screens/ThisWeek.tsx` | 「이번 주」: 주간 띠, 지금 할 일, 사범님께 물을 것(수련일엔 위), 지난 기록(주 단위) |
 | `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 내 기술, 기본과 용어, 전체 사전(분류 탭) |
-| `src/screens/Detail.tsx` | 기술 상세: 영상(눌러서 재생), 금지·꺾기 경고, 이름 확인 메모, 내 메모/표준/이력, 누르기 탈출 영상 |
+| `src/screens/Detail.tsx` | 기술 상세: [안전 high 카드] → 영상(자동 재생) → 요약 → 가이드/내 메모/이력(가이드 없으면 내 메모/표준/이력), 누르기 탈출 영상 |
+| `src/screens/Guide.tsx` | 가이드 화면 조각(맨 위 안전 카드·요약·가이드 탭). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 35개. judo 사전 앱에서 옮김 |
 | `src/screens/QuickLog.tsx` | 빠른 기록 시트. 칩(최근 + 입문 공통) → 「목록에 없어요」로 검색·자유 입력. 날짜를 받는다 |
 | `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
-| `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 백업 내려받기·가져오기, 모든 데이터 지우기 |
+| `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 영상 자동 재생, 백업 내려받기·가져오기, 모든 데이터 지우기 |
 | `src/screens/Organize.tsx` `Handoff.tsx` `Review.tsx` | 정리 → 복습 흐름(전체 화면, Dock 없음) |
 | `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼. 흐름에서는 TopNav도 없다 |
 | `src/screens/TechniqueMark.tsx` | 기술 목록·상세 앞 표식. 기본은 분류 픽토그램, `kind="thumbnail"`은 비교용으로만 남김 |
 | `src/components/CategoryIcons.tsx` | 분류 8종 픽토그램 SVG(currentColor만) |
 | `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
-| `src/components/VideoPlayer.tsx` | YouTube 래퍼. 눌러야 재생, 인트로 건너뛰기·반복·음소거 기억. div를 쓰는 유일한 곳 |
+| `src/components/VideoPlayer.tsx` | YouTube 래퍼. 무음 자동 재생(끄면 눌러서), 인트로 건너뛰기·반복, 누르면 소리, 정지 화면·오프라인 자리 표시. 16:9 상자 규칙은 파일 주석. div를 쓰는 곳 |
+| `src/components/MediaIcons.tsx` | 재생·스피커 SVG (Astryx 이름 아이콘에 없음) |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
-| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2` |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`는 v2에 더한 키(버전 그대로) |
+| `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
+| `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
+| `src/data/guide-index.ts` | 가이드 있는 기술 ID·안전 등급만. 목록·상세가 본문 없이 쓴다. 원본과 어긋나면 테스트가 잡음 |
+| `src/lib/questions.ts` | 「사범님께 물을 것」 담기·빼기·답 들었어요(지우지 않고 `answeredAt`) 순수 함수 |
 | `src/data/techniques.ts` | **통합 기술 DB 49개** + 분류 라벨 + 검색(정규화: 대소문자·하이픈·공백 무시) |
 | `src/data/technique-id-map.ts` | judo-log v1 기술 ID → 통합 ID 표(30개). 지우지 말 것 |
 | `src/data/terms.ts` `fundamentals.ts` | judo 사전 앱의 용어·기본기 데이터(내용 그대로) |
@@ -109,6 +121,10 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 
 **표준 설명은 지어내지 않는다.** `techniques.ts`에서 `steps`/`mistakes`가 빈 기술은 이름 정보만
 있는 것이고, 화면은 "표준 설명이 없다"고 말한다. 채울 때는 공신력 있는 출처를 확인하고 채울 것.
+기술 가이드(`docs/content/technique-guides.json`)도 같다. 화면은 문장을 바꾸지 않고, 표시용으로 앞 괄호
+「(걸지 말아야 할 때)」를 표시로 옮기거나 「1단계:」를 번호로 바꾸는 것만 한다. 빈 칸은 숨기지 않고
+「아직 확인된 자료가 없어요」 + 사범님께 물을 질문을 둔다. 원본에 질문이 없는 빈 칸에만 앱이 같은 말투의 질문 틀을 쓴다
+(`Guide.tsx` `fallbackQuestion`. 질문이라 기술 설명이 아니다).
 
 ---
 
@@ -166,7 +182,7 @@ pnpm run build                                                                  
 
 ## 7. 아직 안 된 것
 
-**1단계(MVP) 기능 전부**: 대련 기록(S2~S4), 회고 칩 → 상황 카드, 다음 수련 목표, 사범님께 물을 것,
+**1단계(MVP) 기능 전부**: 대련 기록(S2~S4), 회고 칩 → 상황 카드, 다음 수련 목표, 사범님께 물을 것(가이드 질문 담기만 됨, 회고에서 생기는 질문·답 적기는 아직),
 최근 8주 리듬 + 휴식 주, 복귀 모드, 기록 수정·삭제·날짜 바꾸기, 기술 상세의 대련 횟수.
 끼울 자리는 만들어 두었다.
 - 주 버튼: `lib/primary-action.ts` 머리 주석의 「1단계에서 끼울 자리」. `isRestWeek`는 지금 늘 false
@@ -210,12 +226,30 @@ pnpm run build                                                                  
 - **기술 ID는 judo 사전 앱 체계(강도관 로마자, `o-soto-gari`).** 옛 judo 주소를 그대로 넘기려고 골랐다.
   judo-log v1 ID는 `technique-id-map.ts`로 옮긴다.
 - **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
-- **영상은 눌러야 재생된다(자동재생 없음).** 영상 설정은 judo 사전 앱과 같은 localStorage 키
-  (`judo:video-muted`, `judo:intro-skip-enabled`)라 같은 출처(GitHub Pages)에서는 설정이 이어진다.
+- **영상은 소리 없이 자동 재생된다(4라운드, 기획서 「새 기능 5」 2026-12-06 결정으로 「눌러야 재생」을 뒤집음).**
+  인트로 건너뛰기 지점부터 끝나면 그 지점으로 돌아가 반복, 영상을 누르면 소리. 톱니 시트 「영상 자동 재생」(기본 켬,
+  `settings.autoplayVideo`, 백업 대상)으로 끈다. iOS Safari 무음 자동 재생 조건인 `mute=1`·`playsinline=1`을 넣었고,
+  그래도 막히면(저전력 모드 등) 정지 화면 위 「재생」으로 돌아간다. 누르기 탈출 영상은 자동 재생하지 않는다.
+  재생 전에는 YouTube 정지 화면(`mqdefault`), 오프라인이면 「연결되면 영상이 나와요」.
+  인트로 건너뛰기·「눌러서 재생」 때의 소리 설정은 judo 사전 앱과 같은 localStorage 키(`judo:video-muted`,
+  `judo:intro-skip-enabled`)다. 자동 재생은 이 소리 설정과 상관없이 늘 무음으로 시작한다(브라우저 정책).
+- **영상 상자는 16:9 한 칸을 정지 화면·플레이어·덮개가 같이 쓴다(4라운드 제보 수정).** 플레이어 자리에 높이가 없으면
+  IFrame API의 `height="100%"`가 150px로 떨어져 납작해진다(약 2.75:1, 좌우 검은 띠, 아래 빈 칸).
+  `VideoPlayer.tsx` 머리 주석의 규칙을 지키고, 고치면 `scripts/ui-check.mjs`를 돌릴 것.
+- **기술 상세 가이드 위계(4라운드).** 안전 high(밭다리후리기·허리후리기·허벅다리걸기)는 영상 위 노란 카드에 받는 쪽 단계를
+  펼친다. 가이드 탭은 「들어가는 법」만 펼치고 나머지 칸은 접어 「N가지 / 비어 있어요」만 보인다. 가이드가 있으면
+  「표준」 탭은 두지 않는다(출처 달린 가이드와 짧은 표준 단계가 겹쳐 헷갈림. 정리·순서 카드는 `techniques.ts` 그대로).
+- **「다녀왔어요」는 어느 순위에서든 한 곳에만 보인다(4라운드).** 기록·확인이 Dock 주 버튼이면 「지금 할 일」에서 빼고,
+  주간 카드의 「오늘 도장 다녀왔어요」는 Dock 주 버튼이 기록이 아닐 때만. 정리·복습은 대상을 풀어 쓰려고 첫 줄로 남긴다.
+- **번들(4라운드 측정).** 첫 화면 JS 717.5KB(gzip 220.1KB) → 731.4KB(224.2KB). 가이드 본문은 `Guide-*.js`
+  105.1KB(gzip 26.0KB)로 따로 묶여 가이드 있는 기술 상세에서만 쓰이고, 기술 화면에 들어오면 미리 받는다.
+  PWA 사전 캐시에는 들어가므로(856.8 → 972.9KiB) 오프라인에서도 가이드가 보인다.
+- **「사범님께 물을 것」 최소판(4라운드).** 가이드 질문을 상세의 해당 칸에서 담고, 이번 주에서 「답 들었어요」로 뺀다
+  (지우지 않고 `answeredAt`). 답을 적어 사범님 지도(instructor) 출처로 바꾸는 건 아직(10장 제안).
 - **judo 퀴즈 페이지는 옮기지 않는다.** `#/quiz`는 `#/tech`로 보낸다. 명칭 카드가 대신한다.
 - **주소**: `#/` `#/tech` `#/tech/:id` `#/tech/basics` `#/tech/glossary` `#/log[?date=]` `#/checkin` `#/settings`
   `#/organize` `#/review`. 옛 judo 주소 `#/techniques/:id` `#/techniques` `#/glossary` `#/basics` `#/quiz`는 리다이렉트.
-- **테마: theme-neutral을 확장한 `matbak`(3라운드, 사용자 확인 필요).** 8장의 「커스텀 테마 금지」는
+- **테마: theme-neutral을 확장한 `matbak`(3라운드, 4라운드에 사용자 승인).** 8장의 「커스텀 테마 금지」는
   색·글꼴로 세계관을 입히는 것을 막은 결정이라 유지한다. 대신 Astryx 공식 확장(`defineTheme({ extends: neutralTheme })`,
   `astryx docs theme`의 Extending a Theme)으로 **사용성 문제 두 개만** 고쳤다.
   1. 본문 글자 14 → 15px(`typography.scale.base`). 설계 6-3이 이미 「지하철에서 작다」고 적은 문제. 글꼴·비율은 neutral 그대로.
@@ -226,13 +260,25 @@ pnpm run build                                                                  
   `main.tsx`의 `theme-neutral/theme.css` import를 되살리면 된다.
 - **셸은 `AppShell variant="section"`.** 회색 TopNav 띠 대신 흰 바탕 + 구분선. 기술 안쪽 화면은 TopNav 제목 자리에
   「‹ 기술」을 두고 본문 첫 줄을 그 화면 제목으로 쓴다(같은 이름을 두 번 쓰지 않는다).
-- **기술 목록 표식은 분류 픽토그램.** YouTube 썸네일(`mqdefault`, 개당 약 6KB, 전체 목록 약 290KB)도 시험했지만
+- **기술 목록 표식은 분류 픽토그램(4라운드에 사용자 승인).** 같은 분류 섹션 안에서는 줄마다 반복하지 않고 섹션 제목 앞에
+  한 번만 둔다(내 기술·검색·시합 금지처럼 섞인 목록은 줄마다). 기록이 있으면 「기술」 기본 탭은 「내 기술」, 없으면 「입문 먼저」.
+  용어 화면은 잘리던 분류 탭 대신 분류 섹션 묶음.
+- (이전 기록) 표식 비교: YouTube 썸네일(`mqdefault`, 개당 약 6KB, 전체 목록 약 290KB)도 시험했지만
   PWA 사전 캐시에 없어 오프라인에서 빈 회색 자리만 남고, 같은 배경·같은 도복이라 기술끼리 구별도 잘 안 됐다
   (`docs/design-pass/compare-*.png`).
 
 ---
 
 ## 10. 사람에게 물어야 할 것
+
+**(4라운드) 답 적기 → 사범님 지도 출처 설계안(미구현).** 「답 들었어요」를 누를 때 선택으로 한 줄 답을 받는다.
+저장은 `questions[].answer: { text, date, instructor }`, 그리고 가이드 표시용으로 `instructorNotes[]`
+(`{id, techniqueId, section, text, date, instructor}`)를 사용자 데이터에 둔다. 상세는 원본 JSON의 instructor 출처(0개)와
+사용자 instructorNotes를 합쳐 해당 칸 맨 위에 「사범님 지도」로 보여 준다(`collectSources`가 이미 instructor를 앞에 둔다).
+원본 JSON에 옮겨 적는 건 사람이 검토해 공개해도 되는 것만. 사범님 실명은 지칭(「○○도장 사범님」)으로.
+
+**(4라운드) 가이드 질문의 칸 배정은 키워드 규칙이다**(`classifyQuestion`). 원본 JSON에 `askInstructor[]`를
+`{text, section}`으로 바꾸면 규칙이 필요 없다. 콘텐츠 작성 쪽에 형식 변경을 부탁할지.
 
 **데아시바라이(出足払)의 국내 공식 명칭.** 자료마다 갈린다. judo 사전 앱이 「나오는발차기」로 영상과 함께
 싣고 있어서, 기술을 잃지 않도록 통합 DB에 넣되 `nameNote`로 「이름 확인이 필요해요」를 띄운다.
@@ -243,6 +289,7 @@ pnpm run build                                                                  
 片羽絞(카타하지메)를 가리키는 자료도 있어 확인이 필요하다.
 
 **표준 설명이 빈 기술 40개.** 통합 DB 49개 중 `steps`/`mistakes`가 있는 건 사람이 확인한 9개뿐이다.
+(4라운드: 출처 달린 기술 가이드가 16개에 생겼다. 가이드 없는 기술은 33개.)
 judo에만 있던 19개의 일본어 발음 한글 표기(`jp`)는 로마자를 judo-log 표기 관례대로 옮긴 것이라
 이름 정보지 설명이 아니다.
 
