@@ -123,7 +123,8 @@ export async function launch() {
       async click(text, waitMs = 500) {
         const ok = await page.eval(`(() => {
           const want = ${JSON.stringify(text)};
-          const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], [role="switch"], [role="radio"], label, li')];
+          const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; };
+          const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], [role="switch"], [role="radio"], label, li')].filter(visible);
           const hit = nodes.find((n) => (n.getAttribute('aria-label') ?? '').trim() === want)
             ?? nodes.find((n) => n.textContent.trim() === want)
             ?? nodes.find((n) => n.textContent.trim().startsWith(want));
@@ -139,7 +140,7 @@ export async function launch() {
         await page.eval(`(() => {
           const want = ${JSON.stringify(text)};
           const all = [...document.querySelectorAll('h1,h2,h3,h4,h5,p,span,button,label')];
-          const hit = all.find((n) => n.textContent.trim().startsWith(want));
+          const hit = all.find((n) => { const r = n.getBoundingClientRect(); return r.height > 0 && n.textContent.trim().startsWith(want); });
           hit?.scrollIntoView({ block: 'start' });
         })()`);
         await sleep(waitMs);
@@ -161,6 +162,14 @@ export async function launch() {
             .map(({ el, r }) => el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') + ' right=' + Math.round(r.right) + ' w=' + Math.round(r.width));
           return { vw, sw, ok: sw <= vw, offenders };
         })()`);
+      },
+      async offline(on) {
+        await call('Network.emulateNetworkConditions', {
+          offline: on,
+          latency: 0,
+          downloadThroughput: -1,
+          uploadThroughput: -1,
+        });
       },
       close: () => send('Target.closeTarget', { targetId }),
     };

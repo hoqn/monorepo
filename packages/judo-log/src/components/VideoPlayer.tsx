@@ -68,8 +68,9 @@ const COVER: CSSProperties = {
   background: 'transparent',
   cursor: 'pointer',
   display: 'flex',
+  // 아래 오른쪽: 위 양쪽은 강도관·IJF 로고, 아래 왼쪽은 영상 제목 자막이 있는 자리다.
   alignItems: 'flex-end',
-  justifyContent: 'flex-start',
+  justifyContent: 'flex-end',
   WebkitTapHighlightColor: 'transparent',
 };
 
@@ -298,7 +299,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
                 <Center height="100%" style={LAYER}>
                   <Button
                     label={`재생 · ${title}`}
-                    variant="secondary"
+                    variant="primary"
                     size="lg"
                     icon={<Icon icon={PlayIcon} />}
                     onClick={play}

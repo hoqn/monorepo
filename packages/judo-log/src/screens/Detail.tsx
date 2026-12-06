@@ -1,34 +1,67 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { Token } from '@astryxdesign/core/Token';
 import type { Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
+import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import { formatKoreanDate } from '../lib/date';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
+import type { AskProps } from './Guide';
 
-interface DetailProps {
+// 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
+const loadGuide = () => import('./Guide');
+const GuideSafetyTop = lazy(() => loadGuide().then((m) => ({ default: m.GuideSafetyTop })));
+const GuideSummary = lazy(() => loadGuide().then((m) => ({ default: m.GuideSummary })));
+const GuideBody = lazy(() => loadGuide().then((m) => ({ default: m.GuideBody })));
+
+/** 기술 목록이 떠 있을 때 미리 불러 두면 상세를 열 때 기다리지 않는다. */
+export function preloadGuide(): void {
+  void loadGuide();
+}
+
+interface DetailProps extends AskProps {
   tech: Technique;
   reps: number;
   notes: TechniqueNote[];
   autoplayVideo: boolean;
+  onOpenTechnique: (id: string) => void;
 }
 
-/** 기술 상세. 영상(눌러서 재생) → 이름 → 설명 → 내 메모 / 표준 / 이력. */
-export default function Detail({ tech, reps, notes, autoplayVideo }: DetailProps) {
-  const [tab, setTab] = useState('내 메모');
+/**
+ * 기술 상세.
+ *
+ * 가이드가 있는 기술(16개): 이름 → [안전 high면 받는 쪽 단계] → 영상(자동 재생) → 요약 → [가이드 | 내 메모 | 이력].
+ * 가이드가 없는 기술(33개): 이름 → 영상 → 설명 → [내 메모 | 표준 | 이력] (예전 그대로).
+ *
+ * 가이드가 있으면 「표준」 탭을 두지 않는다. `techniques.ts`의 짧은 표준 단계(9개 기술)와 출처가 달린 가이드 단계가
+ * 같은 화면에 둘 다 있으면 무엇을 믿을지 헷갈린다. 표준 단계는 정리 화면과 「순서」 카드에서 그대로 쓴다.
+ */
+export default function Detail({
+  tech,
+  reps,
+  notes,
+  autoplayVideo,
+  onOpenTechnique,
+  isQueued,
+  onToggleQuestion,
+}: DetailProps) {
+  const level = GUIDE_SAFETY_LEVEL[tech.id];
+  const hasGuide = level !== undefined;
+  const [tab, setTab] = useState(hasGuide ? '가이드' : '내 메모');
   const latest = notes[0];
   const isJointLock = tech.category === 'kansetsu-waza';
+  const ask = { isQueued, onToggleQuestion };
 
   return (
     <VStack gap={5}>
-      {/* 이름이 먼저다. 영상은 눌러야 재생되므로(결정됨) 재생 전 회색 상자가 첫 화면을 차지하지 않게 이름 아래에 둔다. */}
       <HStack gap={3} vAlign="center">
         <TechniqueMark tech={tech} isLarge />
         <VStack gap={1}>
@@ -62,19 +95,41 @@ export default function Detail({ tech, reps, notes, autoplayVideo }: DetailProps
         />
       ) : null}
 
+      {/* 안전 high: 영상보다 위에 받는 쪽 단계(기획서 「새 기능 5」 안전 우선 표시) */}
+      {level === 'high' ? (
+        <Suspense fallback={<Skeleton height="var(--size-element-lg)" />}>
+          <GuideSafetyTop tech={tech} />
+        </Suspense>
+      ) : null}
+
       {tech.nameNote !== undefined ? (
         <Banner status="info" collapsible={false} title="이름 확인이 필요해요" description={tech.nameNote} />
       ) : null}
 
-      {tech.videoId !== undefined ? <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} /> : null}
+      {tech.videoId !== undefined ? (
+        <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} />
+      ) : null}
 
-      {tech.description !== undefined ? <Text>{tech.description}</Text> : null}
+      {hasGuide ? (
+        <Suspense fallback={tech.description !== undefined ? <Text>{tech.description}</Text> : null}>
+          <GuideSummary tech={tech} />
+        </Suspense>
+      ) : tech.description !== undefined ? (
+        <Text>{tech.description}</Text>
+      ) : null}
 
       <TabList value={tab} onChange={setTab} layout="fill">
+        {hasGuide ? <Tab value="가이드" label="가이드" /> : null}
         <Tab value="내 메모" label="내 메모" />
-        <Tab value="표준" label="표준" />
+        {hasGuide ? null : <Tab value="표준" label="표준" />}
         <Tab value="이력" label="이력" />
       </TabList>
+
+      {tab === '가이드' && hasGuide ? (
+        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
+          <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} {...ask} />
+        </Suspense>
+      ) : null}
 
       {tab === '내 메모' ? (
         latest === undefined ? (
@@ -103,7 +158,12 @@ export default function Detail({ tech, reps, notes, autoplayVideo }: DetailProps
           </VStack>
         ) : (
           // 표준 설명은 공신력 있는 출처 기반으로만 싣는다. 없으면 없다고 말한다.
-          <Text color="secondary">아직 표준 설명이 없어요. 사범님께 배운 대로 내 메모에 적으면 그게 카드가 돼요.</Text>
+          <VStack gap={1}>
+            <Text color="secondary">아직 확인된 설명이 없어요.</Text>
+            <Text type="supporting">
+              출처를 확인한 기술부터 가이드를 채우고 있어요. 그동안 사범님께 배운 대로 내 메모에 적으면 그게 카드가 돼요.
+            </Text>
+          </VStack>
         )
       ) : null}
 

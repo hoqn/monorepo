@@ -20,11 +20,12 @@ import { downloadBackup } from './lib/backup';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
 import { byId } from './data/techniques';
+import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
 import { matbakTheme } from './theme';
 import ThisWeek from './screens/ThisWeek';
 import Tech from './screens/Tech';
-import Detail from './screens/Detail';
+import Detail, { preloadGuide } from './screens/Detail';
 import Basics from './screens/Basics';
 import Glossary from './screens/Glossary';
 import Review from './screens/Review';
@@ -180,6 +181,21 @@ function Shell() {
   };
 
   const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
+
+  // 기술 화면에 오면 상세의 가이드 덩어리를 미리 받아 둔다(지연 로딩이라도 열 때 기다리지 않게).
+  useEffect(() => {
+    if (isTechDestination(route)) preloadGuide();
+  }, [route]);
+
+  const { addQuestion, removeQuestion, answerQuestion, unanswerQuestion } = app;
+  const toggleQuestion = (techniqueId: string, text: string, next: boolean) => {
+    if (next) {
+      addQuestion(techniqueId, text);
+      toast({ body: '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요' });
+    } else {
+      removeQuestion(techniqueId, text);
+    }
+  };
   const backToTech = () => goBack(routeToPath({ name: 'tech' }));
   const closeOverlay = () => goBack(routeToPath(base));
   const exitFlow = () => goBack(routeToPath({ name: 'week' }));
@@ -252,10 +268,14 @@ function Shell() {
         if (tech === undefined) return null;
         return (
           <Detail
+            key={tech.id}
             tech={tech}
             reps={state.reps[tech.id] ?? 0}
             notes={state.notes[tech.id] ?? []}
             autoplayVideo={state.settings.autoplayVideo}
+            onOpenTechnique={openTechnique}
+            isQueued={(techniqueId, text) => isQueued(state.questions, techniqueId, text)}
+            onToggleQuestion={toggleQuestion}
           />
         );
       }
@@ -276,6 +296,16 @@ function Shell() {
             onLogToday={() => runAction({ kind: 'log', date: today, label: '' })}
             onOpenSettings={() => navigate(routeToPath({ name: 'settings' }))}
             onDownloadBackup={() => downloadBackup(state, today)}
+            questions={openQuestions(state.questions)}
+            onAnswerQuestion={(id) => {
+              answerQuestion(id);
+              toast({
+                body: '목록에서 뺐어요',
+                endContent: (
+                  <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />
+                ),
+              });
+            }}
           />
         );
     }
@@ -398,6 +428,8 @@ function Shell() {
         onClose={closeOverlay}
         trainingWeekdays={state.settings.trainingWeekdays}
         onChangeWeekdays={app.setTrainingWeekdays}
+        autoplayVideo={state.settings.autoplayVideo}
+        onChangeAutoplayVideo={app.setAutoplayVideo}
         onDownloadBackup={() => downloadBackup(state, today)}
         onImport={app.replaceState}
         onReset={app.resetAll}
