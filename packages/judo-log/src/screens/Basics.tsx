@@ -1,10 +1,8 @@
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Icon } from '@astryxdesign/core/Icon';
 import { FUNDAMENTALS } from '../data/fundamentals';
 import VideoPlayer from '../components/VideoPlayer';
 
