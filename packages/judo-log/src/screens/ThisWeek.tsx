@@ -1,6 +1,6 @@
-import { Fragment } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Grid } from '@astryxdesign/core/Grid';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -40,7 +41,10 @@ interface ThisWeekProps {
   onDownloadBackup: () => void;
 }
 
-function sessionSummary(session: Session): string {
+/** 지난 기록에서 바로 보이는 주 수. 나머지는 「더 보기」로 접는다. */
+const VISIBLE_WEEKS = 2;
+
+function techniqueNames(session: Session): string {
   const named = session.techniqueIds.map((id) => byId(id)?.ko ?? id);
   const unknown = session.unknownNotes.length;
   if (named.length === 0) return unknown > 0 ? `이름 못 붙인 것 ${unknown}개` : '출석만 남겼어요';
@@ -60,8 +64,34 @@ function groupByWeek(sessions: Session[]): Array<{ weekStart: string; sessions: 
 }
 
 /**
+ * 「지금 할 일」 한 줄. Dock 버튼 문구(「정리하기 · 약 5분」)만으로는 무엇을 하는지 안 보여서,
+ * 여기서 대상(어느 날 기록, 어떤 기술)과 걸리는 시간을 풀어 쓴다.
+ */
+function describe(action: PrimaryAction, pending: Session | undefined): { label: string; description: string } {
+  switch (action.kind) {
+    case 'organize':
+      return {
+        label: '정리하기',
+        description:
+          pending === undefined
+            ? `약 ${action.minutes}분`
+            : `${formatShortDate(pending.date)} · ${techniqueNames(pending)} · 약 ${action.minutes}분`,
+      };
+    case 'review':
+      return { label: `복습 ${action.count}장`, description: `약 ${action.minutes}분 · 한 장씩 떠올려 봐요` };
+    case 'resume':
+      return { label: action.label, description: '하던 자리부터 이어서 봐요' };
+    case 'checkin':
+      return { label: action.label, description: '다녀왔으면 기록하고, 아니면 넘어가요' };
+    case 'log':
+      return { label: action.label, description: '배운 기술을 30초 만에 남겨요' };
+  }
+}
+
+/**
  * 「이번 주」. 한 주가 한 화면이다(설계 P3).
- * 0단계 범위: 주간 띠, 다음 할 일, 다음 수련, 지난 기록. 수련 목표·사범님께 물을 것·8주 리듬은 1단계.
+ * 위에서부터: 이번 주 띠(다녀온 날·수련일·다음 수련) → 지금 할 일 → 지난 기록.
+ * 0단계 범위라 수련 목표·사범님께 물을 것·8주 리듬은 아직 없다(1단계).
  */
 export default function ThisWeek({
   today,
@@ -82,11 +112,16 @@ export default function ThisWeek({
   const upcoming = nextTrainingDate(today, trainingWeekdays);
   /** 오늘 다음의 수련일(완료 상태 문구용) */
   const training = nextTrainingDate(addDays(today, 1), trainingWeekdays);
-  const pending = new Set(sessions.filter((s) => s.organizedAt === undefined).map((s) => s.id));
+  const pendingList = sessions.filter((s) => s.organizedAt === undefined);
+  const pendingIds = new Set(pendingList.map((s) => s.id));
   const weeks = groupByWeek(sessions);
 
+  // 주 버튼이 「도장 다녀왔어요」(순위 5 포함)가 아니면 기록 줄을 이번 주 카드 안에 둔다(설계 3-3).
+  const todos: PrimaryAction[] = plan.isAllDone ? [] : [plan.primary, ...plan.others];
+  const hasLogTodo = todos.some((a) => a.kind === 'log');
+
   return (
-    <VStack gap={5}>
+    <VStack gap={6}>
       {saveFailed ? (
         <Banner
           status="error"
@@ -96,126 +131,201 @@ export default function ThisWeek({
         />
       ) : null}
 
-      {/* 주간 띠. 빈 날을 칠하지 않는다(설계 P3): 다녀온 날과 수련일에만 점을 찍는다. */}
-      <HStack hAlign="between">
-        {week.map((date) => {
-          const went = sessionDates.has(date);
-          const isTraining = trainingWeekdays.includes(weekdayOf(date));
-          const isToday = date === today;
-          return (
-            <VStack key={date} gap={1} hAlign="center">
-              <Text
-                size="sm"
-                weight={isToday ? 'bold' : 'normal'}
-                color={went || isTraining || isToday ? 'primary' : 'disabled'}
-              >
-                {weekdayLabel(weekdayOf(date))}
-              </Text>
-              {went ? (
-                <StatusDot variant="accent" label={`${formatShortDate(date)} 다녀왔어요`} />
-              ) : isTraining ? (
-                <StatusDot variant="neutral" label={isToday ? '오늘, 수련일' : `${formatShortDate(date)} 수련일`} />
-              ) : (
-                <Text size="sm" color="disabled">
-                  {isToday ? '오늘' : '·'}
-                </Text>
-              )}
-            </VStack>
-          );
-        })}
-      </HStack>
+      <Card padding={4}>
+        <VStack gap={4}>
+          {/* 주간 띠. 빈 날을 칠하지 않는다(설계 P3): 다녀온 날과 수련일에만 표시한다. */}
+          <Grid columns={7} gap={1}>
+            {week.map((date) => {
+              const went = sessionDates.has(date);
+              const isTraining = trainingWeekdays.includes(weekdayOf(date));
+              const isToday = date === today;
+              const isPast = date < today;
+              return (
+                <VStack key={date} gap={1} hAlign="center">
+                  <Text size="sm" color={isToday ? 'primary' : 'secondary'} weight={isToday ? 'bold' : 'normal'}>
+                    {isToday ? '오늘' : weekdayLabel(weekdayOf(date))}
+                  </Text>
+                  <Text
+                    type="large"
+                    weight={isToday || went ? 'bold' : 'normal'}
+                    color={went || isToday ? 'primary' : isTraining ? 'secondary' : 'disabled'}
+                    hasTabularNumbers
+                  >
+                    {Number(date.slice(8))}
+                  </Text>
+                  {went ? (
+                    <StatusDot
+                      variant="accent"
+                      label={`${formatShortDate(date)} 다녀왔어요`}
+                      icon={<Icon icon="check" size="xsm" />}
+                    />
+                  ) : isTraining ? (
+                    <StatusDot
+                      variant="neutral"
+                      label={isPast ? `${formatShortDate(date)} 수련일, 기록 없음` : `${formatShortDate(date)} 수련일`}
+                    />
+                  ) : (
+                    <Text size="sm" color="disabled">
+                      {' '}
+                    </Text>
+                  )}
+                </VStack>
+              );
+            })}
+          </Grid>
 
-      {/* 수련일이 아니면 Dock 대신 여기서 기록한다(설계 3-3). */}
-      {plan.primary.kind !== 'log' ? (
-        <Button label="도장 다녀왔어요" variant="ghost" size="lg" onClick={onLogToday} />
-      ) : null}
+          <Divider />
+
+          <List>
+            {trainingWeekdays.length === 0 ? (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label="도장 가는 요일을 알려 주세요"
+                description="수련 1~2일 전에 그 기술 카드를 앞당겨 드려요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenSettings}
+              />
+            ) : (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label={
+                  upcoming === null || upcoming === today
+                    ? '오늘 도장 가는 날이에요'
+                    : `다음 수련 ${formatKoreanDate(upcoming)}`
+                }
+                description={
+                  queue.boostedCount > 0
+                    ? `수련이 가까워서 카드 ${queue.boostedCount}장을 앞당겼어요`
+                    : upcoming === null || upcoming === today
+                      ? '수련 요일 바꾸기'
+                      : `${formatDaysAhead(today, upcoming)} · 수련 요일 바꾸기`
+                }
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenSettings}
+              />
+            )}
+            {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). */}
+            {hasLogTodo ? null : (
+              <ListItem
+                startContent={<Icon icon="check" color="secondary" />}
+                label="오늘 도장 다녀왔어요"
+                description="배운 기술을 30초 만에 남겨요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onLogToday}
+              />
+            )}
+          </List>
+        </VStack>
+      </Card>
 
       {plan.isAllDone ? (
-        <Card padding={4}>
-          <VStack gap={2}>
-            <Heading level={2}>이번 주 할 일 끝</Heading>
-            <Text type="large">
+        <Card variant="muted" padding={4}>
+          <VStack gap={1}>
+            <Heading level={3}>이번 주 할 일 끝</Heading>
+            <Text color="secondary">
               {training === null
                 ? '도장에 다녀오면 기록부터 남겨요'
                 : `다음 수련은 ${weekdayLabel(weekdayOf(training))}요일, ${formatDaysAhead(today, training)}예요`}
             </Text>
           </VStack>
         </Card>
-      ) : null}
+      ) : (
+        <VStack gap={2}>
+          <Heading level={3}>지금 할 일</Heading>
+          <Card padding={0}>
+            <List hasDividers>
+              {todos.map((action, i) => {
+                const { label, description } = describe(action, pendingList[0]);
+                return (
+                  <ListItem
+                    key={action.kind}
+                    label={label}
+                    description={description}
+                    startContent={
+                      i === 0 ? (
+                        <StatusDot variant="accent" label="지금 할 일" />
+                      ) : (
+                        <StatusDot variant="neutral" label="다음 할 일" />
+                      )
+                    }
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                    onClick={() => onAction(action)}
+                  />
+                );
+              })}
+            </List>
+          </Card>
+          {queue.deferredCount > 0 ? (
+            <Text type="supporting">
+              밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은
+              내일 이어서 봐요.
+            </Text>
+          ) : null}
+        </VStack>
+      )}
 
-      {plan.others.length > 0 ? (
-        <List hasDividers header={<Text type="label">다음 할 일</Text>}>
-          {plan.others.map((action) => (
+      <VStack gap={2}>
+        <Heading level={3}>지난 기록</Heading>
+        {weeks.length === 0 ? (
+          <Card variant="muted" padding={4}>
+            <EmptyState
+              isCompact
+              title="아직 기록이 없어요"
+              description="도장에 다녀와서 기술 이름만 톡톡 남기면 여기에 한 주씩 쌓여요"
+            />
+          </Card>
+        ) : (
+          <VStack gap={4}>
+            {weeks.slice(0, VISIBLE_WEEKS).map((group) => (
+              <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+            ))}
+            {weeks.length > VISIBLE_WEEKS ? (
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={<Text type="label">이전 기록 {weeks.length - VISIBLE_WEEKS}주 더 보기</Text>}
+              >
+                <VStack gap={4}>
+                  {weeks.slice(VISIBLE_WEEKS).map((group) => (
+                    <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+                  ))}
+                </VStack>
+              </Collapsible>
+            ) : null}
+          </VStack>
+        )}
+      </VStack>
+    </VStack>
+  );
+}
+
+function WeekGroup({
+  weekStart,
+  sessions,
+  monday,
+  pendingIds,
+}: {
+  weekStart: string;
+  sessions: Session[];
+  monday: string;
+  pendingIds: Set<string>;
+}) {
+  return (
+    <VStack gap={1}>
+      <HStack hAlign="between" vAlign="center">
+        <Text type="supporting">{weekStart === monday ? '이번 주' : `${formatShortDate(weekStart)}부터 한 주`}</Text>
+      </HStack>
+      <Card padding={0}>
+        <List hasDividers>
+          {sessions.map((s) => (
             <ListItem
-              key={action.kind}
-              label={action.label}
-              endContent={<Icon icon="chevronRight" />}
-              onClick={() => onAction(action)}
+              key={s.id}
+              label={formatKoreanDate(s.date)}
+              description={techniqueNames(s)}
+              endContent={pendingIds.has(s.id) ? <Token label="정리 전" size="sm" /> : undefined}
             />
           ))}
         </List>
-      ) : null}
-
-      <List header={<Text type="label">다음 수련</Text>}>
-        {trainingWeekdays.length === 0 ? (
-          <ListItem
-            label="도장 가는 요일을 알려 주세요"
-            description="알려 주시면 수련 1~2일 전에 그 기술 카드를 앞당겨 꺼내 드려요"
-            endContent={<Icon icon="chevronRight" />}
-            onClick={onOpenSettings}
-          />
-        ) : (
-          <ListItem
-            label={upcoming === today || upcoming === null ? '오늘 도장 가는 날이에요' : formatKoreanDate(upcoming)}
-            description={
-              queue.boostedCount > 0
-                ? `수련이 가까워서 ${queue.boostedCount}장을 앞당겨 넣었어요`
-                : upcoming === null || upcoming === today
-                  ? undefined
-                  : formatDaysAhead(today, upcoming)
-            }
-            endContent={<Icon icon="chevronRight" />}
-            onClick={onOpenSettings}
-          />
-        )}
-      </List>
-
-      {queue.deferredCount > 0 ? (
-        <Text type="supporting">
-          밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은 내일
-          이어서 봐요.
-        </Text>
-      ) : null}
-
-      {weeks.length === 0 ? (
-        <EmptyState isCompact title="도장에 다녀오면 여기에 한 주가 쌓여요" />
-      ) : (
-        <Collapsible defaultIsOpen={false} trigger={<Text type="label">지난 기록 {sessions.length}</Text>}>
-          <VStack gap={4}>
-            {weeks.map(({ weekStart, sessions: list }) => (
-              <Fragment key={weekStart}>
-                <List
-                  hasDividers
-                  header={
-                    <Text type="supporting">
-                      {weekStart === monday ? '이번 주' : `${formatShortDate(weekStart)} 주`}
-                    </Text>
-                  }
-                >
-                  {list.map((s) => (
-                    <ListItem
-                      key={s.id}
-                      label={formatKoreanDate(s.date)}
-                      description={sessionSummary(s)}
-                      endContent={pending.has(s.id) ? <Token label="정리 전" size="sm" /> : undefined}
-                    />
-                  ))}
-                </List>
-              </Fragment>
-            ))}
-          </VStack>
-        </Collapsible>
-      )}
+      </Card>
     </VStack>
   );
 }
