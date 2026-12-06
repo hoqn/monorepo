@@ -180,3 +180,35 @@ describe('사범님께 물을 것', () => {
     expect(isSectionEmpty(g, 'entry')).toBe(false);
   });
 });
+
+describe('화면에 보이는 가이드 문장의 말투(6라운드)', () => {
+  /** 상세 화면이 보여 주는 설명 문장 칸. 명사로 끝나는 phrase·name·질문은 뺀다. */
+  function visibleSentences(g: TechniqueGuide): Array<[string, string]> {
+    const out: Array<[string, string]> = [['summary', g.summary]];
+    g.safety.forUke.forEach((s, i) => out.push([`forUke[${i}]`, s]));
+    g.safety.forTori.forEach((s, i) => out.push([`forTori[${i}]`, s]));
+    if (g.entry.kuzushi !== null) out.push(['kuzushi', g.entry.kuzushi]);
+    g.entry.steps.forEach((s, i) => out.push([`steps[${i}]`, s]));
+    g.entry.keyPoints.forEach((s, i) => out.push([`keyPoints[${i}]`, s]));
+    if (g.cue !== null) out.push(['cue.detail', g.cue.detail]);
+    g.triggers.forEach((t, i) => out.push([`triggers[${i}].detail`, t.detail]));
+    g.situations.forEach((t, i) => out.push([`situations[${i}].when`, t.when], [`situations[${i}].why`, t.why]));
+    g.combinations.forEach((t, i) => out.push([`combinations[${i}].how`, t.how]));
+    g.counters.forEach((t, i) => out.push([`counters[${i}].howToAvoid`, t.howToAvoid]));
+    g.mistakes.forEach((t, i) => out.push([`mistakes[${i}].mistake`, t.mistake], [`mistakes[${i}].fix`, t.fix]));
+    g.soloDrills.forEach((t, i) => out.push([`soloDrills[${i}].how`, t.how], [`soloDrills[${i}].safety`, t.safety]));
+    return out;
+  }
+
+  // 문장 끝 어절이 「~다」(평서체)인 것. 마침표·콜론 앞이거나 문자열 끝.
+  const PLAIN_END = /[^\s"「『(]*다(?=\.(\s|$)|$|:\s)/;
+
+  it('설명 문장은 해요체로 끝난다(명사로 끝나는 항목은 그대로)', () => {
+    const plain = guides.flatMap((g) =>
+      visibleSentences(g)
+        .filter(([, text]) => PLAIN_END.test(text))
+        .map(([key, text]) => `${g.techniqueId}.${key}: ${text}`),
+    );
+    expect(plain).toEqual([]);
+  });
+});
