@@ -161,3 +161,57 @@ describe('옛 ID 표', () => {
     });
   });
 });
+
+describe('대련 계획 키(6라운드, v2에 더한 키)', () => {
+  it('계획 키가 없는 예전 데이터는 관찰 계획 하나를 활성으로 받는다', () => {
+    const out = upgrade({ ...migrateV1(v1Fixture(), fallback()), plans: undefined, planChecks: undefined }, fallback());
+    expect(out.plans).toHaveLength(1);
+    expect(out.plans[0]).toMatchObject({ kind: 'observe', status: 'active', sentence: '어디서 하얘지는지 봐 두기' });
+    expect(out.planChecks).toEqual([]);
+    expect(out.planOffWeeks).toEqual([]);
+  });
+
+  it('v1에서 옮겨도 관찰 계획으로 시작한다', () => {
+    expect(migrateV1(v1Fixture(), fallback()).plans.map((p) => p.kind)).toEqual(['observe']);
+  });
+
+  it('깨진 계획·기록만 버리고, 활성이 둘이면 늦게 만든 것만 남긴다', () => {
+    const base = fallback();
+    const plan = (id: string, createdAt: string) => ({
+      id,
+      kind: 'moment',
+      moment: 'move',
+      shape: 'simple',
+      techniqueId: 'seoi-nage',
+      sentence: '한 판에 한 번 업어치기 걸어 보기',
+      isEdited: false,
+      createdAt,
+      origin: 'builder',
+      status: 'active',
+      windowStart: createdAt.slice(0, 10),
+      questionIds: ['q1', 3],
+    });
+    const out = reconcile(
+      {
+        ...base,
+        plans: [plan('a', '2026-12-01T00:00:00Z'), plan('b', '2026-12-05T00:00:00Z'), { id: 'bad', kind: 'moment', moment: 'jump' }, plan('a', '2026-12-09T00:00:00Z')],
+        planChecks: [
+          { id: 'c1', planId: 'b', sessionId: 's', date: '2026-12-06', reach: 'tried', blankMoments: ['grip', 'nope'], editedIn: 'quick-log' },
+          { id: 'c2', planId: 'b', sessionId: 's', date: '2026-12-06', reach: 'maybe', blankMoments: [] },
+        ],
+        planOffWeeks: ['2026-12-07', '2026-12-07', 'x'],
+        questions: [{ id: 'q1', text: '잡기?', origin: 'template', moment: 'grip', planId: 'b', addedAt: '2026-12-05' }],
+      },
+      base,
+    );
+    expect(out.plans.map((p) => [p.id, p.status])).toEqual([
+      ['a', 'replaced'],
+      ['b', 'active'],
+    ]);
+    expect(out.plans[1]?.questionIds).toEqual(['q1']);
+    expect(out.planChecks).toHaveLength(1);
+    expect(out.planChecks[0]?.blankMoments).toEqual(['grip']);
+    expect(out.planOffWeeks).toEqual(['2026-12-07']);
+    expect(out.questions[0]).toEqual({ id: 'q1', text: '잡기?', origin: 'template', moment: 'grip', planId: 'b', addedAt: '2026-12-05' });
+  });
+});

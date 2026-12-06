@@ -90,3 +90,8 @@ export function formatDaysAhead(from: DateString, to: DateString): string {
   if (gap === 1) return '내일';
   return `${gap}일 뒤`;
 }
+
+/** ISO 시각(예: `new Date().toISOString()`)이 이 기기 시간대로 며칠인지. UTC 날짜를 그대로 자르면 하루가 밀린다. */
+export function dateOfInstant(iso: string): DateString {
+  return toDateString(new Date(iso));
+}

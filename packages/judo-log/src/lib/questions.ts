@@ -1,11 +1,11 @@
-import type { InstructorQuestion } from '../types';
+import type { InstructorQuestion, Moment } from '../types';
 
 /**
  * 「사범님께 물을 것」 목록 다루기. 순수 함수라 테스트로 묶는다(`__tests__/questions.test.ts`).
  * 같은 기술의 같은 문장은 한 줄로 본다.
  */
 
-const same = (q: InstructorQuestion, techniqueId: string, text: string) =>
+const same = (q: InstructorQuestion, techniqueId: string | undefined, text: string) =>
   q.techniqueId === techniqueId && q.text === text;
 
 /** 열린(답 듣기 전) 질문. 담은 순서대로. */
@@ -50,4 +50,43 @@ export function answerQuestion(list: InstructorQuestion[], id: string, today: st
 
 export function unanswerQuestion(list: InstructorQuestion[], id: string): InstructorQuestion[] {
   return list.map((q) => (q.id === id ? withoutAnswer(q) : q));
+}
+
+/** 계획과 함께 담을 질문 한 줄(설계 2-6). `plan-materials.ts`의 `questionsForPlan`이 만든다. */
+export interface PlanQuestionDraft {
+  text: string;
+  techniqueId?: string;
+  origin: InstructorQuestion['origin'];
+  moment?: Moment;
+}
+
+/**
+ * 계획을 확정할 때 질문을 담는다. 같은 기술·같은 문장의 열린 질문이 있으면 새로 담지 않고 그 질문을 계획에 잇는다
+ * (설계 5-5 4). 답 들었던 질문은 다시 연다. 돌려주는 `ids`가 계획의 `questionIds`다.
+ */
+export function addPlanQuestions(
+  list: InstructorQuestion[],
+  drafts: PlanQuestionDraft[],
+  planId: string,
+  today: string,
+  newId: () => string,
+): { list: InstructorQuestion[]; ids: string[] } {
+  let next = list;
+  const ids: string[] = [];
+  drafts.forEach((d) => {
+    const existing = next.find((q) => same(q, d.techniqueId, d.text));
+    if (existing === undefined) {
+      const q: InstructorQuestion = { id: newId(), text: d.text, origin: d.origin, planId, addedAt: today };
+      if (d.techniqueId !== undefined) q.techniqueId = d.techniqueId;
+      if (d.moment !== undefined) q.moment = d.moment;
+      next = [...next, q];
+      ids.push(q.id);
+      return;
+    }
+    ids.push(existing.id);
+    if (existing.answeredAt !== undefined) {
+      next = next.map((q) => (q.id === existing.id ? { ...withoutAnswer(q), addedAt: today } : q));
+    }
+  });
+  return { list: next, ids: [...new Set(ids)] };
 }

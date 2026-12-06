@@ -4,7 +4,12 @@ import {
   type Card,
   type Checkin,
   type InstructorQuestion,
+  MOMENTS,
+  type Moment,
+  type PlanCheck,
+  type PlanReach,
   type Session,
+  type SparringPlan,
   type TechniqueNote,
 } from '../types';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
@@ -37,6 +42,10 @@ function sanitizeCheckins(value: unknown): Checkin[] {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+function isMoment(value: unknown): value is Moment {
+  return typeof value === 'string' && (MOMENTS as readonly string[]).includes(value);
+}
+
 function sanitizeQuestions(value: unknown): InstructorQuestion[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
@@ -44,7 +53,7 @@ function sanitizeQuestions(value: unknown): InstructorQuestion[] {
     if (
       !isRecord(q) ||
       typeof q.id !== 'string' ||
-      typeof q.techniqueId !== 'string' ||
+      (q.techniqueId !== undefined && typeof q.techniqueId !== 'string') ||
       typeof q.text !== 'string' ||
       q.text.trim() === '' ||
       typeof q.addedAt !== 'string' ||
@@ -56,13 +65,83 @@ function sanitizeQuestions(value: unknown): InstructorQuestion[] {
     seen.add(q.id);
     const out: InstructorQuestion = {
       id: q.id,
-      techniqueId: q.techniqueId,
       text: q.text,
-      origin: 'guide',
+      origin: q.origin === 'template' ? 'template' : 'guide',
       addedAt: q.addedAt,
     };
+    if (typeof q.techniqueId === 'string') out.techniqueId = q.techniqueId;
+    if (typeof q.planId === 'string') out.planId = q.planId;
+    if (isMoment(q.moment)) out.moment = q.moment;
     if (typeof q.answeredAt === 'string' && ISO_DATE.test(q.answeredAt)) out.answeredAt = q.answeredAt;
     return [out];
+  });
+}
+
+const PLAN_KINDS = ['moment', 'observe', 'return'];
+const PLAN_STATUSES = ['active', 'graduated', 'replaced', 'paused'];
+const REACHES: PlanReach[] = ['tried', 'tried-blocked', 'asked', 'froze', 'missed', 'blank', 'forgot', 'not-asked', 'no-chance'];
+
+/**
+ * 계획은 형태가 맞는 것만 남긴다. 활성이 둘 이상이면(손으로 고친 백업 등) 가장 늦게 만든 것만 활성으로 둔다.
+ * 「활성은 늘 0개 또는 1개」라는 불변식을 저장 경계에서 지킨다.
+ */
+function sanitizePlans(value: unknown): SparringPlan[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const plans = value.flatMap((p): SparringPlan[] => {
+    if (
+      !isRecord(p) ||
+      typeof p.id !== 'string' ||
+      seen.has(p.id) ||
+      !PLAN_KINDS.includes(p.kind as string) ||
+      !PLAN_STATUSES.includes(p.status as string) ||
+      typeof p.sentence !== 'string' ||
+      typeof p.createdAt !== 'string' ||
+      typeof p.windowStart !== 'string' ||
+      !ISO_DATE.test(p.windowStart) ||
+      (p.kind === 'moment' && !isMoment(p.moment))
+    ) {
+      return [];
+    }
+    seen.add(p.id);
+    return [
+      {
+        ...(p as unknown as SparringPlan),
+        isEdited: p.isEdited === true,
+        questionIds: Array.isArray(p.questionIds) ? p.questionIds.filter((x): x is string => typeof x === 'string') : [],
+      },
+    ];
+  });
+  const active = plans.filter((p) => p.status === 'active').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const keep = active[0]?.id;
+  return plans.map((p) => (p.status === 'active' && p.id !== keep ? { ...p, status: 'replaced' } : p));
+}
+
+function sanitizePlanChecks(value: unknown): PlanCheck[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((c): PlanCheck[] => {
+    if (
+      !isRecord(c) ||
+      typeof c.id !== 'string' ||
+      typeof c.planId !== 'string' ||
+      typeof c.sessionId !== 'string' ||
+      typeof c.date !== 'string' ||
+      !ISO_DATE.test(c.date) ||
+      !(c.reach === null || REACHES.includes(c.reach as PlanReach))
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: c.id,
+        planId: c.planId,
+        sessionId: c.sessionId,
+        date: c.date,
+        reach: c.reach as PlanReach | null,
+        blankMoments: Array.isArray(c.blankMoments) ? c.blankMoments.filter(isMoment) : [],
+        editedIn: c.editedIn === 'reflection' ? 'reflection' : 'quick-log',
+      },
+    ];
   });
 }
 
@@ -85,6 +164,12 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     reviewProgress: isRecord(raw.reviewProgress) ? (raw.reviewProgress as unknown as AppState['reviewProgress']) : null,
     checkins: sanitizeCheckins(raw.checkins),
     questions: sanitizeQuestions(raw.questions),
+    // 계획 키가 아예 없으면(6라운드 전 데이터) 첫 사용과 같은 관찰 계획(fallback)으로 시작한다.
+    plans: Array.isArray(raw.plans) ? sanitizePlans(raw.plans) : fallback.plans,
+    planChecks: sanitizePlanChecks(raw.planChecks),
+    planOffWeeks: Array.isArray(raw.planOffWeeks)
+      ? [...new Set(raw.planOffWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))]
+      : [],
   };
 }
 

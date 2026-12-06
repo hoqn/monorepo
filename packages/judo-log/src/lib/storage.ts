@@ -2,6 +2,7 @@ import { SCHEMA_VERSION, type AppState } from '../types';
 import { createSeedCards } from '../data/seed-cards';
 import { addDays, todayISO } from './date';
 import { reconcile, summarize, upgrade, type MigrationSummary } from './migrate';
+import { createObservePlan } from './plan';
 
 /**
  * 기록은 전부 이 브라우저 localStorage에만 남는다 (서버 없음, 로컬 전용).
@@ -30,8 +31,16 @@ export function createInitialState(today = todayISO()): AppState {
     reviewProgress: null,
     checkins: [],
     questions: [],
+    // 첫 계획은 관찰(사용자 확정 1): 「어디서 하얘지는지 봐 두기」로 0탭 시작한다.
+    // 예전 사용자도 `plans` 키가 없으면 키 단위 복구가 이 값을 받아 같은 출발선에 선다.
+    plans: [createObservePlan(FIRST_PLAN_ID, new Date(`${today}T00:00:00`).toISOString())],
+    planChecks: [],
+    planOffWeeks: [],
   };
 }
+
+/** 처음 만들어지는 관찰 계획의 ID. 한 사람에게 하나뿐이라 고정해도 겹치지 않는다. */
+export const FIRST_PLAN_ID = 'plan-first-observe';
 
 export interface LoadResult {
   state: AppState;

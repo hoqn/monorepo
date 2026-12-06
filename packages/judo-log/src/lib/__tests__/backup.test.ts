@@ -57,3 +57,18 @@ describe('백업', () => {
     expect(parseBackup('[1,2]', fallback())).toEqual({ ok: false, reason: 'not-backup' });
   });
 });
+
+describe('백업에 대련 계획', () => {
+  it('계획·회고·계획 없는 주가 백업에 들어가고 되돌아온다', () => {
+    const base = migrateV1(v1Fixture(), fallback());
+    const state = {
+      ...base,
+      planChecks: [
+        { id: 'c1', planId: base.plans[0]!.id, sessionId: 's2', date: '2026-12-03', reach: null, blankMoments: ['grip' as const], editedIn: 'quick-log' as const },
+      ],
+      planOffWeeks: ['2026-11-30'],
+    };
+    const result = parseBackup(JSON.stringify(createBackup(state)), fallback());
+    expect(result).toEqual({ ok: true, state });
+  });
+});

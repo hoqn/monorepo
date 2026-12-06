@@ -42,3 +42,23 @@ describe('사범님께 물을 것', () => {
     expect(removeQuestion(answered, 'o-soto-gari', Q)).toHaveLength(1);
   });
 });
+
+describe('계획과 함께 담기(설계 5-5)', () => {
+  it('새 질문은 계획 ID·순간과 함께 담고, 같은 열린 질문은 다시 담지 않고 잇는다', async () => {
+    const { addPlanQuestions } = await import('../questions');
+    let n = 0;
+    const newId = () => `q${(n += 1)}`;
+    const first = addPlanQuestions([], [{ text: '잡기?', origin: 'template', moment: 'grip' }], 'p1', '2026-12-10', newId);
+    expect(first.list).toEqual([{ id: 'q1', text: '잡기?', origin: 'template', planId: 'p1', moment: 'grip', addedAt: '2026-12-10' }]);
+    const again = addPlanQuestions(first.list, [{ text: '잡기?', origin: 'template' }], 'p2', '2026-12-11', newId);
+    expect(again.list).toHaveLength(1);
+    expect(again.ids).toEqual(['q1']);
+  });
+
+  it('답 들었던 질문이면 다시 연다', async () => {
+    const { addPlanQuestions } = await import('../questions');
+    const list = [{ id: 'q1', text: 'a', origin: 'guide' as const, techniqueId: 'seoi-nage', addedAt: '2026-12-01', answeredAt: '2026-12-02' }];
+    const out = addPlanQuestions(list, [{ text: 'a', origin: 'guide', techniqueId: 'seoi-nage' }], 'p1', '2026-12-10', () => 'x');
+    expect(out.list[0]).toEqual({ id: 'q1', text: 'a', origin: 'guide', techniqueId: 'seoi-nage', addedAt: '2026-12-10' });
+  });
+});
