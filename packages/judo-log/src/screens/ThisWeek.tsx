@@ -13,7 +13,8 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
-import type { Session } from '../types';
+import { Link } from '@astryxdesign/core/Link';
+import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
 import type { DockPlan, PrimaryAction } from '../lib/primary-action';
@@ -39,7 +40,13 @@ interface ThisWeekProps {
   onLogToday: () => void;
   onOpenSettings: () => void;
   onDownloadBackup: () => void;
+  /** 「사범님께 물을 것」 중 답을 아직 못 들은 것 */
+  questions: InstructorQuestion[];
+  onAnswerQuestion: (id: string) => void;
 }
+
+/** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
+const VISIBLE_QUESTIONS = 3;
 
 /** 지난 기록에서 바로 보이는 주 수. 나머지는 「더 보기」로 접는다. */
 const VISIBLE_WEEKS = 2;
@@ -91,7 +98,7 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
 /**
  * 「이번 주」. 한 주가 한 화면이다(설계 P3).
  * 위에서부터: 이번 주 띠(다녀온 날·수련일·다음 수련) → 지금 할 일 → 지난 기록.
- * 0단계 범위라 수련 목표·사범님께 물을 것·8주 리듬은 아직 없다(1단계).
+ * 사범님께 물을 것(최소 버전)은 지금 할 일 아래, 수련일에는 위. 수련 목표·8주 리듬은 아직 없다(1단계).
  */
 export default function ThisWeek({
   today,
@@ -104,6 +111,8 @@ export default function ThisWeek({
   onLogToday,
   onOpenSettings,
   onDownloadBackup,
+  questions,
+  onAnswerQuestion,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -116,9 +125,64 @@ export default function ThisWeek({
   const pendingIds = new Set(pendingList.map((s) => s.id));
   const weeks = groupByWeek(sessions);
 
-  // 주 버튼이 「도장 다녀왔어요」(순위 5 포함)가 아니면 기록 줄을 이번 주 카드 안에 둔다(설계 3-3).
-  const todos: PrimaryAction[] = plan.isAllDone ? [] : [plan.primary, ...plan.others];
-  const hasLogTodo = todos.some((a) => a.kind === 'log');
+  /**
+   * 「다녀왔어요」 진입점 정리(4라운드). 전에는 수련일에 Dock 주 버튼·「지금 할 일」 첫 줄·주간 카드 줄에 같은 일이
+   * 최대 세 번 보였다. 규칙:
+   * - 기록(log)·확인(checkin)은 Dock 주 버튼이 문구만으로 다 말하므로 「지금 할 일」에 다시 쓰지 않는다.
+   * - 정리·복습·이어 하기는 Dock 문구로는 무엇을 하는지 안 보여서(3라운드 진단 2) 대상과 시간을 풀어 쓴 첫 줄로 남긴다.
+   * - 주간 카드의 「오늘 도장 다녀왔어요」는 Dock 주 버튼이 기록이 아닐 때만(비수련일 출석) 둔다. 순위 5의 보조 버튼도 기록이다.
+   * 그래서 「다녀왔어요」는 어느 순위에서든 한 곳에만 보인다.
+   */
+  const isDockLog = plan.primary.kind === 'log';
+  const todos: PrimaryAction[] = plan.isAllDone
+    ? []
+    : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
+  const isTrainingToday = trainingWeekdays.includes(weekdayOf(today));
+
+  const questionRow = (q: InstructorQuestion) => (
+    <VStack key={q.id} gap={2}>
+      <Text>{q.text}</Text>
+      <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
+        <Link href={`#/tech/${q.techniqueId}`} size="sm" color="secondary" hasUnderline>
+          {byId(q.techniqueId)?.ko ?? q.techniqueId}
+        </Link>
+        <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
+      </HStack>
+    </VStack>
+  );
+
+  const withDividers = (list: InstructorQuestion[]) =>
+    list.map((q, i) => (
+      <VStack key={q.id} gap={4}>
+        {i > 0 ? <Divider /> : null}
+        {questionRow(q)}
+      </VStack>
+    ));
+
+  const questionCard = (
+    <VStack gap={2}>
+      <HStack hAlign="between" vAlign="center">
+        <Heading level={3}>사범님께 물을 것</Heading>
+        <Text type="supporting">{questions.length}개</Text>
+      </HStack>
+      <Card padding={4}>
+        <VStack gap={4}>
+          {withDividers(questions.slice(0, VISIBLE_QUESTIONS))}
+          {questions.length > VISIBLE_QUESTIONS ? (
+            <Collapsible
+              defaultIsOpen={false}
+              trigger={<Text type="label">{questions.length - VISIBLE_QUESTIONS}개 더 보기</Text>}
+            >
+              <VStack gap={4}>
+                <Divider />
+                {withDividers(questions.slice(VISIBLE_QUESTIONS))}
+              </VStack>
+            </Collapsible>
+          ) : null}
+        </VStack>
+      </Card>
+    </VStack>
+  );
 
   return (
     <VStack gap={6}>
@@ -205,7 +269,7 @@ export default function ThisWeek({
               />
             )}
             {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). */}
-            {hasLogTodo ? null : (
+            {isDockLog ? null : (
               <ListItem
                 startContent={<Icon icon="check" color="secondary" />}
                 label="오늘 도장 다녀왔어요"
@@ -218,6 +282,9 @@ export default function ThisWeek({
         </VStack>
       </Card>
 
+      {/* 수련일에는 도장에 들고 갈 질문을 할 일보다 위에 둔다. */}
+      {questions.length > 0 && isTrainingToday ? questionCard : null}
+
       {plan.isAllDone ? (
         <Card variant="muted" padding={4}>
           <VStack gap={1}>
@@ -229,9 +296,10 @@ export default function ThisWeek({
             </Text>
           </VStack>
         </Card>
-      ) : (
+      ) : todos.length === 0 ? null : (
         <VStack gap={2}>
-          <Heading level={3}>지금 할 일</Heading>
+          {/* Dock 주 버튼이 기록이면 여기엔 그다음 일만 남는다 */}
+          <Heading level={3}>{todos[0]?.kind === plan.primary.kind ? '지금 할 일' : '다녀와서 할 일'}</Heading>
           <Card padding={0}>
             <List hasDividers>
               {todos.map((action, i) => {
@@ -242,7 +310,7 @@ export default function ThisWeek({
                     label={label}
                     description={description}
                     startContent={
-                      i === 0 ? (
+                      i === 0 && action.kind === plan.primary.kind ? (
                         <StatusDot variant="accent" label="지금 할 일" />
                       ) : (
                         <StatusDot variant="neutral" label="다음 할 일" />
@@ -263,6 +331,8 @@ export default function ThisWeek({
           ) : null}
         </VStack>
       )}
+
+      {questions.length > 0 && !isTrainingToday ? questionCard : null}
 
       <VStack gap={2}>
         <Heading level={3}>지난 기록</Heading>

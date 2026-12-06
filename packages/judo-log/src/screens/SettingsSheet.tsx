@@ -9,6 +9,7 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { FileInput } from '@astryxdesign/core/FileInput';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
+import { Switch } from '@astryxdesign/core/Switch';
 import { useToast } from '@astryxdesign/core/Toast';
 import type { AppState } from '../types';
 import { parseBackup } from '../lib/backup';
@@ -21,6 +22,8 @@ interface SettingsSheetProps {
   onClose: () => void;
   trainingWeekdays: number[];
   onChangeWeekdays: (weekdays: number[]) => void;
+  autoplayVideo: boolean;
+  onChangeAutoplayVideo: (on: boolean) => void;
   onDownloadBackup: () => void;
   onImport: (state: AppState) => void;
   onReset: () => void;
@@ -30,7 +33,7 @@ interface SettingsSheetProps {
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
- * 톱니 시트 (설계 9-6). 0단계 범위: 수련 요일, 백업, 데이터 지우기.
+ * 톱니 시트 (설계 9-6). 수련 요일, 영상 자동 재생, 백업, 데이터 지우기.
  * 주간 목표·휴식 주·알림·검증 데이터는 1단계 이후.
  */
 export default function SettingsSheet({
@@ -38,6 +41,8 @@ export default function SettingsSheet({
   onClose,
   trainingWeekdays,
   onChangeWeekdays,
+  autoplayVideo,
+  onChangeAutoplayVideo,
   onDownloadBackup,
   onImport,
   onReset,
@@ -97,12 +102,25 @@ export default function SettingsSheet({
         </VStack>
 
         <VStack gap={2}>
+          <Heading level={4}>영상</Heading>
+          <Switch
+            label="영상 자동 재생"
+            description="기술을 열면 소리 없이 핵심 구간을 반복해요. 끄면 눌러야 재생돼요."
+            value={autoplayVideo}
+            onChange={onChangeAutoplayVideo}
+            labelPosition="start"
+            labelSpacing="spread"
+            width="100%"
+          />
+        </VStack>
+
+        <VStack gap={2}>
           <Heading level={4}>백업</Heading>
           <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
           <List hasDividers>
             <ListItem
               label="백업 내려받기"
-              description="기록과 카드를 파일 하나로 저장해요"
+              description="기록·카드·물어볼 것·설정을 파일 하나로 저장해요"
               endContent={<Icon icon="arrowDown" />}
               onClick={() => {
                 onDownloadBackup();
