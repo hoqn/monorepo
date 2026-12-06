@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
@@ -10,7 +9,9 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { Session, Technique } from '../types';
+import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
 import type { OrganizeEntry } from '../lib/use-app-state';
 import { formatKoreanDate } from '../lib/date';
@@ -70,30 +71,28 @@ export default function Organize({ session, onMatchUnknown, onDone, onExit }: Or
 
   if (session.unknownNotes.length > 0) {
     return (
-      <VStack gap={4}>
-        <HStack justify="between" vAlign="center">
-          <Button label="나중에" variant="ghost" size="lg" onClick={onExit} />
-          <Text size="sm" color="secondary">
-            {formatKoreanDate(session.date)}
-          </Text>
-        </HStack>
-        <VStack gap={1}>
-          <Heading level={1}>먼저 이름부터 맞춰요</Heading>
-          <Text color="secondary">이름 없이 적어 둔 게 {session.unknownNotes.length}개 있어요</Text>
+      <FlowFrame onExit={onExit} status={formatKoreanDate(session.date)}>
+        <VStack gap={5}>
+          <VStack gap={1}>
+            <Heading level={1}>먼저 이름부터 맞춰요</Heading>
+            <Text color="secondary">이름 없이 적어 둔 게 {session.unknownNotes.length}개 있어요. 찾아서 누르면 맞춰져요.</Text>
+          </VStack>
+          {session.unknownNotes.map((note, i) => (
+            <UnknownMatcher key={note} note={note} onMatch={(id) => onMatchUnknown(i, id)} />
+          ))}
         </VStack>
-        {session.unknownNotes.map((note, i) => (
-          <UnknownMatcher key={note} note={note} onMatch={(id) => onMatchUnknown(i, id)} />
-        ))}
-      </VStack>
+      </FlowFrame>
     );
   }
 
   if (tech === undefined) {
     return (
-      <VStack gap={4} hAlign="center" paddingBlock={10}>
-        <Heading level={2}>정리할 기술이 없어요</Heading>
-        <Button label="이번 주로" variant="primary" size="lg" width="100%" onClick={onExit} />
-      </VStack>
+      <FlowFrame
+        onExit={onExit}
+        actions={<Button label="이번 주로" variant="primary" size="lg" width="100%" onClick={onExit} />}
+      >
+        <EmptyState title="정리할 기술이 없어요" />
+      </FlowFrame>
     );
   }
 
@@ -113,73 +112,75 @@ export default function Organize({ session, onMatchUnknown, onDone, onExit }: Or
   };
 
   return (
-    <VStack gap={4}>
-      <HStack justify="between" vAlign="center">
-        <Button label="나중에" variant="ghost" size="lg" onClick={onExit} />
-        <Text size="sm" color="secondary">
-          정리 {index + 1} / {techniqueIds.length}
-        </Text>
-      </HStack>
+    <FlowFrame
+      onExit={onExit}
+      status={`정리 ${index + 1} / ${techniqueIds.length}`}
+      progress={{ value: index + 1, max: techniqueIds.length, label: '정리 진행' }}
+      actions={
+        <Button
+          label={isLast ? '정리 끝내기' : '다음 기술'}
+          variant="primary"
+          size="lg"
+          width="100%"
+          isDisabled={memo.trim() === ''}
+          onClick={advance}
+        />
+      }
+    >
+      <VStack gap={5}>
+        {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
+        <VStack gap={1}>
+          <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
+          <Heading level={1}>{tech.ko}</Heading>
+          <Text type="supporting">
+            {tech.kanji} · {tech.jp}
+          </Text>
+        </VStack>
 
-      {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
-      <VStack gap={1}>
-        <Heading level={1}>{tech.ko}</Heading>
-        <Text type="supporting">
-          {tech.kanji} · {tech.jp}
-        </Text>
+        <TextArea
+          label="기억나는 대로 적어 봐요"
+          description="어떻게 잡고, 어디로 밀고, 발은 어디에. 여기 쓴 문장이 그대로 복습 카드가 돼요."
+          placeholder="예: 깃을 당기면서 오른발을 깊게 디뎠어요"
+          value={memo}
+          onChange={(value) => setMemo(value)}
+          rows={6}
+          width="100%"
+        />
+
+        {/* 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
+              Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다. isStandardOpen 기본값을 true로 바꾸지 말 것. */}
+        {hasStandard ? (
+          <Collapsible
+            isOpen={isStandardOpen}
+            onOpenChange={setIsStandardOpen}
+            trigger={<Text type="label">{isStandardOpen ? '표준 설명 접기' : '다 적었으면 표준 설명과 맞춰 보기'}</Text>}
+          >
+            <XCard variant="muted">
+              <VStack gap={3}>
+                {tech.steps.length > 0 ? (
+                  <List listStyle="decimal" density="compact">
+                    {tech.steps.map((step) => (
+                      <ListItem key={step} label={step} />
+                    ))}
+                  </List>
+                ) : null}
+                {tech.mistakes.length > 0 ? (
+                  <>
+                    <Divider />
+                    <VStack gap={1}>
+                      <Text type="supporting">자주 하는 실수</Text>
+                      <Text size="sm">{tech.mistakes.join(' · ')}</Text>
+                    </VStack>
+                  </>
+                ) : null}
+                {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+              </VStack>
+            </XCard>
+          </Collapsible>
+        ) : (
+          <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>
+        )}
       </VStack>
-
-      <TextArea
-        label="기억나는 대로"
-        description="여기 쓴 문장이 그대로 복습 카드가 돼요"
-        value={memo}
-        onChange={(value) => setMemo(value)}
-        rows={6}
-        width="100%"
-      />
-
-      {/* 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
-            Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다. isStandardOpen 기본값을 true로 바꾸지 말 것. */}
-      {hasStandard ? (
-        <Collapsible
-          isOpen={isStandardOpen}
-          onOpenChange={setIsStandardOpen}
-          trigger={<Text type="label">{isStandardOpen ? '표준 설명 접기' : '표준 설명 보기'}</Text>}
-        >
-          <XCard variant="muted">
-            <VStack gap={3}>
-              {tech.steps.length > 0 ? (
-                <List listStyle="decimal" density="compact">
-                  {tech.steps.map((step) => (
-                    <ListItem key={step} label={step} />
-                  ))}
-                </List>
-              ) : null}
-              {tech.mistakes.length > 0 ? (
-                <>
-                  <Divider />
-                  <VStack gap={1}>
-                    <Text type="supporting">자주 하는 실수</Text>
-                    <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-                  </VStack>
-                </>
-              ) : null}
-              {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
-            </VStack>
-          </XCard>
-        </Collapsible>
-      ) : (
-        <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>
-      )}
-
-      <Button
-        label={isLast ? '정리 끝내기' : '다음 기술'}
-        variant="primary"
-        size="lg"
-        width="100%"
-        isDisabled={memo.trim() === ''}
-        onClick={advance}
-      />
-    </VStack>
+    </FlowFrame>
   );
 }
