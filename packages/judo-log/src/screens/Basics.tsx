@@ -3,27 +3,18 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Icon } from '@astryxdesign/core/Icon';
 import { FUNDAMENTALS } from '../data/fundamentals';
 import VideoPlayer from '../components/VideoPlayer';
 
-interface BasicsProps {
-  onBack: () => void;
-}
-
 /**
  * 기본기 (낙법·예법·기본 움직임). judo 사전 앱의 BasicsPage를 옮겼다.
  * 낙법은 글로 따라 하면 다치는 영역이라 앱은 영상과 순서만 보여 주고, 연습은 매트 위에서 한다.
  */
-export default function Basics({ onBack }: BasicsProps) {
+export default function Basics() {
   return (
     <VStack gap={5}>
-      <HStack>
-        <Button label="기술" variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} onClick={onBack} />
-      </HStack>
-
       <VStack gap={1}>
         <Heading level={1}>기본기</Heading>
         <Text type="supporting">

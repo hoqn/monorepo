@@ -5,35 +5,45 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { Icon } from '@astryxdesign/core/Icon';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { Token } from '@astryxdesign/core/Token';
 import type { Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
 import VideoPlayer from '../components/VideoPlayer';
+import TechniqueMark from './TechniqueMark';
 
 interface DetailProps {
   tech: Technique;
   reps: number;
   notes: TechniqueNote[];
-  onBack: () => void;
 }
 
 /** 기술 상세. 영상(눌러서 재생) → 이름 → 설명 → 내 메모 / 표준 / 이력. */
-export default function Detail({ tech, reps, notes, onBack }: DetailProps) {
+export default function Detail({ tech, reps, notes }: DetailProps) {
   const [tab, setTab] = useState('내 메모');
   const latest = notes[0];
   const isJointLock = tech.category === 'kansetsu-waza';
 
   return (
-    <VStack gap={4}>
-      <HStack>
-        <Button label="기술" variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} onClick={onBack} />
+    <VStack gap={5}>
+      {/* 이름이 먼저다. 영상은 눌러야 재생되므로(결정됨) 재생 전 회색 상자가 첫 화면을 차지하지 않게 이름 아래에 둔다. */}
+      <HStack gap={3} vAlign="center">
+        <TechniqueMark tech={tech} isLarge />
+        <VStack gap={1}>
+          <Heading level={1}>{tech.ko}</Heading>
+          <Text type="supporting">
+            {tech.kanji} · {tech.jp} · {tech.romaji}
+          </Text>
+        </VStack>
       </HStack>
 
-      {tech.videoId !== undefined ? <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} /> : null}
+      <HStack gap={2} wrap="wrap">
+        <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
+        {tech.aliases.length > 0 ? <Token label={`도장에선 「${tech.aliases[0]}」`} /> : null}
+        {tech.isCore === true ? <Token label="입문 먼저" color="blue" /> : null}
+        {reps > 0 ? <Token label={`연습 ${reps}회`} color="green" /> : null}
+      </HStack>
 
       {tech.isForbidden === true ? (
         <Banner
@@ -51,27 +61,11 @@ export default function Detail({ tech, reps, notes, onBack }: DetailProps) {
         />
       ) : null}
 
-      {/* 한국어 → 한자 → 일본어 발음 → 로마자 순. 일본어는 보조 표기다. */}
-      <VStack gap={1}>
-        <Heading level={1}>{tech.ko}</Heading>
-        <Text type="supporting">
-          {tech.kanji} · {tech.jp} · {tech.romaji}
-        </Text>
-        <Text type="supporting">
-          {groupOf(tech.category)} · {CATEGORY_LABEL[tech.category]}
-          {tech.aliases.length > 0 ? ` · 도장에선 「${tech.aliases[0]}」` : ''}
-        </Text>
-      </VStack>
-
       {tech.nameNote !== undefined ? (
         <Banner status="info" collapsible={false} title="이름 확인이 필요해요" description={tech.nameNote} />
       ) : null}
 
-      {reps > 0 ? (
-        <HStack gap={2} wrap="wrap">
-          <Token label={`연습 ${reps}회`} />
-        </HStack>
-      ) : null}
+      {tech.videoId !== undefined ? <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} /> : null}
 
       {tech.description !== undefined ? <Text>{tech.description}</Text> : null}
 
@@ -83,7 +77,7 @@ export default function Detail({ tech, reps, notes, onBack }: DetailProps) {
 
       {tab === '내 메모' ? (
         latest === undefined ? (
-          <Text color="secondary">아직 없어요</Text>
+          <Text color="secondary">아직 없어요. 도장에서 배우고 정리하면 내가 쓴 문장이 여기 남아요.</Text>
         ) : (
           <VStack gap={1}>
             <Text>{latest.memo}</Text>

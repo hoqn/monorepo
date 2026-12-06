@@ -1,16 +1,28 @@
 import { useMemo, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Card } from '@astryxdesign/core/Card';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
+import { Heading } from '@astryxdesign/core/Heading';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
-import { TabList, Tab } from '@astryxdesign/core/TabList';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Token } from '@astryxdesign/core/Token';
 import type { Technique, TechniqueCategory, TechniqueNote } from '../types';
-import { CATEGORY_LABEL, CATEGORY_ORDER, TECHNIQUES, normalizeForSearch, searchTechniques } from '../data/techniques';
+import {
+  CATEGORY_LABEL,
+  CATEGORY_ORDER,
+  TECHNIQUES,
+  groupOf,
+  normalizeForSearch,
+  searchTechniques,
+} from '../data/techniques';
 import { TERMS } from '../data/terms';
 import { FUNDAMENTALS } from '../data/fundamentals';
+import TechniqueMark, { type MarkKind } from './TechniqueMark';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
@@ -20,36 +32,117 @@ interface TechProps {
   onOpenTechnique: (id: string) => void;
   onOpenBasics: () => void;
   onOpenGlossary: () => void;
+  /** 목록 표식 비교용(3라운드). 기본은 픽토그램. */
+  markKind?: MarkKind;
 }
 
-function techniqueDescription(t: Technique): string {
-  return `${t.jp} · ${CATEGORY_LABEL[t.category]}`;
-}
+/**
+ * 탐색 축(3라운드). 49개를 한 줄로 늘어놓던 것을 입문자가 찾는 순서로 나눈다.
+ * - 내 기술: 기록한 적 있는 것. 가장 자주 다시 찾는다.
+ * - 입문 먼저: `isCore`. 처음 몇 달 도장에서 배우는 15개.
+ * - 메치기 / 굳히기: 서서 / 바닥. 그 안은 분류 8종으로 묶고, 시합 금지 기술은 맨 아래에 따로 둔다.
+ */
+type View = 'mine' | 'core' | '메치기' | '굳히기';
 
-function TechniqueRow({ tech, onOpen, end }: { tech: Technique; onOpen: (id: string) => void; end?: string }) {
+/** 상세에 다녀와도 고른 축이 남도록 모듈에 기억해 둔다(화면 상태일 뿐, 저장하지 않는다). */
+let lastView: View | null = null;
+
+function TechniqueRow({
+  tech,
+  onOpen,
+  end,
+  markKind,
+  showCore = false,
+}: {
+  tech: Technique;
+  onOpen: (id: string) => void;
+  end?: string;
+  markKind: MarkKind;
+  showCore?: boolean;
+}) {
   return (
     <ListItem
+      startContent={<TechniqueMark tech={tech} kind={markKind} />}
       label={tech.ko}
-      description={techniqueDescription(tech)}
+      description={`${tech.jp} · ${CATEGORY_LABEL[tech.category]}`}
       endContent={
-        end !== undefined ? (
-          <Text type="supporting">{end}</Text>
-        ) : tech.isForbidden === true ? (
-          <Token label="시합 금지" size="sm" />
-        ) : undefined
+        <HStack gap={2} vAlign="center">
+          {end !== undefined ? <Text type="supporting">{end}</Text> : null}
+          {showCore && tech.isCore === true ? <Token label="입문" size="sm" /> : null}
+          {tech.isForbidden === true ? <Token label="시합 금지" size="sm" color="red" /> : null}
+          <Icon icon="chevronRight" color="secondary" />
+        </HStack>
       }
       onClick={() => onOpen(tech.id)}
     />
   );
 }
 
+function CategorySection({
+  title,
+  list,
+  onOpen,
+  markKind,
+  showCore,
+  note,
+}: {
+  title: string;
+  list: Technique[];
+  onOpen: (id: string) => void;
+  markKind: MarkKind;
+  showCore: boolean;
+  note?: string;
+}) {
+  if (list.length === 0) return null;
+  return (
+    <VStack gap={2}>
+      <HStack hAlign="between" vAlign="center">
+        <Heading level={4}>{title}</Heading>
+        <Text type="supporting">{list.length}개</Text>
+      </HStack>
+      {note !== undefined ? <Text type="supporting">{note}</Text> : null}
+      <Card padding={0}>
+        <List hasDividers>
+          {list.map((t) => (
+            <TechniqueRow key={t.id} tech={t} onOpen={onOpen} markKind={markKind} showCore={showCore} />
+          ))}
+        </List>
+      </Card>
+    </VStack>
+  );
+}
+
+/** 분류 순서대로 묶는다. 시합 금지 기술은 빼서 따로 돌려준다. */
+function byCategory(list: Technique[]): { sections: Array<[TechniqueCategory, Technique[]]>; forbidden: Technique[] } {
+  const allowed = list.filter((t) => t.isForbidden !== true);
+  return {
+    sections: CATEGORY_ORDER.map((c) => [c, allowed.filter((t) => t.category === c)] as [TechniqueCategory, Technique[]]),
+    forbidden: list.filter((t) => t.isForbidden === true),
+  };
+}
+
 /**
- * 「기술」 목적지. 검색, 내 기술 서랍, 기본기·용어, 전체 사전.
+ * 「기술」 목적지. 검색, 기본기·용어 바로 가기, 탐색 축(내 기술 · 입문 먼저 · 메치기 · 굳히기).
  * 검색창은 Dock에 있다(이 목적지의 주 행동이 검색이라서, 설계 3-3).
  */
-export default function Tech({ query, reps, notes, onOpenTechnique, onOpenBasics, onOpenGlossary }: TechProps) {
-  const [category, setCategory] = useState<TechniqueCategory | 'all'>('all');
+export default function Tech({
+  query,
+  reps,
+  notes,
+  onOpenTechnique,
+  onOpenBasics,
+  onOpenGlossary,
+  markKind = 'pictogram',
+}: TechProps) {
   const needle = normalizeForSearch(query);
+  const mine = TECHNIQUES.filter((t) => (reps[t.id] ?? 0) > 0 || (notes[t.id]?.length ?? 0) > 0).sort(
+    (a, b) => (reps[b.id] ?? 0) - (reps[a.id] ?? 0),
+  );
+  const [view, setViewState] = useState<View>(() => lastView ?? (mine.length > 0 ? 'mine' : 'core'));
+  const setView = (next: View) => {
+    lastView = next;
+    setViewState(next);
+  };
 
   const results = useMemo(() => {
     if (needle === '') return null;
@@ -69,101 +162,143 @@ export default function Tech({ query, reps, notes, onOpenTechnique, onOpenBasics
     if (isEmpty) {
       return (
         <EmptyState
-          title="찾는 기술이 없어요"
-          description="한국어, 도장에서 부르는 말, 일본어, 로마자, 한자 모두로 찾아져요. 다른 이름으로도 찾아보세요."
+          title={`「${query.trim()}」에 맞는 기술이 없어요`}
+          description="한국어, 도장에서 부르는 말, 일본어 발음, 로마자, 한자로 찾아져요. 앞 두세 글자만 넣어 보세요."
         />
       );
     }
     return (
-      <VStack gap={5}>
+      <VStack gap={6}>
         {results.techniques.length > 0 ? (
-          <List hasDividers header={<Text type="label">기술 {results.techniques.length}</Text>}>
-            {results.techniques.map((t) => (
-              <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} />
-            ))}
-          </List>
+          <VStack gap={2}>
+            <Heading level={4}>기술 {results.techniques.length}</Heading>
+            <Card padding={0}>
+              <List hasDividers>
+                {results.techniques.map((t) => (
+                  <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} markKind={markKind} />
+                ))}
+              </List>
+            </Card>
+          </VStack>
         ) : null}
         {results.basics.length > 0 ? (
-          <List hasDividers header={<Text type="label">기본기</Text>}>
-            {results.basics.map((f) => (
-              <ListItem
-                key={f.id}
-                label={f.koreanName}
-                description={f.segments.map((s) => s.koreanName).join(' · ')}
-                endContent={<Icon icon="chevronRight" />}
-                onClick={onOpenBasics}
-              />
-            ))}
-          </List>
+          <VStack gap={2}>
+            <Heading level={4}>기본기</Heading>
+            <Card padding={0}>
+              <List hasDividers>
+                {results.basics.map((f) => (
+                  <ListItem
+                    key={f.id}
+                    label={f.koreanName}
+                    description={f.segments.map((s) => s.koreanName).join(' · ')}
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                    onClick={onOpenBasics}
+                  />
+                ))}
+              </List>
+            </Card>
+          </VStack>
         ) : null}
         {results.terms.length > 0 ? (
-          <List hasDividers header={<Text type="label">용어</Text>}>
-            {results.terms.map((t) => (
-              <ListItem
-                key={t.id}
-                label={t.term}
-                description={t.shortDefinition}
-                endContent={<Icon icon="chevronRight" />}
-                onClick={onOpenGlossary}
-              />
-            ))}
-          </List>
+          <VStack gap={2}>
+            <Heading level={4}>용어</Heading>
+            <Card padding={0}>
+              <List hasDividers>
+                {results.terms.map((t) => (
+                  <ListItem
+                    key={t.id}
+                    label={t.term}
+                    description={t.shortDefinition}
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                    onClick={onOpenGlossary}
+                  />
+                ))}
+              </List>
+            </Card>
+          </VStack>
         ) : null}
       </VStack>
     );
   }
 
-  const mine = TECHNIQUES.filter((t) => (reps[t.id] ?? 0) > 0 || (notes[t.id]?.length ?? 0) > 0).sort(
-    (a, b) => (reps[b.id] ?? 0) - (reps[a.id] ?? 0),
-  );
-  const listed = TECHNIQUES.filter((t) => category === 'all' || t.category === category);
+  const core = TECHNIQUES.filter((t) => t.isCore === true);
+  const scoped = view === 'core' ? core : view === 'mine' ? mine : TECHNIQUES.filter((t) => groupOf(t.category) === view);
+  const { sections, forbidden } = byCategory(scoped);
 
   return (
-    <VStack gap={5}>
-      {mine.length > 0 ? (
-        <List hasDividers header={<Text type="label">내 기술 {mine.length}</Text>}>
-          {mine.map((t) => (
-            <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} end={`${reps[t.id] ?? 0}회`} />
-          ))}
-        </List>
-      ) : (
-        <VStack gap={1}>
-          <Text type="label">내 기술</Text>
-          <Text color="secondary">아직 비어 있어요. 도장에 다녀와서 기록하면 여기부터 채워져요.</Text>
-        </VStack>
-      )}
+    <VStack gap={6}>
+      <Grid columns={2} gap={3}>
+        <ClickableCard label="기본기 보기" padding={4} onClick={onOpenBasics}>
+          <VStack gap={1}>
+            <Heading level={4}>기본기</Heading>
+            <Text type="supporting">낙법 · 예법 · 기본 움직임</Text>
+          </VStack>
+        </ClickableCard>
+        <ClickableCard label="용어 보기" padding={4} onClick={onOpenGlossary}>
+          <VStack gap={1}>
+            <Heading level={4}>용어</Heading>
+            <Text type="supporting">도장에서 듣는 말 {TERMS.length}개</Text>
+          </VStack>
+        </ClickableCard>
+      </Grid>
 
-      <List hasDividers header={<Text type="label">기본과 용어</Text>}>
-        <ListItem
-          label="기본기"
-          description="낙법 · 예법 · 기본 움직임"
-          endContent={<Icon icon="chevronRight" />}
-          onClick={onOpenBasics}
-        />
-        <ListItem
-          label="용어"
-          description={`도장에서 자주 듣는 말 ${TERMS.length}개`}
-          endContent={<Icon icon="chevronRight" />}
-          onClick={onOpenGlossary}
-        />
-      </List>
+      <VStack gap={4}>
+        <SegmentedControl label="기술 보기" value={view} onChange={(v) => setView(v as View)} layout="fill" size="lg">
+          <SegmentedControlItem value="mine" label="내 기술" />
+          <SegmentedControlItem value="core" label="입문 먼저" />
+          <SegmentedControlItem value="메치기" label="메치기" />
+          <SegmentedControlItem value="굳히기" label="굳히기" />
+        </SegmentedControl>
 
-      <VStack gap={2}>
-        <HStack hAlign="between" vAlign="center">
-          <Text type="label">전체 기술</Text>
-          <Text type="supporting">{listed.length}개</Text>
-        </HStack>
-        <TabList value={category} onChange={(v) => setCategory(v as TechniqueCategory | 'all')} overflow="auto">
-          <Tab value="all" label="전체" />
-          {CATEGORY_ORDER.map((c) => (
-            <Tab key={c} value={c} label={CATEGORY_LABEL[c]} />
-          ))}
-        </TabList>
-        <List hasDividers>
-          {listed.map((t) => (
-            <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} />
-          ))}
-        </List>
+        {view === 'mine' ? (
+          mine.length > 0 ? (
+            <Card padding={0}>
+              <List hasDividers>
+                {mine.map((t) => (
+                  <TechniqueRow
+                    key={t.id}
+                    tech={t}
+                    onOpen={onOpenTechnique}
+                    end={`${reps[t.id] ?? 0}회`}
+                    markKind={markKind}
+                  />
+                ))}
+              </List>
+            </Card>
+          ) : (
+            <Card variant="muted" padding={4}>
+              <EmptyState
+                isCompact
+                title="아직 기록한 기술이 없어요"
+                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문 먼저」부터 봐요."
+              />
+            </Card>
+          )
+        ) : (
+          <VStack gap={6}>
+            {view === 'core' ? (
+              <Text type="supporting">처음 몇 달 동안 도장에서 먼저 배우는 기술이에요.</Text>
+            ) : null}
+            {sections.map(([category, list]) => (
+              <CategorySection
+                key={category}
+                title={CATEGORY_LABEL[category]}
+                list={list}
+                onOpen={onOpenTechnique}
+                markKind={markKind}
+                showCore={view !== 'core'}
+              />
+            ))}
+            <CategorySection
+              title="시합 금지"
+              note="지금 규정에서 금지된 기술이에요. 눈으로만 익혀요."
+              list={forbidden}
+              onOpen={onOpenTechnique}
+              markKind={markKind}
+              showCore={false}
+            />
+          </VStack>
+        )}
       </VStack>
     </VStack>
   );
