@@ -251,7 +251,12 @@ function Shell() {
         const tech = byId(r.id);
         if (tech === undefined) return null;
         return (
-          <Detail tech={tech} reps={state.reps[tech.id] ?? 0} notes={state.notes[tech.id] ?? []} />
+          <Detail
+            tech={tech}
+            reps={state.reps[tech.id] ?? 0}
+            notes={state.notes[tech.id] ?? []}
+            autoplayVideo={state.settings.autoplayVideo}
+          />
         );
       }
       case 'basics':

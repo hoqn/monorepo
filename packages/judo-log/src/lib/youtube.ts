@@ -11,6 +11,33 @@ export const INTRO_SKIP_SECONDS = 2;
 
 export const YOUTUBE_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 
+/**
+ * 재생 전 자리에 까는 정지 화면. `mqdefault`는 320×180(정확히 16:9)이라 영상 상자에 잘림 없이 맞고,
+ * 한 장 6KB 안팎이다. 오프라인이면 못 불러오므로 화면은 실패 시 차분한 자리 표시로 바꾼다.
+ */
+export function youtubeThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+}
+
+/**
+ * IFrame API에 넘길 playerVars. iOS Safari에서 소리 없는 자동 재생이 되려면 `mute=1`과 `playsinline=1`이
+ * 둘 다 있어야 한다(없으면 전체 화면으로 튀거나 재생이 막힌다). 사용자가 직접 누른 재생은 소리 설정을 따른다.
+ */
+export function playerVarsFor(options: { auto: boolean; muted: boolean; start: number; origin: string }) {
+  return {
+    autoplay: 1,
+    mute: options.auto || options.muted ? 1 : 0,
+    playsinline: 1,
+    controls: 0,
+    disablekb: 1,
+    fs: 0,
+    rel: 0,
+    iv_load_policy: 3,
+    start: options.start,
+    origin: options.origin,
+  };
+}
+
 let apiPromise: Promise<typeof YT> | null = null;
 
 export function loadYouTubeIframeApi(): Promise<typeof YT> {
@@ -68,7 +95,8 @@ function createBooleanPreference(key: string, defaultValue: boolean) {
   };
 }
 
-// 기본값은 무음. 지하철에서 쓰는 앱이고, 한 번 소리를 켜면 다음 영상부터 이어서 켜진다.
+// 기본값은 무음. 지하철에서 쓰는 앱이다. 자동 재생은 이 값과 상관없이 늘 무음으로 시작하고(브라우저 정책),
+// 이 값은 「눌러서 재생」할 때만 쓴다.
 export const mutePreference = createBooleanPreference('judo:video-muted', true);
 
 // 준비 동작 구간을 건너뛸지. 기본값은 켜짐.

@@ -17,10 +17,11 @@ interface DetailProps {
   tech: Technique;
   reps: number;
   notes: TechniqueNote[];
+  autoplayVideo: boolean;
 }
 
 /** 기술 상세. 영상(눌러서 재생) → 이름 → 설명 → 내 메모 / 표준 / 이력. */
-export default function Detail({ tech, reps, notes }: DetailProps) {
+export default function Detail({ tech, reps, notes, autoplayVideo }: DetailProps) {
   const [tab, setTab] = useState('내 메모');
   const latest = notes[0];
   const isJointLock = tech.category === 'kansetsu-waza';
@@ -65,7 +66,7 @@ export default function Detail({ tech, reps, notes }: DetailProps) {
         <Banner status="info" collapsible={false} title="이름 확인이 필요해요" description={tech.nameNote} />
       ) : null}
 
-      {tech.videoId !== undefined ? <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} /> : null}
+      {tech.videoId !== undefined ? <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} /> : null}
 
       {tech.description !== undefined ? <Text>{tech.description}</Text> : null}
 
@@ -123,7 +124,7 @@ export default function Detail({ tech, reps, notes }: DetailProps) {
         <VStack gap={2}>
           <Heading level={2}>이 누르기에서 빠져나오려면</Heading>
           <Text type="supporting">눌린 쪽에서 어떻게 빠져나오는지 보여 주는 영상이에요.</Text>
-          <VideoPlayer videoId={tech.escapeVideoId} title={`${tech.ko} 탈출법 영상`} />
+          <VideoPlayer videoId={tech.escapeVideoId} title={`${tech.ko} 탈출법 영상`} autoplay={false} />
         </VStack>
       ) : null}
     </VStack>

@@ -41,6 +41,8 @@ declare namespace YT {
     mute(): void;
     unMute(): void;
     seekTo(seconds: number, allowSeekAhead: boolean): void;
+    getPlayerState(): number;
+    getIframe(): HTMLIFrameElement;
     destroy(): void;
   }
 }
