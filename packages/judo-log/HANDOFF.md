@@ -58,6 +58,10 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 | `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
 | `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 백업 내려받기·가져오기, 모든 데이터 지우기 |
 | `src/screens/Organize.tsx` `Handoff.tsx` `Review.tsx` | 정리 → 복습 흐름(전체 화면, Dock 없음) |
+| `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼. 흐름에서는 TopNav도 없다 |
+| `src/screens/TechniqueMark.tsx` | 기술 목록·상세 앞 표식. 기본은 분류 픽토그램, `kind="thumbnail"`은 비교용으로만 남김 |
+| `src/components/CategoryIcons.tsx` | 분류 8종 픽토그램 SVG(currentColor만) |
+| `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
 | `src/components/VideoPlayer.tsx` | YouTube 래퍼. 눌러야 재생, 인트로 건너뛰기·반복·음소거 기억. div를 쓰는 유일한 곳 |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
 | `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2` |
@@ -76,7 +80,7 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 | `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
 | `src/**/__tests__/*.test.ts` | vitest |
-| `src/main.tsx` | reset.css → astryx.css → theme.css 순서로 import. **이 순서 지킬 것** |
+| `src/main.tsx` | reset.css → astryx.css 순서로 import. **이 순서 지킬 것.** 테마 CSS는 `src/theme.ts`를 `<Theme>`이 런타임에 주입한다 |
 
 ## 4. 뒤집지 말아야 할 제품 결정
 
@@ -171,7 +175,6 @@ pnpm run build                                                                  
 
 **0단계 안에서 줄인 것**
 - 「이어서 하기」(순위 0)는 복습만 안다. 정리 초안은 저장하지 않아 정리 도중 끄면 그 기술부터 다시다
-- 정리·복습 흐름의 행동 버튼은 아직 본문 안에 있다(설계는 흐름의 `LayoutFooter`)
 - 첫 사용(수련 요일 → 「지난번 뭐 했어요?」), 「몸 연습을 대신하지 않아요」 고지 `Banner`
 - 톱니 시트의 「요일이 매번 달라요」 스위치. 지금은 요일을 비우면 같은 뜻이다
 - 영상 명칭 카드(judo 퀴즈 흡수). 설계상 「집에서」 묶음에만 나오는데 그 묶음이 1~2단계다
@@ -186,7 +189,7 @@ pnpm run build                                                                  
 
 **커스텀 비주얼 아이덴티티 두 번 반려됐다.** 어두운 남색 + 금색 액센트 버전, 그리고 도복 직물
 버전. 매일 지하철에서 5분 쓰는 개인 도구에 세계관을 입힐 이유가 없다는 판단으로 표준 디자인
-시스템으로 전환했다. **다시 커스텀 테마를 제안하지 말 것.**
+시스템으로 전환했다. **다시 커스텀 테마를 제안하지 말 것.** (3라운드의 neutral 확장은 색·글꼴을 바꾸지 않는 사용성 손질이다. 9장 「테마」)
 
 **iOS HIG를 손으로 구현한 버전도 있었다.** 인체공학은 이게 제일 나았지만, 유지보수와 접근성
 때문에 디자인 시스템으로 옮겼다.
@@ -212,6 +215,20 @@ pnpm run build                                                                  
 - **judo 퀴즈 페이지는 옮기지 않는다.** `#/quiz`는 `#/tech`로 보낸다. 명칭 카드가 대신한다.
 - **주소**: `#/` `#/tech` `#/tech/:id` `#/tech/basics` `#/tech/glossary` `#/log[?date=]` `#/checkin` `#/settings`
   `#/organize` `#/review`. 옛 judo 주소 `#/techniques/:id` `#/techniques` `#/glossary` `#/basics` `#/quiz`는 리다이렉트.
+- **테마: theme-neutral을 확장한 `matbak`(3라운드, 사용자 확인 필요).** 8장의 「커스텀 테마 금지」는
+  색·글꼴로 세계관을 입히는 것을 막은 결정이라 유지한다. 대신 Astryx 공식 확장(`defineTheme({ extends: neutralTheme })`,
+  `astryx docs theme`의 Extending a Theme)으로 **사용성 문제 두 개만** 고쳤다.
+  1. 본문 글자 14 → 15px(`typography.scale.base`). 설계 6-3이 이미 「지하철에서 작다」고 적은 문제. 글꼴·비율은 neutral 그대로.
+  2. ToggleButton: 눌리기 전 테두리(`--color-border-emphasized`), 눌린 뒤 accent 채움. neutral에서는 안 눌린 칩이
+     배경도 테두리도 없는 글자로 보여서, 빠른 기록 칩과 수련 요일이 누를 수 있는 것으로 안 보였다.
+     상태 키는 `'isPressed:true'`다(`isPressed`로 쓰면 `.isPressed` 클래스가 생겨 안 먹는다).
+  버튼 높이(`--size-element-*`)와 색 토큰은 건드리지 않았다. 되돌리려면 `App.tsx`에서 `neutralTheme`(built)과
+  `main.tsx`의 `theme-neutral/theme.css` import를 되살리면 된다.
+- **셸은 `AppShell variant="section"`.** 회색 TopNav 띠 대신 흰 바탕 + 구분선. 기술 안쪽 화면은 TopNav 제목 자리에
+  「‹ 기술」을 두고 본문 첫 줄을 그 화면 제목으로 쓴다(같은 이름을 두 번 쓰지 않는다).
+- **기술 목록 표식은 분류 픽토그램.** YouTube 썸네일(`mqdefault`, 개당 약 6KB, 전체 목록 약 290KB)도 시험했지만
+  PWA 사전 캐시에 없어 오프라인에서 빈 회색 자리만 남고, 같은 배경·같은 도복이라 기술끼리 구별도 잘 안 됐다
+  (`docs/design-pass/compare-*.png`).
 
 ---
 
