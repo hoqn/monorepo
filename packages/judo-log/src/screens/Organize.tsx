@@ -15,6 +15,7 @@ import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
 import type { OrganizeEntry } from '../lib/use-app-state';
 import { formatKoreanDate } from '../lib/date';
+import { Reveal } from '../components/Motion';
 
 interface OrganizeProps {
   session: Session;
@@ -155,27 +156,29 @@ export default function Organize({ session, onMatchUnknown, onDone, onExit }: Or
             onOpenChange={setIsStandardOpen}
             trigger={<Text type="label">{isStandardOpen ? '표준 설명 접기' : '다 적었으면 표준 설명과 맞춰 보기'}</Text>}
           >
-            <XCard variant="muted">
-              <VStack gap={3}>
-                {tech.steps.length > 0 ? (
-                  <List listStyle="decimal" density="compact">
-                    {tech.steps.map((step) => (
-                      <ListItem key={step} label={step} />
-                    ))}
-                  </List>
-                ) : null}
-                {tech.mistakes.length > 0 ? (
-                  <>
-                    <Divider />
-                    <VStack gap={1}>
-                      <Text type="supporting">자주 하는 실수</Text>
-                      <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-                    </VStack>
-                  </>
-                ) : null}
-                {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
-              </VStack>
-            </XCard>
+            <Reveal preset="drop" when="show">
+              <XCard variant="muted">
+                <VStack gap={3}>
+                  {tech.steps.length > 0 ? (
+                    <List listStyle="decimal" density="compact">
+                      {tech.steps.map((step) => (
+                        <ListItem key={step} label={step} />
+                      ))}
+                    </List>
+                  ) : null}
+                  {tech.mistakes.length > 0 ? (
+                    <>
+                      <Divider />
+                      <VStack gap={1}>
+                        <Text type="supporting">자주 하는 실수</Text>
+                        <Text size="sm">{tech.mistakes.join(' · ')}</Text>
+                      </VStack>
+                    </>
+                  ) : null}
+                  {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+                </VStack>
+              </XCard>
+            </Reveal>
           </Collapsible>
         ) : (
           <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>

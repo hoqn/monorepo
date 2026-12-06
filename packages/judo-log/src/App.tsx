@@ -23,6 +23,7 @@ import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute,
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
+import { Reveal } from './components/Motion';
 import { matbakTheme } from './theme';
 import { ASTRYX_KO } from './data/astryx-ko';
 import ThisWeek from './screens/ThisWeek';
@@ -392,7 +393,14 @@ function Shell() {
         <Layout
           height="fill"
           padding={3}
-          content={<LayoutContent padding={4}>{renderDestination(shown)}</LayoutContent>}
+          content={
+            <LayoutContent padding={4}>
+              {/* 더 깊은 화면(상세·기본기·용어)만 오른쪽에서 들어온다. Dock으로 오가는 두 목적지와 뒤로 가기는 움직이지 않는다. */}
+              <Reveal key={routeToPath(shown)} preset="push" isEnabled={isTechSubpage(shown)}>
+                {renderDestination(shown)}
+              </Reveal>
+            </LayoutContent>
+          }
           footer={
             <LayoutFooter label="주요 행동" hasDivider>
               {dock}

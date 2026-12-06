@@ -13,6 +13,7 @@ import { byId } from '../data/techniques';
 import { nextIntervalDays } from '../lib/scheduler';
 import { CARD_TONE } from '../data/card-tone';
 import FlowFrame from './FlowFrame';
+import { Reveal } from '../components/Motion';
 
 /** 기획서 5장 — 심상 카드는 30초. 프로토타입의 10초는 데모용이었다. */
 const MENTAL_SECONDS = 30;
@@ -101,59 +102,64 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
       progress={{ value: index + 1, max: cards.length, label: '복습 진행' }}
       actions={actions}
     >
-      <VStack gap={4}>
-        <HStack justify="between" vAlign="center">
-          <Token color={CARD_TONE[card.type]} label={card.type} />
-          {tech !== undefined ? (
-            <Text size="sm" color="secondary">
-              {tech.kanji}
-            </Text>
-          ) : null}
-        </HStack>
+      {/* 다음 카드는 오른쪽에서 짧게 들어온다(앞으로 넘긴다는 방향). 평가 버튼은 아래 고정이라 움직이지 않는다. */}
+      <Reveal key={index} preset="next">
+        <VStack gap={4}>
+          <HStack justify="between" vAlign="center">
+            <Token color={CARD_TONE[card.type]} label={card.type} />
+            {tech !== undefined ? (
+              <Text size="sm" color="secondary">
+                {tech.kanji}
+              </Text>
+            ) : null}
+          </HStack>
 
-        {isMental && !isRevealed ? (
-          // 눈 감으라고 시켰으니 볼 게 없어야 한다 — 남은 시간만 크게 띄운다.
-          <VStack gap={6} hAlign="center" paddingBlock={8}>
-            <Heading level={2} justify="center">
-              {card.front}
-            </Heading>
-            <Heading level={1} type="display-2">
-              {seconds}
-            </Heading>
-            <Text color="secondary">눈 감고 그려 봐요</Text>
-          </VStack>
-        ) : (
-          <VStack gap={5}>
-            <Heading level={2}>{card.front}</Heading>
+          {isMental && !isRevealed ? (
+            // 눈 감으라고 시켰으니 볼 게 없어야 한다 — 남은 시간만 크게 띄운다.
+            <VStack gap={6} hAlign="center" paddingBlock={8}>
+              <Heading level={2} justify="center">
+                {card.front}
+              </Heading>
+              <Heading level={1} type="display-2">
+                {seconds}
+              </Heading>
+              <Text color="secondary">눈 감고 그려 봐요</Text>
+            </VStack>
+          ) : (
+            <VStack gap={5}>
+              <Heading level={2}>{card.front}</Heading>
 
-            {isRevealed ? (
-              <XCard variant="muted">
-                {card.type === '순서' && tech !== undefined ? (
-                  <List listStyle="decimal" density="compact">
-                    {tech.steps.map((step) => (
-                      <ListItem key={step} label={step} />
-                    ))}
-                  </List>
-                ) : card.type === '심상' ? (
-                  <Text type="large">얼마나 선명했어요?</Text>
-                ) : (
-                  <VStack gap={2}>
-                    <Text type="large">{card.back ?? ''}</Text>
-                    {card.type === '내 메모' && card.memoDate !== undefined ? (
-                      <Text size="sm" color="secondary">
-                        {card.memoDate}에 쓴 거예요
-                      </Text>
-                    ) : null}
-                  </VStack>
-                )}
-              </XCard>
-            ) : (
-              <Text color="secondary">머릿속으로 먼저 떠올려 보고 답을 확인해요</Text>
-            )}
-            {index > 0 && index % 5 === 0 ? <Text type="supporting">여기서 끊어도 돼요. 다음에 이 자리부터 이어져요.</Text> : null}
-          </VStack>
-        )}
-      </VStack>
+              {isRevealed ? (
+                <Reveal preset="drop">
+                  <XCard variant="muted">
+                    {card.type === '순서' && tech !== undefined ? (
+                      <List listStyle="decimal" density="compact">
+                        {tech.steps.map((step) => (
+                          <ListItem key={step} label={step} />
+                        ))}
+                      </List>
+                    ) : card.type === '심상' ? (
+                      <Text type="large">얼마나 선명했어요?</Text>
+                    ) : (
+                      <VStack gap={2}>
+                        <Text type="large">{card.back ?? ''}</Text>
+                        {card.type === '내 메모' && card.memoDate !== undefined ? (
+                          <Text size="sm" color="secondary">
+                            {card.memoDate}에 쓴 거예요
+                          </Text>
+                        ) : null}
+                      </VStack>
+                    )}
+                  </XCard>
+                </Reveal>
+              ) : (
+                <Text color="secondary">머릿속으로 먼저 떠올려 보고 답을 확인해요</Text>
+              )}
+              {index > 0 && index % 5 === 0 ? <Text type="supporting">여기서 끊어도 돼요. 다음에 이 자리부터 이어져요.</Text> : null}
+            </VStack>
+          )}
+        </VStack>
+      </Reveal>
     </FlowFrame>
   );
 }

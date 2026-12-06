@@ -18,6 +18,7 @@ import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
 import type { DockPlan, PrimaryAction } from '../lib/primary-action';
+import { Reveal } from '../components/Motion';
 import {
   addDays,
   formatDaysAhead,
@@ -173,10 +174,12 @@ export default function ThisWeek({
               defaultIsOpen={false}
               trigger={<Text type="label">{questions.length - VISIBLE_QUESTIONS}개 더 보기</Text>}
             >
-              <VStack gap={4}>
-                <Divider />
-                {withDividers(questions.slice(VISIBLE_QUESTIONS))}
-              </VStack>
+              <Reveal preset="drop" when="show">
+                <VStack gap={4}>
+                  <Divider />
+                  {withDividers(questions.slice(VISIBLE_QUESTIONS))}
+                </VStack>
+              </Reveal>
             </Collapsible>
           ) : null}
         </VStack>
@@ -354,11 +357,13 @@ export default function ThisWeek({
                 defaultIsOpen={false}
                 trigger={<Text type="label">이전 기록 {weeks.length - VISIBLE_WEEKS}주 더 보기</Text>}
               >
-                <VStack gap={4}>
-                  {weeks.slice(VISIBLE_WEEKS).map((group) => (
-                    <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
-                  ))}
-                </VStack>
+                <Reveal preset="drop" when="show">
+                  <VStack gap={4}>
+                    {weeks.slice(VISIBLE_WEEKS).map((group) => (
+                      <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+                    ))}
+                  </VStack>
+                </Reveal>
               </Collapsible>
             ) : null}
           </VStack>
