@@ -12,8 +12,14 @@ import { estimateMinutes } from './scheduler';
  * | 1    | 오늘이 수련일, 휴식 주 아님, 오늘 기록 없음      | 도장 다녀왔어요                |
  * | 2    | 지난 수련일 기록 없음, 아직 안 물음              | 어제 다녀왔어요?               |
  * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
- * | 4    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
- * | 5    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
+ * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 계획 세우기 · 약 1분       |
+ * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
+ * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
+ *
+ * 순위 4(6라운드, 설계 4-2): 활성 계획 없음 · 휴식 주 아님 · 복귀 모드 아님 · 이번 주 「계획 없이」 안 고름.
+ * 정리 뒤인 이유: 정리 흐름의 끝이 곧 다음 계획이다. 복습 앞인 이유: 계획은 1분이고 대련 전에만 쓸모가 있다.
+ * 관찰 계획이 첫 사용에서 자동으로 서므로 자주 뜨지 않는 게 정상이다.
+ * 계획은 「다음 할 일」(others)에 넣지 않는다. 이번 주 맨 위 계획 카드가 이미 그 버튼을 갖고 있다.
  *
  * 1단계에서 끼울 자리
  * - 순위 0에 「회고 2/3」 같은 다른 흐름: `ResumeState`에 flow를 더한다
@@ -44,21 +50,30 @@ export interface PrimaryActionInput {
   /** 오늘 복습할 카드 수 */
   dueCards: number;
   resume: ResumeState | null;
+  /** 활성 대련 계획이 있는가(관찰·복귀 계획 포함) */
+  hasActivePlan: boolean;
+  /** 이번 주에 「이번 주는 계획 없이」를 골랐는가 */
+  isPlanOffThisWeek: boolean;
+  /** 복귀 모드인가(U6 전에는 늘 false) */
+  isReturnMode: boolean;
 }
+
+export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
 
 export type PrimaryAction =
   | { kind: 'resume'; flow: 'review'; label: string }
   | { kind: 'log'; date: DateString; label: string }
   | { kind: 'checkin'; date: DateString; label: string }
   | { kind: 'organize'; label: string; minutes: number }
-  | { kind: 'review'; label: string; count: number; minutes: number };
+  | { kind: 'review'; label: string; count: number; minutes: number }
+  | { kind: 'plan'; label: string; minutes: 1 };
 
-export type Rank = 0 | 1 | 2 | 3 | 4 | 5;
+export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface DockPlan {
   rank: Rank;
   primary: PrimaryAction;
-  /** 주 버튼은 순위 5(할 일 없음)일 때만 secondary다. */
+  /** 주 버튼은 순위 6(할 일 없음)일 때만 secondary다. */
   variant: 'primary' | 'secondary';
   /**
    * 주 버튼에 가려진 정리·복습. 순위 0~2가 Dock을 차지하면 본문에 「다음 할 일」로 한 줄씩 띄운다.
@@ -150,13 +165,20 @@ export function planDock(input: PrimaryActionInput): DockPlan {
     return withOthers(2, { kind: 'checkin', date: last, label: checkinLabel(last, today) });
   }
 
-  // 순위 3·4
+  // 순위 3: 정리
   if (organize !== null) return withOthers(3, organize);
-  if (review !== null) return withOthers(4, review);
 
-  // 순위 5: 할 일 없음
+  // 순위 4: 대련 계획
+  if (!input.hasActivePlan && !isRestWeek && !input.isReturnMode && !input.isPlanOffThisWeek) {
+    return withOthers(4, { kind: 'plan', label: PLAN_ACTION_LABEL, minutes: 1 });
+  }
+
+  // 순위 5: 복습
+  if (review !== null) return withOthers(5, review);
+
+  // 순위 6: 할 일 없음
   return {
-    rank: 5,
+    rank: 6,
     primary: { kind: 'log', date: today, label: '도장 다녀왔어요' },
     variant: 'secondary',
     others: [],

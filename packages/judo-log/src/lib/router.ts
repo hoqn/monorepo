@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
+import { MOMENTS, type Moment } from '../types';
+
+/** 계획 만들기를 어디서 열었나. next·easier면 제안 후보로 미리 채운다 */
+export type PlanEntry = 'next' | 'easier' | 'redo';
 
 /**
  * 해시 라우터 (설계 3-6). GitHub Pages에는 서버 재작성이 없어서 해시를 쓴다.
@@ -15,6 +19,8 @@ import { toCurrentTechniqueId } from '../data/technique-id-map';
  *   #/settings        톱니 시트
  *   #/organize        정리 (전체 화면 흐름)
  *   #/review          복습 (전체 화면 흐름)
+ *   #/plan[?moment=&from=]  대련 계획 만들기 (전체 화면 흐름). from=next|easier면 제안 후보로 미리 채운다
+ *   #/plan/change     계획 바꾸기 시트(다음 순간으로·한 단계 쉽게·처음부터·문장만 고치기·이번 주는 계획 없이)
  *
  * 옛 judo 사전 앱 주소는 여기서 새 주소로 바꾼다(replace라 뒤로 가기에 남지 않는다).
  *   #/techniques/:id → #/tech/:id   #/techniques → #/tech
@@ -32,12 +38,14 @@ export type Route =
   | { name: 'checkin' }
   | { name: 'settings' }
   | { name: 'organize' }
-  | { name: 'review' };
+  | { name: 'review' }
+  | { name: 'plan'; moment?: Moment; from?: PlanEntry }
+  | { name: 'plan-change' };
 
 /** 시트로 열리는 주소. 뒤에는 직전 목적지 화면이 그대로 깔린다. */
-export const SHEET_ROUTES = new Set<Route['name']>(['log', 'checkin', 'settings']);
+export const SHEET_ROUTES = new Set<Route['name']>(['log', 'checkin', 'settings', 'plan-change']);
 /** Dock 없이 전체 화면을 쓰는 흐름 */
-export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review']);
+export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review', 'plan']);
 
 export interface ParsedRoute {
   route: Route;
@@ -69,6 +77,15 @@ export function routeToPath(route: Route): string {
       return '/organize';
     case 'review':
       return '/review';
+    case 'plan': {
+      const params = new URLSearchParams();
+      if (route.moment !== undefined) params.set('moment', route.moment);
+      if (route.from !== undefined) params.set('from', route.from);
+      const query = params.toString();
+      return query === '' ? '/plan' : `/plan?${query}`;
+    }
+    case 'plan-change':
+      return '/plan/change';
   }
 }
 
@@ -103,6 +120,16 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
       if (second !== undefined) return to({ name: 'log' });
       const date = params.get('date');
       return at(date !== null && DATE_PATTERN.test(date) ? { name: 'log', date } : { name: 'log' });
+    }
+    case 'plan': {
+      if (second === 'change') return at({ name: 'plan-change' });
+      if (second !== undefined) return to({ name: 'plan' });
+      const moment = params.get('moment');
+      const from = params.get('from');
+      const route: Route = { name: 'plan' };
+      if (moment !== null && (MOMENTS as readonly string[]).includes(moment)) route.moment = moment as Moment;
+      if (from === 'next' || from === 'easier' || from === 'redo') route.from = from;
+      return at(route);
     }
     case 'checkin':
     case 'settings':

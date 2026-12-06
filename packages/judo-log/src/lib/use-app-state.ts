@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Card, Checkin, Grade, Session } from '../types';
+import type { AppState, Card, Checkin, Grade, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { byId } from '../data/techniques';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
 import * as questions from './questions';
 import { todayISO } from './date';
+import * as plan from './plan';
 
 export interface OrganizeEntry {
   techniqueId: string;
@@ -182,6 +183,59 @@ export function useAppState() {
     setState((prev) => ({ ...prev, questions: questions.unanswerQuestion(prev.questions, id) }));
   }, []);
 
+  /**
+   * 대련 계획 확정(설계 5-5). 앞 활성 계획을 끝내고 새 계획을 활성으로, 질문을 담아 계획에 잇는다.
+   * 심상 카드 생성(9장)은 U5에서 더한다.
+   */
+  const savePlan = useCallback(
+    (
+      content: PlanContent,
+      options: { origin: PlanOrigin; editedSentence?: string; questions: questions.PlanQuestionDraft[] },
+    ): SparringPlan => {
+      const now = new Date().toISOString();
+      const id = createId('plan');
+      const committed = plan.commitPlan(state.plans, content, { id, now, origin: options.origin, editedSentence: options.editedSentence });
+      setState((prev) => {
+        const { plans, plan: made } = plan.commitPlan(prev.plans, content, {
+          id,
+          now,
+          origin: options.origin,
+          editedSentence: options.editedSentence,
+        });
+        const added = questions.addPlanQuestions(prev.questions, options.questions, id, todayISO(), () => createId('question'));
+        return {
+          ...prev,
+          questions: added.list,
+          plans: plans.map((p) => (p.id === made.id ? { ...p, questionIds: added.ids } : p)),
+        };
+      });
+      return committed.plan;
+    },
+    [state.plans],
+  );
+
+  /** 「한 번 더」: 같은 제안을 다음 기록 전까지 숨긴다 */
+  const dismissPlanSuggestion = useCallback((planId: string) => {
+    setState((prev) => ({ ...prev, plans: plan.dismissSuggestion(prev.plans, planId, todayISO()) }));
+  }, []);
+
+  const editPlanSentence = useCallback((planId: string, sentence: string) => {
+    setState((prev) => ({ ...prev, plans: plan.editSentence(prev.plans, planId, sentence) }));
+  }, []);
+
+  /** 「이번 주는 계획 없이」 */
+  const setPlanOffThisWeek = useCallback(() => {
+    setState((prev) => ({ ...prev, ...plan.setPlanOffThisWeek(prev.plans, prev.planOffWeeks, todayISO()) }));
+  }, []);
+
+  /** 「아직 모르겠어요 · 하얘지는 곳만 봐 두기」 */
+  const startObservePlan = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      plans: plan.commitPlan(prev.plans, { kind: 'observe' }, { id: createId('plan'), now: new Date().toISOString(), origin: 'builder' }).plans,
+    }));
+  }, []);
+
   /** 백업에서 가져온 상태로 통째로 바꾼다. */
   const replaceState = useCallback((next: AppState) => {
     setState(next);
@@ -216,5 +270,10 @@ export function useAppState() {
     removeQuestion,
     answerQuestion,
     unanswerQuestion,
+    savePlan,
+    dismissPlanSuggestion,
+    editPlanSentence,
+    setPlanOffThisWeek,
+    startObservePlan,
   };
 }

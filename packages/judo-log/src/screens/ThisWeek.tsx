@@ -14,11 +14,13 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
+import type { ReactNode } from 'react';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
 import type { DockPlan, PrimaryAction } from '../lib/primary-action';
 import { Reveal } from '../components/Motion';
+import { MOMENT_LABEL } from '../lib/plan';
 import {
   addDays,
   formatDaysAhead,
@@ -44,6 +46,8 @@ interface ThisWeekProps {
   /** 「사범님께 물을 것」 중 답을 아직 못 들은 것 */
   questions: InstructorQuestion[];
   onAnswerQuestion: (id: string) => void;
+  /** 맨 위 「대련 계획」 카드(`PlanCard`) */
+  planCard: ReactNode;
 }
 
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
@@ -93,12 +97,14 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
       return { label: action.label, description: '다녀왔으면 기록하고, 아니면 넘어가요' };
     case 'log':
       return { label: action.label, description: '배운 기술을 30초 만에 남겨요' };
+    case 'plan':
+      return { label: '대련 계획 세우기', description: '약 1분 · 다음 대련에서 잡을 순간 하나' };
   }
 }
 
 /**
  * 「이번 주」. 한 주가 한 화면이다(설계 P3).
- * 위에서부터: 이번 주 띠(다녀온 날·수련일·다음 수련) → 지금 할 일 → 지난 기록.
+ * 위에서부터: 대련 계획(6라운드) → 이번 주 띠(다녀온 날·수련일·다음 수련) → 지금 할 일 → 지난 기록.
  * 사범님께 물을 것(최소 버전)은 지금 할 일 아래, 수련일에는 위. 수련 목표·8주 리듬은 아직 없다(1단계).
  */
 export default function ThisWeek({
@@ -114,6 +120,7 @@ export default function ThisWeek({
   onDownloadBackup,
   questions,
   onAnswerQuestion,
+  planCard,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -144,9 +151,13 @@ export default function ThisWeek({
     <VStack key={q.id} gap={2}>
       <Text>{q.text}</Text>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
-        <Link href={`#/tech/${q.techniqueId}`} size="sm" color="secondary" hasUnderline>
-          {byId(q.techniqueId)?.ko ?? q.techniqueId}
-        </Link>
+        {q.techniqueId !== undefined ? (
+          <Link href={`#/tech/${q.techniqueId}`} size="sm" color="secondary" hasUnderline>
+            {byId(q.techniqueId)?.ko ?? q.techniqueId}
+          </Link>
+        ) : (
+          <Text type="supporting">{q.moment !== undefined ? `대련 계획 · ${MOMENT_LABEL[q.moment]}` : '대련 계획'}</Text>
+        )}
         <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
       </HStack>
     </VStack>
@@ -197,6 +208,9 @@ export default function ThisWeek({
           endContent={<Button label="백업 내려받기" size="lg" onClick={onDownloadBackup} />}
         />
       ) : null}
+
+      {/* 출근길·도장 가는 길에 첫 줄에서 문장을 읽고 닫을 수 있게 맨 위에 둔다(설계 4-1). */}
+      {planCard}
 
       <Card padding={4}>
         <VStack gap={4}>

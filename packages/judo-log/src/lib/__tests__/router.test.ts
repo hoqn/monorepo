@@ -75,3 +75,16 @@ describe('없는 주소', () => {
     expect(parse('#/tech/a/b')).toEqual({ route: { name: 'week' }, redirect: '/' });
   });
 });
+
+describe('대련 계획 주소(6라운드)', () => {
+  it('#/plan과 미리 채우기 매개변수, 바꾸기 시트', async () => {
+    const { parseHash, routeToPath } = await import('../router');
+    const yes = () => true;
+    expect(parseHash('#/plan', yes).route).toEqual({ name: 'plan' });
+    expect(parseHash('#/plan?moment=chain&from=next', yes).route).toEqual({ name: 'plan', moment: 'chain', from: 'next' });
+    expect(parseHash('#/plan?moment=jump&from=x', yes).route).toEqual({ name: 'plan' });
+    expect(parseHash('#/plan/change', yes).route).toEqual({ name: 'plan-change' });
+    expect(routeToPath({ name: 'plan', moment: 'move', from: 'easier' })).toBe('/plan?moment=move&from=easier');
+    expect(routeToPath({ name: 'plan' })).toBe('/plan');
+  });
+});

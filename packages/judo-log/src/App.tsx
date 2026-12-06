@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
@@ -38,6 +38,33 @@ import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
 import SettingsSheet from './screens/SettingsSheet';
 import FlowFrame from './screens/FlowFrame';
+import PlanCard from './screens/PlanCard';
+import PlanChangeSheet from './screens/PlanChangeSheet';
+import {
+  BLANK,
+  assembleSentence,
+  easierSuggestion,
+  evaluatePlan,
+  isPlanOffWeek,
+  isSuggestionVisible,
+  lastCheckLine,
+  nextSuggestion,
+  selectActivePlan,
+  suggestContext,
+  suggestFrom,
+  verdictCopy,
+} from './lib/plan';
+import type { PlanContent } from './types';
+
+// 계획 만들기는 가이드 원본(신호·힘 줄 곳·질문)을 쓰므로 그 덩어리와 함께 지연 로딩한다(첫 화면 번들 밖).
+const PlanBuilder = lazy(() => import('./screens/PlanBuilder'));
+
+/** 빈 칸 없이 조립되는 후보면 그 문장, 아니면 null(시트에는 순간 이름이 대신 보인다) */
+function completeSentence(content: PlanContent | undefined): string | null {
+  if (content === undefined) return null;
+  const sentence = assembleSentence(content);
+  return sentence.includes(BLANK) ? null : sentence;
+}
 
 const isTechnique = (id: string) => byId(id) !== undefined;
 
@@ -129,6 +156,19 @@ function Shell() {
   }, [progress, today, queue.cards, state.cards]);
   const reviewIndex = progress !== null && progress.date === today ? progress.index : 0;
 
+  // ── 대련 계획(6라운드) ──
+  const activePlan = selectActivePlan(state.plans);
+  const isPlanOff = isPlanOffWeek(state.planOffWeeks, today);
+  const planCtx = useMemo(
+    () => suggestContext(state.plans, state.planChecks, state.sessions, today),
+    [state.plans, state.planChecks, state.sessions, today],
+  );
+  const verdict = activePlan !== undefined ? evaluatePlan(activePlan, state.planChecks, today) : null;
+  const planSuggestion =
+    activePlan !== undefined && verdict !== null && isSuggestionVisible(activePlan, verdict, state.planChecks)
+      ? verdictCopy(activePlan, verdict)
+      : null;
+
   const plan = useMemo(
     () =>
       planDock({
@@ -141,8 +181,13 @@ function Shell() {
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
         dueCards: isResumable ? reviewCards.length - reviewIndex : queue.cards.length,
         resume: isResumable ? { flow: 'review', done: reviewIndex, total: reviewCards.length } : null,
+        hasActivePlan: activePlan !== undefined,
+        isPlanOffThisWeek: isPlanOff,
+        isReturnMode: false,
       }),
     [
+      activePlan,
+      isPlanOff,
       today,
       state.settings.trainingWeekdays,
       state.sessions,
@@ -184,7 +229,26 @@ function Shell() {
       case 'log':
         navigate(routeToPath(action.date === today ? { name: 'log' } : { name: 'log', date: action.date }));
         return;
+      case 'plan':
+        navigate(routeToPath({ name: 'plan' }));
+        return;
     }
+  };
+
+  /** 제안을 받아들이면 계획 만들기 P2가 미리 채워진 채로 열린다(확정 1탭) */
+  const acceptSuggestion = () => {
+    if (activePlan === undefined || verdict === null) return;
+    if (verdict.kind === 'pick') {
+      navigate(routeToPath({ name: 'plan', moment: verdict.moment }));
+      return;
+    }
+    if (verdict.kind === 'fill') {
+      navigate(routeToPath({ name: 'plan', moment: activePlan.moment }));
+      return;
+    }
+    const s = suggestFrom(activePlan, verdict, planCtx);
+    if (s === null) return;
+    navigate(routeToPath({ name: 'plan', moment: s.content.moment, from: s.origin }));
   };
 
   const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
@@ -208,6 +272,30 @@ function Shell() {
   const exitFlow = () => goBack(routeToPath({ name: 'week' }));
 
   const renderFlow = () => {
+    if (route.name === 'plan') {
+      return (
+        <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
+          <PlanBuilder
+            key={routeToPath(route)}
+            moment={route.moment}
+            from={route.from}
+            today={today}
+            state={state}
+            onExit={exitFlow}
+            onObserve={() => {
+              app.startObservePlan();
+              goBack(routeToPath({ name: 'week' }));
+              toast({ body: '어디서 하얘지는지 봐 둘게요. 대련 끝나고 하나만 물을게요' });
+            }}
+            onSave={(content, options) => {
+              app.savePlan(content, options);
+              goBack(routeToPath({ name: 'week' }));
+              toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (route.name === 'review') {
       return (
         <Review
@@ -303,6 +391,24 @@ function Shell() {
             onLogToday={() => runAction({ kind: 'log', date: today, label: '' })}
             onOpenSettings={() => navigate(routeToPath({ name: 'settings' }))}
             onDownloadBackup={() => downloadBackup(state, today)}
+            planCard={
+              <PlanCard
+                plan={activePlan}
+                isPlanOff={isPlanOff}
+                lastLine={activePlan !== undefined ? lastCheckLine(activePlan, state.planChecks) : null}
+                suggestion={planSuggestion}
+                askQuestion={
+                  activePlan?.shape === 'ask'
+                    ? openQuestions(state.questions).find((q) => activePlan.questionIds.includes(q.id))
+                    : undefined
+                }
+                isDockPlan={plan.primary.kind === 'plan'}
+                onBuild={() => navigate(routeToPath({ name: 'plan' }))}
+                onChange={() => navigate(routeToPath({ name: 'plan-change' }))}
+                onAcceptSuggestion={acceptSuggestion}
+                onDismissSuggestion={() => activePlan !== undefined && app.dismissPlanSuggestion(activePlan.id)}
+              />
+            }
             questions={openQuestions(state.questions)}
             onAnswerQuestion={(id) => {
               answerQuestion(id);
@@ -434,6 +540,33 @@ function Shell() {
         onMissed={(date) => {
           app.answerCheckin(date, 'missed');
           closeOverlay();
+        }}
+      />
+
+      <PlanChangeSheet
+        isOpen={route.name === 'plan-change'}
+        plan={activePlan}
+        nextDescription={completeSentence(activePlan !== undefined ? nextSuggestion(activePlan, planCtx)?.content : undefined)}
+        easierDescription={completeSentence(
+          activePlan !== undefined ? easierSuggestion(activePlan, null, planCtx)?.content : undefined,
+        )}
+        onClose={closeOverlay}
+        onNext={() => navigate(routeToPath({ name: 'plan', moment: nextSuggestion(activePlan!, planCtx)?.content.moment, from: 'next' }), { replace: true })}
+        onEasier={() =>
+          navigate(routeToPath({ name: 'plan', moment: easierSuggestion(activePlan!, null, planCtx)?.content.moment ?? activePlan?.moment, from: 'easier' }), {
+            replace: true,
+          })
+        }
+        onRedo={() => navigate(routeToPath({ name: 'plan', from: 'redo' }), { replace: true })}
+        onEditSentence={(sentence) => {
+          if (activePlan !== undefined) app.editPlanSentence(activePlan.id, sentence);
+          closeOverlay();
+          toast({ body: '문장을 고쳤어요' });
+        }}
+        onPlanOff={() => {
+          app.setPlanOffThisWeek();
+          closeOverlay();
+          toast({ body: '이번 주는 계획 없이 가요. 다음 주에 다시 물어볼게요' });
         }}
       />
 

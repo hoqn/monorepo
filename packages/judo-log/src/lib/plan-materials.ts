@@ -54,15 +54,6 @@ export function moveTechniqueOrder(sessions: Session[], today: DateString): stri
   return [...recent, ...core, ...rest];
 }
 
-/** 최근 걸어 본(태그한) 기술 중 가이드 있는 것. 제안 후보(`SuggestContext.recentTried`)에 쓴다. */
-export function recentTriedWithGuide(sessions: Session[], today: DateString): string[] {
-  return [...sessions]
-    .filter((s) => s.date <= today)
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
-    .flatMap((s) => s.techniqueIds)
-    .filter((id, i, all) => hasStandingGuide(id) && all.indexOf(id) === i);
-}
-
 /** 「언제?」 칩: 그 기술의 `triggers[]` 전부. 가이드가 없으면 빈 배열(지어내지 않는다). */
 export function triggerParts(techniqueId: string | undefined): PlanPart[] {
   const guide = techniqueId !== undefined ? guideFor(techniqueId) : undefined;

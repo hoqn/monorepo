@@ -12,7 +12,8 @@ import {
   type SparringPlan,
   type Technique,
 } from '../types';
-import { byId } from '../data/techniques';
+import { byId, groupOf } from '../data/techniques';
+import { hasGuide } from '../data/guide-index';
 import { dateOfInstant, diffDays, startOfWeek, type DateString } from './date';
 import { withJosa } from './josa';
 
@@ -416,6 +417,32 @@ export function lastReachedGrip(plans: SparringPlan[], checks: PlanCheck[]): Pla
     .filter((p) => checks.some((c) => c.planId === p.id && reachOutcome(c.reach) === 'success'))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   return reached[0]?.grip;
+}
+
+/** 최근 걸어 본(태그한) 서서 하는 기술 중 가이드 있는 것, 최근 순(`SuggestContext.recentTried`) */
+export function recentTriedTechniques(sessions: Session[], today: DateString): string[] {
+  return [...sessions]
+    .filter((s) => s.date <= today)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .flatMap((s) => s.techniqueIds)
+    .filter((id, i, all) => {
+      const tech = byId(id);
+      return all.indexOf(id) === i && tech !== undefined && hasGuide(id) && groupOf(tech.category) === '메치기';
+    });
+}
+
+/** 판정·제안에 쓰는 맥락을 상태에서 모은다 */
+export function suggestContext(
+  plans: SparringPlan[],
+  checks: PlanCheck[],
+  sessions: Session[],
+  today: DateString,
+): SuggestContext {
+  return {
+    lastGrip: lastReachedGrip(plans, checks),
+    recentTried: recentTriedTechniques(sessions, today),
+    usedTechniqueIds: [...new Set(plans.flatMap((p) => (p.techniqueId !== undefined ? [p.techniqueId] : [])))],
+  };
 }
 
 // ── 제안 후보(설계 7-4). 미리 조립한 초안을 계획 만들기 P2에 넘긴다. ──
