@@ -7,7 +7,6 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
-import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
@@ -322,21 +321,27 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
         </div>
       </AspectRatio>
       <HStack gap={2} hAlign="end" wrap="wrap">
-        <ToggleButton
+        {/*
+          늘 켜 두는 설정이라 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드).
+          옆의 「소리」도 같은 꼴로 맞췄다(상태는 아이콘이 말한다).
+          채움이면 상세에서 가장 진한 덩어리가 된다. 상태는 aria-pressed로 읽힌다.
+        */}
+        <Button
           label="인트로 건너뛰기"
+          variant="secondary"
           size="lg"
-          isPressed={introSkip}
-          onPressedChange={(pressed) => toggleIntroSkip(pressed)}
+          aria-pressed={introSkip}
+          icon={introSkip ? <Icon icon="check" /> : undefined}
+          onClick={() => toggleIntroSkip(!introSkip)}
         />
-        <ToggleButton
+        <Button
           label="소리"
+          variant="secondary"
           size="lg"
+          aria-pressed={!muted}
           icon={<Icon icon={muted ? SpeakerOffIcon : SpeakerOnIcon} />}
-          isPressed={!muted}
-          onPressedChange={(pressed) => setSound(pressed)}
-        >
-          소리
-        </ToggleButton>
+          onClick={() => setSound(muted)}
+        />
       </HStack>
     </VStack>
   );
