@@ -10,7 +10,8 @@
 
 `hoqn/monorepo`의 `packages/judo-log`. Astryx 기반 React + **TypeScript** 앱.
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
-영상 자동 재생)까지 얹은 상태**다(브랜치 `feat/judo-guides`, 그 아래 `feat/judo-design-pass`).
+영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기)까지 얹은 상태**다
+(브랜치 `feat/judo-polish`, 그 아래 `feat/judo-guides` → `feat/judo-design-pass`).
 judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
 하단 Dock + 톱니 시트다. 상태는 localStorage(`judo-log:state:v2`)에 저장된다.
 
@@ -22,6 +23,8 @@ pnpm --filter @hoqn/judo-log build      # 커밋 전 반드시 통과시킬 것
 pnpm --filter @hoqn/judo-log exec astryx doctor
 node packages/judo-log/scripts/ui-check.mjs      # dev 서버 떠 있을 때. 가로 넘침·영상 16:9(320·375·768·1280)
 node packages/judo-log/scripts/shoot-r4.mjs      # 4라운드 스크린샷 다시 찍기(docs/design-pass/r4-*.png)
+node packages/judo-log/scripts/shoot-r5.mjs after   # 5라운드 전후(before|after)·움직임 프레임(frames, 지속시간·이징 출력)
+node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
 
 `scripts/*.mjs`는 의존성 없이 헤드리스 Chrome(DevTools Protocol, Node 22 내장 WebSocket)을 쓴다. macOS 기본 경로가
@@ -71,6 +74,8 @@ node packages/judo-log/scripts/shoot-r4.mjs      # 4라운드 스크린샷 다�
 | `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
 | `src/components/VideoPlayer.tsx` | YouTube 래퍼. 무음 자동 재생(끄면 눌러서), 인트로 건너뛰기·반복, 누르면 소리, 정지 화면·오프라인 자리 표시. 16:9 상자 규칙은 파일 주석. div를 쓰는 곳 |
 | `src/components/MediaIcons.tsx` | 재생·스피커 SVG (Astryx 이름 아이콘에 없음) |
+| `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next, WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. div를 쓰는 곳 |
+| `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
 | `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`는 v2에 더한 키(버전 그대로) |
 | `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
@@ -159,7 +164,20 @@ plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 **`Collapsible`의 기본값은 열림(`defaultIsOpen={true}`)이다.** 정리 화면 표준 설명은 `isOpen`을 직접 쥐고
 기본값 `false`로 둔다.
 
-**`LayoutFooter`에는 safe-area 처리가 없다(설계 3-5).** 홈 인디케이터 있는 기기에서 Dock이 겹치는지 실기기 확인 필요. (미확인)
+**`LayoutFooter`에는 safe-area 처리가 없다(설계 3-5).** 5라운드에 테마(`layout-footer`)로 넣었다: 아래 여백 =
+max(Layout 여백 `--spacing-3`, `env(safe-area-inset-bottom)`). 헤드리스 Chrome의 안전 영역 흉내(34px)로 버튼 아래 12 → 34px 확인.
+실기기 확인은 아직. 위쪽(노치)은 넣지 않았다(브라우저·standalone PWA 기본 상태 표시줄이면 0이다).
+
+**`Banner`의 기본 접기 단추는 작은 아이콘 하나다.** 무엇을 펼치는지 말하지 않고 손가락 표적이 작다. 펼칠 게 있으면
+`collapsible={false}`로 두고 안에 `Collapsible`(줄 전체가 단추)을 넣는다(상세의 안전 카드).
+
+**Astryx 자체 문구는 기본이 영어다.** `InternationalizationProvider locale="ko-KR"`. 카탈로그 JSON을 통째로 import하면
+번역가용 설명까지 62KB가 첫 번들에 실려서 쓰는 문구만 `overrides`로 준다. 새 컴포넌트를 쓰면 `scripts/astryx-ko.mjs`의 USED에 더할 것.
+
+**`Collapsible`·`Banner` 내용은 `display: none`으로 접힌다.** 나타나는 움직임은 `Reveal when="show"`로 감싼다
+(ResizeObserver가 높이 0 → 양수를 잡는다). 높이 애니메이션은 하지 않는다(매 프레임 레이아웃).
+
+**테마 `components` 덮어쓰기는 `':active'` 같은 의사 클래스 키를 받는다**(`defineTheme.ts` 주석). 미디어 쿼리는 안 된다.
 
 ---
 
@@ -194,7 +212,7 @@ pnpm run build                                                                  
 - 첫 사용(수련 요일 → 「지난번 뭐 했어요?」), 「몸 연습을 대신하지 않아요」 고지 `Banner`
 - 톱니 시트의 「요일이 매번 달라요」 스위치. 지금은 요일을 비우면 같은 뜻이다
 - 영상 명칭 카드(judo 퀴즈 흡수). 설계상 「집에서」 묶음에만 나오는데 그 묶음이 1~2단계다
-- 목록 → 상세 View Transition
+- 목록 → 상세 View Transition(5라운드에 상세가 오른쪽에서 들어오는 움직임만 넣었다. 공유 요소 전환은 아직)
 
 **그 전부터 있던 것**: 음성 메모(IndexedDB 필요), 수련 전 브리핑, 복습 성적을 반영한 숙련도,
 기기 간 동기화(백업 파일로 대신), 온보딩.
@@ -236,14 +254,22 @@ pnpm run build                                                                  
 - **영상 상자는 16:9 한 칸을 정지 화면·플레이어·덮개가 같이 쓴다(4라운드 제보 수정).** 플레이어 자리에 높이가 없으면
   IFrame API의 `height="100%"`가 150px로 떨어져 납작해진다(약 2.75:1, 좌우 검은 띠, 아래 빈 칸).
   `VideoPlayer.tsx` 머리 주석의 규칙을 지키고, 고치면 `scripts/ui-check.mjs`를 돌릴 것.
-- **기술 상세 가이드 위계(4라운드).** 안전 high(밭다리후리기·허리후리기·허벅다리걸기)는 영상 위 노란 카드에 받는 쪽 단계를
-  펼친다. 가이드 탭은 「들어가는 법」만 펼치고 나머지 칸은 접어 「N가지 / 비어 있어요」만 보인다. 가이드가 있으면
+- **기술 상세 가이드 위계(4라운드, 5라운드 수정).** 안전 high(밭다리후리기·허리후리기·허벅다리걸기)는 영상 위 노란 카드.
+  5라운드부터 노란 머리 + 「받는 쪽 낙법 4단계 · 주의 7가지」 한 줄만 보이고 그 줄을 누르면 받는 쪽 단계가 펼쳐진다
+  (펼쳐 두면 375×812에서 영상이 첫 화면 밖으로 밀렸다. 영상 위쪽 680 → 348px). 가이드 탭은 「들어가는 법」만 펼치고 나머지 칸은 접어 「N가지 / 비어 있어요」만 보인다. 가이드가 있으면
   「표준」 탭은 두지 않는다(출처 달린 가이드와 짧은 표준 단계가 겹쳐 헷갈림. 정리·순서 카드는 `techniques.ts` 그대로).
 - **「다녀왔어요」는 어느 순위에서든 한 곳에만 보인다(4라운드).** 기록·확인이 Dock 주 버튼이면 「지금 할 일」에서 빼고,
   주간 카드의 「오늘 도장 다녀왔어요」는 Dock 주 버튼이 기록이 아닐 때만. 정리·복습은 대상을 풀어 쓰려고 첫 줄로 남긴다.
 - **번들(4라운드 측정).** 첫 화면 JS 717.5KB(gzip 220.1KB) → 731.4KB(224.2KB). 가이드 본문은 `Guide-*.js`
   105.1KB(gzip 26.0KB)로 따로 묶여 가이드 있는 기술 상세에서만 쓰이고, 기술 화면에 들어오면 미리 받는다.
   PWA 사전 캐시에는 들어가므로(856.8 → 972.9KiB) 오프라인에서도 가이드가 보인다.
+- **번들(5라운드 측정).** 첫 화면 JS 736.1KB(gzip 228.8KB). `Reveal`·i18n 문구·Provider가 더해졌다.
+  ko-KR 카탈로그를 통째로 넣었을 때는 791.6KB(242.5KB)라 쓰는 문구만 뽑았다. 가이드 덩어리 105.6KB(26.4KB) 그대로.
+- **움직임(5라운드, 설계 6-4를 구체화).** 목적이 있는 곳만: 더 깊은 화면(상세·기본기·용어)이 오른쪽 16px에서 225ms,
+  다음 복습 카드 12px 165ms, 답·펼친 내용은 위 8px에서 125ms, 이징은 모두 `--ease-standard`. 값은 neutral 모션 토큰
+  (`--duration-fast` 125 · `--duration-fast-max` 165 · `--duration-medium-min` 225)이고 `Motion.tsx`가 런타임에 읽는다.
+  Dock으로 두 목적지를 오가는 것·뒤로 가기·나가는 것은 움직이지 않는다(하루 수십 번, Astryx motion 원칙).
+  `prefers-reduced-motion`이면 이동 없이 95ms 페이드. 시트(Astryx)는 열림·닫힘 모두 300ms `--ease-standard`.
 - **「사범님께 물을 것」 최소판(4라운드).** 가이드 질문을 상세의 해당 칸에서 담고, 이번 주에서 「답 들었어요」로 뺀다
   (지우지 않고 `answeredAt`). 답을 적어 사범님 지도(instructor) 출처로 바꾸는 건 아직(10장 제안).
 - **judo 퀴즈 페이지는 옮기지 않는다.** `#/quiz`는 `#/tech`로 보낸다. 명칭 카드가 대신한다.
@@ -256,6 +282,15 @@ pnpm run build                                                                  
   2. ToggleButton: 눌리기 전 테두리(`--color-border-emphasized`), 눌린 뒤 accent 채움. neutral에서는 안 눌린 칩이
      배경도 테두리도 없는 글자로 보여서, 빠른 기록 칩과 수련 요일이 누를 수 있는 것으로 안 보였다.
      상태 키는 `'isPressed:true'`다(`isPressed`로 쓰면 `.isPressed` 클래스가 생겨 안 먹는다).
+  5라운드에 같은 방식으로 다섯 개를 더했다(색·글꼴·버튼 높이는 그대로).
+  3. `layout-footer` 아래 여백 = max(0, 안전 영역 − `--spacing-3`). Dock·흐름 버튼이 홈 인디케이터와 겹쳤다.
+     둘을 더하지 않은 건 노치 없는 기기와 여백 차이를 줄이려는 것.
+  4. `bottom-sheet` 이징 `--ease-standard`. neutral의 닫힘 이징이 ease-in(0.3, 0, 0.6, 0.6)이라 손을 뗀 뒤 늦게 출발했다.
+     열림·닫힘을 구분하는 키가 없어 둘 다 같은 곡선이다(열림은 원래 같은 값).
+  5. `button`·`toggle-button`·`tab`·`segmented-control-item`·`collapsible-trigger`에 `user-select: none`,
+     `touch-action: manipulation`. 길게 누르면 버튼 글자가 선택되고, 두 번 탭 확대 판정을 기다리는 기기가 있다.
+  6. `collapsible-trigger` `:active` opacity 0.6(95ms). `all: unset`이라 눌림 표시가 아예 없었다.
+  7. `layout-content` `overscroll-behavior-y: contain`. 본문 스크롤 끝에서 페이지 전체가 끌려가지 않게.
   버튼 높이(`--size-element-*`)와 색 토큰은 건드리지 않았다. 되돌리려면 `App.tsx`에서 `neutralTheme`(built)과
   `main.tsx`의 `theme-neutral/theme.css` import를 되살리면 된다.
 - **셸은 `AppShell variant="section"`.** 회색 TopNav 띠 대신 흰 바탕 + 구분선. 기술 안쪽 화면은 TopNav 제목 자리에
@@ -270,6 +305,13 @@ pnpm run build                                                                  
 ---
 
 ## 10. 사람에게 물어야 할 것
+
+**(5라운드) 영상 아래 「인트로 건너뛰기」가 켜져 있으면 검정(accent) 채움이라 상세에서 가장 진한 덩어리다.** 3라운드 테마의
+「눌린 ToggleButton = accent 채움」 규칙 때문이다. 칩 선택에는 맞지만 늘 켜 두는 설정에는 과하다. 추천: 영상 컨트롤만
+`variant` 없이 체크 아이콘 + 테두리로(테마에 `toggle-button` 변형 하나). 결정 전이라 두었다.
+
+**(5라운드) 실기기 확인 목록.** 홈 인디케이터 위 Dock 여백(34px), 시트 닫힘 곡선의 느낌, 길게 눌러도 버튼 글자가 안 잡히는지,
+접근성 이름이 한국어로 읽히는지(VoiceOver), 상세 들어오기 225ms가 느리지 않은지, 저전력 모드에서 움직임.
 
 **(4라운드) 답 적기 → 사범님 지도 출처 설계안(미구현).** 「답 들었어요」를 누를 때 선택으로 한 줄 답을 받는다.
 저장은 `questions[].answer: { text, date, instructor }`, 그리고 가이드 표시용으로 `instructorNotes[]`
