@@ -11,6 +11,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { useToast } from '@astryxdesign/core/Toast';
 import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
+import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
 import type { Card } from './types';
 import { useAppState } from './lib/use-app-state';
@@ -23,6 +24,7 @@ import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
 import { matbakTheme } from './theme';
+import { ASTRYX_KO } from './data/astryx-ko';
 import ThisWeek from './screens/ThisWeek';
 import Tech from './screens/Tech';
 import Detail, { preloadGuide } from './screens/Detail';
@@ -65,12 +67,16 @@ function isTechDestination(route: Route): boolean {
 
 export default function App() {
   return (
-    <Theme theme={matbakTheme}>
-      {/* useToast는 이 Provider 안쪽(Shell)에서 부른다. 같은 컴포넌트에서 부르면 안 된다. */}
-      <LayerProvider>
-        <Shell />
-      </LayerProvider>
-    </Theme>
+    // Astryx가 직접 쓰는 문구(펼치기·접기, 지우기, 알림 닫기 등 화면 낭독기 이름)도 한국어로(5라운드).
+    // 카탈로그 전체(62KB, 대부분 번역가용 설명)를 싣지 않고 쓰는 문구만 뽑아 둔다(scripts/astryx-ko.mjs).
+    <InternationalizationProvider locale="ko-KR" overrides={{ 'ko-KR': ASTRYX_KO }}>
+      <Theme theme={matbakTheme}>
+        {/* useToast는 이 Provider 안쪽(Shell)에서 부른다. 같은 컴포넌트에서 부르면 안 된다. */}
+        <LayerProvider>
+          <Shell />
+        </LayerProvider>
+      </Theme>
+    </InternationalizationProvider>
   );
 }
 
