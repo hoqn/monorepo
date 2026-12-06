@@ -1,4 +1,12 @@
-import { SCHEMA_VERSION, type AppState, type Card, type Checkin, type Session, type TechniqueNote } from '../types';
+import {
+  SCHEMA_VERSION,
+  type AppState,
+  type Card,
+  type Checkin,
+  type InstructorQuestion,
+  type Session,
+  type TechniqueNote,
+} from '../types';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { currentSeedContent } from '../data/seed-cards';
 
@@ -27,6 +35,37 @@ function sanitizeCheckins(value: unknown): Checkin[] {
   );
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sanitizeQuestions(value: unknown): InstructorQuestion[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((q): InstructorQuestion[] => {
+    if (
+      !isRecord(q) ||
+      typeof q.id !== 'string' ||
+      typeof q.techniqueId !== 'string' ||
+      typeof q.text !== 'string' ||
+      q.text.trim() === '' ||
+      typeof q.addedAt !== 'string' ||
+      !ISO_DATE.test(q.addedAt) ||
+      seen.has(q.id)
+    ) {
+      return [];
+    }
+    seen.add(q.id);
+    const out: InstructorQuestion = {
+      id: q.id,
+      techniqueId: q.techniqueId,
+      text: q.text,
+      origin: 'guide',
+      addedAt: q.addedAt,
+    };
+    if (typeof q.answeredAt === 'string' && ISO_DATE.test(q.answeredAt)) out.answeredAt = q.answeredAt;
+    return [out];
+  });
+}
+
 /** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. */
 export function reconcile(raw: unknown, fallback: AppState): AppState {
   if (!isRecord(raw)) return fallback;
@@ -39,9 +78,13 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     notes: isRecord(raw.notes) ? (raw.notes as AppState['notes']) : fallback.notes,
     reps: isRecord(raw.reps) ? (raw.reps as AppState['reps']) : fallback.reps,
     reviewLog: Array.isArray(raw.reviewLog) ? (raw.reviewLog as AppState['reviewLog']) : fallback.reviewLog,
-    settings: { trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays) },
+    settings: {
+      trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays),
+      autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : true,
+    },
     reviewProgress: isRecord(raw.reviewProgress) ? (raw.reviewProgress as unknown as AppState['reviewProgress']) : null,
     checkins: sanitizeCheckins(raw.checkins),
+    questions: sanitizeQuestions(raw.questions),
   };
 }
 
@@ -97,7 +140,7 @@ export interface MigrationSummary {
  * - 기술 ID를 통합 DB의 ID로 옮긴다: 카드, 세션, 메모·연습 횟수의 키
  * - 모르는 기술 ID는 버리지 않고 그대로 둔다(화면은 이름 대신 ID를 보여 준다)
  * - 기본 제공 카드 문구를 현재 문구(해요체)로 바꾼다. 복습 간격은 그대로
- * - 새 키(`checkins`)는 빈 값으로 시작한다
+ * - 새 키(`checkins`, `questions`)는 빈 값으로, `settings.autoplayVideo`는 켬으로 시작한다
  */
 export function migrateV1(raw: unknown, fallback: AppState): AppState {
   const base = reconcile(raw, fallback);

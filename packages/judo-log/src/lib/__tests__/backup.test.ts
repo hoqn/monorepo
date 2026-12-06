@@ -14,6 +14,30 @@ describe('백업', () => {
     expect(result).toEqual({ ok: true, state });
   });
 
+  it('사범님께 물을 것과 자동 재생 설정도 백업에 들어가고 되돌아온다', () => {
+    const base = migrateV1(v1Fixture(), fallback());
+    const state = {
+      ...base,
+      settings: { ...base.settings, autoplayVideo: false },
+      questions: [
+        { id: 'q1', techniqueId: 'o-soto-gari', text: '몇 단계까지 해도 돼요?', origin: 'guide' as const, addedAt: '2026-12-07' },
+        {
+          id: 'q2',
+          techniqueId: 'seoi-nage',
+          text: '막혔을 때 뭘로 이어 가요?',
+          origin: 'guide' as const,
+          addedAt: '2026-12-07',
+          answeredAt: '2026-12-09',
+        },
+      ],
+    };
+    const result = parseBackup(JSON.stringify(createBackup(state)), fallback());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.questions).toEqual(state.questions);
+    expect(result.state.settings.autoplayVideo).toBe(false);
+  });
+
   it('봉투 없는 v1 상태 JSON도 받아서 ID를 옮긴다', () => {
     const result = parseBackup(JSON.stringify(v1Fixture()), fallback());
     expect(result.ok).toBe(true);

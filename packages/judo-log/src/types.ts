@@ -115,6 +115,31 @@ export interface TechniqueNote {
 export interface Settings {
   /** 수련 요일 (0=일 … 6=토). 비어 있으면 「요일이 매번 달라요」로 본다. */
   trainingWeekdays: number[];
+  /**
+   * 기술 상세를 열면 영상을 소리 없이 자동 재생할지. 기본 켬(기획서 「새 기능 5」 2026-12-06 결정).
+   * 끄면 예전처럼 눌러야 재생한다.
+   */
+  autoplayVideo: boolean;
+}
+
+/**
+ * 「사범님께 물을 것」 한 줄(1단계 최소 버전).
+ *
+ * 지금은 기술 가이드의 질문(`askInstructor`)을 담는 것만 된다. 문장은 담을 때 복사해 두므로
+ * 가이드 원본이 바뀌어도 사용자가 담은 질문은 그대로다.
+ * 「답 들었어요」는 지우지 않고 `answeredAt`만 남긴다. 기획서 지표 「답이 적힌 질문 수」와,
+ * 다음 단계에서 답을 적어 사범님 지도(instructor) 출처로 바꾸는 기능의 재료다.
+ */
+export interface InstructorQuestion {
+  id: string;
+  techniqueId: string;
+  text: string;
+  /** 어디서 담았는지. 지금은 가이드뿐. 회고의 빈 「다음엔 어떻게?」가 1단계에서 더해진다. */
+  origin: 'guide';
+  /** 'YYYY-MM-DD' */
+  addedAt: string;
+  /** 「답 들었어요」를 누른 날 'YYYY-MM-DD'. 있으면 목록에서 빠진다. */
+  answeredAt?: string;
 }
 
 /**
@@ -136,6 +161,11 @@ export interface ReviewProgress {
   date: string;
 }
 
+/**
+ * 스키마 버전. `questions`와 `settings.autoplayVideo`는 v2에 **더한 키**라 버전을 올리지 않았다.
+ * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
+ * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
+ */
 export const SCHEMA_VERSION = 2;
 
 export interface AppState {
@@ -148,4 +178,5 @@ export interface AppState {
   settings: Settings;
   reviewProgress: ReviewProgress | null;
   checkins: Checkin[];
+  questions: InstructorQuestion[];
 }

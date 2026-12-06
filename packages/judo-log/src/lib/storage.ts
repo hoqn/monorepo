@@ -26,9 +26,10 @@ export function createInitialState(today = todayISO()): AppState {
     notes: {},
     reps: {},
     reviewLog: [],
-    settings: { trainingWeekdays: [] },
+    settings: { trainingWeekdays: [], autoplayVideo: true },
     reviewProgress: null,
     checkins: [],
+    questions: [],
   };
 }
 

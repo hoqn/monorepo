@@ -99,6 +99,53 @@ describe('키 단위 복구', () => {
   });
 });
 
+describe('v2에 더한 키(사범님께 물을 것 · 영상 자동 재생)', () => {
+  it('예전 v2 저장값에 없으면 빈 목록과 자동 재생 켬으로 채운다', () => {
+    const old = { ...migrateV1(v1Fixture(), fallback()) } as Record<string, unknown>;
+    delete old.questions;
+    old.settings = { trainingWeekdays: [2, 4] };
+    const out = upgrade(old, fallback());
+    expect(out.questions).toEqual([]);
+    expect(out.settings).toEqual({ trainingWeekdays: [2, 4], autoplayVideo: true });
+    expect(out.sessions).toHaveLength(2);
+  });
+
+  it('v1에서 옮겨도 같은 기본값', () => {
+    const out = migrateV1(v1Fixture(), fallback());
+    expect(out.questions).toEqual([]);
+    expect(out.settings.autoplayVideo).toBe(true);
+  });
+
+  it('자동 재생을 끈 값은 지킨다', () => {
+    const out = reconcile({ schemaVersion: 2, settings: { trainingWeekdays: [], autoplayVideo: false } }, fallback());
+    expect(out.settings.autoplayVideo).toBe(false);
+    const odd = reconcile({ schemaVersion: 2, settings: { autoplayVideo: 'no' } }, fallback());
+    expect(odd.settings.autoplayVideo).toBe(true);
+  });
+
+  it('질문의 이상한 항목과 겹친 ID를 걸러내고, 답 들은 날짜는 남긴다', () => {
+    const good = { id: 'q1', techniqueId: 'o-soto-gari', text: '몇 단계까지 해도 돼요?', origin: 'guide', addedAt: '2026-12-07' };
+    const out = reconcile(
+      {
+        schemaVersion: 2,
+        questions: [
+          good,
+          { ...good, id: 'q2', answeredAt: '2026-12-09' },
+          { ...good, id: 'q3', answeredAt: 'yesterday' },
+          { ...good },
+          { id: 'q4', techniqueId: 'x', text: '', addedAt: '2026-12-07' },
+          { id: 'q5', techniqueId: 'x', text: '?', addedAt: 12 },
+          'oops',
+        ],
+      },
+      fallback(),
+    );
+    expect(out.questions.map((q) => q.id)).toEqual(['q1', 'q2', 'q3']);
+    expect(out.questions[1]?.answeredAt).toBe('2026-12-09');
+    expect(out.questions[2]?.answeredAt).toBeUndefined();
+  });
+});
+
 describe('옛 ID 표', () => {
   it('judo-log의 30개 ID가 전부 통합 DB에 있는 기술을 가리킨다', () => {
     const entries = Object.entries(LEGACY_TECHNIQUE_ID_MAP);

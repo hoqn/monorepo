@@ -4,6 +4,7 @@ import { byId } from '../data/techniques';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
+import * as questions from './questions';
 import { todayISO } from './date';
 
 export interface OrganizeEntry {
@@ -156,6 +157,31 @@ export function useAppState() {
     }));
   }, []);
 
+  const setAutoplayVideo = useCallback((on: boolean) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, autoplayVideo: on } }));
+  }, []);
+
+  /** 가이드의 질문을 「사범님께 물을 것」에 담는다. 규칙은 `lib/questions.ts`. */
+  const addQuestion = useCallback((techniqueId: string, text: string) => {
+    setState((prev) => ({
+      ...prev,
+      questions: questions.addQuestion(prev.questions, techniqueId, text, todayISO(), () => createId('question')),
+    }));
+  }, []);
+
+  const removeQuestion = useCallback((techniqueId: string, text: string) => {
+    setState((prev) => ({ ...prev, questions: questions.removeQuestion(prev.questions, techniqueId, text) }));
+  }, []);
+
+  /** 「답 들었어요」. 목록에서 빠지지만 기록은 남는다. */
+  const answerQuestion = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, questions: questions.answerQuestion(prev.questions, id, todayISO()) }));
+  }, []);
+
+  const unanswerQuestion = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, questions: questions.unanswerQuestion(prev.questions, id) }));
+  }, []);
+
   /** 백업에서 가져온 상태로 통째로 바꾼다. */
   const replaceState = useCallback((next: AppState) => {
     setState(next);
@@ -184,6 +210,11 @@ export function useAppState() {
     gradeCard,
     startReview,
     setTrainingWeekdays,
+    setAutoplayVideo,
     matchUnknownNote,
+    addQuestion,
+    removeQuestion,
+    answerQuestion,
+    unanswerQuestion,
   };
 }
