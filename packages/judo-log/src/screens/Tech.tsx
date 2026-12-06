@@ -23,6 +23,7 @@ import {
 import { TERMS } from '../data/terms';
 import { FUNDAMENTALS } from '../data/fundamentals';
 import TechniqueMark, { type MarkKind } from './TechniqueMark';
+import { CATEGORY_ICON } from '../components/CategoryIcons';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
@@ -53,16 +54,19 @@ function TechniqueRow({
   end,
   markKind,
   showCore = false,
+  showMark = true,
 }: {
   tech: Technique;
   onOpen: (id: string) => void;
   end?: string;
   markKind: MarkKind;
   showCore?: boolean;
+  /** 분류 섹션 안에서는 같은 픽토그램이 줄마다 반복되므로 끄고, 섹션 제목에 한 번만 둔다(4라운드). */
+  showMark?: boolean;
 }) {
   return (
     <ListItem
-      startContent={<TechniqueMark tech={tech} kind={markKind} />}
+      startContent={showMark ? <TechniqueMark tech={tech} kind={markKind} /> : undefined}
       label={tech.ko}
       description={`${tech.jp} · ${CATEGORY_LABEL[tech.category]}`}
       endContent={
@@ -80,6 +84,7 @@ function TechniqueRow({
 
 function CategorySection({
   title,
+  category,
   list,
   onOpen,
   markKind,
@@ -87,6 +92,8 @@ function CategorySection({
   note,
 }: {
   title: string;
+  /** 있으면 섹션 제목 앞에 그 분류 픽토그램을 한 번 두고, 줄마다 반복하지 않는다. */
+  category?: TechniqueCategory;
   list: Technique[];
   onOpen: (id: string) => void;
   markKind: MarkKind;
@@ -97,14 +104,24 @@ function CategorySection({
   return (
     <VStack gap={2}>
       <HStack hAlign="between" vAlign="center">
-        <Heading level={4}>{title}</Heading>
+        <HStack gap={2} vAlign="center">
+          {category !== undefined ? <Icon icon={CATEGORY_ICON[category]} color="secondary" /> : null}
+          <Heading level={4}>{title}</Heading>
+        </HStack>
         <Text type="supporting">{list.length}개</Text>
       </HStack>
       {note !== undefined ? <Text type="supporting">{note}</Text> : null}
       <Card padding={0}>
         <List hasDividers>
           {list.map((t) => (
-            <TechniqueRow key={t.id} tech={t} onOpen={onOpen} markKind={markKind} showCore={showCore} />
+            <TechniqueRow
+              key={t.id}
+              tech={t}
+              onOpen={onOpen}
+              markKind={markKind}
+              showCore={showCore}
+              showMark={category === undefined || markKind === 'thumbnail'}
+            />
           ))}
         </List>
       </Card>
@@ -283,6 +300,7 @@ export default function Tech({
               <CategorySection
                 key={category}
                 title={CATEGORY_LABEL[category]}
+                category={category}
                 list={list}
                 onOpen={onOpenTechnique}
                 markKind={markKind}
