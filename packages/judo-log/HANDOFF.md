@@ -1,18 +1,22 @@
 # HANDOFF.md
 
 새 세션이 이 패키지를 이어받을 때 먼저 읽는 문서. 디자인 시스템 규칙은 `AGENTS.md`,
-제품 기획은 `docs/product-spec.md`에 있다.
+제품 기획은 `docs/integrated-plan.md`(통합 앱 「매트밖」, 최신)와
+`docs/product-spec.md`(통합 전 복습 앱), 화면 스펙은 `docs/design-proposal.md`에 있다.
 
 ---
 
 ## 1. 지금 상태
 
 `hoqn/monorepo`의 `packages/judo-log`. Astryx 기반 React + **TypeScript** 앱.
-`pnpm run build` 통과. **상태는 localStorage에 저장돼 새로고침해도 남는다.**
+**통합 앱(가칭 「매트밖」) 0단계(통합 기반)까지 끝난 상태**다(브랜치 `feat/judo-phase0`).
+judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
+하단 Dock + 톱니 시트다. 상태는 localStorage(`judo-log:state:v2`)에 저장된다.
 
 ```bash
 pnpm install                  # 저장소 루트에서
 pnpm --filter @hoqn/judo-log dev
+pnpm --filter @hoqn/judo-log test       # vitest. 마이그레이션·주 버튼 규칙·라우터·기술 DB
 pnpm --filter @hoqn/judo-log build      # 커밋 전 반드시 통과시킬 것
 pnpm --filter @hoqn/judo-log exec astryx doctor
 ```
@@ -22,7 +26,9 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 이 워크플로에 빌드 스텝과 복사 경로를 더할 것. **서비스마다 워크플로를 따로 만들면 나중에
 배포된 쪽이 앞의 것을 지운다.** 공개 경로는 `/monorepo/judo-log/`다.
 
----
+**옛 judo 사전 앱(`packages/judo`)은 아직 그대로 배포된다.** 0단계는 새 앱 안에 옛 주소
+리다이렉트 라우트만 두었다(`#/techniques/:id` 등, 9장). 옛 앱 자체를 새 앱으로 넘기는 건
+배포에 영향이 있어 손대지 않았다(10장 질문 참고).
 
 ## 2. 이 앱이 뭔지
 
@@ -43,19 +49,34 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 
 | 경로 | 내용 |
 |---|---|
-| `src/App.tsx` | 셸(AppShell/TopNav) + 화면 전환. 화면 자체는 `screens/`에 있다 |
-| `src/screens/` | `Today` `Review` `Organize` `Handoff` `QuickLog` `Drawer` `Detail` `Settings` |
-| `src/types.ts` | 도메인 타입 전부 |
-| `src/data/techniques.ts` | 기술 DB (30개) + 별칭 검색 |
-| `src/data/seed-cards.ts` | 콜드 스타트용 입문자 공통 카드 30장 |
-| `src/data/card-tone.ts` | 카드 유형별 Badge 색 |
-| `src/lib/storage.ts` | localStorage 저장·복원. 깨진 데이터는 키 단위로 초기화 |
+| `src/App.tsx` | 셸(AppShell + TopNav 톱니) · `Layout` + 한 줄 Dock · 해시 라우트별 화면과 시트 |
+| `src/screens/ThisWeek.tsx` | 「이번 주」: 주간 띠, 다음 할 일, 다음 수련, 지난 기록(주 단위) |
+| `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 내 기술, 기본과 용어, 전체 사전(분류 탭) |
+| `src/screens/Detail.tsx` | 기술 상세: 영상(눌러서 재생), 금지·꺾기 경고, 이름 확인 메모, 내 메모/표준/이력, 누르기 탈출 영상 |
+| `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 35개. judo 사전 앱에서 옮김 |
+| `src/screens/QuickLog.tsx` | 빠른 기록 시트. 칩(최근 + 입문 공통) → 「목록에 없어요」로 검색·자유 입력. 날짜를 받는다 |
+| `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
+| `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 백업 내려받기·가져오기, 모든 데이터 지우기 |
+| `src/screens/Organize.tsx` `Handoff.tsx` `Review.tsx` | 정리 → 복습 흐름(전체 화면, Dock 없음) |
+| `src/components/VideoPlayer.tsx` | YouTube 래퍼. 눌러야 재생, 인트로 건너뛰기·반복·음소거 기억. div를 쓰는 유일한 곳 |
+| `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2` |
+| `src/data/techniques.ts` | **통합 기술 DB 49개** + 분류 라벨 + 검색(정규화: 대소문자·하이픈·공백 무시) |
+| `src/data/technique-id-map.ts` | judo-log v1 기술 ID → 통합 ID 표(30개). 지우지 말 것 |
+| `src/data/terms.ts` `fundamentals.ts` | judo 사전 앱의 용어·기본기 데이터(내용 그대로) |
+| `src/data/seed-cards.ts` | 콜드 스타트용 공통 카드 30장(해요체). `currentSeedContent`는 마이그레이션이 쓴다 |
+| `src/data/card-tone.ts` | 카드 유형별 Token 색 |
+| `src/lib/storage.ts` | localStorage 키·읽기·쓰기. v1 → v2 자동 이전, v1 원본은 남김 |
+| `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
+| `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
+| `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
+| `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
 | `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정, 하루 상한 |
-| `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장 |
+| `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
+| `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
+| `src/**/__tests__/*.test.ts` | vitest |
 | `src/main.tsx` | reset.css → astryx.css → theme.css 순서로 import. **이 순서 지킬 것** |
-
----
 
 ## 4. 뒤집지 말아야 할 제품 결정
 
@@ -79,7 +100,8 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 
 **별칭(alias) 필드는 필수다.** 검색은 한국어 · 별칭 · 일본어 · 로마자 · 한자를 전부 매칭한다.
 
-**진입점은 하나다.** 홈의 "시작" 하나로 정리 → 복습을 앱이 순서 정해서 태운다.
+**진입점은 하나다.** Dock의 주 버튼 하나가 지금 할 일(기록 → 정리 → 복습)을 골라 문구와 시간까지 쓴다
+(`lib/primary-action.ts`, 설계 3-4). 통합 전의 「시작」 버튼이 이것으로 바뀌었다.
 
 **표준 설명은 지어내지 않는다.** `techniques.ts`에서 `steps`/`mistakes`가 빈 기술은 이름 정보만
 있는 것이고, 화면은 "표준 설명이 없다"고 말한다. 채울 때는 공신력 있는 출처를 확인하고 채울 것.
@@ -101,9 +123,23 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 충돌한다. `@vitejs/plugin-react-swc`로 우회한 상태다. 되돌리지 말 것. (빌드 로그에 swc 대신
 plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 
-**Astryx에는 모바일 네이티브 패턴이 없다.** 하단 탭 바가 없어서 상단 `TopNav`로 갔다.
-모바일 대응은 `MobileNav` 드로어와 `BottomSheet` 둘뿐이다. 지하철에서 한 손으로 쓰는 앱으로는
-인체공학이 아쉬우니, 플로우를 `BottomSheet`로 옮기는 건 여전히 검토해볼 만하다. (미착수)
+**Astryx에는 하단 탭 바가 없다.** 그래서 0단계에서 `AppShell mobileNav={false}`로 햄버거를 끄고,
+`Layout` + `LayoutFooter`로 한 줄 Dock을 만들었다(설계 3-3). 빠른 기록·톱니·수련 확인은 `BottomSheet`다.
+
+**버튼 높이는 Astryx 기본값이다(결정됨).** 테마 토큰·래퍼로 키우지 말 것. 누르는 것은 `size="lg"`(36px),
+칩 사이 간격은 `gap={2}`(`--spacing-2`) 이상.
+
+**`Icon`의 이름 아이콘에 settings가 없다.** 톱니는 `components/GearIcon.tsx`를 `Icon icon={GearIcon}`으로 넘긴다.
+
+**`useToast`는 `LayerProvider` 안쪽 컴포넌트에서 부를 것.** 없으면 콘솔에 fallback 경고가 뜬다.
+`App` → `Theme` → `LayerProvider` → `Shell`(여기서 `useToast`) 구조다.
+
+**`Layout padding`은 본문(content)에 여백을 주지 않는다.** 본문 여백은 `LayoutContent padding={4}`로 준다.
+
+**`Collapsible`의 기본값은 열림(`defaultIsOpen={true}`)이다.** 정리 화면 표준 설명은 `isOpen`을 직접 쥐고
+기본값 `false`로 둔다.
+
+**`LayoutFooter`에는 safe-area 처리가 없다(설계 3-5).** 홈 인디케이터 있는 기기에서 Dock이 겹치는지 실기기 확인 필요. (미확인)
 
 ---
 
@@ -112,34 +148,37 @@ plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 ```bash
 grep -nE '<div|<span|className=|style=\{\{|#[0-9a-fA-F]{6}|[0-9]+px' src/App.tsx src/screens/*.tsx   # 비어야 함
 pnpm exec tsc --noEmit                                                                              # 통과해야 함
+pnpm test                                                                                           # 통과해야 함
 pnpm run build                                                                                      # 통과해야 함
 ```
 
 그리고 새로 쓴 컴포넌트마다 `pnpm exec astryx component <이름>`으로 prop 값을 대조한다.
+화면 규칙(div/className/hex/px 금지)은 `screens/`와 `App.tsx`에만 걸린다. DOM을 직접 다뤄야 하는 것은
+`components/`에 격리한다(설계 가정 A3).
 
----
+**vitest를 넣은 이유**: 데이터 마이그레이션과 주 버튼 규칙은 틀려도 화면에서 바로 안 보이고, 틀리면
+쓰던 복습 기록을 잃거나 엉뚱한 일을 시킨다. 순수 함수로 빼 두고 테스트로 묶었다. Vite와 설정을 공유해
+별도 설정 파일이 필요 없다.
 
 ## 7. 아직 안 된 것
 
-우선순위 순.
+**1단계(MVP) 기능 전부**: 대련 기록(S2~S4), 회고 칩 → 상황 카드, 다음 수련 목표, 사범님께 물을 것,
+최근 8주 리듬 + 휴식 주, 복귀 모드, 기록 수정·삭제·날짜 바꾸기, 기술 상세의 대련 횟수.
+끼울 자리는 만들어 두었다.
+- 주 버튼: `lib/primary-action.ts` 머리 주석의 「1단계에서 끼울 자리」. `isRestWeek`는 지금 늘 false
+- 「못 갔어요」 답은 `AppState.checkins`에 남는다. 8주 리듬·복귀 모드의 재료다
+- 빠른 기록 시트는 `BottomSheet` 하나다. S2~S4는 `BottomSheetSwitcher`로 바꿔 끼우면 된다
 
-**음성 메모가 없다.** 기획서 7장 화면 3에 있는 기능이다. MediaRecorder로 녹음은 되지만 오디오를
-localStorage에 넣을 수 없어서(용량) IndexedDB 저장 계층이 따로 필요하다. 저장 방식이 로컬 전용으로
-정해졌으니 이제 착수 가능하다.
+**0단계 안에서 줄인 것**
+- 「이어서 하기」(순위 0)는 복습만 안다. 정리 초안은 저장하지 않아 정리 도중 끄면 그 기술부터 다시다
+- 정리·복습 흐름의 행동 버튼은 아직 본문 안에 있다(설계는 흐름의 `LayoutFooter`)
+- 첫 사용(수련 요일 → 「지난번 뭐 했어요?」), 「몸 연습을 대신하지 않아요」 고지 `Banner`
+- 톱니 시트의 「요일이 매번 달라요」 스위치. 지금은 요일을 비우면 같은 뜻이다
+- 영상 명칭 카드(judo 퀴즈 흡수). 설계상 「집에서」 묶음에만 나오는데 그 묶음이 1~2단계다
+- 목록 → 상세 View Transition
 
-**수련 전 브리핑 화면이 없다.** 기획서 7장 화면 7. 수련 요일은 이미 받고 있으니(`Settings`)
-지난 지적사항 + 숙련도 낮은 기술로 3분 브리핑을 조립하면 된다. 기획서 10장에서 v1.1로 미룬 항목.
-
-**숙련도가 연습 횟수뿐이다.** 기획서 7장 화면 5는 복습 성적까지 반영하고 "줄어들 수 있어야"
-한다고 본다. `reviewLog`에 자기평가가 쌓이고 있으니 재료는 있다.
-
-**기기 간 동기화가 없다.** 로컬 전용으로 결정했다(아래 9번). 나중에 붙인다면 지금 구조가
-로컬 우선 베이스라 그 위에 얹으면 된다.
-
-**온보딩이 없다.** 기획서 9장은 가입 시 수련 경력을 받자고 한다. 지금은 그냥 공통 카드 30장을
-사흘에 나눠 깔고 시작한다. 기획서 11장의 "이건 몸 연습을 대체하지 않는다" 고지도 아직 없다.
-
----
+**그 전부터 있던 것**: 음성 메모(IndexedDB 필요), 수련 전 브리핑, 복습 성적을 반영한 숙련도,
+기기 간 동기화(백업 파일로 대신), 온보딩.
 
 ## 8. 시도했다가 버린 것
 
@@ -163,17 +202,36 @@ localStorage에 넣을 수 없어서(용량) IndexedDB 저장 계층이 따로 �
 - **저장 방식: 로컬 전용(localStorage).** 기획서 10장 v1 범위와 일치하고, 이 저장소는 GitHub Pages
   정적 배포라 서버가 없다. 기기 간 동기화는 나중에 이 위에 얹는다.
 - **TypeScript로 전환.** 모노레포가 TS 기반이고, 5장의 prop 오류들이 컴파일 타임에 잡힌다.
-- **패키지·서비스 이름: `judo-log` (`@hoqn/judo-log`).** 화면에 보이는 앱 이름은 "유도 복습"이다.
+- **패키지·서비스 이름: `judo-log` (`@hoqn/judo-log`).** 화면에 보이는 앱 이름은 아직 "유도 복습"이다
+  (매니페스트·`index.html`). 「매트밖」은 가칭이라 바꾸지 않았다. 백업 파일의 `app` 값만 `matbak`이다.
+- **기술 ID는 judo 사전 앱 체계(강도관 로마자, `o-soto-gari`).** 옛 judo 주소를 그대로 넘기려고 골랐다.
+  judo-log v1 ID는 `technique-id-map.ts`로 옮긴다.
+- **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
+- **영상은 눌러야 재생된다(자동재생 없음).** 영상 설정은 judo 사전 앱과 같은 localStorage 키
+  (`judo:video-muted`, `judo:intro-skip-enabled`)라 같은 출처(GitHub Pages)에서는 설정이 이어진다.
+- **judo 퀴즈 페이지는 옮기지 않는다.** `#/quiz`는 `#/tech`로 보낸다. 명칭 카드가 대신한다.
+- **주소**: `#/` `#/tech` `#/tech/:id` `#/tech/basics` `#/tech/glossary` `#/log[?date=]` `#/checkin` `#/settings`
+  `#/organize` `#/review`. 옛 judo 주소 `#/techniques/:id` `#/techniques` `#/glossary` `#/basics` `#/quiz`는 리다이렉트.
 
 ---
 
 ## 10. 사람에게 물어야 할 것
 
-**데아시바라이(出足払)의 국내 공식 명칭.** 자료마다 갈려서 기술 DB에서 뺐다. 도장에서 사범님께
-확인 필요. 모두걸기(送足払, 오쿠리아시바라이)와는 **다른** 기술이다.
+**데아시바라이(出足払)의 국내 공식 명칭.** 자료마다 갈린다. judo 사전 앱이 「나오는발차기」로 영상과 함께
+싣고 있어서, 기술을 잃지 않도록 통합 DB에 넣되 `nameNote`로 「이름 확인이 필요해요」를 띄운다.
+모두걸기(送足払, 오쿠리아시바라이)와는 **다른** 기술이다. 별칭으로 섞지 말 것(테스트가 지킨다).
 
-**표준 설명이 빈 기술 21개.** `techniques.ts`에서 `steps`/`mistakes`가 빈 배열인 것들이다.
-이름은 기획서 부록 대조표에서 왔지만 동작 절차는 출처 확인 전까지 채우지 않았다.
+**送襟絞(오쿠리에리지메)의 한국어 명칭.** judo-log(기획서 부록)는 「죽지걸어조르기」, judo 사전 앱은
+「안아조르기」였다. 부록 쪽을 주 표기로 두고 다른 쪽을 별칭 + `nameNote`로 남겼다. 「죽지걸어조르기」는
+片羽絞(카타하지메)를 가리키는 자료도 있어 확인이 필요하다.
+
+**표준 설명이 빈 기술 40개.** 통합 DB 49개 중 `steps`/`mistakes`가 있는 건 사람이 확인한 9개뿐이다.
+judo에만 있던 19개의 일본어 발음 한글 표기(`jp`)는 로마자를 judo-log 표기 관례대로 옮긴 것이라
+이름 정보지 설명이 아니다.
 
 **낙법·예법 카드의 깊이.** 지금은 이름과 심상 유도까지만 담았다. 지도자 없이 글로 따라 하면
 다치는 영역이라 앱이 표준 설명을 자처할 자리가 아니라고 봤는데, 도해까지 갈지는 사람이 정할 일.
+
+**옛 judo 사전 앱을 언제, 어떻게 새 앱으로 넘길지.** 안: `packages/judo`의 `index.html`을 해시를 보존한 채
+`/monorepo/judo-log/#/...`로 보내는 정적 리다이렉트 페이지로 바꾸고(새 앱 라우터가 옛 경로를 받는다),
+서비스 워커 캐시를 비우는 `selfDestroying` PWA 설정으로 한 번 배포한다. 배포 워크플로가 바뀌므로 사람이 결정할 것.
