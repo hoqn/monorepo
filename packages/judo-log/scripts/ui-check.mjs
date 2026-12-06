@@ -26,6 +26,12 @@ const ROUTES = [
   '#/tech/glossary',
   '#/tech/basics',
   '#/settings',
+  // 6라운드: 대련 계획 만들기(P1, 순간별 P2)
+  '#/plan',
+  '#/plan?moment=grip',
+  '#/plan?moment=move',
+  '#/plan?moment=chain',
+  '#/plan?moment=defend',
 ];
 const TOLERANCE = 2;
 

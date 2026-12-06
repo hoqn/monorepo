@@ -10,8 +10,10 @@
 
 `hoqn/monorepo`의 `packages/judo-log`. Astryx 기반 React + **TypeScript** 앱.
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
-영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기)까지 얹은 상태**다
-(브랜치 `feat/judo-polish`, 그 아래 `feat/judo-guides` → `feat/judo-design-pass`).
+영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기), 6라운드(대련 한 장 계획 U1~U3:
+데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기)까지 얹은 상태**다
+(브랜치 `feat/judo-sparring-plan`, 그 아래 `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
+대련 계획 설계는 `docs/design-round4-sparring-plan.md`(4라운드 디자이너)다.
 judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
 하단 Dock + 톱니 시트다. 상태는 localStorage(`judo-log:state:v2`)에 저장된다.
 
@@ -24,6 +26,7 @@ pnpm --filter @hoqn/judo-log exec astryx doctor
 node packages/judo-log/scripts/ui-check.mjs      # dev 서버 떠 있을 때. 가로 넘침·영상 16:9(320·375·768·1280)
 node packages/judo-log/scripts/shoot-r4.mjs      # 4라운드 스크린샷 다시 찍기(docs/design-pass/r4-*.png)
 node packages/judo-log/scripts/shoot-r5.mjs after   # 5라운드 전후(before|after)·움직임 프레임(frames, 지속시간·이징 출력)
+node packages/judo-log/scripts/shoot-r6.mjs      # 6라운드 대련 계획 스크린샷(r6-*.png) + 경로별 탭 수 실측(5탭 넘으면 실패)
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
 
@@ -64,6 +67,12 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/screens/Detail.tsx` | 기술 상세: [안전 high 카드] → 영상(자동 재생) → 요약 → 가이드/내 메모/이력(가이드 없으면 내 메모/표준/이력), 누르기 탈출 영상 |
 | `src/screens/Guide.tsx` | 가이드 화면 조각(맨 위 안전 카드·요약·가이드 탭). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 35개. judo 사전 앱에서 옮김 |
+| `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 계획」 카드: 문장(display-3)·힘 줄 곳·사다리 「2 / 4」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
+| `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
+| `src/screens/PlanBuilder.tsx` | 계획 만들기 흐름(P1 순간 고르기 → P2 칸 채우기). `React.lazy`로 가이드 원본과 함께 지연 로딩 |
+| `src/lib/plan.ts` | **대련 계획 순수 함수**(가이드 JSON 안 씀): 문장 조립·길이, 회고 판정(사다리 상수는 파일 맨 위 한 곳), 제안, 계획 바꾸기, 회고 연결(U4·U5용 `planForSession`·`isLoopClosed` 포함) |
+| `src/lib/plan-materials.ts` | 칸 재료(가이드 신호·힘 줄 곳·이어 갈 기술 허용 3쌍·출처 줄)와 계획에 담는 질문. 가이드 JSON을 쓰므로 빌더와 함께 지연 로딩 |
+| `src/lib/josa.ts` | 받침에 맞는 조사(로/으로·가/이·는/은·를/을) |
 | `src/screens/QuickLog.tsx` | 빠른 기록 시트. 칩(최근 + 입문 공통) → 「목록에 없어요」로 검색·자유 입력. 날짜를 받는다 |
 | `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
 | `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 영상 자동 재생, 백업 내려받기·가져오기, 모든 데이터 지우기 |
@@ -77,7 +86,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next, WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. div를 쓰는 곳 |
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
-| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`는 v2에 더한 키(버전 그대로) |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`는 v2에 더한 키(버전 그대로) |
 | `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
 | `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
 | `src/data/guide-index.ts` | 가이드 있는 기술 ID·안전 등급만. 목록·상세가 본문 없이 쓴다. 원본과 어긋나면 테스트가 잡음 |
@@ -200,6 +209,11 @@ pnpm run build                                                                  
 
 ## 7. 아직 안 된 것
 
+**대련 계획 U4~U6**(설계 `docs/design-round4-sparring-plan.md`): 대련 기록 S2~S4에서 계획 회고 칩 받기(U4, `PlanCheck`를
+쌓는 곳. 지금은 회고가 0이라 제안이 안 뜬다), 회고에서 생기는 질문(U5), 계획 이력(U6). 순수 함수는 `lib/plan.ts`에
+이미 있다(`planForSession`·`isLoopClosed`·`reachChoices`·`evaluatePlan`). 「오늘 못 가요」, 같은 기술 다른 신호로
+쉽게 가기(지금은 바로 「신호 없이」), 막기 칸의 「넘어간 기록」 순서(기록이 U4에서 생김)도 아직.
+
 **1단계(MVP) 기능 전부**: 대련 기록(S2~S4), 회고 칩 → 상황 카드, 다음 수련 목표, 사범님께 물을 것(가이드 질문 담기만 됨, 회고에서 생기는 질문·답 적기는 아직),
 최근 8주 리듬 + 휴식 주, 복귀 모드, 기록 수정·삭제·날짜 바꾸기, 기술 상세의 대련 횟수.
 끼울 자리는 만들어 두었다.
@@ -272,9 +286,24 @@ pnpm run build                                                                  
   `prefers-reduced-motion`이면 이동 없이 95ms 페이드. 시트(Astryx)는 열림·닫힘 모두 300ms `--ease-standard`.
 - **「사범님께 물을 것」 최소판(4라운드).** 가이드 질문을 상세의 해당 칸에서 담고, 이번 주에서 「답 들었어요」로 뺀다
   (지우지 않고 `answeredAt`). 답을 적어 사범님 지도(instructor) 출처로 바꾸는 건 아직(10장 제안).
+- **대련 계획(6라운드).** 첫 상태는 관찰 계획(「어디서 하얘지는지 봐 두기」). Dock 주 버튼 순위 4 = 「대련 계획 세우기 · 약 1분」
+  (정리 다음, 복습 앞. 활성 계획이 없고 휴식 주·복귀 모드·「이번 주는 계획 없이」가 아닐 때). 사다리는 최근 수련일 3번 중
+  2번 걸어 봤으면 다음 순간 제안, 2번 연속 막히면 쉽게 제안, 「걸었는데 막혔어요」도 걸어 본 것으로 센다. 제안은 카드와
+  회고에만 보이고 막지 않는다. 안전 high 기술은 고를 수 있되 경고 Banner + 안전 질문을 담는다(막지 않음). 신호 칩 아래
+  「신호는 오른쪽 잡기 기준이에요」. 재료 없는 칸: 잡기는 목표형(「깃 먼저 잡기」 + 「어느 쪽이 맞는지는 사범님께」),
+  막기는 「사범님께 묻기」가 기본. 문장은 시트에서 내 말로 고칠 수 있다(`isEdited`). 횟수·비율·연속 기록은 보이지 않는다.
+- **계획 키는 v2에 더했다(설계안의 v3 아님).** 키를 더하는 변경은 버전을 올리지 않는다는 기존 규칙(`types.ts` 주석).
+  `reconcile`이 키 없으면 관찰 계획으로 채우고, 활성 계획이 여러 개면 가장 최근 하나만 남긴다.
+- **가이드 추출 스크립트 대신 지연 로딩(6라운드).** 설계 Q7은 신호만 뽑은 작은 JSON을 제안했지만, 빌더 화면을 `React.lazy`로
+  묶으니 첫 화면 번들에 가이드가 안 실린다(첫 화면 JS 489.8KB, `PlanBuilder` 17.3KB, 가이드 93.8KB 따로). 원본이 하나로 남는다.
+- **가이드 설명 문장은 해요체(6라운드).** 어미만 바꿨다(444곳, 뜻·수치·용어·순서·출처 그대로). 명사형 항목은 그대로.
+  테스트 「설명 문장은 해요체로 끝난다」가 지킨다. 원본을 고칠 때도 해요체로.
+- **영상 아래 「인트로 건너뛰기」·「소리」는 secondary 버튼 + 켜지면 체크 아이콘(6라운드).** 5라운드 10장 질문의 추천대로.
+- **한글 줄바꿈은 어절 단위(6라운드, 테마 8번째).** `text`·`heading`에 `word-break: keep-all`. 큰 계획 문장이
+  「벌/어지면」처럼 낱말 가운데서 끊겼다.
 - **judo 퀴즈 페이지는 옮기지 않는다.** `#/quiz`는 `#/tech`로 보낸다. 명칭 카드가 대신한다.
 - **주소**: `#/` `#/tech` `#/tech/:id` `#/tech/basics` `#/tech/glossary` `#/log[?date=]` `#/checkin` `#/settings`
-  `#/organize` `#/review`. 옛 judo 주소 `#/techniques/:id` `#/techniques` `#/glossary` `#/basics` `#/quiz`는 리다이렉트.
+  `#/organize` `#/review` `#/plan[?moment=&from=]`(계획 만들기 흐름) `#/plan/change`(바꾸기 시트). 옛 judo 주소 `#/techniques/:id` `#/techniques` `#/glossary` `#/basics` `#/quiz`는 리다이렉트.
 - **테마: theme-neutral을 확장한 `matbak`(3라운드, 4라운드에 사용자 승인).** 8장의 「커스텀 테마 금지」는
   색·글꼴로 세계관을 입히는 것을 막은 결정이라 유지한다. 대신 Astryx 공식 확장(`defineTheme({ extends: neutralTheme })`,
   `astryx docs theme`의 Extending a Theme)으로 **사용성 문제 두 개만** 고쳤다.
@@ -306,9 +335,13 @@ pnpm run build                                                                  
 
 ## 10. 사람에게 물어야 할 것
 
-**(5라운드) 영상 아래 「인트로 건너뛰기」가 켜져 있으면 검정(accent) 채움이라 상세에서 가장 진한 덩어리다.** 3라운드 테마의
-「눌린 ToggleButton = accent 채움」 규칙 때문이다. 칩 선택에는 맞지만 늘 켜 두는 설정에는 과하다. 추천: 영상 컨트롤만
-`variant` 없이 체크 아이콘 + 테두리로(테마에 `toggle-button` 변형 하나). 결정 전이라 두었다.
+**(6라운드) 회고가 쌓이기 전엔 제안이 안 뜬다.** U4(대련 기록에서 계획 칩 받기)가 들어와야 사다리가 움직인다. U4를 다음에
+바로 할지. 추천: 그렇다. 지금은 「바꾸기」로 손으로 넘기는 길만 있다.
+
+**(6라운드) 막기 칸은 가이드에 재료가 없어 늘 「사범님께 묻기」다.** 가이드에 「막는 법」 칸을 콘텐츠 쪽에 부탁할지.
+추천: 입문 공통 3~4개 기술만 먼저.
+
+**(6라운드) 「바꾸기」로 넘긴 다음 순간도 제안 수락과 같은 졸업(graduated)으로 친다.** 이력(U6)에서 둘을 구분할지.
 
 **(5라운드) 실기기 확인 목록.** 홈 인디케이터 위 Dock 여백(34px), 시트 닫힘 곡선의 느낌, 길게 눌러도 버튼 글자가 안 잡히는지,
 접근성 이름이 한국어로 읽히는지(VoiceOver), 상세 들어오기 225ms가 느리지 않은지, 저전력 모드에서 움직임.
