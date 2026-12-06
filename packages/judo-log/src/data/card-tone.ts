@@ -1,10 +1,13 @@
 import type { CardType } from '../types';
 
-/** 카드 유형별 배지 색. Badge가 실제로 받는 값만 쓴다 (accent 같은 값은 없다). */
-export const CARD_TONE: Record<CardType, 'blue' | 'orange' | 'green' | 'purple' | 'pink'> = {
-  명칭: 'blue',
-  순서: 'orange',
-  상황: 'green',
+/**
+ * 카드 유형별 Token 색(설계 9-4). AGENTS.md 규칙상 Badge는 개수 전용이라 Token으로 옮겼다.
+ * 학습 평가와 헷갈리지 않도록 red는 쓰지 않는다.
+ */
+export const CARD_TONE: Record<CardType, 'gray' | 'teal' | 'orange' | 'purple' | 'blue'> = {
+  명칭: 'gray',
+  순서: 'teal',
+  상황: 'orange',
   심상: 'purple',
-  '내 메모': 'pink',
+  '내 메모': 'blue',
 };

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Card, Grade, Session } from '../types';
+import type { AppState, Card, Checkin, Grade, Session } from '../types';
 import { byId } from '../data/techniques';
-import { createId, loadState, saveState } from './storage';
+import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
+import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
 import { todayISO } from './date';
 
@@ -11,12 +12,16 @@ export interface OrganizeEntry {
 }
 
 export function useAppState() {
-  const [state, setState] = useState<AppState>(() => loadState());
+  const [initial] = useState(() => loadState());
+  const [state, setState] = useState<AppState>(initial.state);
+  /** 첫 실행 때 v1 데이터를 옮겼으면 그 요약. 화면이 한 번 알리고 나면 지운다. */
+  const [migrated, setMigrated] = useState<MigrationSummary | null>(initial.migrated);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // 상태가 바뀔 때마다 통째로 저장한다. 데이터가 한 사람 몫이라 크지 않고,
   // "내릴 때 끄면 그 자리부터"를 보장하려면 지연 없이 써 두는 편이 안전하다.
   useEffect(() => {
-    saveState(state);
+    setSaveFailed(!saveState(state));
   }, [state]);
 
   const pendingSessions = useMemo(() => state.sessions.filter((s) => s.organizedAt === undefined), [state.sessions]);
@@ -27,10 +32,11 @@ export function useAppState() {
     return [...new Set(recent.flatMap((s) => s.techniqueIds))];
   }, [state.sessions]);
 
-  const logSession = useCallback((techniqueIds: string[], unknownNotes: string[]) => {
+  /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
+  const logSession = useCallback((techniqueIds: string[], unknownNotes: string[], date: string = todayISO()) => {
     const session: Session = {
       id: createId('session'),
-      date: todayISO(),
+      date,
       techniqueIds,
       unknownNotes,
     };
@@ -75,7 +81,7 @@ export function useAppState() {
             id: createId('card'),
             techniqueId: tech.id,
             type: '순서',
-            front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려봐`,
+            front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려 보세요`,
             step: 1,
             dueDate: today,
           });
@@ -142,8 +148,35 @@ export function useAppState() {
     });
   }, []);
 
+  /** 「다녀왔어요?」에 답한다. 같은 수련일은 다시 묻지 않는다. */
+  const answerCheckin = useCallback((date: string, answer: Checkin['answer']) => {
+    setState((prev) => ({
+      ...prev,
+      checkins: [...prev.checkins.filter((c) => c.date !== date), { date, answer }],
+    }));
+  }, []);
+
+  /** 백업에서 가져온 상태로 통째로 바꾼다. */
+  const replaceState = useCallback((next: AppState) => {
+    setState(next);
+  }, []);
+
+  /** 모든 데이터 지우기. 옛 v1 키까지 지우고 기본 카드부터 다시 시작한다. */
+  const resetAll = useCallback(() => {
+    clearAllState();
+    setState(createInitialState());
+  }, []);
+
+  const clearMigrated = useCallback(() => setMigrated(null), []);
+
   return {
     state,
+    migrated,
+    clearMigrated,
+    saveFailed,
+    answerCheckin,
+    replaceState,
+    resetAll,
     pendingSessions,
     recentTechniqueIds,
     logSession,

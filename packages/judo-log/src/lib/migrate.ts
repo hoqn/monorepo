@@ -1,0 +1,127 @@
+import { SCHEMA_VERSION, type AppState, type Card, type Checkin, type Session, type TechniqueNote } from '../types';
+import { toCurrentTechniqueId } from '../data/technique-id-map';
+import { currentSeedContent } from '../data/seed-cards';
+
+/**
+ * 저장 데이터의 형태 확인과 스키마 이전. 전부 순수 함수다(localStorage는 `storage.ts`만 만진다).
+ *
+ * 복구 방침(v1에서 이어받음): 저장된 JSON은 예전 버전의 앱이 썼거나 사용자가 직접 건드렸을 수
+ * 있어 신뢰하지 않는다. **최상위 키 단위로** 형태를 확인하고, 어긋나면 그 키만 초기값으로 되돌린다.
+ * 한 키가 깨졌다고 나머지 기록까지 버리지 않는다.
+ */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeWeekdays(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const days = value.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6);
+  return [...new Set(days)].sort((a, b) => a - b);
+}
+
+function sanitizeCheckins(value: unknown): Checkin[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (c): c is Checkin => isRecord(c) && typeof c.date === 'string' && (c.answer === 'went' || c.answer === 'missed'),
+  );
+}
+
+/** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. */
+export function reconcile(raw: unknown, fallback: AppState): AppState {
+  if (!isRecord(raw)) return fallback;
+  const settings = isRecord(raw.settings) ? raw.settings : {};
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    cards: Array.isArray(raw.cards) ? (raw.cards as Card[]) : fallback.cards,
+    sessions: Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions,
+    notes: isRecord(raw.notes) ? (raw.notes as AppState['notes']) : fallback.notes,
+    reps: isRecord(raw.reps) ? (raw.reps as AppState['reps']) : fallback.reps,
+    reviewLog: Array.isArray(raw.reviewLog) ? (raw.reviewLog as AppState['reviewLog']) : fallback.reviewLog,
+    settings: { trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays) },
+    reviewProgress: isRecord(raw.reviewProgress) ? (raw.reviewProgress as unknown as AppState['reviewProgress']) : null,
+    checkins: sanitizeCheckins(raw.checkins),
+  };
+}
+
+/** v1이 만든 「순서」 카드 앞면은 반말이다. 같은 틀이면 해요체로 바꾼다. 사용자가 쓴 문장은 건드리지 않는다. */
+const V1_STEP_FRONT = /^(.+)를 (\d+)단계로 떠올려봐$/;
+
+function migrateCard(card: Card): Card {
+  const next: Card = { ...card };
+  if (typeof next.techniqueId === 'string') next.techniqueId = toCurrentTechniqueId(next.techniqueId);
+
+  if (next.isSeed === true) {
+    // 기본 제공 카드는 앱이 쓴 문구다. 현재 문구로 바꿔 끼우고, 복습 간격(step·dueDate)은 그대로 둔다.
+    const seed = currentSeedContent(next.id);
+    if (seed !== undefined) {
+      next.type = seed.type;
+      next.front = seed.front;
+      if (seed.back === undefined) delete next.back;
+      else next.back = seed.back;
+      if (seed.techniqueId === undefined) delete next.techniqueId;
+      else next.techniqueId = seed.techniqueId;
+    }
+  } else if (next.type === '순서' && typeof next.front === 'string') {
+    const match = V1_STEP_FRONT.exec(next.front);
+    if (match !== null) next.front = `${match[1]}를 ${match[2]}단계로 떠올려 보세요`;
+  }
+  return next;
+}
+
+function migrateSession(session: Session): Session {
+  if (!Array.isArray(session.techniqueIds)) return session;
+  return { ...session, techniqueIds: [...new Set(session.techniqueIds.map(toCurrentTechniqueId))] };
+}
+
+/** 키를 새 ID로 옮긴다. 두 옛 ID가 한 새 ID로 모이면 합친다(지금 표에는 그런 경우가 없지만 대비). */
+function remapKeys<T>(record: Record<string, T>, merge: (a: T, b: T) => T): Record<string, T> {
+  const out: Record<string, T> = {};
+  Object.entries(record).forEach(([key, value]) => {
+    const id = toCurrentTechniqueId(key);
+    const existing = out[id];
+    out[id] = existing === undefined ? value : merge(existing, value);
+  });
+  return out;
+}
+
+export interface MigrationSummary {
+  sessions: number;
+  cards: number;
+}
+
+/**
+ * v1(`judo-log:state:v1`) → v2.
+ *
+ * - 기술 ID를 통합 DB의 ID로 옮긴다: 카드, 세션, 메모·연습 횟수의 키
+ * - 모르는 기술 ID는 버리지 않고 그대로 둔다(화면은 이름 대신 ID를 보여 준다)
+ * - 기본 제공 카드 문구를 현재 문구(해요체)로 바꾼다. 복습 간격은 그대로
+ * - 새 키(`checkins`)는 빈 값으로 시작한다
+ */
+export function migrateV1(raw: unknown, fallback: AppState): AppState {
+  const base = reconcile(raw, fallback);
+  return {
+    ...base,
+    cards: base.cards.map((c) => (isRecord(c) ? migrateCard(c) : c)),
+    sessions: base.sessions.map((s) => (isRecord(s) ? migrateSession(s) : s)),
+    notes: remapKeys<TechniqueNote[]>(base.notes, (a, b) =>
+      [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].sort((x, y) => (x.date < y.date ? 1 : -1)),
+    ),
+    reps: remapKeys<number>(base.reps, (a, b) => (Number(a) || 0) + (Number(b) || 0)),
+  };
+}
+
+/** 저장된 값이 어느 버전이든 v2로 올린다. 버전 표시가 없으면 v1로 본다. */
+export function upgrade(raw: unknown, fallback: AppState): AppState {
+  if (isRecord(raw) && raw.schemaVersion === SCHEMA_VERSION) return reconcile(raw, fallback);
+  return migrateV1(raw, fallback);
+}
+
+/** 이전 결과를 사용자에게 알릴 때 쓰는 숫자. 기본 제공 카드는 세지 않는다. */
+export function summarize(state: AppState): MigrationSummary {
+  return {
+    sessions: state.sessions.length,
+    cards: state.cards.filter((c) => c.isSeed !== true).length,
+  };
+}

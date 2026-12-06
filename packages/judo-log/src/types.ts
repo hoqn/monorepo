@@ -1,20 +1,52 @@
-/** 기술 분류. 기획서 3장 표기 정책에 따라 한국어를 주(主)로 쓴다. */
-export type TechniqueCategory = '손기술' | '허리기술' | '발기술' | '굳히기';
+/**
+ * 기술 분류. 강도관 분류 8종을 그대로 쓴다(judo 사전 앱에서 이어받음).
+ * 화면에는 한국어 라벨(`CATEGORY_LABEL`)로만 보인다.
+ */
+export type TechniqueCategory =
+  | 'te-waza'
+  | 'koshi-waza'
+  | 'ashi-waza'
+  | 'ma-sutemi-waza'
+  | 'yoko-sutemi-waza'
+  | 'osaekomi-waza'
+  | 'shime-waza'
+  | 'kansetsu-waza';
+
+/** 메치기(서서) / 굳히기(바닥). 분류 8종을 둘로 묶은 것. */
+export type TechniqueGroup = '메치기' | '굳히기';
 
 export interface Technique {
+  /** 통합 기술 ID. 강도관 로마자 표기를 소문자-하이픈으로 쓴다(judo 사전 앱의 ID 체계). */
   id: string;
   /** 한국어 정식 명칭 (주 표기) */
   ko: string;
   kanji: string;
-  /** 일본어 발음 (보조 표기) */
+  /** 일본어 발음의 한글 표기 (보조 표기) */
   jp: string;
   romaji: string;
+  english?: string;
   /**
    * 도장에서 실제로 부르는 말. 공식 명칭과 다른 경우가 흔해서
    * (예: 허벅다리걸기 → "허벅다리후리기") 검색이 한쪽만 물면 이탈한다.
    */
   aliases: string[];
-  cat: TechniqueCategory;
+  category: TechniqueCategory;
+  /** judo 사전 앱의 한 단락 설명. 출처가 같은 앱에서 이미 공개된 문장이다. */
+  description?: string;
+  /** 강도관 × IJF 「100 Techniques」 재생목록의 영상 ID */
+  videoId?: string;
+  /** 누르기에서 빠져나오는 법 영상 */
+  escapeVideoId?: string;
+  /** 입문 단계에서 먼저 배우는 기술 */
+  isCore?: boolean;
+  /** 현재 시합 규정상 금지 */
+  isForbidden?: boolean;
+  /**
+   * 국내 명칭이 자료마다 다르거나 확인되지 않았을 때의 메모. 화면에 그대로 보인다.
+   * 사범님 확인 전까지는 이름을 하나로 확정하지 않는다(HANDOFF 10장).
+   */
+  nameNote?: string;
+  /** 표준 단계. 출처가 확인된 기술만 채운다. 지어내지 않는다. */
   steps: string[];
   mistakes: string[];
 }
@@ -81,8 +113,18 @@ export interface TechniqueNote {
 }
 
 export interface Settings {
-  /** 수련 요일 (0=일 … 6=토). 다음 수련 직전에 카드를 앞당기는 데 쓴다. */
+  /** 수련 요일 (0=일 … 6=토). 비어 있으면 「요일이 매번 달라요」로 본다. */
   trainingWeekdays: number[];
+}
+
+/**
+ * 「어제 다녀왔어요?」에 대한 답. 한 수련일에 한 번만 묻기 위해 남긴다(설계 3-4 순위 2).
+ * 「못 갔어요」도 남기는 이유: 1단계의 「최근 8주 중 N주」와 복귀 모드가 이 값을 쓴다.
+ */
+export interface Checkin {
+  /** 물어본 수련일 'YYYY-MM-DD' */
+  date: string;
+  answer: 'went' | 'missed';
 }
 
 /** 복습 도중 앱을 껐을 때 그 자리부터 이어가기 위한 진행 상태 */
@@ -94,7 +136,10 @@ export interface ReviewProgress {
   date: string;
 }
 
+export const SCHEMA_VERSION = 2;
+
 export interface AppState {
+  schemaVersion: typeof SCHEMA_VERSION;
   cards: Card[];
   sessions: Session[];
   notes: Record<string, TechniqueNote[]>;
@@ -102,4 +147,5 @@ export interface AppState {
   reviewLog: ReviewLogEntry[];
   settings: Settings;
   reviewProgress: ReviewProgress | null;
+  checkins: Checkin[];
 }
