@@ -95,9 +95,10 @@ export default function Detail({
         />
       ) : null}
 
-      {/* 안전 high: 영상보다 위에 받는 쪽 단계(기획서 「새 기능 5」 안전 우선 표시) */}
+      {/* 안전 high: 영상보다 위에 노란 머리 + 한 줄 요약(기획서 「새 기능 5」 안전 우선 표시). 누르면 받는 쪽 단계.
+          자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤)와 맞춰, 가이드 덩어리가 늦게 와도 영상이 밀려 내려가지 않게 한다. */}
       {level === 'high' ? (
-        <Suspense fallback={<Skeleton height="var(--size-element-lg)" />}>
+        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 2.5)" />}>
           <GuideSafetyTop tech={tech} />
         </Suspense>
       ) : null}

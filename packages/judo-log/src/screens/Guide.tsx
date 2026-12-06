@@ -25,6 +25,7 @@ import {
 } from '../data/technique-guides';
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
+import { Reveal } from '../components/Motion';
 
 /**
  * 기술 가이드 화면 조각들. 상세(`Detail.tsx`)가 `React.lazy`로 불러온다. 가이드 원본(JSON 약 117KB)이
@@ -241,7 +242,13 @@ function Empty() {
 
 /* ───────────── 맨 위 안전 카드 (high) ───────────── */
 
-/** 안전 high 기술의 맨 위 카드. 받는 쪽 단계를 펼쳐 둔다. normal이면 아무것도 그리지 않는다. */
+/**
+ * 안전 high 기술의 맨 위 카드. normal이면 아무것도 그리지 않는다.
+ *
+ * 5라운드: 맨 위에서 눈에 띄되 첫 화면을 다 먹지 않게, 노란 머리 아래 「무엇이 몇 개 있는지」 한 줄만 보인다.
+ * 그 줄을 누르면 받는 쪽 단계가 바로 나오고 나머지 주의는 그 아래 다시 접혀 있다(4라운드 위계 그대로).
+ * 펼쳐 두지 않았던 4라운드에는 밭다리후리기에서 영상이 첫 화면(375×812) 밖으로 밀렸다(`r5-before-detail-osoto-top.png`).
+ */
 export function GuideSafetyTop({ tech }: { tech: Technique }) {
   const guide = guideFor(tech.id);
   if (guide === undefined || guide.safety.level !== 'high') return null;
@@ -249,35 +256,45 @@ export function GuideSafetyTop({ tech }: { tech: Technique }) {
   // 단계가 따로 없는 기술(허리후리기·허벅다리걸기)은 받는 쪽 주의 자체를 펼친다.
   const shown = stages.length > 0 ? stages : notes;
   const folded = stages.length > 0 ? notes : [];
+  const tori = guide.safety.forTori.length;
+  const summary =
+    stages.length > 0
+      ? `받는 쪽 낙법 ${stages.length}단계 · 주의 ${folded.length + tori}가지`
+      : `받는 쪽 주의 ${shown.length}가지 · 거는 쪽 주의 ${tori}가지`;
 
+  // Banner 자체의 접기 단추는 작은 아이콘뿐이라(손가락 표적이 작고 무엇을 펼치는지 말하지 않는다) 쓰지 않는다.
+  // 노란 머리는 늘 보이고, 그 아래 한 줄 전체가 펼치기 단추다.
   return (
-    <Banner
-      status="warning"
-      collapsible={false}
-      title="받는 쪽 안전부터 봐요"
-      description="다치기 쉬운 기술이라 받는 쪽 단계를 먼저 보여 드려요."
-    >
-      <VStack gap={4}>
-        <VStack gap={2}>
-          <Text type="label">{stages.length > 0 ? '받는 쪽 낙법 단계' : '받는 쪽'}</Text>
-          {stages.length > 0 ? <Numbered items={shown} /> : <Bullets items={shown} />}
-        </VStack>
-        <CollapsibleGroup type="multiple" hasDividers density="compact">
-          {folded.length > 0 ? (
-            <Collapsible value="uke" defaultIsOpen={false} trigger={<Text type="label">받는 쪽 주의 {folded.length}가지</Text>}>
-              <Bullets items={folded} />
-            </Collapsible>
-          ) : null}
-          <Collapsible
-            value="tori"
-            defaultIsOpen={false}
-            trigger={<Text type="label">거는 쪽 주의 {guide.safety.forTori.length}가지</Text>}
-          >
-            <Bullets items={guide.safety.forTori} />
-          </Collapsible>
-        </CollapsibleGroup>
-        <SourceLine ids={guide.safety.sourceIds} />
-      </VStack>
+    <Banner status="warning" collapsible={false} title="받는 쪽 안전부터 봐요">
+      <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{summary}</Text>}>
+        <Reveal preset="drop" when="show">
+          <VStack gap={4}>
+            <VStack gap={2}>
+              <Text type="label">{stages.length > 0 ? '받는 쪽 낙법 단계' : '받는 쪽'}</Text>
+              {stages.length > 0 ? <Numbered items={shown} /> : <Bullets items={shown} />}
+            </VStack>
+            <CollapsibleGroup type="multiple" hasDividers density="compact">
+              {folded.length > 0 ? (
+                <Collapsible
+                  value="uke"
+                  defaultIsOpen={false}
+                  trigger={<Text type="label">받는 쪽 주의 {folded.length}가지</Text>}
+                >
+                  <Reveal preset="drop" when="show">
+                    <Bullets items={folded} />
+                  </Reveal>
+                </Collapsible>
+              ) : null}
+              <Collapsible value="tori" defaultIsOpen={false} trigger={<Text type="label">거는 쪽 주의 {tori}가지</Text>}>
+                <Reveal preset="drop" when="show">
+                  <Bullets items={guide.safety.forTori} />
+                </Reveal>
+              </Collapsible>
+            </CollapsibleGroup>
+            <SourceLine ids={guide.safety.sourceIds} />
+          </VStack>
+        </Reveal>
+      </Collapsible>
     </Banner>
   );
 }
@@ -545,48 +562,52 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
                 />
               }
             >
-              <VStack gap={4}>
-                {key === 'safety' && isHigh ? (
-                  // 안전 high는 받는 쪽 단계를 화면 맨 위 카드에 이미 펼쳐 두었다. 여기엔 질문만 둔다.
-                  <Text color="secondary">받는 쪽 단계와 주의는 맨 위 노란 카드에 있어요.</Text>
-                ) : empty && key !== 'entry' ? (
-                  <Empty />
-                ) : (
-                  body[key]
-                )}
-                <AskBlock tech={tech} questions={questions} {...ask} />
-              </VStack>
+              <Reveal preset="drop" when="show">
+                <VStack gap={4}>
+                  {key === 'safety' && isHigh ? (
+                    // 안전 high는 받는 쪽 단계가 화면 맨 위 카드에 있다. 여기엔 질문만 둔다.
+                    <Text color="secondary">받는 쪽 단계와 주의는 맨 위 노란 카드에 접혀 있어요.</Text>
+                  ) : empty && key !== 'entry' ? (
+                    <Empty />
+                  ) : (
+                    body[key]
+                  )}
+                  <AskBlock tech={tech} questions={questions} {...ask} />
+                </VStack>
+              </Reveal>
             </Collapsible>
           );
         })}
       </CollapsibleGroup>
 
       <Collapsible defaultIsOpen={false} trigger={<Text type="label">출처 전체 {allSources.length}개 · {guide.status}</Text>}>
-        <VStack gap={3}>
-          {allSources.map((s) =>
-            s.kind === 'instructor' ? (
-              <VStack key={s.id} gap={1}>
-                <HStack gap={2} vAlign="center">
-                  <Token label="사범님 지도" size="sm" color="green" />
-                  <Text weight="semibold">{s.instructor}</Text>
-                </HStack>
-                <Text type="supporting">
-                  {[s.dojo, s.date].filter((v) => v !== undefined).join(' · ')}
-                </Text>
-                <Text>{s.note}</Text>
-              </VStack>
-            ) : (
-              <VStack key={s.id} gap={1}>
-                <Link href={s.url} target="_blank" isExternalLink>
-                  {s.title}
-                </Link>
-                <Text type="supporting">
-                  {s.publisher} · {s.accessed} 확인
-                </Text>
-              </VStack>
-            ),
-          )}
-        </VStack>
+        <Reveal preset="drop" when="show">
+          <VStack gap={3}>
+            {allSources.map((s) =>
+              s.kind === 'instructor' ? (
+                <VStack key={s.id} gap={1}>
+                  <HStack gap={2} vAlign="center">
+                    <Token label="사범님 지도" size="sm" color="green" />
+                    <Text weight="semibold">{s.instructor}</Text>
+                  </HStack>
+                  <Text type="supporting">
+                    {[s.dojo, s.date].filter((v) => v !== undefined).join(' · ')}
+                  </Text>
+                  <Text>{s.note}</Text>
+                </VStack>
+              ) : (
+                <VStack key={s.id} gap={1}>
+                  <Link href={s.url} target="_blank" isExternalLink>
+                    {s.title}
+                  </Link>
+                  <Text type="supporting">
+                    {s.publisher} · {s.accessed} 확인
+                  </Text>
+                </VStack>
+              ),
+            )}
+          </VStack>
+        </Reveal>
       </Collapsible>
     </VStack>
   );
