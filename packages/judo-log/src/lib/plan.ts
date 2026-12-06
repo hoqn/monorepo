@@ -117,7 +117,10 @@ export function gripHead(text: string): string | null {
 }
 
 /** 설계 2-1 표의 조립. 빈 칸은 「○○」. */
-export function assembleSentence(content: PlanContent, nameOf: (id: string | undefined) => string = techniqueName): string {
+export function assembleSentence(
+  content: PlanContent,
+  nameOf: (id: string | undefined) => string = techniqueName,
+): string {
   if (content.kind === 'observe') return OBSERVE_SENTENCE;
   if (content.kind === 'return') return RETURN_SENTENCE;
   const tech = nameOf(content.techniqueId);
@@ -152,7 +155,9 @@ export function missingSlot(content: PlanContent): string | null {
       return content.shape === 'full' && content.trigger === undefined ? '언제 걸지 골라 주세요' : null;
     case 'chain':
       if (content.techniqueId === undefined) return '어떤 기술이 막히는지 골라 주세요';
-      return content.shape === 'full' && content.followTechniqueId === undefined ? '막히면 무엇으로 이을지 골라 주세요' : null;
+      return content.shape === 'full' && content.followTechniqueId === undefined
+        ? '막히면 무엇으로 이을지 골라 주세요'
+        : null;
     case 'defend':
       if (content.techniqueId === undefined) return '어떤 기술이 올 때인지 골라 주세요';
       return content.shape === 'full' && content.response === undefined ? '그때 어떻게 할지 골라 주세요' : null;
@@ -222,7 +227,17 @@ const REACH_LABELS: Record<ReachColumn, Partial<Record<PlanReach, string>>> = {
   ask: { asked: '물어봤어요', 'not-asked': '못 물어봤어요' },
 };
 
-const REACH_ORDER: PlanReach[] = ['tried', 'tried-blocked', 'asked', 'froze', 'missed', 'blank', 'forgot', 'not-asked', 'no-chance'];
+const REACH_ORDER: PlanReach[] = [
+  'tried',
+  'tried-blocked',
+  'asked',
+  'froze',
+  'missed',
+  'blank',
+  'forgot',
+  'not-asked',
+  'no-chance',
+];
 
 /** 「어디까지 갔어요?」 칩. 잘 된 것부터. simple 꼴은 신호가 없으니 「신호가 안 보였어요」를 뺀다. */
 export function reachChoices(plan: PlanContent): Array<{ reach: PlanReach; label: string }> {
@@ -387,7 +402,8 @@ export function recommendMoment(
   const fromChecks = suggestMoment(recent);
   if (fromChecks.reason.kind !== 'default') return fromChecks;
   const active = selectActivePlan(plans);
-  if (active?.kind === 'moment' && active.moment !== undefined) return { moment: active.moment, reason: { kind: 'active' } };
+  if (active?.kind === 'moment' && active.moment !== undefined)
+    return { moment: active.moment, reason: { kind: 'active' } };
   return fromChecks;
 }
 
@@ -466,7 +482,12 @@ export interface PlanSuggestion {
 function gripPlan(lastGrip: PlanPart | undefined): PlanContent {
   return lastGrip !== undefined
     ? { kind: 'moment', moment: 'grip', shape: 'full', grip: lastGrip }
-    : { kind: 'moment', moment: 'grip', shape: 'simple', grip: { text: GRIP_SIMPLE_TEXT, origin: { kind: 'preset', presetId: 'grip-simple' } } };
+    : {
+        kind: 'moment',
+        moment: 'grip',
+        shape: 'simple',
+        grip: { text: GRIP_SIMPLE_TEXT, origin: { kind: 'preset', presetId: 'grip-simple' } },
+      };
 }
 
 function movePlan(techniqueId: string | undefined, ctx: SuggestContext, plan?: PlanContent): PlanContent {
@@ -484,7 +505,15 @@ function movePlan(techniqueId: string | undefined, ctx: SuggestContext, plan?: P
 function chainPlan(techniqueId: string | undefined, origin?: PartOrigin): PlanContent {
   const follow = chainsFrom(techniqueId)[0];
   return follow !== undefined
-    ? { kind: 'moment', moment: 'chain', shape: 'full', techniqueId, techniqueOrigin: origin, followTechniqueId: follow.to, followOrigin: follow.origin }
+    ? {
+        kind: 'moment',
+        moment: 'chain',
+        shape: 'full',
+        techniqueId,
+        techniqueOrigin: origin,
+        followTechniqueId: follow.to,
+        followOrigin: follow.origin,
+      }
     : { kind: 'moment', moment: 'chain', shape: 'ask', techniqueId, techniqueOrigin: origin };
 }
 
@@ -526,7 +555,11 @@ export function nextSuggestion(plan: PlanContent, ctx: SuggestContext): PlanSugg
 }
 
 /** 한 칸 쉽게(설계 7-4 easier). 칸을 빼거나 사다리를 한 칸 내리는 것뿐이다. 새 기술 설명을 만들지 않는다. */
-export function easierSuggestion(plan: PlanContent, reason: StuckReason | null, ctx: SuggestContext): PlanSuggestion | null {
+export function easierSuggestion(
+  plan: PlanContent,
+  reason: StuckReason | null,
+  ctx: SuggestContext,
+): PlanSuggestion | null {
   const to = (content: PlanContent): PlanSuggestion => ({ origin: 'easier', content });
   if (plan.kind !== 'moment') return null;
   switch (plan.moment) {
@@ -554,15 +587,20 @@ export function easierSuggestion(plan: PlanContent, reason: StuckReason | null, 
 export function suggestFrom(plan: SparringPlan, verdict: PlanVerdict, ctx: SuggestContext): PlanSuggestion | null {
   if (verdict.kind === 'next') return nextSuggestion(plan, ctx);
   if (verdict.kind === 'easier') return easierSuggestion(plan, verdict.reason, ctx);
-  if (verdict.kind === 'pick') return { origin: 'next', content: { kind: 'moment', moment: verdict.moment, shape: 'full' } };
+  if (verdict.kind === 'pick')
+    return { origin: 'next', content: { kind: 'moment', moment: verdict.moment, shape: 'full' } };
   return null;
 }
 
 /** 판정 문구(설계 12-3). keep·too-early는 Banner가 없다. */
-export function verdictCopy(plan: PlanContent, verdict: PlanVerdict): { title: string; description: string; action: string } | null {
+export function verdictCopy(
+  plan: PlanContent,
+  verdict: PlanVerdict,
+): { title: string; description: string; action: string } | null {
   switch (verdict.kind) {
     case 'next':
-      if (plan.moment === 'defend') return { title: '한 바퀴 돌았어요', description: '다른 기술로 다시 시작해 볼까요?', action: '다음 순간으로' };
+      if (plan.moment === 'defend')
+        return { title: '한 바퀴 돌았어요', description: '다른 기술로 다시 시작해 볼까요?', action: '다음 순간으로' };
       return {
         title: plan.moment === 'move' || plan.moment === 'chain' ? '두 번 걸어 봤어요' : '두 번 해 봤어요',
         description: '다음 순간으로 가 볼까요?',
@@ -582,7 +620,11 @@ export function verdictCopy(plan: PlanContent, verdict: PlanVerdict): { title: s
     case 'fill':
       return { title: '사범님께 물어봤어요', description: '들은 답으로 계획을 채울까요?', action: '답으로 채우기' };
     case 'pick':
-      return { title: '어디서 하얘지는지 봤어요', description: '그 순간부터 잡아 볼까요?', action: `${MOMENT_LABEL[verdict.moment]}부터` };
+      return {
+        title: '어디서 하얘지는지 봤어요',
+        description: '그 순간부터 잡아 볼까요?',
+        action: `${MOMENT_LABEL[verdict.moment]}부터`,
+      };
     default:
       return null;
   }
@@ -625,7 +667,11 @@ export interface CommitOptions {
  * 계획 확정(설계 5-5 1·2). 앞 활성 계획을 끝내고(앞으로 넘어가면 graduated, 쉽게·다시면 replaced) 새 계획을 활성으로.
  * 판정 조건을 채우지 않아도 넘길 수 있다. 앱은 제안만 하고 막지 않는다(설계 4-3).
  */
-export function commitPlan(plans: SparringPlan[], content: PlanContent, options: CommitOptions): { plans: SparringPlan[]; plan: SparringPlan } {
+export function commitPlan(
+  plans: SparringPlan[],
+  content: PlanContent,
+  options: CommitOptions,
+): { plans: SparringPlan[]; plan: SparringPlan } {
   const today = dateOfInstant(options.now);
   const previous = selectActivePlan(plans);
   const assembled = assembleSentence(content);
@@ -646,7 +692,7 @@ export function commitPlan(plans: SparringPlan[], content: PlanContent, options:
   const endAs = options.origin === 'next' ? 'graduated' : 'replaced';
   return {
     plans: [
-      ...plans.map((p) => (p.status === 'active' ? { ...p, status: endAs, endedAt: today } as SparringPlan : p)),
+      ...plans.map((p) => (p.status === 'active' ? ({ ...p, status: endAs, endedAt: today } as SparringPlan) : p)),
       plan,
     ],
     plan,
@@ -693,7 +739,11 @@ export function resumeAfterBreak(plans: SparringPlan[], planId: string, today: D
  * 그 수련의 계획. 그날 활성이던 계획(`createdAt` 날짜 ≤ 수련일, 끝나지 않았거나 끝난 날 ≥ 수련일).
  * 같은 날 만든 계획은 빠른 기록을 열기 전(`openedAt`)에 만들었을 때만 그 수련의 계획이다. 여럿이면 가장 늦게 만든 것.
  */
-export function planForSession(sessionDate: DateString, plans: SparringPlan[], openedAt?: string): SparringPlan | undefined {
+export function planForSession(
+  sessionDate: DateString,
+  plans: SparringPlan[],
+  openedAt?: string,
+): SparringPlan | undefined {
   const candidates = plans.filter((p) => {
     const created = dateOfInstant(p.createdAt);
     if (created > sessionDate) return false;

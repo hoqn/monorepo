@@ -27,6 +27,10 @@ const FAMILY_FALLBACKS =
  *    본문 글자는 그대로 선택된다.
  * 6. Collapsible 제목은 `all: unset`이라 눌림 표시가 없다. 누르는 동안 흐려지게(iOS 시스템 버튼과 같은 방식).
  * 7. 본문 스크롤이 끝에 닿아도 페이지 전체가 끌려가지 않게(overscroll-behavior: contain).
+ *
+ * 6라운드에 더한 것.
+ * 8. 한글 줄바꿈을 어절 단위로(word-break: keep-all). 기본값은 음절마다 끊어서 큰 글자(계획 문장 display-3)가
+ *    「벌/어지면」처럼 낱말 가운데서 갈라졌다. 긴 영문·ID는 overflow-wrap으로 넘치지 않게 끊는다.
  */
 export const matbakTheme = defineTheme({
   name: 'matbak',
@@ -38,6 +42,12 @@ export const matbakTheme = defineTheme({
     code: { family: 'ui-monospace', fallbacks: '"SF Mono", Monaco, Consolas, monospace' },
   },
   components: {
+    text: {
+      base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+    },
+    heading: {
+      base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+    },
     'layout-footer': {
       base: {
         paddingBottom: 'max(0rem, calc(env(safe-area-inset-bottom, 0rem) - var(--spacing-3)))',

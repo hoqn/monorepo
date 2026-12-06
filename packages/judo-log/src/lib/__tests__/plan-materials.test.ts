@@ -70,7 +70,14 @@ describe('계획과 함께 담기는 질문(설계 2-6)', () => {
 
   it('잡기: 어느 쪽이 맞는지는 묻는다(기술 없음)', () => {
     const q = questionsForPlan({ kind: 'moment', moment: 'grip', shape: 'full' });
-    expect(q).toEqual([{ text: '저는 소매와 깃 중 무엇을 먼저 잡는 게 좋아요?', origin: 'template', techniqueId: undefined, moment: 'grip' }]);
+    expect(q).toEqual([
+      {
+        text: '저는 소매와 깃 중 무엇을 먼저 잡는 게 좋아요?',
+        origin: 'template',
+        techniqueId: undefined,
+        moment: 'grip',
+      },
+    ]);
   });
 
   it('move: 가이드 신호를 골랐으면 질문 없음, 신호 없이면 가이드 질문 → 없으면 틀', () => {
@@ -104,7 +111,13 @@ describe('계획과 함께 담기는 질문(설계 2-6)', () => {
     ]);
     // chain의 잇는 기술이 위험 기술이어도
     expect(
-      texts({ kind: 'moment', moment: 'chain', shape: 'full', techniqueId: 'o-uchi-gari', followTechniqueId: 'o-soto-gari' }),
+      texts({
+        kind: 'moment',
+        moment: 'chain',
+        shape: 'full',
+        techniqueId: 'o-uchi-gari',
+        followTechniqueId: 'o-soto-gari',
+      }),
     ).toEqual(['guide:제가 지금 밭다리후리기 받는 낙법 몇 단계까지 해도 돼요?']);
     // 상대가 거는 기술(defend)에는 내 안전 질문을 붙이지 않는다
     expect(texts({ kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'o-soto-gari' })).toEqual([

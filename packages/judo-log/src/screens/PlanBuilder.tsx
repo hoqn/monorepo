@@ -30,7 +30,6 @@ import {
   missingSlot,
   momentReasonText,
   nextSuggestion,
-  previousMoment,
   recommendMoment,
   selectActivePlan,
   sentenceLength,
@@ -168,11 +167,14 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const [search, setSearch] = useState<{ target: SearchTarget; query: string } | null>(null);
 
   const setContent = (next: PlanContent) => {
+    if (next.moment !== content?.moment) setShowAll(false);
     setContentRaw(settle(next));
     setEdited(null);
   };
 
   const recommended = recommendMoment(state.plans, state.planChecks, today);
+  // 「앞 순간이 되면 더 잘 붙어요」는 아직 안 된 첫 순간의 바로 뒤 카드에만 한 번(셋 다 붙으면 잔소리가 된다)
+  const firstUnreached = MOMENTS.findIndex((x) => !hasReached(state.plans, state.planChecks, x));
 
   // ── P1 ──
   if (content === null) {
@@ -180,15 +182,16 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
       <FlowFrame onExit={onExit} status="1 / 2" progress={{ value: 1, max: 2, label: '계획 만들기 진행' }}>
         <VStack gap={4}>
           <VStack gap={1}>
-            <Heading level={1}>이번 주엔 어느 순간 하나만 잡을까요?</Heading>
+            <Heading level={1} textWrap="balance">
+              이번 주엔 어느 순간 하나만 잡을까요?
+            </Heading>
             <Text type="supporting">나머지 순간은 버티기만 해도 돼요</Text>
           </VStack>
           <VStack gap={3}>
             {MOMENTS.map((m, i) => {
               const isRecommended = recommended.moment === m;
               const reason = isRecommended ? momentReasonText(recommended.reason) : null;
-              const before = previousMoment(m);
-              const needsBefore = before !== null && !hasReached(state.plans, state.planChecks, before);
+              const needsBefore = firstUnreached >= 0 && i === firstUnreached + 1;
               return (
                 <SelectableCard
                   key={m}
@@ -206,7 +209,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                     </HStack>
                     <Text type="supporting">{MOMENT_FORM[m]}</Text>
                     {reason !== null ? <Text type="supporting">{reason}</Text> : null}
-                    {needsBefore && i > 0 ? <Text type="supporting">앞 순간이 되면 더 잘 붙어요</Text> : null}
+                    {needsBefore ? <Text type="supporting">앞 순간이 되면 더 잘 붙어요</Text> : null}
                   </VStack>
                 </SelectableCard>
               );
@@ -253,10 +256,17 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
       {note}
     </VStack>
   );
-  const safetyToken = (id: string) => (isHighSafety(id) ? <Token label="안전 먼저" color="orange" size="sm" /> : undefined);
+  // 안전 표시는 내가 거는 기술에만. 상대가 거는 기술(공격받을 때)에 붙이면 뜻이 바뀐다.
+  const safetyToken = (id: string) =>
+    m !== 'defend' && isHighSafety(id) ? <Token label="안전 먼저" color="orange" size="sm" /> : undefined;
 
   /** 기술 칩. 고른 기술이 목록 밖(검색)이면 맨 앞에 붙인다. */
-  const techniqueChips = (order: string[], selected: string | undefined, onPick: (id: string) => void, withSearch = true) => {
+  const techniqueChips = (
+    order: string[],
+    selected: string | undefined,
+    onPick: (id: string) => void,
+    withSearch = true,
+  ) => {
     const list = selected !== undefined && !order.includes(selected) ? [selected, ...order] : order;
     const shown = showAll ? list : list.slice(0, VISIBLE_CHIPS);
     return chips(
@@ -266,7 +276,12 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
           <Button label="더 보기" variant="ghost" size="lg" onClick={() => setShowAll(true)} />
         ) : null}
         {withSearch ? (
-          <Button label="다른 기술" variant="ghost" size="lg" onClick={() => setSearch({ target: 'technique', query: '' })} />
+          <Button
+            label="다른 기술"
+            variant="ghost"
+            size="lg"
+            onClick={() => setSearch({ target: 'technique', query: '' })}
+          />
         ) : null}
       </>,
     );
@@ -282,11 +297,21 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
           chips(
             <>
               {GRIP_PRESETS.map((p) =>
-                chip(p.id, p.chip, content.grip?.origin.kind === 'preset' && content.grip.origin.presetId === p.id, () =>
-                  setContent({ ...content, shape: 'full', grip: { text: p.text, origin: { kind: 'preset', presetId: p.id } } }),
+                chip(
+                  p.id,
+                  p.chip,
+                  content.grip?.origin.kind === 'preset' && content.grip.origin.presetId === p.id,
+                  () =>
+                    setContent({
+                      ...content,
+                      shape: 'full',
+                      grip: { text: p.text, origin: { kind: 'preset', presetId: p.id } },
+                    }),
                 ),
               )}
-              {chip('mine', '내 말로', content.grip?.origin.kind === 'mine', () => setMine({ target: 'grip', text: content.grip?.text ?? '' }))}
+              {chip('mine', '내 말로', content.grip?.origin.kind === 'mine', () =>
+                setMine({ target: 'grip', text: content.grip?.text ?? '' }),
+              )}
             </>,
           ),
           <Text type="supporting">어느 쪽이 맞는지는 사범님께 물어볼게요</Text>,
@@ -310,14 +335,22 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
             {slot(
               '어떤 기술을?',
               techniqueChips(moveOrder, content.techniqueId, (id) =>
-                setContent({ ...content, techniqueId: id, techniqueOrigin: undefined, shape: 'full', trigger: undefined }),
+                setContent({
+                  ...content,
+                  techniqueId: id,
+                  techniqueOrigin: undefined,
+                  shape: 'full',
+                  trigger: undefined,
+                }),
               ),
             )}
             {content.techniqueId !== undefined
               ? slot(
                   '언제?',
                   <VStack gap={2}>
-                    {noGuide ? <Text type="supporting">{tech?.ko ?? content.techniqueId}는 아직 신호 정보가 없어요</Text> : null}
+                    {noGuide ? (
+                      <Text type="supporting">{tech?.ko ?? content.techniqueId}는 아직 신호 정보가 없어요</Text>
+                    ) : null}
                     {chips(
                       <>
                         {triggers.map((t, i) =>
@@ -328,8 +361,15 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                         {chip('none', noGuide ? '신호 없이 걸어 보기' : '신호 없이', content.shape === 'simple', () =>
                           setContent({ ...content, shape: 'simple', trigger: undefined }),
                         )}
-                        {chip('mine', noGuide ? '내 말로 신호 쓰기' : '내 말로', content.shape === 'full' && content.trigger?.origin.kind === 'mine', () =>
-                          setMine({ target: 'trigger', text: content.trigger?.origin.kind === 'mine' ? content.trigger.text : '' }),
+                        {chip(
+                          'mine',
+                          noGuide ? '내 말로 신호 쓰기' : '내 말로',
+                          content.shape === 'full' && content.trigger?.origin.kind === 'mine',
+                          () =>
+                            setMine({
+                              target: 'trigger',
+                              text: content.trigger?.origin.kind === 'mine' ? content.trigger.text : '',
+                            }),
                         )}
                       </>,
                     )}
@@ -353,7 +393,9 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
             {slot(
               '어떤 기술이 막힐 때?',
               techniqueChips(chainFirst, content.techniqueId, (id) => setContent(chainWith(id))),
-              content.techniqueId !== undefined && follows.length === 0 ? <Text type="supporting">연결 정보 없음</Text> : null,
+              content.techniqueId !== undefined && follows.length === 0 ? (
+                <Text type="supporting">연결 정보 없음</Text>
+              ) : null,
             )}
             {content.techniqueId !== undefined
               ? slot(
@@ -365,19 +407,28 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                           f.to,
                           byId(f.to)?.ko ?? f.to,
                           content.shape === 'full' && content.followTechniqueId === f.to,
-                          () => setContent({ ...content, shape: 'full', followTechniqueId: f.to, followOrigin: f.origin }),
-                          <Token label="가이드" size="sm" />,
+                          () =>
+                            setContent({ ...content, shape: 'full', followTechniqueId: f.to, followOrigin: f.origin }),
+                          safetyToken(f.to),
                         ),
                       )}
                       {content.followOrigin?.kind === 'mine' && content.followTechniqueId !== undefined
-                        ? chip('mine-follow', byId(content.followTechniqueId)?.ko ?? content.followTechniqueId, content.shape === 'full', () =>
-                            setContent({ ...content, shape: 'full' }),
+                        ? chip(
+                            'mine-follow',
+                            byId(content.followTechniqueId)?.ko ?? content.followTechniqueId,
+                            content.shape === 'full',
+                            () => setContent({ ...content, shape: 'full' }),
                           )
                         : null}
                       {chip('ask', '사범님께 묻기', content.shape === 'ask', () =>
                         setContent({ ...content, shape: 'ask', followTechniqueId: undefined, followOrigin: undefined }),
                       )}
-                      <Button label="다른 기술" variant="ghost" size="lg" onClick={() => setSearch({ target: 'follow', query: '' })} />
+                      <Button
+                        label="다른 기술"
+                        variant="ghost"
+                        size="lg"
+                        onClick={() => setSearch({ target: 'follow', query: '' })}
+                      />
                     </>,
                   ),
                   content.followOrigin !== undefined && content.shape === 'full' ? (
@@ -407,12 +458,15 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                       {chip('ask', '사범님께 묻기', content.shape === 'ask', () =>
                         setContent({ ...content, shape: 'ask', response: undefined }),
                       )}
-                      {chip('mine', '내 말로', content.shape === 'full' && content.response?.origin.kind === 'mine', () =>
-                        setMine({ target: 'response', text: content.response?.text ?? '' }),
+                      {chip(
+                        'mine',
+                        '내 말로',
+                        content.shape === 'full' && content.response?.origin.kind === 'mine',
+                        () => setMine({ target: 'response', text: content.response?.text ?? '' }),
                       )}
                     </>,
                   ),
-                  <Text type="supporting">막는 법은 가이드에 아직 없어요. 들은 답을 적으면 여기서 고를 수 있어요</Text>,
+                  <Text type="supporting">막는 법은 가이드에 아직 없어요. 사범님 답을 들으면 내 말로 적어요</Text>,
                 )
               : null}
           </>
@@ -521,7 +575,15 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
         ) : null}
 
         <HStack>
-          <Button label="다른 순간 고르기" variant="ghost" size="lg" onClick={() => setContentRaw(null)} />
+          <Button
+            label="다른 순간 고르기"
+            variant="ghost"
+            size="lg"
+            onClick={() => {
+              setShowAll(false);
+              setContentRaw(null);
+            }}
+          />
         </HStack>
       </VStack>
 
@@ -535,7 +597,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
         purpose="form"
       >
         {mine !== null ? (
-          <VStack gap={3}>
+          <VStack gap={3} padding={4}>
+            <Heading level={2}>{mine.target === 'sentence' ? '문장 고치기' : '내 말로'}</Heading>
             <TextArea
               label={MINE_LABEL[mine.target]}
               value={mine.text}
@@ -567,7 +630,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
         purpose="form"
       >
         {search !== null ? (
-          <VStack gap={3}>
+          <VStack gap={3} padding={4}>
+            <Heading level={2}>다른 기술</Heading>
             <TextInput
               label="기술 검색"
               placeholder="안다리 · 오우치 · ouchi"
@@ -594,4 +658,3 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
     </FlowFrame>
   );
 }
-

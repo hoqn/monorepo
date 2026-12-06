@@ -46,9 +46,7 @@ export function moveTechniqueOrder(sessions: Session[], today: DateString): stri
         score.set(id, { n: (prev?.n ?? 0) + 1, last: prev === undefined || s.date > prev.last ? s.date : prev.last });
       }),
     );
-  const recent = [...score.entries()]
-    .sort(([, a], [, b]) => b.n - a.n || (a.last < b.last ? 1 : -1))
-    .map(([id]) => id);
+  const recent = [...score.entries()].sort(([, a], [, b]) => b.n - a.n || (a.last < b.last ? 1 : -1)).map(([id]) => id);
   const core = STANDING_GUIDE_IDS.filter((id) => byId(id)?.isCore === true && !recent.includes(id));
   const rest = STANDING_GUIDE_IDS.filter((id) => !recent.includes(id) && !core.includes(id));
   return [...recent, ...core, ...rest];
@@ -68,7 +66,10 @@ export function triggerParts(techniqueId: string | undefined): PlanPart[] {
 export function cuePart(techniqueId: string | undefined): PlanPart | undefined {
   const guide = techniqueId !== undefined ? guideFor(techniqueId) : undefined;
   if (guide?.cue == null || techniqueId === undefined) return undefined;
-  return { text: guide.cue.phrase, origin: { kind: 'guide', techniqueId, field: 'cue', index: 0, sourceIds: guide.cue.sourceIds } };
+  return {
+    text: guide.cue.phrase,
+    origin: { kind: 'guide', techniqueId, field: 'cue', index: 0, sourceIds: guide.cue.sourceIds },
+  };
 }
 
 /** 「막히면 무엇으로?」 칩: 허용 목록 3쌍만(설계 Q6) */
@@ -124,7 +125,10 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
       add('저는 소매와 깃 중 무엇을 먼저 잡는 게 좋아요?', 'template', undefined);
       break;
     case 'move':
-      if (content.techniqueId !== undefined && (content.shape === 'simple' || content.trigger?.origin.kind !== 'guide')) {
+      if (
+        content.techniqueId !== undefined &&
+        (content.shape === 'simple' || content.trigger?.origin.kind !== 'guide')
+      ) {
         const fromGuide = guideQuestions(content.techniqueId, /언제|순간/)[0];
         if (fromGuide !== undefined) add(fromGuide, 'guide');
         else add(`${withJosa(name, '는')} 대련에서 언제 걸면 잘 들어가요?`, 'template');
@@ -151,7 +155,8 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
   }
 
   // 안전 high: 내가 거는 기술(move·chain의 두 기술)
-  const own = moment === 'defend' ? [] : [content.techniqueId, moment === 'chain' ? content.followTechniqueId : undefined];
+  const own =
+    moment === 'defend' ? [] : [content.techniqueId, moment === 'chain' ? content.followTechniqueId : undefined];
   own.forEach((id) => {
     if (!isHighSafety(id) || id === undefined) return;
     guideFor(id)

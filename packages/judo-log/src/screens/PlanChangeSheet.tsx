@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Button } from '@astryxdesign/core/Button';
+import { Heading } from '@astryxdesign/core/Heading';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { Icon } from '@astryxdesign/core/Icon';
 import { TextArea } from '@astryxdesign/core/TextArea';
@@ -64,7 +65,8 @@ export default function PlanChangeSheet({
       purpose="form"
     >
       {isEditing ? (
-        <VStack gap={3}>
+        <VStack gap={3} padding={4}>
+          <Heading level={2}>문장 고치기</Heading>
           <TextArea
             label="계획 문장"
             value={draft}
@@ -84,22 +86,30 @@ export default function PlanChangeSheet({
           />
         </VStack>
       ) : (
-        <List hasDividers>
-          {next !== null ? (
-            <ListItem label="다음 순간으로" description={nextDescription ?? MOMENT_LABEL[next]} endContent={chevron} onClick={onNext} />
-          ) : null}
-          {easierDescription !== null || back !== null ? (
-            <ListItem
-              label="한 단계 쉽게"
-              description={easierDescription ?? (back !== null ? MOMENT_LABEL[back] : undefined)}
-              endContent={chevron}
-              onClick={onEasier}
-            />
-          ) : null}
-          <ListItem label="처음부터 다시 고르기" endContent={chevron} onClick={onRedo} />
-          <ListItem label="문장만 고치기" endContent={chevron} onClick={() => setIsEditing(true)} />
-          <ListItem label="이번 주는 계획 없이" description="다음 주에 다시 물어볼게요" onClick={onPlanOff} />
-        </List>
+        <VStack gap={2} padding={4}>
+          <Heading level={2}>계획 바꾸기</Heading>
+          <List hasDividers>
+            {next !== null ? (
+              <ListItem
+                label="다음 순간으로"
+                description={nextDescription ?? MOMENT_LABEL[next]}
+                endContent={chevron}
+                onClick={onNext}
+              />
+            ) : null}
+            {easierDescription !== null || back !== null ? (
+              <ListItem
+                label="한 단계 쉽게"
+                description={easierDescription ?? (back !== null ? MOMENT_LABEL[back] : undefined)}
+                endContent={chevron}
+                onClick={onEasier}
+              />
+            ) : null}
+            <ListItem label="처음부터 다시 고르기" endContent={chevron} onClick={onRedo} />
+            <ListItem label="문장만 고치기" endContent={chevron} onClick={() => setIsEditing(true)} />
+            <ListItem label="이번 주는 계획 없이" description="다음 주에 다시 물어볼게요" onClick={onPlanOff} />
+          </List>
+        </VStack>
       )}
     </BottomSheet>
   );

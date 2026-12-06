@@ -79,8 +79,10 @@ export default function PlanCard({
             {plan.sentence}
           </Text>
           <Text type="supporting">대련 끝나고 하나만 물을게요</Text>
-          {suggestion !== null ? <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} /> : null}
-          {suggestion === null ? buildButton ?? null : null}
+          {suggestion !== null ? (
+            <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} />
+          ) : null}
+          {suggestion === null ? (buildButton ?? null) : null}
         </VStack>
       </Card>
     );
@@ -88,7 +90,9 @@ export default function PlanCard({
 
   const ladder = ladderPosition(plan);
   const head =
-    plan.kind === 'return' ? '다시 왔네요' : `대련 계획 · ${plan.moment !== undefined ? MOMENT_LABEL[plan.moment] : ''}`;
+    plan.kind === 'return'
+      ? '다시 왔네요'
+      : `대련 계획 · ${plan.moment !== undefined ? MOMENT_LABEL[plan.moment] : ''}`;
 
   return (
     <Card padding={4}>
@@ -111,7 +115,9 @@ export default function PlanCard({
         {plan.kind === 'moment' ? <Text type="supporting">나머지 순간은 버티기만 해도 돼요</Text> : null}
         {askQuestion !== undefined ? <Text type="supporting">물을 것 · {askQuestion.text}</Text> : null}
         {lastLine !== null ? <Text>{lastLine}</Text> : null}
-        {suggestion !== null ? <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} /> : null}
+        {suggestion !== null ? (
+          <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} />
+        ) : null}
         {plan.kind === 'moment' ? (
           <HStack>
             <Button label="바꾸기" variant="ghost" size="lg" onClick={onChange} />

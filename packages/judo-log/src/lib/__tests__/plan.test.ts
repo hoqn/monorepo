@@ -42,8 +42,13 @@ import { addDays } from '../date';
 const TODAY = '2026-12-10';
 const NOW = '2026-12-10T09:00:00';
 
-const guide = (techniqueId: string, index = 0) =>
-  ({ kind: 'guide' as const, techniqueId, field: 'trigger' as const, index, sourceIds: ['ijf-x'] });
+const guide = (techniqueId: string, index = 0) => ({
+  kind: 'guide' as const,
+  techniqueId,
+  field: 'trigger' as const,
+  index,
+  sourceIds: ['ijf-x'],
+});
 
 function plan(content: Partial<SparringPlan> & PlanContent, overrides: Partial<SparringPlan> = {}): SparringPlan {
   return {
@@ -81,11 +86,17 @@ function checks(planId: string, reaches: Array<PlanReach | null>, endDate = addD
   }));
 }
 
-const ctx = (over: Partial<SuggestContext> = {}): SuggestContext => ({ recentTried: [], usedTechniqueIds: [], ...over });
+const ctx = (over: Partial<SuggestContext> = {}): SuggestContext => ({
+  recentTried: [],
+  usedTechniqueIds: [],
+  ...over,
+});
 
 describe('판정 숫자는 상수 한 곳에 있다', () => {
   it('설계 7-2 값', () => {
-    expect([PLAN_WINDOW, NEXT_AFTER_TRIES, EASIER_AFTER_STUCK_STREAK, NO_CHANCE_STREAK, RETURN_GAP_DAYS]).toEqual([3, 2, 2, 3, 14]);
+    expect([PLAN_WINDOW, NEXT_AFTER_TRIES, EASIER_AFTER_STUCK_STREAK, NO_CHANCE_STREAK, RETURN_GAP_DAYS]).toEqual([
+      3, 2, 2, 3, 14,
+    ]);
   });
 });
 
@@ -127,11 +138,37 @@ describe('문장 조립(설계 2-1 꼴 10가지)', () => {
     ['grip simple', { kind: 'moment', moment: 'grip', shape: 'simple' }, '한 손이라도 먼저 잡기'],
     ['move full + 잡기 머리', { ...MOVE, grip, hasGripHead: true }, '깃 먼저 잡고, 다리 넓게 벌어지면 안다리'],
     ['move full 머리 끔', { ...MOVE, grip, hasGripHead: false }, '다리 넓게 벌어지면 안다리'],
-    ['move simple', { kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'seoi-nage' }, '한 판에 한 번 업어치기 걸어 보기'],
-    ['chain full', { kind: 'moment', moment: 'chain', shape: 'full', techniqueId: 'o-uchi-gari', followTechniqueId: 'o-soto-gari' }, '안다리 막히면 밭다리로'],
-    ['chain ask', { kind: 'moment', moment: 'chain', shape: 'ask', techniqueId: 'seoi-nage' }, '업어치기 막히면 뭘로 잇는지 사범님께 묻기'],
-    ['defend full', { kind: 'moment', moment: 'defend', shape: 'full', techniqueId: 'uchi-mata', response: { text: '허리 낮추기', origin: { kind: 'mine' } } }, '허벅다리 오면 허리 낮추기'],
-    ['defend ask', { kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'uchi-mata' }, '허벅다리 오는 장면, 사범님께 묻기'],
+    [
+      'move simple',
+      { kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'seoi-nage' },
+      '한 판에 한 번 업어치기 걸어 보기',
+    ],
+    [
+      'chain full',
+      { kind: 'moment', moment: 'chain', shape: 'full', techniqueId: 'o-uchi-gari', followTechniqueId: 'o-soto-gari' },
+      '안다리 막히면 밭다리로',
+    ],
+    [
+      'chain ask',
+      { kind: 'moment', moment: 'chain', shape: 'ask', techniqueId: 'seoi-nage' },
+      '업어치기 막히면 뭘로 잇는지 사범님께 묻기',
+    ],
+    [
+      'defend full',
+      {
+        kind: 'moment',
+        moment: 'defend',
+        shape: 'full',
+        techniqueId: 'uchi-mata',
+        response: { text: '허리 낮추기', origin: { kind: 'mine' } },
+      },
+      '허벅다리 오면 허리 낮추기',
+    ],
+    [
+      'defend ask',
+      { kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'uchi-mata' },
+      '허벅다리 오는 장면, 사범님께 묻기',
+    ],
     ['observe', { kind: 'observe' }, '어디서 하얘지는지 봐 두기'],
     ['return', { kind: 'return' }, '낙법과 기본 연결만'],
   ])('%s', (_, content, sentence) => {
@@ -166,7 +203,10 @@ describe('회고 칩(설계 6-2)', () => {
     const simple = reachChoices({ ...MOVE, shape: 'simple' }).map((c) => c.label);
     expect(simple).not.toContain('신호가 안 보였어요');
     expect(reachChoices(MOVE)).toHaveLength(6);
-    expect(reachChoices({ kind: 'moment', moment: 'defend', shape: 'ask' }).map((c) => c.reach)).toEqual(['asked', 'not-asked']);
+    expect(reachChoices({ kind: 'moment', moment: 'defend', shape: 'ask' }).map((c) => c.reach)).toEqual([
+      'asked',
+      'not-asked',
+    ]);
   });
 });
 
@@ -193,7 +233,10 @@ describe('사다리 판정(설계 7-5 표)', () => {
   it('최근 2일 연속 막힘 → easier, 이유는 많은 쪽', () => {
     expect(judge(MOVE, ['tried', 'froze', 'froze'])).toEqual({ kind: 'easier', reason: 'froze' });
     // 같은 수면 최근 것
-    expect(judge({ kind: 'moment', moment: 'grip', shape: 'full' }, ['forgot', 'blank'])).toEqual({ kind: 'easier', reason: 'blank' });
+    expect(judge({ kind: 'moment', moment: 'grip', shape: 'full' }, ['forgot', 'blank'])).toEqual({
+      kind: 'easier',
+      reason: 'blank',
+    });
     // 1일만 막힘이면 아니다
     expect(judge(MOVE, ['froze']).kind).toBe('too-early');
   });
@@ -209,7 +252,9 @@ describe('사다리 판정(설계 7-5 표)', () => {
   });
 
   it('ask 꼴에서 물어봤어요 → fill', () => {
-    expect(judge({ kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'uchi-mata' }, ['asked'])).toEqual({ kind: 'fill' });
+    expect(judge({ kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'uchi-mata' }, ['asked'])).toEqual({
+      kind: 'fill',
+    });
   });
 
   it('관찰 계획은 기록이 하나라도 있으면 pick(빈 배열이어도)', () => {
@@ -285,7 +330,9 @@ describe('제안은 한 번만(설계 7-3)', () => {
   it('문구에 비율·「실패」·「연속 성공」이 없다', () => {
     const all = [
       verdictCopy(MOVE, { kind: 'next', successes: 2 }),
-      ...(['froze', 'missed', 'forgot', 'blank', 'no-chance'] as const).map((reason) => verdictCopy(MOVE, { kind: 'easier', reason })),
+      ...(['froze', 'missed', 'forgot', 'blank', 'no-chance'] as const).map((reason) =>
+        verdictCopy(MOVE, { kind: 'easier', reason }),
+      ),
       verdictCopy(MOVE, { kind: 'fill' }),
     ];
     all.forEach((c) => expect(JSON.stringify(c)).not.toMatch(/%|실패|달성|아쉬|힘내/));
@@ -296,7 +343,10 @@ describe('제안 후보(설계 7-4)', () => {
   const grip = { text: '깃 먼저 잡기', origin: { kind: 'preset', presetId: 'grip-collar' } } as const;
 
   it('next: grip → move(잡기 머리, 최근 걸어 본 기술)', () => {
-    const s = nextSuggestion({ kind: 'moment', moment: 'grip', shape: 'full', grip }, ctx({ recentTried: ['o-uchi-gari'] }));
+    const s = nextSuggestion(
+      { kind: 'moment', moment: 'grip', shape: 'full', grip },
+      ctx({ recentTried: ['o-uchi-gari'] }),
+    );
     expect(s?.content).toMatchObject({ moment: 'move', techniqueId: 'o-uchi-gari', hasGripHead: true, grip });
   });
 
@@ -307,7 +357,9 @@ describe('제안 후보(설계 7-4)', () => {
   });
 
   it('next: chain → defend(기록 없으면 빈 칸 ask), defend → 안 쓴 기술로 move', () => {
-    expect(nextSuggestion({ kind: 'moment', moment: 'chain', shape: 'full', techniqueId: 'o-uchi-gari' }, ctx())?.content).toMatchObject({
+    expect(
+      nextSuggestion({ kind: 'moment', moment: 'chain', shape: 'full', techniqueId: 'o-uchi-gari' }, ctx())?.content,
+    ).toMatchObject({
       moment: 'defend',
       shape: 'ask',
       techniqueId: undefined,
@@ -321,14 +373,22 @@ describe('제안 후보(설계 7-4)', () => {
 
   it('easier: 이유별 첫 후보', () => {
     expect(assembleSentence(easierSuggestion(MOVE, 'froze', ctx())!.content)).toBe('한 판에 한 번 안다리 걸어 보기');
-    expect(easierSuggestion({ ...MOVE, grip, hasGripHead: true }, 'forgot', ctx())?.content).toMatchObject({ shape: 'full', hasGripHead: false });
+    expect(easierSuggestion({ ...MOVE, grip, hasGripHead: true }, 'forgot', ctx())?.content).toMatchObject({
+      shape: 'full',
+      hasGripHead: false,
+    });
     expect(easierSuggestion(MOVE, 'no-chance', ctx())?.content).toMatchObject({ moment: 'grip', shape: 'simple' });
-    expect(assembleSentence(easierSuggestion({ kind: 'moment', moment: 'grip', shape: 'full', grip }, 'blank', ctx())!.content)).toBe(
-      '한 손이라도 먼저 잡기',
-    );
+    expect(
+      assembleSentence(
+        easierSuggestion({ kind: 'moment', moment: 'grip', shape: 'full', grip }, 'blank', ctx())!.content,
+      ),
+    ).toBe('한 손이라도 먼저 잡기');
     // 더 쉬울 데가 없는 꼴
     expect(easierSuggestion({ kind: 'moment', moment: 'grip', shape: 'simple' }, 'blank', ctx())).toBeNull();
-    expect(easierSuggestion({ kind: 'moment', moment: 'defend', shape: 'full', techniqueId: 'uchi-mata' }, 'froze', ctx())?.content).toMatchObject({
+    expect(
+      easierSuggestion({ kind: 'moment', moment: 'defend', shape: 'full', techniqueId: 'uchi-mata' }, 'froze', ctx())
+        ?.content,
+    ).toMatchObject({
       shape: 'ask',
     });
   });
@@ -343,9 +403,18 @@ describe('제안 후보(설계 7-4)', () => {
 describe('직접 넘기기·되돌리기와 계획 목록', () => {
   it('판정과 상관없이 넘길 수 있다. 넘기면 앞 계획은 graduated, 새 창이 열린다', () => {
     const before = [plan(MOVE)];
-    const { plans, plan: next } = commitPlan(before, nextSuggestion(MOVE, ctx())!.content, { id: 'p2', now: NOW, origin: 'next' });
+    const { plans, plan: next } = commitPlan(before, nextSuggestion(MOVE, ctx())!.content, {
+      id: 'p2',
+      now: NOW,
+      origin: 'next',
+    });
     expect(plans[0]).toMatchObject({ status: 'graduated', endedAt: TODAY });
-    expect(next).toMatchObject({ status: 'active', windowStart: TODAY, previousPlanId: 'p1', sentence: '안다리 막히면 밭다리로' });
+    expect(next).toMatchObject({
+      status: 'active',
+      windowStart: TODAY,
+      previousPlanId: 'p1',
+      sentence: '안다리 막히면 밭다리로',
+    });
     expect(selectActivePlan(plans)?.id).toBe('p2');
     expect(plans.filter((p) => p.status === 'active')).toHaveLength(1);
   });
@@ -362,7 +431,12 @@ describe('직접 넘기기·되돌리기와 계획 목록', () => {
   });
 
   it('문장을 고치면 isEdited, 조립 결과와 같으면 아니다', () => {
-    const { plan: p } = commitPlan([], MOVE, { id: 'p2', now: NOW, origin: 'builder', editedSentence: '벌어지면 안다리' });
+    const { plan: p } = commitPlan([], MOVE, {
+      id: 'p2',
+      now: NOW,
+      origin: 'builder',
+      editedSentence: '벌어지면 안다리',
+    });
     expect(p).toMatchObject({ sentence: '벌어지면 안다리', isEdited: true, trigger: MOVE.trigger });
     const [same] = editSentence([p], 'p2', '다리 넓게 벌어지면 안다리');
     expect(same?.isEdited).toBe(false);
@@ -388,7 +462,10 @@ describe('관찰 결과 → 첫 순간 추천', () => {
     cs[0]!.blankMoments = ['chain'];
     cs[1]!.blankMoments = ['defend', 'move'];
     expect(suggestMoment(cs).moment).toBe('move');
-    expect(suggestMoment([], ['defend', 'grip', 'defend'])).toEqual({ moment: 'defend', reason: { kind: 'scenes', count: 2, total: 3 } });
+    expect(suggestMoment([], ['defend', 'grip', 'defend'])).toEqual({
+      moment: 'defend',
+      reason: { kind: 'scenes', count: 2, total: 3 },
+    });
     expect(suggestMoment([])).toEqual({ moment: 'grip', reason: { kind: 'default' } });
   });
 

@@ -466,13 +466,7 @@ function Shell() {
       label="주 메뉴"
       heading={
         isTechSubpage(shown) ? (
-          <Button
-            label="기술"
-            variant="ghost"
-            size="lg"
-            icon={<Icon icon="chevronLeft" />}
-            onClick={backToTech}
-          />
+          <Button label="기술" variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} onClick={backToTech} />
         ) : (
           <TopNavHeading heading={headingOf(shown)} />
         )
@@ -546,16 +540,30 @@ function Shell() {
       <PlanChangeSheet
         isOpen={route.name === 'plan-change'}
         plan={activePlan}
-        nextDescription={completeSentence(activePlan !== undefined ? nextSuggestion(activePlan, planCtx)?.content : undefined)}
+        nextDescription={completeSentence(
+          activePlan !== undefined ? nextSuggestion(activePlan, planCtx)?.content : undefined,
+        )}
         easierDescription={completeSentence(
           activePlan !== undefined ? easierSuggestion(activePlan, null, planCtx)?.content : undefined,
         )}
         onClose={closeOverlay}
-        onNext={() => navigate(routeToPath({ name: 'plan', moment: nextSuggestion(activePlan!, planCtx)?.content.moment, from: 'next' }), { replace: true })}
+        onNext={() =>
+          navigate(
+            routeToPath({ name: 'plan', moment: nextSuggestion(activePlan!, planCtx)?.content.moment, from: 'next' }),
+            { replace: true },
+          )
+        }
         onEasier={() =>
-          navigate(routeToPath({ name: 'plan', moment: easierSuggestion(activePlan!, null, planCtx)?.content.moment ?? activePlan?.moment, from: 'easier' }), {
-            replace: true,
-          })
+          navigate(
+            routeToPath({
+              name: 'plan',
+              moment: easierSuggestion(activePlan!, null, planCtx)?.content.moment ?? activePlan?.moment,
+              from: 'easier',
+            }),
+            {
+              replace: true,
+            },
+          )
         }
         onRedo={() => navigate(routeToPath({ name: 'plan', from: 'redo' }), { replace: true })}
         onEditSentence={(sentence) => {

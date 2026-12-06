@@ -124,7 +124,7 @@ export async function launch() {
         const ok = await page.eval(`(() => {
           const want = ${JSON.stringify(text)};
           const visible = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; };
-          const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], [role="switch"], [role="radio"], label, li')].filter(visible);
+          const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], [role="switch"], [role="radio"], label, li, input[type="checkbox"]')].filter(visible);
           const hit = nodes.find((n) => (n.getAttribute('aria-label') ?? '').trim() === want)
             ?? nodes.find((n) => n.textContent.trim() === want)
             ?? nodes.find((n) => n.textContent.trim().startsWith(want));
