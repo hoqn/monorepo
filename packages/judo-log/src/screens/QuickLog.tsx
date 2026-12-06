@@ -9,6 +9,7 @@ import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Icon } from '@astryxdesign/core/Icon';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import type { Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
@@ -95,105 +96,117 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
       height="tall"
       purpose="form"
     >
-      <VStack gap={4} padding={4}>
-        <HStack hAlign="between" vAlign="center">
-          <Button label="나중에" variant="ghost" size="lg" onClick={close} />
-          <Text type="supporting">{formatKoreanDate(date)}</Text>
-        </HStack>
+      {/* 저장 버튼은 시트 아래(엄지 자리)에 고정한다. 칩을 고르는 동안 버튼이 칩 바로 밑에서 오르내리지 않고,
+          화면 아래 절반이 비지 않는다(5라운드). Dock·흐름의 행동 버튼과 같은 자리다. */}
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={4}>
+            <VStack gap={4}>
+              <HStack hAlign="between" vAlign="center">
+                <Button label="나중에" variant="ghost" size="lg" onClick={close} />
+                <Text type="supporting">{formatKoreanDate(date)}</Text>
+              </HStack>
 
-        <VStack gap={1}>
-          <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
-          <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
-        </VStack>
-
-        <HStack gap={2} wrap="wrap">
-          {chips.map((tech) => (
-            <ToggleButton
-              key={tech.id}
-              label={tech.ko}
-              size="lg"
-              isPressed={picked.includes(tech.id)}
-              onPressedChange={(isPressed) => toggle(tech.id, isPressed)}
-            />
-          ))}
-        </HStack>
-
-        {isSearchOpen ? (
-          <VStack gap={2}>
-            <TextInput
-              label="기술 찾기"
-              placeholder="안다리 · 오우치 · ouchi"
-              size="lg"
-              value={query}
-              onChange={(value) => setQuery(value)}
-              onEnter={() => {
-                const first = hits[0];
-                if (first !== undefined) pickFromSearch(first);
-                else addUnknown();
-              }}
-              hasClear
-              hasAutoFocus
-              width="100%"
-            />
-            {hits.length > 0 ? (
-              <List hasDividers>
-                {hits.map((tech) => (
-                  <ListItem key={tech.id} label={tech.ko} description={tech.jp} onClick={() => pickFromSearch(tech)} />
-                ))}
-              </List>
-            ) : query.trim() !== '' ? (
-              // 입문자는 기술 이름을 모르는 상태다. 이게 없으면 기록 자체를 포기한다.
-              <VStack gap={2}>
-                <Text type="supporting">
-                  찾는 기술이 없어요. 「발로 상대 발을 걸었음」처럼 적어 두면 정리할 때 맞춰 드릴게요.
-                </Text>
-                <Button label="이대로 담기" variant="secondary" size="lg" width="100%" onClick={addUnknown} />
+              <VStack gap={1}>
+                <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
+                <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
               </VStack>
-            ) : null}
-          </VStack>
-        ) : (
-          <HStack>
-            <Button
-              label="목록에 없어요"
-              variant="secondary"
-              size="lg"
-              icon={<Icon icon="search" />}
-              onClick={() => setIsSearchOpen(true)}
-            />
-          </HStack>
-        )}
 
-        {unknownNotes.length > 0 ? (
-          <List hasDividers header={<Text type="label">이름 없이 담은 것</Text>}>
-            {unknownNotes.map((note, i) => (
-              <ListItem
-                key={`${note}-${i}`}
-                label={note}
-                endContent={
-                  <Button
-                    label="빼기"
-                    variant="ghost"
+              <HStack gap={2} wrap="wrap">
+                {chips.map((tech) => (
+                  <ToggleButton
+                    key={tech.id}
+                    label={tech.ko}
                     size="lg"
-                    onClick={() => setUnknownNotes((prev) => prev.filter((_, j) => j !== i))}
+                    isPressed={picked.includes(tech.id)}
+                    onPressedChange={(isPressed) => toggle(tech.id, isPressed)}
                   />
-                }
-              />
-            ))}
-          </List>
-        ) : null}
+                ))}
+              </HStack>
 
-        <Button
-          label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
-          variant="primary"
-          size="lg"
-          width="100%"
-          isDisabled={!hasSomething}
-          onClick={() => {
-            onSave(picked, unknownNotes, date);
-            reset();
-          }}
-        />
-      </VStack>
+              {isSearchOpen ? (
+                <VStack gap={2}>
+                  <TextInput
+                    label="기술 찾기"
+                    placeholder="안다리 · 오우치 · ouchi"
+                    size="lg"
+                    value={query}
+                    onChange={(value) => setQuery(value)}
+                    onEnter={() => {
+                      const first = hits[0];
+                      if (first !== undefined) pickFromSearch(first);
+                      else addUnknown();
+                    }}
+                    hasClear
+                    hasAutoFocus
+                    width="100%"
+                  />
+                  {hits.length > 0 ? (
+                    <List hasDividers>
+                      {hits.map((tech) => (
+                        <ListItem key={tech.id} label={tech.ko} description={tech.jp} onClick={() => pickFromSearch(tech)} />
+                      ))}
+                    </List>
+                  ) : query.trim() !== '' ? (
+                    // 입문자는 기술 이름을 모르는 상태다. 이게 없으면 기록 자체를 포기한다.
+                    <VStack gap={2}>
+                      <Text type="supporting">
+                        찾는 기술이 없어요. 「발로 상대 발을 걸었음」처럼 적어 두면 정리할 때 맞춰 드릴게요.
+                      </Text>
+                      <Button label="이대로 담기" variant="secondary" size="lg" width="100%" onClick={addUnknown} />
+                    </VStack>
+                  ) : null}
+                </VStack>
+              ) : (
+                <HStack>
+                  <Button
+                    label="목록에 없어요"
+                    variant="secondary"
+                    size="lg"
+                    icon={<Icon icon="search" />}
+                    onClick={() => setIsSearchOpen(true)}
+                  />
+                </HStack>
+              )}
+
+              {unknownNotes.length > 0 ? (
+                <List hasDividers header={<Text type="label">이름 없이 담은 것</Text>}>
+                  {unknownNotes.map((note, i) => (
+                    <ListItem
+                      key={`${note}-${i}`}
+                      label={note}
+                      endContent={
+                        <Button
+                          label="빼기"
+                          variant="ghost"
+                          size="lg"
+                          onClick={() => setUnknownNotes((prev) => prev.filter((_, j) => j !== i))}
+                        />
+                      }
+                    />
+                  ))}
+                </List>
+              ) : null}
+            </VStack>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter label="기록 저장" hasDivider>
+            <Button
+              label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
+              variant="primary"
+              size="lg"
+              width="100%"
+              isDisabled={!hasSomething}
+              onClick={() => {
+                onSave(picked, unknownNotes, date);
+                reset();
+              }}
+            />
+          </LayoutFooter>
+        }
+      />
     </BottomSheet>
   );
 }

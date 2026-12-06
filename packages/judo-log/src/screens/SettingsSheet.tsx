@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -74,7 +75,7 @@ export default function SettingsSheet({
         if (!open) onClose();
       }}
       label="설정"
-      height="tall"
+      height="hug"
       purpose="info"
     >
       <VStack gap={6} padding={4}>
@@ -141,7 +142,10 @@ export default function SettingsSheet({
 
         <VStack gap={2}>
           <Heading level={4}>데이터</Heading>
-          <Button label="모든 데이터 지우기" variant="destructive" size="lg" onClick={() => setIsResetOpen(true)} />
+          {/* 시트에서 가장 큰 덩어리가 되돌릴 수 없는 버튼이면 안 된다. 글자 폭만 차지하게 둔다(5라운드). */}
+          <HStack>
+            <Button label="모든 데이터 지우기" variant="destructive" size="lg" onClick={() => setIsResetOpen(true)} />
+          </HStack>
         </VStack>
       </VStack>
 
