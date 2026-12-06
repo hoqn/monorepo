@@ -171,6 +171,8 @@ export async function launch() {
           uploadThroughput: -1,
         });
       },
+      /** CDP 명령을 이 페이지 세션에 바로 보낸다(Animation.setPlaybackRate 등). */
+      cdp: (method, params = {}) => call(method, params),
       close: () => send('Target.closeTarget', { targetId }),
     };
     return page;
