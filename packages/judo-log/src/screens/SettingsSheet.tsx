@@ -1,0 +1,166 @@
+import { useState } from 'react';
+import { VStack } from '@astryxdesign/core/VStack';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Button } from '@astryxdesign/core/Button';
+import { BottomSheet } from '@astryxdesign/core/BottomSheet';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { Icon } from '@astryxdesign/core/Icon';
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
+import { useToast } from '@astryxdesign/core/Toast';
+import type { AppState } from '../types';
+import { parseBackup } from '../lib/backup';
+import { createInitialState } from '../lib/storage';
+import { summarize } from '../lib/migrate';
+import { weekdayLabel } from '../lib/date';
+
+interface SettingsSheetProps {
+  isOpen: boolean;
+  onClose: () => void;
+  trainingWeekdays: number[];
+  onChangeWeekdays: (weekdays: number[]) => void;
+  onDownloadBackup: () => void;
+  onImport: (state: AppState) => void;
+  onReset: () => void;
+}
+
+/** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * 톱니 시트 (설계 9-6). 0단계 범위: 수련 요일, 백업, 데이터 지우기.
+ * 주간 목표·휴식 주·알림·검증 데이터는 1단계 이후.
+ */
+export default function SettingsSheet({
+  isOpen,
+  onClose,
+  trainingWeekdays,
+  onChangeWeekdays,
+  onDownloadBackup,
+  onImport,
+  onReset,
+}: SettingsSheetProps) {
+  const toast = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const [pending, setPending] = useState<AppState | null>(null);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+
+  const readFile = async (selected: File | File[] | null) => {
+    const one = Array.isArray(selected) ? (selected[0] ?? null) : selected;
+    setFile(one);
+    if (one === null) return;
+    const result = parseBackup(await one.text(), createInitialState());
+    if (!result.ok) {
+      toast({ body: '이 파일은 매트밖 백업이 아니에요', type: 'error' });
+      setFile(null);
+      return;
+    }
+    setPending(result.state);
+  };
+
+  const pendingSummary = pending === null ? null : summarize(pending);
+
+  return (
+    <BottomSheet
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      label="설정"
+      height="tall"
+      purpose="info"
+    >
+      <VStack gap={5} padding={4}>
+        <Heading level={2}>설정</Heading>
+
+        <VStack gap={2}>
+          <ToggleButtonGroup
+            type="multiple"
+            label="수련 요일"
+            size="lg"
+            value={trainingWeekdays.map(String)}
+            onChange={(value) => {
+              const list = Array.isArray(value) ? value : value === null ? [] : [value];
+              onChangeWeekdays(list.map(Number).sort((a, b) => a - b));
+            }}
+          >
+            {WEEKDAYS.map((day) => (
+              <ToggleButton key={day} value={String(day)} label={weekdayLabel(day)} size="lg" />
+            ))}
+          </ToggleButtonGroup>
+          <Text type="supporting">
+            도장 가는 날 1~2일 전이면 그날 나올 만한 기술 카드를 앞당겨 꺼내 드려요. 요일이 매번 다르면 비워 두세요.
+          </Text>
+        </VStack>
+
+        <VStack gap={2}>
+          <List hasDividers header={<Text type="label">백업</Text>}>
+            <ListItem
+              label="백업 내려받기"
+              description="기록과 카드를 파일 하나로 저장해요"
+              endContent={<Icon icon="arrowDown" />}
+              onClick={() => {
+                onDownloadBackup();
+                toast({ body: '백업 파일을 내려받았어요' });
+              }}
+            />
+          </List>
+          <FileInput
+            label="백업에서 가져오기"
+            accept=".json,application/json"
+            value={file}
+            onChange={(selected) => {
+              void readFile(selected);
+            }}
+          />
+          <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
+        </VStack>
+
+        <Button label="모든 데이터 지우기" variant="destructive" size="lg" onClick={() => setIsResetOpen(true)} />
+      </VStack>
+
+      <AlertDialog
+        isOpen={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPending(null);
+            setFile(null);
+          }
+        }}
+        title="지금 기록을 이 백업으로 바꿀까요?"
+        description={
+          pendingSummary === null
+            ? ''
+            : `백업에는 기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장이 있어요. 지금 기록은 사라지니, 필요하면 먼저 백업을 내려받아 두세요.`
+        }
+        actionLabel="바꾸기"
+        actionVariant="primary"
+        cancelLabel="그대로 둘게요"
+        onAction={() => {
+          if (pending !== null && pendingSummary !== null) {
+            onImport(pending);
+            toast({ body: `기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장을 가져왔어요` });
+          }
+          setPending(null);
+          setFile(null);
+        }}
+      />
+
+      <AlertDialog
+        isOpen={isResetOpen}
+        onOpenChange={setIsResetOpen}
+        title="모든 데이터를 지울까요?"
+        description="기록, 메모, 카드가 모두 사라지고 되돌릴 수 없어요."
+        actionLabel="지우기"
+        cancelLabel="그대로 둘게요"
+        onAction={() => {
+          onReset();
+          setIsResetOpen(false);
+          toast({ body: '모든 데이터를 지웠어요' });
+        }}
+      />
+    </BottomSheet>
+  );
+}

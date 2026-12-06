@@ -1,46 +1,100 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
-import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav';
+import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { Icon } from '@astryxdesign/core/Icon';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { useToast } from '@astryxdesign/core/Toast';
+import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 
-import type { Card, Grade, Technique } from './types';
+import type { Card } from './types';
 import { useAppState } from './lib/use-app-state';
 import { buildQueue } from './lib/scheduler';
 import { todayISO } from './lib/date';
-import Today from './screens/Today';
+import { downloadBackup } from './lib/backup';
+import { planDock, type PrimaryAction } from './lib/primary-action';
+import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
+import { byId } from './data/techniques';
+import { GearIcon } from './components/GearIcon';
+import ThisWeek from './screens/ThisWeek';
+import Tech from './screens/Tech';
+import Detail from './screens/Detail';
+import Basics from './screens/Basics';
+import Glossary from './screens/Glossary';
 import Review from './screens/Review';
 import Organize from './screens/Organize';
 import Handoff from './screens/Handoff';
 import QuickLog from './screens/QuickLog';
-import Drawer from './screens/Drawer';
-import Detail from './screens/Detail';
-import Settings from './screens/Settings';
+import CheckinSheet from './screens/CheckinSheet';
+import SettingsSheet from './screens/SettingsSheet';
 
-type Tab = 'today' | 'drawer';
-type Flow = null | 'session' | 'log' | 'settings';
-type Stage = 'organize' | 'handoff' | 'review';
+const isTechnique = (id: string) => byId(id) !== undefined;
+
+/** 화면 위 제목. 현재 위치를 알려 주는 유일한 표시다(Dock에는 「반대편으로 가는 버튼」만 있다). */
+function headingOf(route: Route): string {
+  switch (route.name) {
+    case 'tech':
+      return '기술';
+    case 'tech-detail':
+      return byId(route.id)?.ko ?? '기술';
+    case 'basics':
+      return '기본기';
+    case 'glossary':
+      return '용어';
+    case 'organize':
+      return '정리';
+    case 'review':
+      return '복습';
+    default:
+      return '이번 주';
+  }
+}
+
+function isTechDestination(route: Route): boolean {
+  return route.name === 'tech' || route.name === 'tech-detail' || route.name === 'basics' || route.name === 'glossary';
+}
 
 export default function App() {
-  const {
-    state,
-    pendingSessions,
-    recentTechniqueIds,
-    logSession,
-    organizeSession,
-    gradeCard,
-    startReview,
-    setTrainingWeekdays,
-    matchUnknownNote,
-  } = useAppState();
+  return (
+    <Theme theme={neutralTheme}>
+      {/* useToast는 이 Provider 안쪽(Shell)에서 부른다. 같은 컴포넌트에서 부르면 안 된다. */}
+      <LayerProvider>
+        <Shell />
+      </LayerProvider>
+    </Theme>
+  );
+}
 
-  const [tab, setTab] = useState<Tab>('today');
-  const [flow, setFlow] = useState<Flow>(null);
-  const [stage, setStage] = useState<Stage>('organize');
-  const [made, setMade] = useState(0);
-  const [detail, setDetail] = useState<Technique | null>(null);
-
+function Shell() {
+  const app = useAppState();
+  const { state, pendingSessions, recentTechniqueIds } = app;
+  const route = useHashRoute(isTechnique);
+  const toast = useToast();
   const today = todayISO();
+
+  const [query, setQuery] = useState('');
+  const [made, setMade] = useState<number | null>(null);
+
+  // 시트 주소(#/settings 등)일 때 뒤에 깔 목적지. 주소로 바로 들어오면 「이번 주」.
+  const baseRef = useRef<Route>({ name: 'week' });
+  if (!SHEET_ROUTES.has(route.name)) baseRef.current = route;
+  const base = baseRef.current;
+
+  // v1 데이터를 옮겼으면 한 번 알린다.
+  const { migrated, clearMigrated } = app;
+  useEffect(() => {
+    if (migrated === null) return;
+    if (migrated.sessions > 0 || migrated.cards > 0) {
+      toast({ body: `기록 ${migrated.sessions}개, 카드 ${migrated.cards}장을 가져왔어요` });
+    }
+    clearMigrated();
+  }, [migrated, clearMigrated, toast]);
 
   const queue = useMemo(
     () =>
@@ -57,144 +111,277 @@ export default function App() {
    * 날짜가 바뀌었으면 오늘 큐로 새로 만든다.
    */
   const progress = state.reviewProgress;
-  const isResumable = progress !== null && progress.date === today;
+  const isResumable = progress !== null && progress.date === today && progress.index < progress.queue.length;
   const reviewCards: Card[] = useMemo(() => {
-    if (!isResumable) return queue.cards;
+    if (progress === null || progress.date !== today) return queue.cards;
     const byCardId = new Map(state.cards.map((c) => [c.id, c]));
     return progress.queue.map((id) => byCardId.get(id)).filter((c): c is Card => c !== undefined);
-  }, [isResumable, progress, queue.cards, state.cards]);
-  const reviewIndex = isResumable ? progress.index : 0;
+  }, [progress, today, queue.cards, state.cards]);
+  const reviewIndex = progress !== null && progress.date === today ? progress.index : 0;
 
-  const enterReview = () => {
+  const plan = useMemo(
+    () =>
+      planDock({
+        today,
+        trainingWeekdays: state.settings.trainingWeekdays,
+        isRestWeek: false,
+        sessionDates: state.sessions.map((s) => s.date),
+        checkedDates: state.checkins.map((c) => c.date),
+        pendingSessions: pendingSessions.length,
+        pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
+        dueCards: isResumable ? reviewCards.length - reviewIndex : queue.cards.length,
+        resume: isResumable ? { flow: 'review', done: reviewIndex, total: reviewCards.length } : null,
+      }),
+    [
+      today,
+      state.settings.trainingWeekdays,
+      state.sessions,
+      state.checkins,
+      pendingSessions,
+      isResumable,
+      reviewCards.length,
+      reviewIndex,
+      queue.cards.length,
+    ],
+  );
+
+  const { startReview } = app;
+  const enterReview = (options: { replace?: boolean } = {}) => {
     startReview(queue.cards.map((c) => c.id));
-    setStage('review');
+    navigate(routeToPath({ name: 'review' }), options);
   };
 
-  const start = () => {
-    setFlow('session');
-    if (pendingSessions.length > 0) {
-      setStage('organize');
-      return;
+  // #/review로 바로 들어왔는데 오늘 큐가 아직 없으면 만든다.
+  useEffect(() => {
+    if (route.name === 'review' && (progress === null || progress.date !== today)) {
+      startReview(queue.cards.map((c) => c.id));
     }
-    enterReview();
+  }, [route.name, progress, today, queue.cards, startReview]);
+
+  const runAction = (action: PrimaryAction) => {
+    switch (action.kind) {
+      case 'resume':
+      case 'review':
+        enterReview();
+        return;
+      case 'organize':
+        setMade(null);
+        navigate(routeToPath({ name: 'organize' }));
+        return;
+      case 'checkin':
+        navigate(routeToPath({ name: 'checkin' }));
+        return;
+      case 'log':
+        navigate(routeToPath(action.date === today ? { name: 'log' } : { name: 'log', date: action.date }));
+        return;
+    }
   };
 
-  const handleGrade = (card: Card, grade: Grade) => {
-    gradeCard(card.id, grade);
-  };
+  const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
+  const backToTech = () => goBack(routeToPath({ name: 'tech' }));
+  const closeOverlay = () => goBack(routeToPath(base));
+  const exitFlow = () => goBack(routeToPath({ name: 'week' }));
 
-  const finishOrganize = (sessionId: string, entries: Array<{ techniqueId: string; memo: string }>) => {
-    organizeSession(sessionId, entries);
-    // 기술 하나당 '내 메모' + (표준 단계가 있으면) '순서' 카드가 생긴다
-    setMade(entries.length);
-    setStage('handoff');
-  };
-
-  const renderContent = () => {
-    if (flow === 'settings') {
+  const renderFlow = () => {
+    if (route.name === 'review') {
       return (
-        <Settings
-          trainingWeekdays={state.settings.trainingWeekdays}
-          onChange={setTrainingWeekdays}
-          onBack={() => setFlow(null)}
+        <Review
+          cards={reviewCards}
+          index={reviewIndex}
+          onGrade={(card, grade) => app.gradeCard(card.id, grade)}
+          onExit={exitFlow}
         />
       );
     }
-
-    if (flow === 'log') {
+    // 정리
+    if (made !== null) {
       return (
-        <QuickLog
-          recentTechniqueIds={recentTechniqueIds}
-          onSave={(ids, notes) => {
-            logSession(ids, notes);
-            setFlow(null);
-          }}
-          onExit={() => setFlow(null)}
+        <Handoff
+          made={made}
+          due={queue.cards.length}
+          hasMore={pendingSessions.length > 0}
+          onNext={() => setMade(null)}
+          onReview={() => enterReview({ replace: true })}
+          onExit={exitFlow}
         />
       );
     }
-
-    if (flow === 'session') {
-      const pending = pendingSessions[0];
-      if (stage === 'organize' && pending !== undefined) {
-        return (
-          <Organize
-            session={pending}
-            onMatchUnknown={(noteIndex, techniqueId) => matchUnknownNote(pending.id, noteIndex, techniqueId)}
-            onDone={(entries) => finishOrganize(pending.id, entries)}
-            onExit={() => setFlow(null)}
-          />
-        );
-      }
-      if (stage === 'handoff') {
-        return <Handoff made={made} due={queue.cards.length} onGo={enterReview} />;
-      }
-      return <Review cards={reviewCards} index={reviewIndex} onGrade={handleGrade} onExit={() => setFlow(null)} />;
-    }
-
-    if (detail !== null) {
+    const pending = pendingSessions[0];
+    if (pending === undefined) {
       return (
-        <Detail
-          tech={detail}
-          reps={state.reps[detail.id] ?? 0}
-          notes={state.notes[detail.id] ?? []}
-          onBack={() => setDetail(null)}
+        <EmptyState
+          title="정리할 기록이 없어요"
+          description="도장에 다녀와서 기록하면 여기서 정리해요"
+          actions={<Button label="이번 주로" variant="primary" size="lg" onClick={exitFlow} />}
         />
       );
     }
-
-    if (tab === 'drawer') {
-      return <Drawer reps={state.reps} onOpen={setDetail} />;
-    }
-
     return (
-      <Today
-        queue={queue}
-        pendingSessions={pendingSessions}
-        trainingWeekdays={state.settings.trainingWeekdays}
-        onStart={start}
-        onLog={() => setFlow('log')}
-        onOpenSettings={() => setFlow('settings')}
+      <Organize
+        key={pending.id}
+        session={pending}
+        onMatchUnknown={(noteIndex, techniqueId) => app.matchUnknownNote(pending.id, noteIndex, techniqueId)}
+        onDone={(entries) => {
+          app.organizeSession(pending.id, entries);
+          // 기술 하나당 '내 메모' + (표준 단계가 있으면) '순서' 카드가 생긴다
+          setMade(entries.reduce((n, e) => n + 1 + ((byId(e.techniqueId)?.steps.length ?? 0) > 0 ? 1 : 0), 0));
+        }}
+        onExit={exitFlow}
       />
     );
   };
 
-  return (
-    <Theme theme={neutralTheme}>
-      <AppShell
-        height="fill"
-        contentPadding={0}
-        topNav={
-          <TopNav
-            label="주 메뉴"
-            heading={<TopNavHeading heading="유도 복습" />}
-            startContent={
-              <>
-                <TopNavItem
-                  label="오늘"
-                  isSelected={tab === 'today' && detail === null && flow === null}
-                  onClick={() => {
-                    setTab('today');
-                    setDetail(null);
-                    setFlow(null);
-                  }}
-                />
-                <TopNavItem
-                  label="서랍"
-                  isSelected={tab === 'drawer' && flow === null}
-                  onClick={() => {
-                    setTab('drawer');
-                    setDetail(null);
-                    setFlow(null);
-                  }}
-                />
-              </>
-            }
+  const renderDestination = (r: Route) => {
+    switch (r.name) {
+      case 'tech':
+        return (
+          <Tech
+            query={query}
+            reps={state.reps}
+            notes={state.notes}
+            onOpenTechnique={openTechnique}
+            onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
+            onOpenGlossary={() => navigate(routeToPath({ name: 'glossary' }))}
           />
+        );
+      case 'tech-detail': {
+        const tech = byId(r.id);
+        if (tech === undefined) return null;
+        return (
+          <Detail tech={tech} reps={state.reps[tech.id] ?? 0} notes={state.notes[tech.id] ?? []} onBack={backToTech} />
+        );
+      }
+      case 'basics':
+        return <Basics onBack={backToTech} />;
+      case 'glossary':
+        return <Glossary onBack={backToTech} />;
+      default:
+        return (
+          <ThisWeek
+            today={today}
+            plan={plan}
+            queue={queue}
+            sessions={state.sessions}
+            trainingWeekdays={state.settings.trainingWeekdays}
+            saveFailed={app.saveFailed}
+            onAction={runAction}
+            onLogToday={() => runAction({ kind: 'log', date: today, label: '' })}
+            onOpenSettings={() => navigate(routeToPath({ name: 'settings' }))}
+            onDownloadBackup={() => downloadBackup(state, today)}
+          />
+        );
+    }
+  };
+
+  const isFlow = FLOW_ROUTES.has(route.name);
+  const shown = isFlow ? route : base;
+
+  /** 한 줄 Dock (설계 3-3): 왼쪽은 그 목적지의 주 행동, 오른쪽은 반대편 목적지로 가는 버튼. */
+  const dock = isFlow ? undefined : isTechDestination(shown) ? (
+    <HStack gap={2} vAlign="center">
+      <TextInput
+        label="기술 검색"
+        isLabelHidden
+        placeholder="안다리 · 오우치 · ouchi"
+        size="lg"
+        hasClear
+        width="100%"
+        value={query}
+        onChange={(value) => {
+          setQuery(value);
+          if (shown.name !== 'tech') navigate(routeToPath({ name: 'tech' }));
+        }}
+      />
+      <Button label="이번 주" variant="secondary" size="lg" onClick={() => navigate(routeToPath({ name: 'week' }))} />
+    </HStack>
+  ) : (
+    <HStack gap={2} vAlign="center">
+      <Button
+        label={plan.primary.label}
+        variant={plan.variant}
+        size="lg"
+        width="100%"
+        onClick={() => runAction(plan.primary)}
+      />
+      <Button label="기술" variant="secondary" size="lg" onClick={() => navigate(routeToPath({ name: 'tech' }))} />
+    </HStack>
+  );
+
+  const logDate = route.name === 'log' ? (route.date ?? today) : today;
+  const checkinDate = plan.primary.kind === 'checkin' ? plan.primary.date : null;
+
+  return (
+    <AppShell
+      height="fill"
+      contentPadding={0}
+      mobileNav={false}
+      topNav={
+        <TopNav
+          label="주 메뉴"
+          heading={<TopNavHeading heading={headingOf(shown)} />}
+          endContent={
+            <IconButton
+              label="설정"
+              tooltip="설정"
+              icon={<Icon icon={GearIcon} />}
+              variant="ghost"
+              size="lg"
+              onClick={() => navigate(routeToPath({ name: 'settings' }))}
+            />
+          }
+        />
+      }
+    >
+      <Layout
+        height="fill"
+        padding={3}
+        content={<LayoutContent padding={4}>{isFlow ? renderFlow() : renderDestination(shown)}</LayoutContent>}
+        footer={
+          dock === undefined ? undefined : (
+            <LayoutFooter label="주요 행동" hasDivider>
+              {dock}
+            </LayoutFooter>
+          )
         }
-      >
-        {renderContent()}
-      </AppShell>
-    </Theme>
+      />
+
+      <QuickLog
+        isOpen={route.name === 'log'}
+        date={logDate}
+        today={today}
+        recentTechniqueIds={recentTechniqueIds}
+        onClose={closeOverlay}
+        onSave={(ids, notes, date) => {
+          app.logSession(ids, notes, date);
+          closeOverlay();
+          toast({ body: '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' });
+        }}
+      />
+
+      <CheckinSheet
+        isOpen={route.name === 'checkin'}
+        date={checkinDate}
+        question={plan.primary.label}
+        onClose={closeOverlay}
+        onWent={(date) => {
+          app.answerCheckin(date, 'went');
+          navigate(routeToPath({ name: 'log', date }), { replace: true });
+        }}
+        onMissed={(date) => {
+          app.answerCheckin(date, 'missed');
+          closeOverlay();
+        }}
+      />
+
+      <SettingsSheet
+        isOpen={route.name === 'settings'}
+        onClose={closeOverlay}
+        trainingWeekdays={state.settings.trainingWeekdays}
+        onChangeWeekdays={app.setTrainingWeekdays}
+        onDownloadBackup={() => downloadBackup(state, today)}
+        onImport={app.replaceState}
+        onReset={app.resetAll}
+      />
+    </AppShell>
   );
 }

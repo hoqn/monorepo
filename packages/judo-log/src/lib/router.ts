@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from 'react';
+import { toCurrentTechniqueId } from '../data/technique-id-map';
+
+/**
+ * 해시 라우터 (설계 3-6). GitHub Pages에는 서버 재작성이 없어서 해시를 쓴다.
+ *
+ * 주소
+ *   #/                이번 주
+ *   #/tech            기술
+ *   #/tech/:id        기술 상세
+ *   #/tech/basics     기본기 (낙법·예법)
+ *   #/tech/glossary   용어
+ *   #/log[?date=]     빠른 기록 시트 (날짜를 주면 그날로 기록)
+ *   #/checkin         「어제 다녀왔어요?」 시트
+ *   #/settings        톱니 시트
+ *   #/organize        정리 (전체 화면 흐름)
+ *   #/review          복습 (전체 화면 흐름)
+ *
+ * 옛 judo 사전 앱 주소는 여기서 새 주소로 바꾼다(replace라 뒤로 가기에 남지 않는다).
+ *   #/techniques/:id → #/tech/:id   #/techniques → #/tech
+ *   #/glossary → #/tech/glossary     #/basics → #/tech/basics   #/quiz → #/tech (퀴즈는 명칭 카드가 대신함)
+ *
+ * 시트도 주소를 가져서 브라우저 뒤로 가기가 시트를 닫는다.
+ */
+export type Route =
+  | { name: 'week' }
+  | { name: 'tech' }
+  | { name: 'tech-detail'; id: string }
+  | { name: 'basics' }
+  | { name: 'glossary' }
+  | { name: 'log'; date?: string }
+  | { name: 'checkin' }
+  | { name: 'settings' }
+  | { name: 'organize' }
+  | { name: 'review' };
+
+/** 시트로 열리는 주소. 뒤에는 직전 목적지 화면이 그대로 깔린다. */
+export const SHEET_ROUTES = new Set<Route['name']>(['log', 'checkin', 'settings']);
+/** Dock 없이 전체 화면을 쓰는 흐름 */
+export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review']);
+
+export interface ParsedRoute {
+  route: Route;
+  /** 주소를 바꿔 써야 하면 새 경로 (옛 주소, 없는 주소) */
+  redirect?: string;
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function routeToPath(route: Route): string {
+  switch (route.name) {
+    case 'week':
+      return '/';
+    case 'tech':
+      return '/tech';
+    case 'tech-detail':
+      return `/tech/${encodeURIComponent(route.id)}`;
+    case 'basics':
+      return '/tech/basics';
+    case 'glossary':
+      return '/tech/glossary';
+    case 'log':
+      return route.date === undefined ? '/log' : `/log?date=${route.date}`;
+    case 'checkin':
+      return '/checkin';
+    case 'settings':
+      return '/settings';
+    case 'organize':
+      return '/organize';
+    case 'review':
+      return '/review';
+  }
+}
+
+/**
+ * 해시 문자열을 화면으로. `isTechnique`는 기술 ID가 DB에 있는지 묻는다(테스트에서 바꿔 끼우려고 주입).
+ */
+export function parseHash(hash: string, isTechnique: (id: string) => boolean): ParsedRoute {
+  const raw = hash.replace(/^#/, '');
+  const [pathPart = '', query = ''] = raw.split('?');
+  const path = pathPart === '' ? '/' : pathPart.startsWith('/') ? pathPart : `/${pathPart}`;
+  const segments = path.split('/').filter((s) => s !== '');
+  const params = new URLSearchParams(query);
+
+  const to = (route: Route): ParsedRoute => ({ route, redirect: routeToPath(route) });
+  const at = (route: Route): ParsedRoute => ({ route });
+
+  const [first, second, ...rest] = segments;
+  if (rest.length > 0) return to({ name: 'week' });
+
+  switch (first) {
+    case undefined:
+      return at({ name: 'week' });
+    case 'tech': {
+      if (second === undefined) return at({ name: 'tech' });
+      if (second === 'basics') return at({ name: 'basics' });
+      if (second === 'glossary') return at({ name: 'glossary' });
+      const id = toCurrentTechniqueId(decodeURIComponent(second));
+      if (!isTechnique(id)) return to({ name: 'tech' });
+      return id === decodeURIComponent(second) ? at({ name: 'tech-detail', id }) : to({ name: 'tech-detail', id });
+    }
+    case 'log': {
+      if (second !== undefined) return to({ name: 'log' });
+      const date = params.get('date');
+      return at(date !== null && DATE_PATTERN.test(date) ? { name: 'log', date } : { name: 'log' });
+    }
+    case 'checkin':
+    case 'settings':
+    case 'organize':
+    case 'review':
+      return second === undefined ? at({ name: first }) : to({ name: first });
+
+    // ── 옛 judo 사전 앱 주소 ──
+    case 'techniques': {
+      if (second === undefined) return to({ name: 'tech' });
+      const id = toCurrentTechniqueId(decodeURIComponent(second));
+      return isTechnique(id) ? to({ name: 'tech-detail', id }) : to({ name: 'tech' });
+    }
+    case 'glossary':
+      return to({ name: 'glossary' });
+    case 'basics':
+      return to({ name: 'basics' });
+    case 'quiz':
+      return to({ name: 'tech' });
+
+    default:
+      return to({ name: 'week' });
+  }
+}
+
+// ── 브라우저 연결 ──
+
+const ROUTE_EVENT = 'matbak:route';
+
+interface HistoryState {
+  /** 앱 안에서 쌓은 깊이. 0이면 뒤로 가기가 앱 밖으로 나간다. */
+  depth: number;
+}
+
+function currentDepth(): number {
+  const state = window.history.state as Partial<HistoryState> | null;
+  return typeof state?.depth === 'number' ? state.depth : 0;
+}
+
+export function navigate(path: string, options: { replace?: boolean } = {}): void {
+  const url = `${window.location.pathname}${window.location.search}#${path}`;
+  if (options.replace === true) {
+    window.history.replaceState({ depth: currentDepth() } satisfies HistoryState, '', url);
+  } else {
+    window.history.pushState({ depth: currentDepth() + 1 } satisfies HistoryState, '', url);
+  }
+  window.dispatchEvent(new Event(ROUTE_EVENT));
+}
+
+/**
+ * 시트·흐름을 닫는다. 앱 안에서 연 것이면 브라우저 뒤로 가기와 같고,
+ * 주소로 바로 들어온 경우(깊이 0)에는 `fallback`으로 바꿔 쓴다.
+ */
+export function goBack(fallback: string): void {
+  if (currentDepth() > 0) window.history.back();
+  else navigate(fallback, { replace: true });
+}
+
+export function useHashRoute(isTechnique: (id: string) => boolean): Route {
+  const resolve = useCallback(() => {
+    const parsed = parseHash(window.location.hash, isTechnique);
+    if (parsed.redirect !== undefined && parsed.redirect !== window.location.hash.replace(/^#/, '')) {
+      navigate(parsed.redirect, { replace: true });
+    }
+    return parsed.route;
+  }, [isTechnique]);
+
+  const [route, setRoute] = useState<Route>(resolve);
+
+  useEffect(() => {
+    const update = () => setRoute(resolve());
+    window.addEventListener('hashchange', update);
+    window.addEventListener('popstate', update);
+    window.addEventListener(ROUTE_EVENT, update);
+    return () => {
+      window.removeEventListener('hashchange', update);
+      window.removeEventListener('popstate', update);
+      window.removeEventListener(ROUTE_EVENT, update);
+    };
+  }, [resolve]);
+
+  return route;
+}
