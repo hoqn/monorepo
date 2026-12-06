@@ -72,13 +72,14 @@ export default function SettingsSheet({
       height="tall"
       purpose="info"
     >
-      <VStack gap={5} padding={4}>
+      <VStack gap={6} padding={4}>
         <Heading level={2}>설정</Heading>
 
         <VStack gap={2}>
+          <Heading level={4}>도장 가는 요일</Heading>
           <ToggleButtonGroup
             type="multiple"
-            label="수련 요일"
+            label="도장 가는 요일"
             size="lg"
             value={trainingWeekdays.map(String)}
             onChange={(value) => {
@@ -91,12 +92,14 @@ export default function SettingsSheet({
             ))}
           </ToggleButtonGroup>
           <Text type="supporting">
-            도장 가는 날 1~2일 전이면 그날 나올 만한 기술 카드를 앞당겨 꺼내 드려요. 요일이 매번 다르면 비워 두세요.
+            수련 1~2일 전에 그날 나올 만한 기술 카드를 앞당겨 드려요. 요일이 매번 다르면 비워 두세요.
           </Text>
         </VStack>
 
         <VStack gap={2}>
-          <List hasDividers header={<Text type="label">백업</Text>}>
+          <Heading level={4}>백업</Heading>
+          <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
+          <List hasDividers>
             <ListItem
               label="백업 내려받기"
               description="기록과 카드를 파일 하나로 저장해요"
@@ -109,16 +112,19 @@ export default function SettingsSheet({
           </List>
           <FileInput
             label="백업에서 가져오기"
+            placeholder="백업 파일 고르기"
             accept=".json,application/json"
             value={file}
             onChange={(selected) => {
               void readFile(selected);
             }}
           />
-          <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
         </VStack>
 
-        <Button label="모든 데이터 지우기" variant="destructive" size="lg" onClick={() => setIsResetOpen(true)} />
+        <VStack gap={2}>
+          <Heading level={4}>데이터</Heading>
+          <Button label="모든 데이터 지우기" variant="destructive" size="lg" onClick={() => setIsResetOpen(true)} />
+        </VStack>
       </VStack>
 
       <AlertDialog

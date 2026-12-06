@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { Icon } from '@astryxdesign/core/Icon';
 import type { Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
@@ -100,7 +101,10 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
           <Text type="supporting">{formatKoreanDate(date)}</Text>
         </HStack>
 
-        <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
+        <VStack gap={1}>
+          <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
+          <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
+        </VStack>
 
         <HStack gap={2} wrap="wrap">
           {chips.map((tech) => (
@@ -149,7 +153,13 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
           </VStack>
         ) : (
           <HStack>
-            <Button label="목록에 없어요" variant="ghost" size="lg" onClick={() => setIsSearchOpen(true)} />
+            <Button
+              label="목록에 없어요"
+              variant="secondary"
+              size="lg"
+              icon={<Icon icon="search" />}
+              onClick={() => setIsSearchOpen(true)}
+            />
           </HStack>
         )}
 
@@ -173,7 +183,7 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
         ) : null}
 
         <Button
-          label="저장"
+          label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
           variant="primary"
           size="lg"
           width="100%"
