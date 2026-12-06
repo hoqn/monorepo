@@ -1,8 +1,7 @@
 import ReactDOM from 'react-dom/client';
-// 이 순서를 지킬 것 — reset → astryx → theme. 바뀌면 컴포넌트가 스타일 없이 렌더된다.
+// 이 순서를 지킬 것 — reset → astryx. 테마(src/theme.ts)는 <Theme>이 런타임에 주입한다(HANDOFF 9장).
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
-import '@astryxdesign/theme-neutral/theme.css';
 import App from './App.tsx';
 
 const rootEl = document.getElementById('root');

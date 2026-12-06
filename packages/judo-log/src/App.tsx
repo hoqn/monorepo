@@ -11,7 +11,6 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { useToast } from '@astryxdesign/core/Toast';
 import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
-import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 
 import type { Card } from './types';
 import { useAppState } from './lib/use-app-state';
@@ -22,6 +21,7 @@ import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
 import { byId } from './data/techniques';
 import { GearIcon } from './components/GearIcon';
+import { matbakTheme } from './theme';
 import ThisWeek from './screens/ThisWeek';
 import Tech from './screens/Tech';
 import Detail from './screens/Detail';
@@ -33,27 +33,29 @@ import Handoff from './screens/Handoff';
 import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
 import SettingsSheet from './screens/SettingsSheet';
+import FlowFrame from './screens/FlowFrame';
 
 const isTechnique = (id: string) => byId(id) !== undefined;
 
-/** 화면 위 제목. 현재 위치를 알려 주는 유일한 표시다(Dock에는 「반대편으로 가는 버튼」만 있다). */
+/**
+ * 화면 위 제목. 현재 위치를 알려 주는 유일한 표시다(Dock에는 「반대편으로 가는 버튼」만 있다).
+ * 기술 안쪽 화면(상세·기본기·용어)은 제목 자리에 「‹ 기술」 뒤로 가기를 둔다. 본문 첫 줄이 그 화면의 제목이라
+ * 같은 이름을 위아래로 두 번 쓰지 않는다(3라운드).
+ */
 function headingOf(route: Route): string {
   switch (route.name) {
     case 'tech':
-      return '기술';
     case 'tech-detail':
-      return byId(route.id)?.ko ?? '기술';
     case 'basics':
-      return '기본기';
     case 'glossary':
-      return '용어';
-    case 'organize':
-      return '정리';
-    case 'review':
-      return '복습';
+      return '기술';
     default:
       return '이번 주';
   }
+}
+
+function isTechSubpage(route: Route): boolean {
+  return route.name === 'tech-detail' || route.name === 'basics' || route.name === 'glossary';
 }
 
 function isTechDestination(route: Route): boolean {
@@ -62,7 +64,7 @@ function isTechDestination(route: Route): boolean {
 
 export default function App() {
   return (
-    <Theme theme={neutralTheme}>
+    <Theme theme={matbakTheme}>
       {/* useToast는 이 Provider 안쪽(Shell)에서 부른다. 같은 컴포넌트에서 부르면 안 된다. */}
       <LayerProvider>
         <Shell />
@@ -209,11 +211,12 @@ function Shell() {
     const pending = pendingSessions[0];
     if (pending === undefined) {
       return (
-        <EmptyState
-          title="정리할 기록이 없어요"
-          description="도장에 다녀와서 기록하면 여기서 정리해요"
-          actions={<Button label="이번 주로" variant="primary" size="lg" onClick={exitFlow} />}
-        />
+        <FlowFrame
+          onExit={exitFlow}
+          actions={<Button label="이번 주로" variant="primary" size="lg" width="100%" onClick={exitFlow} />}
+        >
+          <EmptyState title="정리할 기록이 없어요" description="도장에 다녀와서 기록하면 여기서 정리해요" />
+        </FlowFrame>
       );
     }
     return (
@@ -248,13 +251,13 @@ function Shell() {
         const tech = byId(r.id);
         if (tech === undefined) return null;
         return (
-          <Detail tech={tech} reps={state.reps[tech.id] ?? 0} notes={state.notes[tech.id] ?? []} onBack={backToTech} />
+          <Detail tech={tech} reps={state.reps[tech.id] ?? 0} notes={state.notes[tech.id] ?? []} />
         );
       }
       case 'basics':
-        return <Basics onBack={backToTech} />;
+        return <Basics />;
       case 'glossary':
-        return <Glossary onBack={backToTech} />;
+        return <Glossary />;
       default:
         return (
           <ThisWeek
@@ -277,7 +280,7 @@ function Shell() {
   const shown = isFlow ? route : base;
 
   /** 한 줄 Dock (설계 3-3): 왼쪽은 그 목적지의 주 행동, 오른쪽은 반대편 목적지로 가는 버튼. */
-  const dock = isFlow ? undefined : isTechDestination(shown) ? (
+  const dock = isTechDestination(shown) ? (
     <HStack gap={2} vAlign="center">
       <TextInput
         label="기술 검색"
@@ -310,40 +313,52 @@ function Shell() {
   const logDate = route.name === 'log' ? (route.date ?? today) : today;
   const checkinDate = plan.primary.kind === 'checkin' ? plan.primary.date : null;
 
-  return (
-    <AppShell
-      height="fill"
-      contentPadding={0}
-      mobileNav={false}
-      topNav={
-        <TopNav
-          label="주 메뉴"
-          heading={<TopNavHeading heading={headingOf(shown)} />}
-          endContent={
-            <IconButton
-              label="설정"
-              tooltip="설정"
-              icon={<Icon icon={GearIcon} />}
-              variant="ghost"
-              size="lg"
-              onClick={() => navigate(routeToPath({ name: 'settings' }))}
-            />
-          }
+  const topNav = isFlow ? undefined : (
+    <TopNav
+      label="주 메뉴"
+      heading={
+        isTechSubpage(shown) ? (
+          <Button
+            label="기술"
+            variant="ghost"
+            size="lg"
+            icon={<Icon icon="chevronLeft" />}
+            onClick={backToTech}
+          />
+        ) : (
+          <TopNavHeading heading={headingOf(shown)} />
+        )
+      }
+      endContent={
+        <IconButton
+          label="설정"
+          tooltip="설정"
+          icon={<Icon icon={GearIcon} />}
+          variant="ghost"
+          size="lg"
+          onClick={() => navigate(routeToPath({ name: 'settings' }))}
         />
       }
-    >
-      <Layout
-        height="fill"
-        padding={3}
-        content={<LayoutContent padding={4}>{isFlow ? renderFlow() : renderDestination(shown)}</LayoutContent>}
-        footer={
-          dock === undefined ? undefined : (
+    />
+  );
+
+  return (
+    <AppShell height="fill" contentPadding={0} mobileNav={false} variant="section" topNav={topNav}>
+      {/* 흐름(정리·복습)은 FlowFrame이 위(「나중에」)와 아래(행동 버튼)를 직접 맡는다. */}
+      {isFlow ? (
+        renderFlow()
+      ) : (
+        <Layout
+          height="fill"
+          padding={3}
+          content={<LayoutContent padding={4}>{renderDestination(shown)}</LayoutContent>}
+          footer={
             <LayoutFooter label="주요 행동" hasDivider>
               {dock}
             </LayoutFooter>
-          )
-        }
-      />
+          }
+        />
+      )}
 
       <QuickLog
         isOpen={route.name === 'log'}
