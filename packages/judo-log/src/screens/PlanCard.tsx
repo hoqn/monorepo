@@ -124,8 +124,9 @@ export default function PlanCard({
           <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} />
         ) : null}
         {plan.kind === 'moment' ? (
+          // ghost는 안쪽 여백만큼 글자가 문장 줄에서 들여 써져 떠 보였다. secondary로 왼쪽 끝을 문장과 맞춘다(라운드 6).
           <HStack>
-            <Button label="바꾸기" variant="ghost" size="lg" onClick={onChange} />
+            <Button label="바꾸기" variant="secondary" size="lg" onClick={onChange} />
           </HStack>
         ) : null}
       </VStack>

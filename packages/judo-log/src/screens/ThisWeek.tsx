@@ -53,8 +53,8 @@ interface ThisWeekProps {
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
 const VISIBLE_QUESTIONS = 3;
 
-/** 지난 기록에서 바로 보이는 주 수. 나머지는 「더 보기」로 접는다. */
-const VISIBLE_WEEKS = 2;
+/** 지난 기록에서 바로 보이는 주 수. 나머지는 「더 보기」로 접는다(라운드 6에 2 → 1: 가장 덜 급한 덩어리). */
+const VISIBLE_WEEKS = 1;
 
 function techniqueNames(session: Session): string {
   const named = session.techniqueIds.map((id) => byId(id)?.ko ?? id);
@@ -87,7 +87,8 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
         description:
           pending === undefined
             ? `약 ${action.minutes}분`
-            : `${formatShortDate(pending.date)} · ${techniqueNames(pending)} · 약 ${action.minutes}분`,
+            : // 걸리는 시간을 앞에: 줄이 좁아 끝이 말줄임될 때 시간이 먼저 잘렸다(라운드 6)
+              `약 ${action.minutes}분 · ${formatShortDate(pending.date)} · ${techniqueNames(pending)}`,
       };
     case 'review':
       return { label: `복습 ${action.count}장`, description: `약 ${action.minutes}분 · 한 장씩 떠올려 봐요` };
@@ -104,8 +105,8 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
 
 /**
  * 「이번 주」. 한 주가 한 화면이다(설계 P3).
- * 위에서부터: 대련 계획(6라운드) → 이번 주 띠(다녀온 날·수련일·다음 수련) → 지금 할 일 → 지난 기록.
- * 사범님께 물을 것(최소 버전)은 지금 할 일 아래, 수련일에는 위. 수련 목표·8주 리듬은 아직 없다(1단계).
+ * 위에서부터: 대련 계획(6라운드) → 이번 주 카드(띠·할 일·다음 수련) → 사범님께 물을 것(수련일엔 펼침) → 지난 기록.
+ * 수련 목표·8주 리듬은 아직 없다(1단계).
  */
 export default function ThisWeek({
   today,
@@ -146,6 +147,7 @@ export default function ThisWeek({
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
   const isTrainingToday = trainingWeekdays.includes(weekdayOf(today));
+  const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
 
   const questionRow = (q: InstructorQuestion) => (
     <VStack key={q.id} gap={2}>
@@ -171,33 +173,49 @@ export default function ThisWeek({
       </VStack>
     ));
 
-  const questionCard = (
-    <VStack gap={2}>
-      <HStack hAlign="between" vAlign="center">
-        <Heading level={3}>사범님께 물을 것</Heading>
-        <Text type="supporting">{questions.length}개</Text>
-      </HStack>
-      <Card padding={4}>
-        <VStack gap={4}>
-          {withDividers(questions.slice(0, VISIBLE_QUESTIONS))}
-          {questions.length > VISIBLE_QUESTIONS ? (
-            <Collapsible
-              defaultIsOpen={false}
-              trigger={<Text type="label">{questions.length - VISIBLE_QUESTIONS}개 더 보기</Text>}
-            >
-              <Reveal preset="drop" when="show">
-                <VStack gap={4}>
-                  <Divider />
-                  {withDividers(questions.slice(VISIBLE_QUESTIONS))}
-                </VStack>
-              </Reveal>
-            </Collapsible>
-          ) : null}
-        </VStack>
-      </Card>
-    </VStack>
+  /**
+   * 사범님께 물을 것. 답은 도장에서 듣는다. 그래서 수련일에는 펼쳐 두고, 아닌 날은 「사범님께 물을 것 · N개」 한 줄로
+   * 접는다(디자인 라운드 6, 3-1). 수련일인지는 열 때의 값만 따른다(key).
+   */
+  const questionSection = (
+    <Collapsible
+      key={isTrainingToday ? 'training' : 'rest'}
+      defaultIsOpen={isTrainingToday}
+      trigger={
+        <HStack gap={2} vAlign="center">
+          <Heading level={3}>사범님께 물을 것</Heading>
+          <Text type="supporting">{questions.length}개</Text>
+        </HStack>
+      }
+    >
+      <Reveal preset="drop" when="show">
+        <Card padding={4}>
+          <VStack gap={4}>
+            {withDividers(questions.slice(0, VISIBLE_QUESTIONS))}
+            {questions.length > VISIBLE_QUESTIONS ? (
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={<Text type="label">{questions.length - VISIBLE_QUESTIONS}개 더 보기</Text>}
+              >
+                <Reveal preset="drop" when="show">
+                  <VStack gap={4}>
+                    <Divider />
+                    {withDividers(questions.slice(VISIBLE_QUESTIONS))}
+                  </VStack>
+                </Reveal>
+              </Collapsible>
+            ) : null}
+          </VStack>
+        </Card>
+      </Reveal>
+    </Collapsible>
   );
 
+  /**
+   * 「이번 주」 화면은 세 층이다(디자인 라운드 6, 3-1).
+   * ① 대련 계획(히어로) ② 이번 주 카드 하나: 띠 + 할 일 + 다음 수련 ③ 접힌 것: 물을 것(수련일엔 펼침)·지난 기록(최근 한 주).
+   * 전에는 주간 카드·「지금 할 일」·물을 것·지난 기록이 각자 제목과 카드를 달고 쌓여 본문이 두 화면 가까이 됐다(본문 1282, 보이는 높이 694).
+   */
   return (
     <VStack gap={6}>
       {saveFailed ? (
@@ -258,6 +276,43 @@ export default function ThisWeek({
           <Divider />
 
           <List>
+            {/*
+              할 일. Dock 주 버튼과 같은 일이지만 Dock 문구만으로는 무엇을 하는지 안 보여서(3라운드 진단 2) 대상과 시간을
+              풀어 쓴다. 전에는 「지금 할 일」 제목과 카드를 따로 달았다. 지금은 이번 주 카드의 첫 줄이다.
+            */}
+            {plan.isAllDone ? (
+              <ListItem
+                startContent={<StatusDot variant="neutral" label="할 일 없음" />}
+                label="이번 주 할 일 끝"
+                description={
+                  training === null
+                    ? '도장에 다녀오면 기록부터 남겨요'
+                    : `다음 수련은 ${weekdayLabel(weekdayOf(training))}요일, ${formatDaysAhead(today, training)}예요`
+                }
+              />
+            ) : (
+              todos.map((action, i) => {
+                const { label, description } = describe(action, pendingList[0]);
+                const isNow = i === 0 && action.kind === plan.primary.kind;
+                return (
+                  <ListItem
+                    key={action.kind}
+                    label={label}
+                    // Dock 주 버튼이 기록·확인이면 여기 남는 일은 도장 다녀온 뒤의 일이다(전의 「다녀와서 할 일」 제목)
+                    description={isAfterDojo ? `다녀와서 · ${description}` : description}
+                    startContent={
+                      isNow ? (
+                        <StatusDot variant="accent" label="지금 할 일" />
+                      ) : (
+                        <StatusDot variant="neutral" label="다음 할 일" />
+                      )
+                    }
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                    onClick={() => onAction(action)}
+                  />
+                );
+              })
+            )}
             {trainingWeekdays.length === 0 ? (
               <ListItem
                 startContent={<Icon icon="calendar" color="secondary" />}
@@ -296,60 +351,16 @@ export default function ThisWeek({
               />
             )}
           </List>
-        </VStack>
-      </Card>
-
-      {/* 수련일에는 도장에 들고 갈 질문을 할 일보다 위에 둔다. */}
-      {questions.length > 0 && isTrainingToday ? questionCard : null}
-
-      {plan.isAllDone ? (
-        <Card variant="muted" padding={4}>
-          <VStack gap={1}>
-            <Heading level={3}>이번 주 할 일 끝</Heading>
-            <Text color="secondary">
-              {training === null
-                ? '도장에 다녀오면 기록부터 남겨요'
-                : `다음 수련은 ${weekdayLabel(weekdayOf(training))}요일, ${formatDaysAhead(today, training)}예요`}
-            </Text>
-          </VStack>
-        </Card>
-      ) : todos.length === 0 ? null : (
-        <VStack gap={2}>
-          {/* Dock 주 버튼이 기록이면 여기엔 그다음 일만 남는다 */}
-          <Heading level={3}>{todos[0]?.kind === plan.primary.kind ? '지금 할 일' : '다녀와서 할 일'}</Heading>
-          <Card padding={0}>
-            <List hasDividers>
-              {todos.map((action, i) => {
-                const { label, description } = describe(action, pendingList[0]);
-                return (
-                  <ListItem
-                    key={action.kind}
-                    label={label}
-                    description={description}
-                    startContent={
-                      i === 0 && action.kind === plan.primary.kind ? (
-                        <StatusDot variant="accent" label="지금 할 일" />
-                      ) : (
-                        <StatusDot variant="neutral" label="다음 할 일" />
-                      )
-                    }
-                    endContent={<Icon icon="chevronRight" color="secondary" />}
-                    onClick={() => onAction(action)}
-                  />
-                );
-              })}
-            </List>
-          </Card>
-          {queue.deferredCount > 0 ? (
+          {queue.deferredCount > 0 && !plan.isAllDone ? (
             <Text type="supporting">
               밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은
               내일 이어서 봐요.
             </Text>
           ) : null}
         </VStack>
-      )}
+      </Card>
 
-      {questions.length > 0 && !isTrainingToday ? questionCard : null}
+      {questions.length > 0 ? questionSection : null}
 
       <VStack gap={2}>
         <Heading level={3}>지난 기록</Heading>
