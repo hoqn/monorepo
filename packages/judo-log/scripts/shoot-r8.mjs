@@ -3,6 +3,8 @@
  * 8라운드(디자인 라운드 6: apple-design 기준 점검) 전후 스크린샷과 수치. 375×812.
  *
  *   node scripts/shoot-r8.mjs before|after [기준 주소]   # docs/design-pass/r8-<before|after>-*.png
+ *   node scripts/shoot-r8.mjs motion [기준 주소]         # 흐름 들어가기·다음 단계 움직임 수치와 중간 프레임(1/10 속도),
+ *                                                       # 시트 끌어 닫기(빠르게 튕김) 실측. r8-frames-*.png
  *
  * 수치(콘솔)
  * - 이번 주 본문 전체 높이와 첫 화면(Dock 위)에 들어오는 덩어리
@@ -140,6 +142,80 @@ const weekLayout = (p) =>
       .map((h) => ({ text: h.textContent.trim().slice(0, 14), top: Math.round(h.getBoundingClientRect().top - top + st) }));
     return { total: scroller ? scroller.scrollHeight : fold, view: scroller ? scroller.clientHeight : fold, heads };
   })()`);
+
+const ANIMS = `document.getAnimations().map((a) => {
+  const e = a.effect;
+  const kf = (e?.getKeyframes?.() ?? []).map((k) => [k.opacity, k.transform].filter((v) => v !== undefined).join(' ')).join(' → ');
+  const t = e?.getTiming?.() ?? {};
+  return { duration: t.duration, easing: t.easing, kf };
+})`;
+
+/** 시트 손잡이를 아래로 빠르게 끈다(손가락 흉내: 포인터 이벤트 터치). 닫히면 true */
+async function flickDown(p) {
+  const at = await p.eval(`(() => {
+    const d = [...document.querySelectorAll('dialog')].find((x) => x.open);
+    const h = d?.querySelector('[style*="grab"]') ?? d?.querySelector('.astryx-bottom-sheet');
+    const r = h.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + 6 };
+  })()`);
+  await p.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+  for (let i = 1; i <= 6; i += 1) {
+    await p.cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + i * 30 }] });
+    await sleep(12);
+  }
+  await p.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(700);
+  return p.eval(`![...document.querySelectorAll('dialog')].some((x) => x.open)`);
+}
+
+if (MODE === 'motion') {
+  try {
+    // 흐름 들어가기: Dock 「정리하기」 → 정리(rise). 1/10 속도로 중간 프레임
+    const p = await open('organize-easier');
+    await p.cdp('Animation.enable');
+    await p.cdp('Animation.setPlaybackRate', { playbackRate: 0.1 });
+    await p.eval(`[...document.querySelectorAll('.astryx-layout-footer button')][0].click(); true`);
+    await sleep(40);
+    notes.push(`흐름 들어가기: ${JSON.stringify(await p.eval(ANIMS))}`);
+    for (const t of [300, 900]) {
+      await sleep(t === 300 ? 260 : 600);
+      await p.screenshot(join(OUT, `r8-frames-flow-rise-${t / 10}ms.png`));
+      console.log(`r8-frames-flow-rise-${t / 10}ms.png`);
+    }
+    await p.cdp('Animation.setPlaybackRate', { playbackRate: 1 });
+    await sleep(400);
+    // 다음 단계: 기술 정리 → 계획 돌아보기(next)
+    await type(p, 'textarea', '안쪽으로 깊이 디뎠어요');
+    await p.cdp('Animation.setPlaybackRate', { playbackRate: 0.1 });
+    await p.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '정리 끝내기').click(); true`);
+    await sleep(40);
+    notes.push(`다음 단계: ${JSON.stringify(await p.eval(ANIMS))}`);
+    await sleep(500);
+    await p.screenshot(join(OUT, 'r8-frames-flow-next-50ms.png'));
+    console.log('r8-frames-flow-next-50ms.png');
+    await p.close();
+
+    // 시트 끌어 닫기
+    for (const [state, hash, label, pick] of [
+      ['plan', '#/plan/change', '계획 바꾸기(목록)', null],
+      ['plan', '#/log', '빠른 기록(빈 상태)', null],
+      ['plan', '#/log', '빠른 기록(칩 고름)', '안다리후리기'],
+    ]) {
+      const q = await open(state, hash);
+      await sleep(1000);
+      if (pick !== null) await q.click(pick, 300);
+      await q.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      const closed = await flickDown(q);
+      notes.push(`시트 끌어 닫기 · ${label}: ${closed ? '닫힘' : '안 닫힘'}`);
+      await q.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log('\n수치');
+  notes.forEach((n) => console.log(`  ${n}`));
+  process.exit(0);
+}
 
 try {
   // ── 1. 이번 주 ──
