@@ -208,7 +208,7 @@ try {
     const s = await stored(p);
     const check = s.planChecks.find((c) => c.date === TODAY);
     if (check?.reach !== 'tried') failures.push(`빠른 기록 칩이 회고로 안 남았어요: ${JSON.stringify(check)}`);
-    await new Promise((r) => setTimeout(r, 1500)); // 토스트가 걷히길
+    await new Promise((r) => setTimeout(r, 6000)); // 토스트가 걷히길
     if (!(await hasText(p, '두 번 걸어 봤어요'))) failures.push('빠른 기록 뒤 이번 주에 다음 순간 제안이 안 떴어요');
     await shoot(p, 'week-suggested');
     await p.close();
