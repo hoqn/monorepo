@@ -147,6 +147,8 @@ export default function ThisWeek({
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
   const isTrainingToday = trainingWeekdays.includes(weekdayOf(today));
+  /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
+  const isQuestionDay = isTrainingToday || trainingWeekdays.includes(weekdayOf(addDays(today, -1)));
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
 
   const questionRow = (q: InstructorQuestion) => (
@@ -174,13 +176,14 @@ export default function ThisWeek({
     ));
 
   /**
-   * 사범님께 물을 것. 답은 도장에서 듣는다. 그래서 수련일에는 펼쳐 두고, 아닌 날은 「사범님께 물을 것 · N개」 한 줄로
-   * 접는다(디자인 라운드 6, 3-1). 수련일인지는 열 때의 값만 따른다(key).
+   * 사범님께 물을 것. 답은 도장에서 듣는다. 그래서 수련일(가는 길에 본다)과 그다음 날(들은 답을 뺀다)에는 펼쳐 두고,
+   * 나머지 날은 「사범님께 물을 것 N개」 한 줄로 접는다(디자인 라운드 6, 3-1). 그날인지는 열 때의 값만 따른다(key).
+   * 접힌 날에 「답 들었어요」를 누르려면 한 번 더 눌러야 한다(+1탭). 그런 날은 답을 들은 직후가 아니라서 받아들였다.
    */
   const questionSection = (
     <Collapsible
-      key={isTrainingToday ? 'training' : 'rest'}
-      defaultIsOpen={isTrainingToday}
+      key={isQuestionDay ? 'open' : 'closed'}
+      defaultIsOpen={isQuestionDay}
       trigger={
         <HStack gap={2} vAlign="center">
           <Heading level={3}>사범님께 물을 것</Heading>
