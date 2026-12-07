@@ -10,9 +10,12 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import type { Technique } from '../types';
+import { Divider } from '@astryxdesign/core/Divider';
+import type { SparringPlan, Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
+import type { PlanAnswer } from '../lib/plan';
+import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, type PlanChipState } from './PlanChips';
 
 interface QuickLogProps {
   isOpen: boolean;
@@ -21,7 +24,9 @@ interface QuickLogProps {
   today: string;
   /** 최근에 태그한 기술 — 칩 맨 앞에 둔다 */
   recentTechniqueIds: string[];
-  onSave: (techniqueIds: string[], unknownNotes: string[], date: string) => void;
+  /** 그 수련의 대련 계획(그날 활성이던 것). 있으면 계획 칩 하나를 같은 시트에서 받는다(설계 11-3, U4) */
+  plan?: SparringPlan;
+  onSave: (techniqueIds: string[], unknownNotes: string[], date: string, answer: PlanAnswer | null) => void;
   onClose: () => void;
 }
 
@@ -30,14 +35,16 @@ const MAX_CHIPS = 8;
 /**
  * 빠른 기록 시트. 탈의실에서 키보드 없이 끝나야 한다(설계 P1).
  * 0단계: 칩(최근 + 입문 공통 기술)으로 고르고, 없으면 「목록에 없어요」로 검색·자유 입력을 연다.
- * 대련 단계(S2~S4)는 1단계에서 이 시트 뒤에 붙는다.
+ * 대련 계획이 있으면 같은 시트 아래에 「어디까지 갔어요?」 칩 하나(관찰 계획이면 「어디서 하얘졌어요?」)를 받는다(U4).
+ * 화면·단계를 늘리지 않는다: 고르지 않아도 저장되고, 고르면 그 한 탭으로 그 수련의 루프가 닫힌다.
  */
-export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSave, onClose }: QuickLogProps) {
+export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan, onSave, onClose }: QuickLogProps) {
   const [picked, setPicked] = useState<string[]>([]);
   const [extra, setExtra] = useState<Technique[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [unknownNotes, setUnknownNotes] = useState<string[]>([]);
+  const [planChips, setPlanChips] = useState<PlanChipState>(EMPTY_CHIPS);
 
   const chips = useMemo(() => {
     const recent = recentTechniqueIds.map(byId).filter((t): t is Technique => t !== undefined);
@@ -60,6 +67,7 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
     setIsSearchOpen(false);
     setQuery('');
     setUnknownNotes([]);
+    setPlanChips(EMPTY_CHIPS);
   };
 
   const close = () => {
@@ -188,6 +196,23 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
                   ))}
                 </List>
               ) : null}
+
+              {plan !== undefined ? (
+                <>
+                  <Divider />
+                  <VStack gap={3}>
+                    {plan.kind === 'moment' ? (
+                      <VStack gap={1}>
+                        <Text type="supporting">이번 계획</Text>
+                        <Text type="large" textWrap="balance">
+                          {plan.sentence}
+                        </Text>
+                      </VStack>
+                    ) : null}
+                    <PlanAnswerChips plan={plan} value={planChips} onChange={setPlanChips} />
+                  </VStack>
+                </>
+              ) : null}
             </VStack>
           </LayoutContent>
         }
@@ -200,7 +225,7 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, onSa
               width="100%"
               isDisabled={!hasSomething}
               onClick={() => {
-                onSave(picked, unknownNotes, date);
+                onSave(picked, unknownNotes, date, plan !== undefined ? answerFromChips(plan, planChips) : null);
                 reset();
               }}
             />

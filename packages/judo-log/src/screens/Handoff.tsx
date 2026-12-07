@@ -16,7 +16,7 @@ interface HandoffProps {
   onExit: () => void;
 }
 
-/** 정리 끝 → 복습으로 넘기는 자리. 1단계에서 「다음 수련 목표 고르기」(설계 R4) 위쪽으로 흡수된다. */
+/** 정리 끝 → 복습으로 넘기는 자리. 활성 계획이 있고 남은 기록이 없으면 R4 「다음 계획」(`NextPlan`)이 대신한다(U4). */
 export default function Handoff({ made, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
   return (
     <FlowFrame

@@ -11,6 +11,7 @@ import { FileInput } from '@astryxdesign/core/FileInput';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
 import { Switch } from '@astryxdesign/core/Switch';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { useToast } from '@astryxdesign/core/Toast';
 import type { AppState } from '../types';
 import { parseBackup } from '../lib/backup';
@@ -28,6 +29,8 @@ interface SettingsSheetProps {
   onDownloadBackup: () => void;
   onImport: (state: AppState) => void;
   onReset: () => void;
+  /** 검증 데이터: 루프가 닫힌 수련 수(설계 8장). 숫자로만, 비율은 쓰지 않는다 */
+  loopClosedSessions: number;
 }
 
 /** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
@@ -35,7 +38,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
  * 톱니 시트 (설계 9-6). 수련 요일, 영상 자동 재생, 백업, 데이터 지우기.
- * 주간 목표·휴식 주·알림·검증 데이터는 1단계 이후.
+ * 검증 데이터는 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·휴식 주·알림은 1단계 이후.
  */
 export default function SettingsSheet({
   isOpen,
@@ -47,11 +50,14 @@ export default function SettingsSheet({
   onDownloadBackup,
   onImport,
   onReset,
+  loopClosedSessions,
 }: SettingsSheetProps) {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
   const [isResetOpen, setIsResetOpen] = useState(false);
+  // Collapsible 기본값은 열림이라 직접 쥔다. 검증 데이터는 사용자 화면이 아니라 접어 둔다(설계 8장).
+  const [isMetricsOpen, setIsMetricsOpen] = useState(false);
 
   const readFile = async (selected: File | File[] | null) => {
     const one = Array.isArray(selected) ? (selected[0] ?? null) : selected;
@@ -139,6 +145,20 @@ export default function SettingsSheet({
             }}
           />
         </VStack>
+
+        <Collapsible
+          isOpen={isMetricsOpen}
+          onOpenChange={setIsMetricsOpen}
+          trigger={<Heading level={4}>검증 데이터</Heading>}
+        >
+          <List hasDividers>
+            <ListItem
+              label="루프가 닫힌 수련"
+              description="계획이 있던 수련에서 회고 칩을 고른 수"
+              endContent={<Text hasTabularNumbers>{loopClosedSessions}번</Text>}
+            />
+          </List>
+        </Collapsible>
 
         <VStack gap={2}>
           <Heading level={4}>데이터</Heading>

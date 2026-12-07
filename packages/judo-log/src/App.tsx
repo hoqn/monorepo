@@ -13,7 +13,7 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { Card } from './types';
+import type { Card, Session } from './types';
 import { useAppState } from './lib/use-app-state';
 import { buildQueue } from './lib/scheduler';
 import { todayISO } from './lib/date';
@@ -40,15 +40,22 @@ import SettingsSheet from './screens/SettingsSheet';
 import FlowFrame from './screens/FlowFrame';
 import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
+import PlanReflect from './screens/PlanReflect';
+import type { NextPlanResult } from './screens/NextPlan';
 import {
   BLANK,
+  answerFor,
+  asksPlanAnswer,
   assembleSentence,
   easierSuggestion,
   evaluatePlan,
   isPlanOffWeek,
   isSuggestionVisible,
   lastCheckLine,
+  loopClosedCount,
   nextSuggestion,
+  planForSession,
+  savedToast,
   selectActivePlan,
   suggestContext,
   suggestFrom,
@@ -58,6 +65,8 @@ import type { PlanContent } from './types';
 
 // 계획 만들기는 가이드 원본(신호·힘 줄 곳·질문)을 쓰므로 그 덩어리와 함께 지연 로딩한다(첫 화면 번들 밖).
 const PlanBuilder = lazy(() => import('./screens/PlanBuilder'));
+// 회고 R4 「다음 계획」도 같은 덩어리(가이드 신호로 「같은 기술의 다른 신호」 후보를 만든다)
+const NextPlan = lazy(() => import('./screens/NextPlan'));
 
 /** 빈 칸 없이 조립되는 후보면 그 문장, 아니면 null(시트에는 순간 이름이 대신 보인다) */
 function completeSentence(content: PlanContent | undefined): string | null {
@@ -116,7 +125,18 @@ function Shell() {
   const today = todayISO();
 
   const [query, setQuery] = useState('');
-  const [made, setMade] = useState<number | null>(null);
+  /**
+   * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (그 수련에 계획이 있으면) RP 계획 돌아보기 →
+   * (남은 기록이 없고 활성 계획이 있으면) R4 다음 계획, 아니면 정리 끝(Handoff).
+   */
+  const [organized, setOrganized] = useState<{ session: Session; made: number; step: 'reflect' | 'after' } | null>(
+    null,
+  );
+
+  // 빠른 기록을 연 시각. 같은 날 그 뒤에 만든 계획은 그 수련의 계획이 아니다(설계 8장).
+  const logOpenedAt = useRef<string | null>(null);
+  if (route.name === 'log' && logOpenedAt.current === null) logOpenedAt.current = new Date().toISOString();
+  if (route.name !== 'log') logOpenedAt.current = null;
 
   // 시트 주소(#/settings 등)일 때 뒤에 깔 목적지. 주소로 바로 들어오면 「이번 주」.
   const baseRef = useRef<Route>({ name: 'week' });
@@ -220,7 +240,7 @@ function Shell() {
         enterReview();
         return;
       case 'organize':
-        setMade(null);
+        setOrganized(null);
         navigate(routeToPath({ name: 'organize' }));
         return;
       case 'checkin':
@@ -249,6 +269,22 @@ function Shell() {
     const s = suggestFrom(activePlan, verdict, planCtx);
     if (s === null) return;
     navigate(routeToPath({ name: 'plan', moment: s.content.moment, from: s.origin }));
+  };
+
+  /** R4 확정. 바로 확정할 수 있는 후보는 여기서 저장하고(1탭), 칸을 채워야 하면 계획 만들기로 간다 */
+  const confirmNextPlan = (result: NextPlanResult, thenReview: boolean) => {
+    if (result.kind === 'build') {
+      navigate(routeToPath({ name: 'plan', moment: result.route.moment, from: result.route.from }), { replace: true });
+      return;
+    }
+    if (result.kind === 'commit') {
+      app.savePlan(result.content, { origin: result.origin, questions: result.questions });
+      toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+    } else if (result.dismiss && activePlan !== undefined) {
+      app.dismissPlanSuggestion(activePlan.id);
+    }
+    if (thenReview) enterReview({ replace: true });
+    else exitFlow();
   };
 
   const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
@@ -307,13 +343,48 @@ function Shell() {
       );
     }
     // 정리
-    if (made !== null) {
+    if (organized !== null) {
+      const sessionPlan = planForSession(organized.session.date, state.plans);
+      if (organized.step === 'reflect' && asksPlanAnswer(sessionPlan)) {
+        return (
+          <PlanReflect
+            key={organized.session.id}
+            plan={sessionPlan}
+            date={organized.session.date}
+            initial={answerFor(state.planChecks, sessionPlan.id, organized.session.id)}
+            onDone={(answer) => {
+              app.reflectPlan(
+                { planId: sessionPlan.id, sessionId: organized.session.id, date: organized.session.date },
+                answer,
+              );
+              setOrganized({ ...organized, step: 'after' });
+            }}
+            onExit={exitFlow}
+          />
+        );
+      }
+      if (pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
+        return (
+          <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
+            <NextPlan
+              key={organized.session.id}
+              plan={activePlan}
+              state={state}
+              today={today}
+              made={organized.made}
+              due={queue.cards.length}
+              onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
+              onExit={exitFlow}
+            />
+          </Suspense>
+        );
+      }
       return (
         <Handoff
-          made={made}
+          made={organized.made}
           due={queue.cards.length}
           hasMore={pendingSessions.length > 0}
-          onNext={() => setMade(null)}
+          onNext={() => setOrganized(null)}
           onReview={() => enterReview({ replace: true })}
           onExit={exitFlow}
         />
@@ -338,7 +409,8 @@ function Shell() {
         onDone={(entries) => {
           app.organizeSession(pending.id, entries);
           // 기술 하나당 '내 메모' + (표준 단계가 있으면) '순서' 카드가 생긴다
-          setMade(entries.reduce((n, e) => n + 1 + ((byId(e.techniqueId)?.steps.length ?? 0) > 0 ? 1 : 0), 0));
+          const made = entries.reduce((n, e) => n + 1 + ((byId(e.techniqueId)?.steps.length ?? 0) > 0 ? 1 : 0), 0);
+          setOrganized({ session: pending, made, step: 'reflect' });
         }}
         onExit={exitFlow}
       />
@@ -459,6 +531,8 @@ function Shell() {
   );
 
   const logDate = route.name === 'log' ? (route.date ?? today) : today;
+  const logCandidate = planForSession(logDate, state.plans, logOpenedAt.current ?? undefined);
+  const logPlan = asksPlanAnswer(logCandidate) ? logCandidate : undefined;
   const checkinDate = plan.primary.kind === 'checkin' ? plan.primary.date : null;
 
   const topNav = isFlow ? undefined : (
@@ -514,11 +588,12 @@ function Shell() {
         date={logDate}
         today={today}
         recentTechniqueIds={recentTechniqueIds}
+        plan={logPlan}
         onClose={closeOverlay}
-        onSave={(ids, notes, date) => {
-          app.logSession(ids, notes, date);
+        onSave={(ids, notes, date, answer) => {
+          app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
           closeOverlay();
-          toast({ body: '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' });
+          toast({ body: savedToast(logPlan, answer) });
         }}
       />
 
@@ -588,6 +663,7 @@ function Shell() {
         onDownloadBackup={() => downloadBackup(state, today)}
         onImport={app.replaceState}
         onReset={app.resetAll}
+        loopClosedSessions={loopClosedCount(state.sessions, state.plans, state.planChecks)}
       />
     </AppShell>
   );
