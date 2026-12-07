@@ -11,8 +11,10 @@
 `hoqn/monorepo`의 `packages/judo-log`. Astryx 기반 React + **TypeScript** 앱.
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
 영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기), 6라운드(대련 한 장 계획 U1~U3:
-데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기), 7라운드(회고 연결 U4·입문자 용어 풀이·YouTube 표시 가리기)까지 얹은 상태**다
-(브랜치 `feat/judo-sparring-plan`, 그 아래 `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
+데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기), 7라운드(회고 연결 U4·입문자 용어 풀이·YouTube 표시 가리기),
+디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임)까지 얹은 상태**다
+(브랜치 `feat/judo-design-r6`, 그 아래 `feat/judo-sparring-plan` → `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
+디자인 라운드 6의 진단·대안 비교·결정은 `docs/design-round6.md`.
 대련 계획 설계는 `docs/design-round4-sparring-plan.md`(4라운드 디자이너)다.
 judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
 하단 Dock + 톱니 시트다. 상태는 localStorage(`judo-log:state:v2`)에 저장된다.
@@ -28,6 +30,8 @@ node packages/judo-log/scripts/shoot-r4.mjs      # 4라운드 스크린샷 다�
 node packages/judo-log/scripts/shoot-r5.mjs after   # 5라운드 전후(before|after)·움직임 프레임(frames, 지속시간·이징 출력)
 node packages/judo-log/scripts/shoot-r6.mjs      # 6라운드 대련 계획 스크린샷(r6-*.png) + 경로별 탭 수 실측(5탭 넘으면 실패)
 node packages/judo-log/scripts/shoot-r7.mjs      # 7라운드 회고 연결 스크린샷(r7-*.png) + 탭 수 + 빠른 기록 → 이번 주 제안까지 끝에서 끝까지(안 뜨면 실패)
+node packages/judo-log/scripts/shoot-r8.mjs before|after   # 디자인 라운드 6 전후 전 화면(r8-*.png) + 이번 주 본문 높이
+node packages/judo-log/scripts/shoot-r8.mjs motion   # 흐름 들어가기·다음 단계 움직임 수치·중간 프레임, 시트 끌어 닫기 실측
 node packages/judo-log/scripts/shoot-r7-video.mjs   # 실제 YouTube: 덮개 걷히는 시점·첫 재생/반복 시점·건너뛰기 끄기/켜기·멈춤(r7-video-*.png)
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
@@ -64,7 +68,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | 경로 | 내용 |
 |---|---|
 | `src/App.tsx` | 셸(AppShell + TopNav 톱니) · `Layout` + 한 줄 Dock · 해시 라우트별 화면과 시트 |
-| `src/screens/ThisWeek.tsx` | 「이번 주」: 주간 띠, 지금 할 일, 사범님께 물을 것(수련일엔 위), 지난 기록(주 단위) |
+| `src/screens/ThisWeek.tsx` | 「이번 주」 세 층(라운드 6): 계획 카드 → 이번 주 카드 하나(띠·할 일·다음 수련) → 사범님께 물을 것(수련일·다음 날 펼침)·지난 기록(최근 한 주) |
 | `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 내 기술, 기본과 용어, 전체 사전(분류 탭) |
 | `src/screens/Detail.tsx` | 기술 상세: [안전 high 카드] → 영상(자동 재생) → 요약 → 가이드/내 메모/이력(가이드 없으면 내 메모/표준/이력), 누르기 탈출 영상 |
 | `src/screens/Guide.tsx` | 가이드 화면 조각(맨 위 안전 카드·요약·가이드 탭). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩 |
@@ -84,13 +88,13 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
 | `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 영상 자동 재생, 백업 내려받기·가져오기, 모든 데이터 지우기 |
 | `src/screens/Organize.tsx` `Handoff.tsx` `Review.tsx` | 정리 → 복습 흐름(전체 화면, Dock 없음) |
-| `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼. 흐름에서는 TopNav도 없다 |
+| `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼. 흐름에서는 TopNav도 없다. 본문만 움직인다(들어올 때 rise, 다음 단계 next) |
 | `src/screens/TechniqueMark.tsx` | 기술 목록·상세 앞 표식. 기본은 분류 픽토그램, `kind="thumbnail"`은 비교용으로만 남김 |
 | `src/components/CategoryIcons.tsx` | 분류 8종 픽토그램 SVG(currentColor만) |
 | `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
 | `src/components/VideoPlayer.tsx` | YouTube 래퍼. 무음 자동 재생(끄면 눌러서), 인트로 건너뛰기·반복, 누르면 소리, 정지 화면·오프라인 자리 표시. 16:9 상자 규칙은 파일 주석. div를 쓰는 곳 |
 | `src/components/MediaIcons.tsx` | 재생·스피커 SVG (Astryx 이름 아이콘에 없음) |
-| `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next, WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. div를 쓰는 곳 |
+| `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next·rise(라운드 6), WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. `FlowEntryContext`(흐름에 들어간 시각). div를 쓰는 곳 |
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
 | `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`는 v2에 더한 키(버전 그대로) |
@@ -167,8 +171,13 @@ plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 **Astryx에는 하단 탭 바가 없다.** 그래서 0단계에서 `AppShell mobileNav={false}`로 햄버거를 끄고,
 `Layout` + `LayoutFooter`로 한 줄 Dock을 만들었다(설계 3-3). 빠른 기록·톱니·수련 확인은 `BottomSheet`다.
 
-**버튼 높이는 Astryx 기본값이다(결정됨).** 테마 토큰·래퍼로 키우지 말 것. 누르는 것은 `size="lg"`(36px),
-칩 사이 간격은 `gap={2}`(`--spacing-2`) 이상.
+**누르는 것은 `size="lg"` = 44px다(디자인 라운드 6에 바꿈, 전에는 Astryx 기본 36px).** 테마 `tokens`의
+`--size-element-lg: 2.75rem` 한 줄이다. 래퍼·xstyle로 개별 버튼을 키우지 말 것. 칩 사이 간격은 `gap={2}`(`--spacing-2`) 이상.
+근거(지하철·한 손·HIG 44pt·WCAG 2.5.5)와 대안 비교는 `docs/design-round6.md` 2-3.
+
+**`BottomSheet`에는 끌기 제스처가 이미 있다**(0.5.1 `useSheetGestures`: 1:1 끌기, 빠르게 튕기면 닫기, 위쪽 고무줄, 스냅).
+`purpose="info"`일 때만 끌어 닫힌다. 입력을 지킬 때만 `form`으로 둔다(빠른 기록은 고른 것이 있을 때, 계획 바꾸기는 문장 고치는 중).
+놓은 뒤의 움직임은 CSS 곡선이라 스프링·속도 이어받기는 없다(공식 API에 없다. `docs/design-round6.md` 5장).
 
 **`Icon`의 이름 아이콘에 settings가 없다.** 톱니는 `components/GearIcon.tsx`를 `Icon icon={GearIcon}`으로 넘긴다.
 
@@ -291,6 +300,15 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   (`--duration-fast` 125 · `--duration-fast-max` 165 · `--duration-medium-min` 225)이고 `Motion.tsx`가 런타임에 읽는다.
   Dock으로 두 목적지를 오가는 것·뒤로 가기·나가는 것은 움직이지 않는다(하루 수십 번, Astryx motion 원칙).
   `prefers-reduced-motion`이면 이동 없이 95ms 페이드. 시트(Astryx)는 열림·닫힘 모두 300ms `--ease-standard`.
+  디자인 라운드 6에 흐름을 더했다: 들어갈 때 본문이 아래 16px에서 225ms(rise), 흐름 안 다음 단계는 오른쪽 12px에서 165ms(next).
+  머리·행동 버튼은 제자리, 나갈 때는 안 움직임, 복습 첫 카드는 옆 움직임을 끈다(겹침). 세로 움직임은 자르지 않는다.
+  시트 닫힘 곡선은 Astryx 기본(가속)으로 되돌리지 않았다: 끌어 닫는 시트가 늘어 놓은 순간 빠르게 이어 가는 쪽이 낫다.
+- **이번 주 위계(디자인 라운드 6).** 계획 카드(히어로) → 이번 주 카드 하나(띠 + 할 일 줄 + 다음 수련 + 비수련일 「다녀왔어요」) →
+  사범님께 물을 것(수련일과 그다음 날만 펼침, 다른 날 「답 들었어요」는 +1탭) → 지난 기록(최근 한 주, 나머지 접힘).
+  「지금 할 일」 제목·카드는 없어졌다(할 일 줄은 대상·시간을 풀어 쓴다, 시간이 앞). 본문 1282 → 854px.
+  두 화면 + Dock + 톱니 시트 구조와 해요체는 비교 뒤 유지(`docs/design-round6.md` 2장).
+- **다음 계획(R4) 제목은 「다음 대련에는 어떤 계획으로 갈까요?」(디자인 라운드 6).** 정리 끝 알림(「정리 끝 · 카드 N장이 생겼어요」)은 체크 아이콘과 함께 그 위 한 줄.
+- **영상 덮개 동안 「영상 준비 중」(디자인 라운드 6).** 덮개 위 오른쪽 아래, 덮개가 걷히면 같은 자리에 「눌러서 소리 켜기」. 덮개 시간(4.5초)은 그대로.
 - **「사범님께 물을 것」 최소판(4라운드).** 가이드 질문을 상세의 해당 칸에서 담고, 이번 주에서 「답 들었어요」로 뺀다
   (지우지 않고 `answeredAt`). 답을 적어 사범님 지도(instructor) 출처로 바꾸는 건 아직(10장 제안).
 - **대련 계획(6라운드).** 첫 상태는 관찰 계획(「어디서 하얘지는지 봐 두기」). Dock 주 버튼 순위 4 = 「대련 계획 세우기 · 약 1분」
@@ -345,7 +363,11 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
      `touch-action: manipulation`. 길게 누르면 버튼 글자가 선택되고, 두 번 탭 확대 판정을 기다리는 기기가 있다.
   6. `collapsible-trigger` `:active` opacity 0.6(95ms). `all: unset`이라 눌림 표시가 아예 없었다.
   7. `layout-content` `overscroll-behavior-y: contain`. 본문 스크롤 끝에서 페이지 전체가 끌려가지 않게.
-  버튼 높이(`--size-element-*`)와 색 토큰은 건드리지 않았다. 되돌리려면 `App.tsx`에서 `neutralTheme`(built)과
+  디자인 라운드 6에 셋을 더했다(근거 `docs/design-round6.md`).
+  9. `--size-element-lg` 36 → 44px(2.75rem). 누르는 것 전부.
+  10. `toggle-button` `:active`: `scale(0.98)` + `--color-overlay-pressed`(Button과 같은 값). 칩이 누르는 순간 아무 변화가 없었다.
+  11. `text`·`heading` `type:display-3` 행간 1.25·자간 −0.02em, `heading` `level:1·2` 자간 −0.01em. 계획 문장이 행간 1.42로 두 덩어리로 보였다.
+  색 토큰은 건드리지 않았다. 되돌리려면 `App.tsx`에서 `neutralTheme`(built)과
   `main.tsx`의 `theme-neutral/theme.css` import를 되살리면 된다.
 - **셸은 `AppShell variant="section"`.** 회색 TopNav 띠 대신 흰 바탕 + 구분선. 기술 안쪽 화면은 TopNav 제목 자리에
   「‹ 기술」을 두고 본문 첫 줄을 그 화면 제목으로 쓴다(같은 이름을 두 번 쓰지 않는다).
@@ -359,6 +381,12 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 ---
 
 ## 10. 사람에게 물어야 할 것
+
+**(디자인 라운드 6) 실기기 확인 목록**은 `docs/design-round6.md` 5장 끝. 특히 44px·Dock +8px의 무게, 시트를 튕겨 닫는 느낌,
+iOS Safari에서 칩 `:active`가 누르는 순간 보이는지.
+
+**(디자인 라운드 6) 사범님께 물을 것을 계획 카드 안으로 옮길지.** 설계 4-1은 카드 안 「사범님께 물을 것 2 ▾」였다. 이번엔 히어로를
+가볍게 두려고 따로 두고 접었다. 회고에서 생기는 질문(U5)이 들어오면 계획에 딸린 질문만 카드 아래 한 줄로 붙이는 안을 추천.
 
 **(7라운드) 인트로 건너뛰기 지점.** 건너뛰기 자체는 된다(첫 재생 2.04초, 반복 뒤 2.00초, 끄면 0초). 그런데 공통값 2초가
 강도관×IJF 영상의 시리즈 제목 화면(밭다리후리기는 약 4초까지)보다 짧아 「안 건너뛴다」로 보인다. 첫 재생은 덮개(4.5초)가 그 구간을
