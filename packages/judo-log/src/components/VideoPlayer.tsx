@@ -7,6 +7,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
@@ -94,6 +95,19 @@ const COVER: CSSProperties = {
   alignItems: 'flex-end',
   justifyContent: 'flex-end',
   WebkitTapHighlightColor: 'transparent',
+};
+
+/**
+ * 덮개 위 상태 자리(오른쪽 아래). 준비 중에는 「영상 준비 중」, 덮개가 걷히면 같은 자리에 「눌러서 소리 켜기」(COVER)가 온다.
+ * 상태 표시가 한 자리에서 바뀌게 둔다(디자인 라운드 6, 3-3). 누르는 것이 아니라 표시라 포인터를 받지 않는다.
+ */
+const STATUS_SLOT: CSSProperties = {
+  ...LAYER,
+  padding: 'var(--spacing-3)',
+  display: 'flex',
+  alignItems: 'flex-end',
+  justifyContent: 'flex-end',
+  pointerEvents: 'none',
 };
 
 function isOnline(): boolean {
@@ -321,6 +335,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   const showPoster = !isRevealed;
   const canPlay = online || isRequested;
   const showPlayButton = (!isRequested && canPlay) || isUserPaused;
+  const isLoading = isRequested && !isRevealed && !isUserPaused && online && !posterFailed;
 
   return (
     <VStack gap={2}>
@@ -370,6 +385,15 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
                     onError={() => setPosterFailed(true)}
                   />
                 )}
+                {/*
+                  재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
+                  보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
+                */}
+                {isLoading ? (
+                  <div style={STATUS_SLOT} role="status">
+                    <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
+                  </div>
+                ) : null}
                 {showPlayButton ? (
                   <Center height="100%" style={LAYER}>
                     <Button
