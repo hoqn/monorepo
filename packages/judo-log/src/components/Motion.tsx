@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
 /**
  * 들어오는 움직임 하나(5라운드). DOM을 직접 만지므로 `screens/`가 아니라 여기 둔다(설계 가정 A3).
@@ -19,9 +19,22 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'rea
  * - `push`: 더 깊은 화면(기술 상세·기본기·용어). 오른쪽 `--spacing-4`(16px)에서 들어옴, `--duration-medium-min`(225ms).
  *   앞으로 간다는 방향이다. 뒤로 갈 때와 Dock으로 두 목적지를 오갈 때는 움직이지 않는다(하루 수십 번).
  * - `next`: 다음 복습 카드·답 드러내기. 오른쪽 `--spacing-3`(12px), `--duration-fast-max`(165ms).
- *   한 번에 15~30장을 넘기므로 push보다 짧고 작게.
+ *   한 번에 15~30장을 넘기므로 push보다 짧고 작게. 흐름 안에서 다음 단계로 갈 때도 쓴다(디자인 라운드 6).
+ * - `rise`: 흐름(정리·복습·계획 만들기)에 들어갈 때 내용. 아래 `--spacing-4`(16px)에서 올라옴, `--duration-medium-min`(225ms).
+ *   흐름은 Dock(화면 아래)이나 카드에서 들어가는 한 겹 위의 일이라 아래에서 올라온다. 머리·행동 버튼은 움직이지 않는다
+ *   (`FlowFrame`이 본문만 감싼다). 나갈 때는 움직이지 않는다.
  */
-export type RevealPreset = 'drop' | 'push' | 'next';
+export type RevealPreset = 'drop' | 'push' | 'next' | 'rise';
+
+/**
+ * 흐름에 들어간 시각(`performance.now()`). `App`이 흐름 주소로 바뀌는 렌더에서 적고, `FlowFrame`이 처음 그려질 때
+ * 이 값과 비교해 「흐름에 막 들어옴(rise)」과 「흐름 안 다음 단계(next)」를 가른다. 지연 로딩(Suspense) 대기 화면을
+ * 거쳐도 들어온 직후면 rise로 본다.
+ */
+export const FlowEntryContext = createContext(0);
+
+/** 흐름에 들어온 뒤 이 시간 안에 그려진 FlowFrame은 「들어옴」으로 본다(지연 로딩 대기 포함) */
+export const FLOW_ENTRY_WINDOW_MS = 600;
 
 interface RevealProps {
   preset: RevealPreset;
@@ -39,6 +52,7 @@ const PRESET: Record<RevealPreset, { axis: 'X' | 'Y'; distance: string; sign: 1 
   drop: { axis: 'Y', distance: '--spacing-2', sign: -1, duration: '--duration-fast' },
   push: { axis: 'X', distance: '--spacing-4', sign: 1, duration: '--duration-medium-min' },
   next: { axis: 'X', distance: '--spacing-3', sign: 1, duration: '--duration-fast-max' },
+  rise: { axis: 'Y', distance: '--spacing-4', sign: 1, duration: '--duration-medium-min' },
 };
 
 /** 토큰 값을 읽는다. `175ms`·`0.175s`·`8px`을 숫자로. 못 읽으면 대체값. */
@@ -77,13 +91,15 @@ export function Reveal({ preset, when = 'mount', isEnabled = true, children }: R
         ? { opacity: 0 }
         : { opacity: 0, transform: `translate${p.axis}(${offset}px)` };
       const to: Keyframe = reduced ? { opacity: 1 } : { opacity: 1, transform: 'none' };
-      // 옆에서 들어오는 동안 가로 스크롤이 생기지 않게 그동안만 자른다(포커스 링을 늘 자르지 않도록).
-      if (p.axis === 'X' && !reduced) clip.style.overflowX = 'clip';
+      // 옆·아래에서 들어오는 동안 스크롤이 생기지 않게 그동안만 자른다(포커스 링을 늘 자르지 않도록).
+      // drop(위에서 8px)은 펼친 칸 안이라 자르지 않는다.
+      const clipAxis = p.axis === 'X' ? 'overflowX' : preset === 'rise' ? 'overflowY' : null;
+      if (clipAxis !== null && !reduced) clip.style[clipAxis] = 'clip';
       const animation = box.animate([from, to], { duration, easing });
       running.current = animation;
       const done = () => {
         if (running.current === animation) {
-          clip.style.overflowX = '';
+          if (clipAxis !== null) clip.style[clipAxis] = '';
           running.current = null;
         }
       };

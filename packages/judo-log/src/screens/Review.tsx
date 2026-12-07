@@ -34,6 +34,8 @@ interface ReviewProps {
 
 export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
   const [isRevealed, setIsRevealed] = useState(false);
+  /** 흐름에 들어올 때 본 첫 카드. 그 카드는 FlowFrame이 아래에서 올려 주므로 옆 움직임을 겹치지 않는다 */
+  const [firstIndex] = useState(index);
   const [seconds, setSeconds] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -103,7 +105,7 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
       actions={actions}
     >
       {/* 다음 카드는 오른쪽에서 짧게 들어온다(앞으로 넘긴다는 방향). 평가 버튼은 아래 고정이라 움직이지 않는다. */}
-      <Reveal key={index} preset="next">
+      <Reveal key={index} preset="next" isEnabled={index !== firstIndex}>
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
             <Token color={CARD_TONE[card.type]} label={card.type} />

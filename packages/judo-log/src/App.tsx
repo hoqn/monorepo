@@ -23,7 +23,7 @@ import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute,
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
-import { Reveal } from './components/Motion';
+import { FlowEntryContext, Reveal } from './components/Motion';
 import { matbakTheme } from './theme';
 import { ASTRYX_KO } from './data/astryx-ko';
 import ThisWeek from './screens/ThisWeek';
@@ -135,6 +135,8 @@ function Shell() {
 
   // 빠른 기록을 연 시각. 같은 날 그 뒤에 만든 계획은 그 수련의 계획이 아니다(설계 8장).
   const logOpenedAt = useRef<string | null>(null);
+  const flowEnteredAt = useRef(0);
+  const wasFlow = useRef(false);
   if (route.name === 'log' && logOpenedAt.current === null) logOpenedAt.current = new Date().toISOString();
   if (route.name !== 'log') logOpenedAt.current = null;
 
@@ -498,6 +500,9 @@ function Shell() {
 
   const isFlow = FLOW_ROUTES.has(route.name);
   const shown = isFlow ? route : base;
+  // 흐름에 들어간 시각. FlowFrame이 「들어옴(아래에서)」과 「다음 단계(오른쪽에서)」를 가르는 데 쓴다(디자인 라운드 6).
+  if (isFlow && !wasFlow.current) flowEnteredAt.current = performance.now();
+  wasFlow.current = isFlow;
 
   /** 한 줄 Dock (설계 3-3): 왼쪽은 그 목적지의 주 행동, 오른쪽은 반대편 목적지로 가는 버튼. */
   const dock = isTechDestination(shown) ? (
@@ -562,7 +567,7 @@ function Shell() {
     <AppShell height="fill" contentPadding={0} mobileNav={false} variant="section" topNav={topNav}>
       {/* 흐름(정리·복습)은 FlowFrame이 위(「나중에」)와 아래(행동 버튼)를 직접 맡는다. */}
       {isFlow ? (
-        renderFlow()
+        <FlowEntryContext.Provider value={flowEnteredAt.current}>{renderFlow()}</FlowEntryContext.Provider>
       ) : (
         <Layout
           height="fill"
