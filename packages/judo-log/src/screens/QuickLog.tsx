@@ -93,6 +93,11 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
 
   const isToday = date === today;
   const hasSomething = picked.length > 0 || unknownNotes.length > 0;
+  /**
+   * 고른 것이 하나라도 있으면 손가락 실수(아래로 끌기·바깥 누르기)로 닫히지 않게 `form`, 아무것도 없으면 `info`로
+   * 끌어 닫을 수 있게 둔다(디자인 라운드 6, 3-5). 손잡이가 보이는데 안 끌리던 문제. 끌기·속도·고무줄은 Astryx 시트가 한다.
+   */
+  const isDirty = hasSomething || planChips !== EMPTY_CHIPS || query.trim() !== '';
 
   return (
     <BottomSheet
@@ -102,7 +107,7 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
       }}
       label="빠른 기록"
       height="tall"
-      purpose="form"
+      purpose={isDirty ? 'form' : 'info'}
     >
       {/* 저장 버튼은 시트 아래(엄지 자리)에 고정한다. 칩을 고르는 동안 버튼이 칩 바로 밑에서 오르내리지 않고,
           화면 아래 절반이 비지 않는다(5라운드). Dock·흐름의 행동 버튼과 같은 자리다. */}

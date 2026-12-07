@@ -62,7 +62,8 @@ export default function PlanChangeSheet({
       }}
       label={isEditing ? '문장 고치기' : '계획 바꾸기'}
       height="hug"
-      purpose="form"
+      // 목록은 고르는 메뉴라 끌어 닫히게(info), 문장을 고치는 동안만 입력을 지킨다(form). 디자인 라운드 6, 3-5
+      purpose={isEditing ? 'form' : 'info'}
     >
       {isEditing ? (
         <VStack gap={3} padding={4}>
