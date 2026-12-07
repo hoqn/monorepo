@@ -13,7 +13,7 @@ const FAMILY_FALLBACKS =
  *
  * 1. 본문 글자 14 → 15px. neutral은 데스크톱 밀도(14px) 기준이다. 흔들리는 지하철에서 한글 본문을
  *    읽는 앱이라 한 단계 키운다(설계 6-3이 「본문 14px는 지하철에서 작다」고 이미 적어 둔 문제).
- *    비율(1.2)과 글꼴은 neutral 그대로다. 버튼 높이(--size-element-*)는 건드리지 않는다(N1 결정).
+ *    비율(1.2)과 글꼴은 neutral 그대로다. (버튼 높이는 3라운드엔 그대로 뒀다가 라운드 6에 9번으로 바꿨다.)
  * 2. 눌리지 않은 ToggleButton에 테두리. neutral의 ToggleButton은 눌리기 전엔 배경도 테두리도 없어
  *    그냥 글자로 보인다. 빠른 기록의 기술 칩과 수련 요일이 「누를 수 있는 것」으로 안 보였다.
  *    눌린 상태는 주 버튼과 같은 accent로 채워 선택 여부가 한눈에 갈리게 한다.
@@ -31,10 +31,23 @@ const FAMILY_FALLBACKS =
  * 6라운드에 더한 것.
  * 8. 한글 줄바꿈을 어절 단위로(word-break: keep-all). 기본값은 음절마다 끊어서 큰 글자(계획 문장 display-3)가
  *    「벌/어지면」처럼 낱말 가운데서 갈라졌다. 긴 영문·ID는 overflow-wrap으로 넘치지 않게 끊는다.
+ *
+ * 디자인 라운드 6(apple-design 점검)에 더한 것. 근거와 대안 비교는 `docs/design-round6.md`.
+ * 9. 누르는 것의 높이 lg 36 → 44px(`--size-element-lg`). 흔들리는 지하철에서 한 손 엄지로 누른다. Apple HIG 44pt,
+ *    WCAG 2.5.5. 화면 코드는 그대로 `size="lg"`이고, lg를 쓰는 버튼·칩·입력창·아이콘 버튼이 같이 커진다.
+ *    rem이라 글자 크기 설정을 따라간다. (3라운드 N1 「Astryx 기본 높이」 결정을 사용자가 6라운드에 풀었다.)
+ * 10. ToggleButton 누르는 순간 피드백. Button은 누르는 동안 scale(0.98) + 눌림 오버레이인데 ToggleButton은 손을 뗄 때까지
+ *    아무 변화가 없었다(빠른 기록 칩·계획 칩·수련 요일). 값은 Astryx Button 것을 그대로 쓴다.
+ * 11. 큰 글자 자간·행간. display-3(계획 문장 31px)은 행간 44px(1.42)·자간 0이라 두 줄이 따로 떨어져 보였다.
+ *    큰 글자일수록 행간을 좁히고 자간을 줄인다(Apple 「The Details of UI Typography」). 한글이라 1.25로 넉넉히.
+ *    제목(heading 1·2)은 자간만 조금. 본문은 그대로.
  */
 export const matbakTheme = defineTheme({
   name: 'matbak',
   extends: neutralTheme,
+  tokens: {
+    '--size-element-lg': '2.75rem',
+  },
   typography: {
     scale: { base: 15, ratio: 1.2 },
     body: { family: 'Figtree', fallbacks: FAMILY_FALLBACKS },
@@ -44,9 +57,13 @@ export const matbakTheme = defineTheme({
   components: {
     text: {
       base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+      'type:display-3': { lineHeight: '1.25', letterSpacing: '-0.02em' },
     },
     heading: {
       base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+      'type:display-3': { lineHeight: '1.25', letterSpacing: '-0.02em' },
+      'level:1': { letterSpacing: '-0.01em' },
+      'level:2': { letterSpacing: '-0.01em' },
     },
     'layout-footer': {
       base: {
@@ -87,6 +104,13 @@ export const matbakTheme = defineTheme({
         borderWidth: 'var(--border-width)',
         borderStyle: 'solid',
         borderColor: 'var(--color-border-emphasized)',
+        transitionProperty: 'transform, background-color, border-color, color',
+        transitionDuration: 'var(--duration-fast-min)',
+        transitionTimingFunction: 'var(--ease-standard)',
+      },
+      ':active': {
+        transform: 'scale(0.98)',
+        backgroundImage: 'linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed))',
       },
       'isPressed:true': {
         backgroundColor: 'var(--color-accent)',
