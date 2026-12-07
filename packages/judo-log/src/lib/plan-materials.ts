@@ -1,11 +1,11 @@
-import type { Moment, PartOrigin, PlanContent, PlanPart, Session } from '../types';
-import { byId, groupOf } from '../data/techniques';
+import type { Moment, PartOrigin, PlanCheck, PlanContent, PlanPart, Session, SparringPlan } from '../types';
+import { CORE_TECHNIQUES, byId, groupOf } from '../data/techniques';
 import { GUIDE_FILE, classifyQuestion, guideFor, sourceById, sourceShortName } from '../data/technique-guides';
 import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import type { PlanQuestionDraft } from './questions';
 import { diffDays, type DateString } from './date';
 import { withJosa } from './josa';
-import { chainsFrom } from './plan';
+import { chainsFrom, thrownByOrder } from './plan';
 
 /**
  * 계획 문장 칸의 재료(설계 2-5). 가이드 원본을 쓰므로 이 모듈은 계획 만들기 화면과 함께 지연 로딩된다
@@ -50,6 +50,15 @@ export function moveTechniqueOrder(sessions: Session[], today: DateString): stri
   const core = STANDING_GUIDE_IDS.filter((id) => byId(id)?.isCore === true && !recent.includes(id));
   const rest = STANDING_GUIDE_IDS.filter((id) => !recent.includes(id) && !core.includes(id));
   return [...recent, ...core, ...rest];
+}
+
+/**
+ * 막기 칸 「어떤 기술이 올 때?」 칩 순서(설계 2-5): 최근 8주 회고에서 나를 넘긴 기술(많은 순) → 입문 메치기.
+ * 넘어간 기록은 공격받을 때 계획의 회고에서 생긴다(U4).
+ */
+export function defendTechniqueOrder(plans: SparringPlan[], checks: PlanCheck[], today: DateString): string[] {
+  const core = CORE_TECHNIQUES.filter((t) => groupOf(t.category) === '메치기').map((t) => t.id);
+  return [...new Set([...thrownByOrder(plans, checks, today), ...core])];
 }
 
 /** 「언제?」 칩: 그 기술의 `triggers[]` 전부. 가이드가 없으면 빈 배열(지어내지 않는다). */
@@ -165,4 +174,30 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
   });
 
   return out.filter((q, i) => out.findIndex((o) => o.text === q.text && o.techniqueId === q.techniqueId) === i);
+}
+
+/**
+ * 칸을 고친 뒤 재료에 맞춰 나머지 칸을 맞춘다(기술을 바꾸면 신호가 그 기술의 것으로, 신호가 1개면 자동 선택,
+ * 가이드 없는 기술이면 「신호 없이」, 힘 줄 곳은 그 기술의 cue). 계획 만들기와 회고 R4가 같이 쓴다.
+ */
+export function settlePlan(content: PlanContent): PlanContent {
+  const next: PlanContent = { ...content };
+  if (next.moment === 'move' && next.techniqueId !== undefined) {
+    next.cue = cuePart(next.techniqueId);
+    const triggers = triggerParts(next.techniqueId);
+    if (triggers.length === 0) {
+      // 가이드 없는 기술: 「신호 없이 걸어 보기」가 기본(설계 3-3). 내가 쓴 신호가 있으면 그대로.
+      if (next.trigger?.origin.kind !== 'mine') {
+        next.shape = 'simple';
+        next.trigger = undefined;
+      }
+    } else if (next.trigger?.origin.kind === 'guide' && next.trigger.origin.techniqueId !== next.techniqueId) {
+      next.trigger = undefined;
+    }
+    if (next.shape === 'full' && next.trigger === undefined && triggers.length === 1) next.trigger = triggers[0];
+  }
+  if (next.moment === 'chain' || next.moment === 'defend') {
+    next.cue = next.moment === 'chain' ? cuePart(next.techniqueId) : undefined;
+  }
+  return next;
 }

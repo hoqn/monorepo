@@ -14,7 +14,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { MOMENTS, type AppState, type Moment, type PlanContent, type PlanOrigin, type PlanPart } from '../types';
-import { CORE_TECHNIQUES, byId, groupOf, searchTechniques } from '../data/techniques';
+import { byId, groupOf, searchTechniques } from '../data/techniques';
 import type { PlanEntry } from '../lib/router';
 import type { PlanQuestionDraft } from '../lib/questions';
 import {
@@ -36,13 +36,14 @@ import {
   suggestContext,
 } from '../lib/plan';
 import {
-  cuePart,
+  defendTechniqueOrder,
   followChoices,
   hasStandingGuide,
   isHighSafety,
   moveTechniqueOrder,
   originLine,
   questionsForPlan,
+  settlePlan,
   triggerParts,
 } from '../lib/plan-materials';
 import FlowFrame from './FlowFrame';
@@ -75,28 +76,7 @@ const MINE_LABEL: Record<MineTarget, string> = {
   sentence: '계획 문장',
 };
 
-/** 칸을 고친 뒤 재료에 맞춰 나머지 칸을 맞춘다(기술을 바꾸면 신호가 그 기술의 것으로, 1개면 자동 선택) */
-function settle(content: PlanContent): PlanContent {
-  const next: PlanContent = { ...content };
-  if (next.moment === 'move' && next.techniqueId !== undefined) {
-    next.cue = cuePart(next.techniqueId);
-    const triggers = triggerParts(next.techniqueId);
-    if (triggers.length === 0) {
-      // 가이드 없는 기술: 「신호 없이 걸어 보기」가 기본(설계 3-3). 내가 쓴 신호가 있으면 그대로.
-      if (next.trigger?.origin.kind !== 'mine') {
-        next.shape = 'simple';
-        next.trigger = undefined;
-      }
-    } else if (next.trigger?.origin.kind === 'guide' && next.trigger.origin.techniqueId !== next.techniqueId) {
-      next.trigger = undefined;
-    }
-    if (next.shape === 'full' && next.trigger === undefined && triggers.length === 1) next.trigger = triggers[0];
-  }
-  if (next.moment === 'chain' || next.moment === 'defend') {
-    next.cue = next.moment === 'chain' ? cuePart(next.techniqueId) : undefined;
-  }
-  return next;
-}
+const settle = settlePlan;
 
 function freshContent(moment: Moment, state: AppState, lastGrip: PlanPart | undefined): PlanContent {
   switch (moment) {
@@ -141,7 +121,7 @@ function chainWith(techniqueId: string | undefined): PlanContent {
 export default function PlanBuilder({ moment, from, today, state, onExit, onObserve, onSave }: PlanBuilderProps) {
   const active = selectActivePlan(state.plans);
   const ctx = useMemo(
-    () => suggestContext(state.plans, state.planChecks, state.sessions, today),
+    () => ({ ...suggestContext(state.plans, state.planChecks, state.sessions, today), triggersOf: triggerParts }),
     [state.plans, state.planChecks, state.sessions, today],
   );
 
@@ -440,7 +420,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
         );
       }
       case 'defend': {
-        const core = CORE_TECHNIQUES.filter((t) => groupOf(t.category) === '메치기').map((t) => t.id);
+        // 기록순: 회고에서 나를 넘긴 기술이 앞에(설계 2-5), 그다음 입문 메치기
+        const core = defendTechniqueOrder(state.plans, state.planChecks, today);
         return (
           <>
             {slot(

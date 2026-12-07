@@ -7,6 +7,7 @@ import { applyGrade } from './scheduler';
 import * as questions from './questions';
 import { todayISO } from './date';
 import * as plan from './plan';
+import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
 
 export interface OrganizeEntry {
   techniqueId: string;
@@ -35,21 +36,28 @@ export function useAppState() {
   }, [state.sessions]);
 
   /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
-  const logSession = useCallback((techniqueIds: string[], unknownNotes: string[], date: string = todayISO()) => {
-    const session: Session = {
-      id: createId('session'),
-      date,
-      techniqueIds,
-      unknownNotes,
-    };
-    setState((prev) => {
-      const reps = { ...prev.reps };
-      techniqueIds.forEach((id) => {
-        reps[id] = (reps[id] ?? 0) + 1;
-      });
-      return { ...prev, sessions: [...prev.sessions, session], reps };
-    });
-  }, []);
+  const logSession = useCallback(
+    (techniqueIds: string[], unknownNotes: string[], date: string = todayISO(), answer: PlanAnswerInput | null = null) => {
+      const session: Session = {
+        id: createId('session'),
+        date,
+        techniqueIds,
+        unknownNotes,
+      };
+      const checkId = createId('check');
+      setState((prev) => logSessionState(prev, session, answer, checkId));
+    },
+    [],
+  );
+
+  /** 정리 RP 「계획 돌아보기」의 답 */
+  const reflectPlan = useCallback(
+    (target: { planId: string; sessionId: string; date: string }, answer: plan.PlanAnswer | null) => {
+      const checkId = createId('check');
+      setState((prev) => reflectState(prev, target, answer, checkId));
+    },
+    [],
+  );
 
   /**
    * 정리 끝 → 카드 생성. 사용자가 쓴 문장이 그대로 '내 메모' 카드의 뒷면이 된다.
@@ -260,6 +268,7 @@ export function useAppState() {
     pendingSessions,
     recentTechniqueIds,
     logSession,
+    reflectPlan,
     organizeSession,
     gradeCard,
     startReview,

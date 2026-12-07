@@ -457,8 +457,34 @@ export function suggestContext(
   return {
     lastGrip: lastReachedGrip(plans, checks),
     recentTried: recentTriedTechniques(sessions, today),
+    topThrownBy: thrownByOrder(plans, checks, today)[0],
     usedTechniqueIds: [...new Set(plans.flatMap((p) => (p.techniqueId !== undefined ? [p.techniqueId] : [])))],
   };
+}
+
+/** 「나를 넘긴 기술」로 세는 공격받을 때 회고: 해 봤는데 넘어갔어요 · 몸이 안 움직였어요 · 오는 걸 못 알아챘어요 */
+const THROWN_REACHES: ReadonlySet<PlanReach> = new Set<PlanReach>(['tried-blocked', 'froze', 'missed']);
+/** 「최근 8주」(설계 2-5 오는 기술) */
+export const THROWN_WINDOW_DAYS = 56;
+
+/**
+ * 막기 칸 「어떤 기술이 올 때?」의 기록순(설계 2-5): 최근 8주 공격받을 때 회고에서 넘어간 기술, 많은 순(같으면 최근).
+ * 지금 앱에서 「넘어간 기록」은 이 회고뿐이다(넘어간 장면 R2는 1단계). 기록이 없으면 빈 배열.
+ */
+export function thrownByOrder(plans: SparringPlan[], checks: PlanCheck[], today: DateString): string[] {
+  const techniqueOf = new Map(
+    plans.filter((p) => p.moment === 'defend' && p.techniqueId !== undefined).map((p) => [p.id, p.techniqueId as string]),
+  );
+  const score = new Map<string, { n: number; last: string }>();
+  checks
+    .filter((c) => c.date <= today && diffDays(c.date, today) <= THROWN_WINDOW_DAYS)
+    .forEach((c) => {
+      const id = techniqueOf.get(c.planId);
+      if (id === undefined || c.reach === null || !THROWN_REACHES.has(c.reach)) return;
+      const prev = score.get(id);
+      score.set(id, { n: (prev?.n ?? 0) + 1, last: prev === undefined || c.date > prev.last ? c.date : prev.last });
+    });
+  return [...score.entries()].sort(([, a], [, b]) => b.n - a.n || (a.last < b.last ? 1 : -1)).map(([id]) => id);
 }
 
 // ── 제안 후보(설계 7-4). 미리 조립한 초안을 계획 만들기 P2에 넘긴다. ──
@@ -468,10 +494,15 @@ export interface SuggestContext {
   lastGrip?: PlanPart;
   /** 최근 걸어 본(태그한) 기술 중 가이드 있는 것, 최근 순 */
   recentTried: string[];
-  /** 최근 8주 나를 가장 많이 넘긴 기술(U4 전에는 없다) */
+  /** 최근 8주 나를 가장 많이 넘긴 기술(`thrownByOrder`의 첫째). 기록이 없으면 없다 */
   topThrownBy?: string;
   /** 지금까지 계획에 쓴 기술 */
   usedTechniqueIds: string[];
+  /**
+   * 그 기술의 가이드 신호 전부(`plan-materials.triggerParts`). 가이드 원본을 쓰므로 지연 로딩되는 화면만 넘긴다.
+   * 없으면 「같은 기술의 다른 신호」 후보를 건너뛰고 바로 「신호 없이」로 간다.
+   */
+  triggersOf?: (techniqueId: string) => PlanPart[];
 }
 
 export interface PlanSuggestion {
@@ -568,10 +599,16 @@ export function easierSuggestion(
       // 잊었으면 문장은 그대로 두고 심상 카드를 하루 더 앞당긴다(U5). 나머지는 목표를 줄인다.
       if (reason === 'forgot') return to({ ...plan });
       return to(gripPlan(undefined));
-    case 'move':
+    case 'move': {
       if (plan.shape === 'simple' || reason === 'no-chance') return to(gripPlan(ctx.lastGrip));
       if (reason === 'forgot' && plan.hasGripHead === true) return to({ ...plan, hasGripHead: false });
+      // 신호를 못 봤거나 하얘졌으면 같은 기술의 다른 신호부터(있으면). 가이드에 둘째 신호가 있는 기술만 해당한다.
+      if ((reason === 'missed' || reason === 'blank') && plan.techniqueId !== undefined) {
+        const other = otherTrigger(plan, ctx);
+        if (other !== undefined) return to({ ...plan, trigger: other });
+      }
       return to({ ...plan, shape: 'simple', trigger: undefined, hasGripHead: false });
+    }
     case 'chain':
       return to({ ...movePlan(plan.techniqueId, { ...ctx, lastGrip: undefined }, plan) });
     case 'defend':
@@ -581,6 +618,12 @@ export function easierSuggestion(
     default:
       return null;
   }
+}
+
+/** 지금 신호와 다른 가이드 신호 하나(설계 7-4 「같은 기술의 다른 신호」). 내가 쓴 신호면 가이드 첫 신호가 「다른 신호」다. */
+function otherTrigger(plan: PlanContent, ctx: SuggestContext): PlanPart | undefined {
+  if (plan.techniqueId === undefined || ctx.triggersOf === undefined) return undefined;
+  return ctx.triggersOf(plan.techniqueId).find((t) => t.text !== plan.trigger?.text);
 }
 
 /** 판정에 맞는 후보 하나 */
@@ -774,4 +817,216 @@ export function lastCheckLine(plan: SparringPlan, checks: PlanCheck[]): string |
   if (latest?.reach == null) return null;
   const label = reachLabel(plan, latest.reach);
   return label === undefined ? null : `지난 대련에서 ${label}`;
+}
+
+// ── 회고 연결(U4, 설계 6장·3-2). 빠른 기록 S4와 정리 RP가 PlanCheck를 쌓고, R4가 다음 계획을 고른다. ──
+
+/** S4·RP에서 받은 답. 관찰 계획은 reach가 null이고 순간 칩만 있다(「잘 모르겠어요」면 빈 배열) */
+export interface PlanAnswer {
+  reach: PlanReach | null;
+  blankMoments: Moment[];
+}
+
+/** 그 수련에 이 계획의 회고가 있으면 그 답 */
+export function answerFor(checks: PlanCheck[], planId: string, sessionId: string): PlanAnswer | null {
+  const c = checks.find((x) => x.planId === planId && x.sessionId === sessionId);
+  return c === undefined ? null : { reach: c.reach, blankMoments: c.blankMoments };
+}
+
+/**
+ * 회고를 쓰거나 고친다. 수련 하나에 계획 회고 하나(같은 수련의 앞 답은 바뀐다).
+ * `answer`가 null이면(칩을 다 풀면) 그 수련의 회고를 지운다: 아무것도 안 고른 것은 회고가 아니다.
+ */
+export function upsertPlanCheck(
+  checks: PlanCheck[],
+  input: { id: string; planId: string; sessionId: string; date: DateString; editedIn: PlanCheck['editedIn'] },
+  answer: PlanAnswer | null,
+): PlanCheck[] {
+  const rest = checks.filter((c) => !(c.planId === input.planId && c.sessionId === input.sessionId));
+  if (answer === null) return rest;
+  const prev = checks.find((c) => c.planId === input.planId && c.sessionId === input.sessionId);
+  return [
+    ...rest,
+    {
+      id: prev?.id ?? input.id,
+      planId: input.planId,
+      sessionId: input.sessionId,
+      date: input.date,
+      reach: answer.reach,
+      blankMoments: answer.blankMoments,
+      editedIn: input.editedIn,
+    },
+  ];
+}
+
+/** 빠른 기록·회고에서 계획 칩을 받을 계획인가. 복귀 계획은 느낌만 받는다(설계 11-3) */
+export function asksPlanAnswer(plan: SparringPlan | undefined): plan is SparringPlan {
+  return plan !== undefined && (plan.kind === 'observe' || (plan.kind === 'moment' && plan.moment !== undefined));
+}
+
+/** 「어디서 하얘졌어요?」 순간 칩(설계 6-3). 「잘 모르겠어요」는 저장하지 않는다(빈 배열) */
+export const BLANK_MOMENT_LABEL: Record<Moment, string> = {
+  grip: '잡기 싸움에서',
+  move: '잡고 움직일 때',
+  chain: '기술이 막혔을 때',
+  defend: '상대가 공격해 올 때',
+};
+export const BLANK_UNSURE_LABEL = '잘 모르겠어요';
+
+/** 저장 토스트(설계 11-3, 12-4). 막힘 칩에 위로·평가를 붙이지 않는다 */
+export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | null): string {
+  if (plan?.kind === 'moment' && answer?.reach != null && reachOutcome(answer.reach) === 'success') {
+    if (plan.shape === 'ask') return '저장했어요 · 물어봤어요';
+    return plan.moment === 'move' || plan.moment === 'chain'
+      ? '저장했어요 · 계획대로 한 번 걸어 봤어요'
+      : '저장했어요 · 계획대로 해 봤어요';
+  }
+  return '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요';
+}
+
+/** 「루프가 닫힌 수련」 수(설계 8장). 검증 데이터에 숫자로만 보인다(비율 없음) */
+export function loopClosedCount(sessions: Session[], plans: SparringPlan[], checks: PlanCheck[]): number {
+  return sessions.filter((s) => isLoopClosed(s, plans, checks)).length;
+}
+
+/** 한 단계 쉽게 후보 두 개까지(설계 3-2 R4: 첫 후보, 둘째 후보). 둘째는 첫 후보를 한 번 더 쉽게 한 것. 지금 문장과 같은 것은 뺀다 */
+export function easierCandidates(
+  plan: PlanContent,
+  reason: StuckReason | null,
+  ctx: SuggestContext,
+  settle: (c: PlanContent) => PlanContent = (c) => c,
+): PlanSuggestion[] {
+  const seen = new Set([assembleSentence(plan)]);
+  const out: PlanSuggestion[] = [];
+  let from: PlanContent = plan;
+  let why: StuckReason | null = reason;
+  for (let i = 0; i < 3 && out.length < 2; i += 1) {
+    const s = easierSuggestion(from, why, ctx);
+    if (s === null) break;
+    const content = settle(s.content);
+    const sentence = assembleSentence(content);
+    if (!seen.has(sentence)) {
+      seen.add(sentence);
+      out.push({ origin: 'easier', content });
+    }
+    from = content;
+    why = null;
+  }
+  return out;
+}
+
+export type NextChoiceKind = 'keep' | 'next' | 'easier' | 'redo' | 'pick' | 'fill';
+
+/** 회고 R4 「다음 계획」 카드 하나 */
+export interface NextChoice {
+  key: string;
+  kind: NextChoiceKind;
+  /** 카드 위 꼬리표 */
+  tag: string;
+  /** 큰 글씨 */
+  title: string;
+  /** 무엇이 달라지는지 한 줄 */
+  note: string | null;
+  /** 빈 칸 없이 조립된 초안이면 R4에서 바로 확정한다(1탭) */
+  content?: PlanContent;
+  origin?: PlanOrigin;
+  /** 칸을 채워야 하면 계획 만들기로 간다 */
+  route?: { moment?: Moment; from?: 'next' | 'easier' | 'redo' };
+}
+
+/** 쉽게 후보가 지금 계획에서 무엇을 바꾸는지(화면 한 줄) */
+function easierNote(from: PlanContent, to: PlanContent): string {
+  if (to.moment !== from.moment) return '앞 순간으로';
+  if (to.shape === 'ask' && from.shape !== 'ask') return '사범님께 묻기로';
+  if (to.shape === 'simple' && from.shape !== 'simple') return '신호 빼고 걸어 보기만';
+  if (from.hasGripHead === true && to.hasGripHead !== true) return '잡기 머리 떼기';
+  if (to.trigger !== undefined && to.trigger.text !== from.trigger?.text) return '같은 기술, 다른 신호';
+  return '더 짧게';
+}
+
+/**
+ * R4 선택지(설계 3-2 표). 위가 기본 선택이다. 판정 next·easier면 그 후보가 맨 위, 나머지는 「이 계획 한 번 더」가 맨 위.
+ * 「한 번 더」로 넘긴 제안은 새 회고가 생기기 전까지 위로 올리지 않는다(설계 7-3, `isSuggestionVisible`).
+ * `settle`은 칸 재료(힘 줄 곳·신호 하나면 자동 선택)를 맞추는 함수로, 가이드를 쓰는 화면이 넘긴다.
+ */
+export function nextPlanChoices(
+  plan: SparringPlan,
+  verdict: PlanVerdict,
+  ctx: SuggestContext,
+  settle: (c: PlanContent) => PlanContent = (c) => c,
+): NextChoice[] {
+  const keep: NextChoice = { key: 'keep', kind: 'keep', tag: '이 계획 한 번 더', title: plan.sentence, note: null };
+  const redo: NextChoice = {
+    key: 'redo',
+    kind: 'redo',
+    tag: '직접 고르기',
+    title: '처음부터 다시 고르기',
+    note: null,
+    route: { from: 'redo' },
+  };
+  const fromSuggestion = (key: string, s: PlanSuggestion, tag: string, note: string | null): NextChoice => {
+    const content = settle(s.content);
+    const sentence = assembleSentence(content);
+    const isComplete = !sentence.includes(BLANK);
+    return {
+      key,
+      kind: s.origin,
+      tag: content.moment !== undefined ? `${tag} · ${MOMENT_LABEL[content.moment]}` : tag,
+      title: isComplete ? sentence : content.moment !== undefined ? MOMENT_FORM[content.moment] : sentence,
+      note: isComplete ? note : '칸을 채우러 계획 만들기로 가요',
+      ...(isComplete
+        ? { content, origin: s.origin }
+        : { route: { moment: content.moment, from: s.origin === 'next' ? 'next' : 'easier' } }),
+    };
+  };
+
+  switch (verdict.kind) {
+    case 'next': {
+      const s = nextSuggestion(plan, ctx);
+      if (s === null) return [keep, redo];
+      return [fromSuggestion('next', s, '다음 순간', plan.moment === 'defend' ? '다른 기술로 다시' : null), keep, redo];
+    }
+    case 'easier': {
+      const cands = easierCandidates(plan, verdict.reason, ctx, settle);
+      return [
+        ...cands.map((c, i) => fromSuggestion(`easier-${i}`, c, '한 단계 쉽게', easierNote(plan, c.content))),
+        keep,
+      ];
+    }
+    case 'fill':
+      return [
+        {
+          key: 'fill',
+          kind: 'fill',
+          tag: '사범님 답으로',
+          title: '답 적고 계획 채우기',
+          note: null,
+          route: { moment: plan.moment },
+        },
+        keep,
+      ];
+    case 'pick':
+      return [
+        {
+          key: 'pick',
+          kind: 'pick',
+          tag: '추천 순간',
+          title: MOMENT_LABEL[verdict.moment],
+          note: momentReasonText(verdict.reason),
+          route: { moment: verdict.moment },
+        },
+        { ...redo, title: '다른 순간 고르기', route: {} },
+        { ...keep, tag: '그대로', title: '한 번 더 봐 두기' },
+      ];
+    default:
+      return [keep, redo];
+  }
+}
+
+/** R4 머리 아래 판정 한 줄(설계 11-4). 숫자·비율 없이 */
+export function verdictLine(plan: SparringPlan, verdict: PlanVerdict): string | null {
+  const copy = verdictCopy(plan, verdict);
+  if (copy !== null) return copy.title;
+  if (verdict.kind === 'too-early') return verdict.counted === 1 ? '아직 한 번이에요' : null;
+  return '이대로 한 번 더 가 봐요';
 }
