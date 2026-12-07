@@ -91,9 +91,9 @@ export function Reveal({ preset, when = 'mount', isEnabled = true, children }: R
         ? { opacity: 0 }
         : { opacity: 0, transform: `translate${p.axis}(${offset}px)` };
       const to: Keyframe = reduced ? { opacity: 1 } : { opacity: 1, transform: 'none' };
-      // 옆·아래에서 들어오는 동안 스크롤이 생기지 않게 그동안만 자른다(포커스 링을 늘 자르지 않도록).
-      // drop(위에서 8px)은 펼친 칸 안이라 자르지 않는다.
-      const clipAxis = p.axis === 'X' ? 'overflowX' : preset === 'rise' ? 'overflowY' : null;
+      // 옆에서 들어오는 동안 가로 스크롤이 생기지 않게 그동안만 자른다(포커스 링을 늘 자르지 않도록).
+      // 세로(drop·rise)는 자르지 않는다: 자르면 맨 아래 줄이 움직이는 동안 반쯤 잘려 보였다(라운드 6 프레임 확인).
+      const clipAxis = p.axis === 'X' ? 'overflowX' : null;
       if (clipAxis !== null && !reduced) clip.style[clipAxis] = 'clip';
       const animation = box.animate([from, to], { duration, easing });
       running.current = animation;
