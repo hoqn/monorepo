@@ -8,6 +8,7 @@ import { Token } from '@astryxdesign/core/Token';
 import type { InstructorQuestion, SparringPlan } from '../types';
 import { PLAN_ACTION_LABEL } from '../lib/primary-action';
 import { MOMENT_LABEL, ladderPosition } from '../lib/plan';
+import { createGlosser } from '../lib/term-gloss';
 
 export interface PlanSuggestionView {
   title: string;
@@ -89,6 +90,10 @@ export default function PlanCard({
   }
 
   const ladder = ladderPosition(plan);
+  // 용어 데이터에 있는 일본어 용어는 카드에서 처음 나올 때 괄호로 풀어 준다(표시만, 저장된 문장은 그대로)
+  const gloss = createGlosser();
+  const sentence = gloss(plan.sentence);
+  const cue = plan.cue !== undefined ? gloss(plan.cue.text) : undefined;
   const head =
     plan.kind === 'return'
       ? '다시 왔네요'
@@ -107,9 +112,9 @@ export default function PlanCard({
         </HStack>
         <VStack gap={1}>
           <Text type="display-3" textWrap="balance">
-            {plan.sentence}
+            {sentence}
           </Text>
-          {plan.cue !== undefined ? <Text type="supporting">힘은 · {plan.cue.text}</Text> : null}
+          {cue !== undefined ? <Text type="supporting">힘은 · {cue}</Text> : null}
           {plan.isEdited ? <Text type="supporting">내 말로 고침</Text> : null}
         </VStack>
         {plan.kind === 'moment' ? <Text type="supporting">나머지 순간은 버티기만 해도 돼요</Text> : null}

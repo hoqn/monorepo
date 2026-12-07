@@ -25,6 +25,7 @@ import {
 } from '../data/technique-guides';
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
+import { glossGuide } from '../lib/term-gloss';
 import { Reveal } from '../components/Motion';
 
 /**
@@ -52,6 +53,19 @@ export interface AskProps {
 interface GuideProps extends AskProps {
   tech: Technique;
   onOpenTechnique: (id: string) => void;
+}
+
+/**
+ * 표시용 가이드: 용어 데이터에 있는 일본어 용어를 이 화면에서 처음 나올 때만 괄호로 풀어 준다(7라운드, `lib/term-gloss`).
+ * 원본은 그대로다. 안전 카드·요약·본문이 같은 사본을 써야 「처음」이 한 화면 기준이 되어 기술마다 한 번 만든다.
+ */
+const displayed = new Map<string, TechniqueGuide | undefined>();
+function displayGuide(techniqueId: string): TechniqueGuide | undefined {
+  if (!displayed.has(techniqueId)) {
+    const raw = guideFor(techniqueId);
+    displayed.set(techniqueId, raw === undefined ? undefined : glossGuide(raw));
+  }
+  return displayed.get(techniqueId);
 }
 
 /* ───────────── 작은 조각 ───────────── */
@@ -250,7 +264,7 @@ function Empty() {
  * 펼쳐 두지 않았던 4라운드에는 밭다리후리기에서 영상이 첫 화면(375×812) 밖으로 밀렸다(`r5-before-detail-osoto-top.png`).
  */
 export function GuideSafetyTop({ tech }: { tech: Technique }) {
-  const guide = guideFor(tech.id);
+  const guide = displayGuide(tech.id);
   if (guide === undefined || guide.safety.level !== 'high') return null;
   const { stages, notes } = splitUkeStages(guide.safety.forUke);
   // 단계가 따로 없는 기술(허리후리기·허벅다리걸기)은 받는 쪽 주의 자체를 펼친다.
@@ -301,7 +315,7 @@ export function GuideSafetyTop({ tech }: { tech: Technique }) {
 
 /** 영상 아래 한 단락. 가이드의 요약(출처 있는 문장). */
 export function GuideSummary({ tech }: { tech: Technique }) {
-  const guide = guideFor(tech.id);
+  const guide = displayGuide(tech.id);
   if (guide === undefined) return null;
   return <Text>{guide.summary}</Text>;
 }
@@ -333,7 +347,7 @@ function SectionTrigger({ label, meta }: { label: string; meta: string }) {
 }
 
 export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }: GuideProps) {
-  const guide = guideFor(tech.id);
+  const guide = displayGuide(tech.id);
   if (guide === undefined) return null;
   const asks = questionsBySection(guide);
   const ask = { isQueued, onToggleQuestion };

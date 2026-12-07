@@ -46,6 +46,7 @@ import {
   settlePlan,
   triggerParts,
 } from '../lib/plan-materials';
+import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 
 interface PlanBuilderProps {
@@ -205,6 +206,9 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const m = content.moment as Moment;
   const assembled = assembleSentence(content);
   const sentence = edited ?? assembled;
+  // 용어 풀이(표시만): 이 화면에서 처음 나오는 곳에만. 미리보기 → 칩 → 힘 줄 곳 → 질문 순서로 부른다
+  const gloss = createGlosser();
+  const shownSentence = gloss(sentence);
   const length = sentenceLength(sentence);
   const missing = missingSlot(content);
   const questions = questionsForPlan(content);
@@ -334,7 +338,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                     {chips(
                       <>
                         {triggers.map((t, i) =>
-                          chip(`t${i}`, t.text, content.shape === 'full' && content.trigger?.text === t.text, () =>
+                          chip(`t${i}`, gloss(t.text), content.shape === 'full' && content.trigger?.text === t.text, () =>
                             setContent({ ...content, shape: 'full', trigger: t }),
                           ),
                         )}
@@ -522,7 +526,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
               <Token label="내 계획" size="sm" />
             </HStack>
             <Text type="display-3" textWrap="balance">
-              {sentence}
+              {shownSentence}
             </Text>
             <Text type="supporting" hasTabularNumbers>
               {missing ?? (length <= ONE_BREATH ? `${length}자 · 한 호흡이에요` : '조금 길어요. 한 호흡에 말해 보세요')}
@@ -542,14 +546,14 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
 
         {slots}
 
-        {content.cue !== undefined ? <Text type="supporting">힘 줄 곳 · {content.cue.text}</Text> : null}
+        {content.cue !== undefined ? <Text type="supporting">힘 줄 곳 · {gloss(content.cue.text)}</Text> : null}
 
         {questions.length > 0 ? (
           <VStack gap={1}>
             <Text type="label">사범님께 물을 것에 담을게요</Text>
             {questions.map((q) => (
               <Text key={q.text} type="supporting">
-                {q.text}
+                {gloss(q.text)}
               </Text>
             ))}
           </VStack>
