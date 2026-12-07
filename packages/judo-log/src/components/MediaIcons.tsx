@@ -46,3 +46,11 @@ export function SpeakerOnIcon(props: SvgProps) {
     </Base>
   );
 }
+
+export function PauseIcon(props: SvgProps) {
+  return (
+    <Base {...props}>
+      <path d="M15.75 5.25v13.5m-7.5-13.5v13.5" />
+    </Base>
+  );
+}

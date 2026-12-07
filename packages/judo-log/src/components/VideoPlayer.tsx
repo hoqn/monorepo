@@ -10,15 +10,16 @@ import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
-  INTRO_SKIP_SECONDS,
+  REVEAL_AFTER_PLAYING_MS,
   YOUTUBE_NOCOOKIE_HOST,
+  introSkipFor,
   introSkipPreference,
   loadYouTubeIframeApi,
   mutePreference,
   playerVarsFor,
   youtubeThumbnailUrl,
 } from '../lib/youtube';
-import { PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
+import { PauseIcon, PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
 
 interface VideoPlayerProps {
   videoId: string;
@@ -33,6 +34,11 @@ interface VideoPlayerProps {
 
 const YT_ENDED = 0;
 const YT_PLAYING = 1;
+const YT_PAUSED = 2;
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 /**
  * 크기 규칙(4라운드 제보 「유튜브 프레임이 이상함」 수정).
@@ -49,6 +55,20 @@ const YT_PLAYING = 1;
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: 'var(--radius-md)' };
 const POSTER_IMAGE: CSSProperties = { ...LAYER, objectFit: 'cover', display: 'block' };
+
+/**
+ * 정지 화면 덮개. 재생이 시작돼도 YouTube 시작 표시(제목·채널 바, 가운데 일시정지)가 사라질 때까지
+ * (`REVEAL_AFTER_PLAYING_MS`) 덮고 있다가 페이드로 걷는다. 5라운드 모션 토큰(225ms, --ease-standard),
+ * 동작 줄이기 설정이면 바로.
+ */
+function posterLayer(isShown: boolean): CSSProperties {
+  return {
+    ...LAYER,
+    opacity: isShown ? 1 : 0,
+    pointerEvents: isShown ? 'auto' : 'none',
+    transition: prefersReducedMotion() ? 'none' : 'opacity var(--duration-medium-min) var(--ease-standard)',
+  };
+}
 const IFRAME_STYLE: Partial<CSSStyleDeclaration> = {
   position: 'absolute',
   inset: '0',
@@ -57,6 +77,9 @@ const IFRAME_STYLE: Partial<CSSStyleDeclaration> = {
   maxWidth: '100%',
   border: '0',
   display: 'block',
+  // YouTube 자체 단추(일시정지 화면의 추천 영상, 「동영상 더보기」, 공유)가 뜨지 않게 iframe은 누를 수 없게 둔다.
+  // 소리·멈춤은 우리 덮개와 아래 단추가 맡는다(7라운드 제보).
+  pointerEvents: 'none',
 };
 /** 재생 중 영상 위를 덮는 투명 버튼. 누르면 소리를 켜고 끈다. */
 const COVER: CSSProperties = {
@@ -93,6 +116,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  /** 덮개를 걷었는지(재생 시작 뒤 YouTube 표시가 사라진 다음) */
+  const [isRevealed, setIsRevealed] = useState(false);
+  /** 사용자가 「멈춤」을 눌렀는지. 멈추면 덮개와 재생 단추를 다시 덮는다(YouTube 일시정지 화면의 추천 영상을 가린다) */
+  const [isUserPaused, setIsUserPaused] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
   const [online, setOnline] = useState(isOnline);
@@ -101,12 +128,15 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   const [introSkip, setIntroSkip] = useState(() => introSkipPreference.get());
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YT.Player | null>(null);
+  const revealTimer = useRef<number | null>(null);
 
   // 다른 기술로 옮겨 가면 처음 상태로 돌린다.
   useEffect(() => {
     setIsRequested(autoplay && isOnline());
     setIsManual(false);
     setIsPlaying(false);
+    setIsRevealed(false);
+    setIsUserPaused(false);
     setHasError(false);
     setPosterFailed(false);
     // autoplay는 기술을 열 때의 값만 따른다. 보는 도중 설정을 바꿔도 지금 영상은 그대로 둔다.
@@ -142,7 +172,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
     loadYouTubeIframeApi()
       .then((api) => {
         if (cancelled || container === null) return;
-        const startSeconds = introSkipPreference.get() ? INTRO_SKIP_SECONDS : 0;
+        const skipTo = introSkipFor(videoId);
+        const startSeconds = introSkipPreference.get() ? skipTo : 0;
+        const clearReveal = () => {
+          if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
+          revealTimer.current = null;
+        };
 
         // YT.Player는 넘겨받은 노드를 iframe으로 "교체"한다. React가 관리하는 노드를 넘기면
         // 언마운트 때 React가 이미 사라진 노드를 지우려다 NotFoundError를 낸다.
@@ -188,10 +223,21 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
               observer.observe(container);
             },
             onStateChange: (event) => {
-              if (event.data === YT_PLAYING) setIsPlaying(true);
-              // 반복재생: 끝나면 인트로 건너뛰기 지점으로 돌아가 핵심 구간을 다시 튼다.
+              if (event.data === YT_PLAYING) {
+                setIsPlaying(true);
+                if (revealTimer.current === null) {
+                  revealTimer.current = window.setTimeout(() => setIsRevealed(true), REVEAL_AFTER_PLAYING_MS);
+                }
+              }
+              if (event.data === YT_PAUSED) {
+                // 멈추면(내가 멈춤·화면 밖) 덮개를 다시 덮는다. 다시 틀면 YouTube 표시가 또 뜨므로 같은 시간을 기다린다.
+                clearReveal();
+                setIsRevealed(false);
+              }
+              // 반복재생: `loop` 파라미터는 다시 돌 때 `start`를 무시하고 0초부터 튼다. 그래서 끝나면 직접 인트로
+              // 건너뛰기 지점으로 돌아간다(덮개는 그대로 걷힌 채).
               if (event.data === YT_ENDED) {
-                event.target.seekTo(introSkipPreference.get() ? INTRO_SKIP_SECONDS : 0, true);
+                event.target.seekTo(introSkipPreference.get() ? skipTo : 0, true);
                 event.target.playVideo();
               }
             },
@@ -218,6 +264,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
 
     return () => {
       cancelled = true;
+      if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
+      revealTimer.current = null;
       observer?.disconnect();
       try {
         player?.destroy();
@@ -227,6 +275,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
       if (container !== null) container.replaceChildren();
       playerRef.current = null;
       setIsPlaying(false);
+      setIsRevealed(false);
     };
   }, [isRequested, isManual, videoId, attempt, title]);
 
@@ -244,18 +293,34 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   const toggleIntroSkip = (next: boolean) => {
     setIntroSkip(next);
     introSkipPreference.set(next);
-    playerRef.current?.seekTo(next ? INTRO_SKIP_SECONDS : 0, true);
+    playerRef.current?.seekTo(next ? introSkipFor(videoId) : 0, true);
+  };
+
+  const pause = () => {
+    setIsUserPaused(true);
+    playerRef.current?.pauseVideo();
+  };
+
+  const resume = () => {
+    setIsUserPaused(false);
+    playerRef.current?.playVideo();
   };
 
   const play = () => {
+    if (isUserPaused && playerRef.current !== null) {
+      resume();
+      return;
+    }
+    setIsUserPaused(false);
     setHasError(false);
     setIsManual(true);
     setIsRequested(true);
     setAttempt((n) => n + 1);
   };
 
-  const showPoster = !isPlaying;
+  const showPoster = !isRevealed;
   const canPlay = online || isRequested;
+  const showPlayButton = (!isRequested && canPlay) || isUserPaused;
 
   return (
     <VStack gap={2}>
@@ -275,48 +340,51 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
                 />
               </Center>
             </Card>
-          ) : showPoster ? (
-            <div style={LAYER}>
-              {posterFailed || !online ? (
-                <Card variant="muted" padding={0} height="100%" style={LAYER}>
-                  <Center height="100%">
-                    <VStack gap={1} hAlign="center">
-                      <Text color="secondary">{title}</Text>
-                      <Text type="supporting">연결되면 영상이 나와요</Text>
-                    </VStack>
-                  </Center>
-                </Card>
-              ) : (
-                <img
-                  src={youtubeThumbnailUrl(videoId)}
-                  alt=""
-                  style={POSTER_IMAGE}
-                  onError={() => setPosterFailed(true)}
-                />
-              )}
-              {!isRequested && canPlay ? (
-                <Center height="100%" style={LAYER}>
-                  <Button
-                    label={`재생 · ${title}`}
-                    variant="primary"
-                    size="lg"
-                    icon={<Icon icon={PlayIcon} />}
-                    onClick={play}
-                  >
-                    재생
-                  </Button>
-                </Center>
-              ) : null}
-            </div>
           ) : (
-            <button
-              type="button"
-              style={COVER}
-              aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
-              onClick={() => setSound(muted)}
-            >
-              {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
-            </button>
+            <>
+              {isRevealed && !isUserPaused ? (
+                <button
+                  type="button"
+                  style={COVER}
+                  aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
+                  onClick={() => setSound(muted)}
+                >
+                  {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
+                </button>
+              ) : null}
+              <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
+                {posterFailed || !online ? (
+                  <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                    <Center height="100%">
+                      <VStack gap={1} hAlign="center">
+                        <Text color="secondary">{title}</Text>
+                        <Text type="supporting">연결되면 영상이 나와요</Text>
+                      </VStack>
+                    </Center>
+                  </Card>
+                ) : (
+                  <img
+                    src={youtubeThumbnailUrl(videoId)}
+                    alt=""
+                    style={POSTER_IMAGE}
+                    onError={() => setPosterFailed(true)}
+                  />
+                )}
+                {showPlayButton ? (
+                  <Center height="100%" style={LAYER}>
+                    <Button
+                      label={`재생 · ${title}`}
+                      variant="primary"
+                      size="lg"
+                      icon={<Icon icon={PlayIcon} />}
+                      onClick={play}
+                    >
+                      재생
+                    </Button>
+                  </Center>
+                ) : null}
+              </div>
+            </>
           )}
         </div>
       </AspectRatio>
@@ -334,6 +402,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
           icon={introSkip ? <Icon icon="check" /> : undefined}
           onClick={() => toggleIntroSkip(!introSkip)}
         />
+        {isPlaying && !isUserPaused ? (
+          <Button label="멈춤" variant="secondary" size="lg" icon={<Icon icon={PauseIcon} />} onClick={pause} />
+        ) : null}
         <Button
           label="소리"
           variant="secondary"

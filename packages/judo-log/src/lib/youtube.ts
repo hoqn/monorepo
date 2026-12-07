@@ -6,8 +6,27 @@
  * 확실히 알 수 있어 음소거·탐색(seekTo)·반복재생 같은 제어가 안정적으로 먹힌다.
  */
 
-// 인사·그립 등 준비 동작 구간을 대략적으로 건너뛰기 위한 공통 시작 지점(초).
+// 인사·그립 등 준비 동작 구간을 대략적으로 건너뛰기 위한 공통 시작 지점(초). judo 사전 앱과 같은 값.
+// 7라운드 실측: 강도관×IJF 영상은 앞 약 4초가 시리즈 제목 화면이라 2초로는 다 못 건너뛴다(HANDOFF 10장 질문).
 export const INTRO_SKIP_SECONDS = 2;
+
+/**
+ * 영상별 인트로 끝 시점(초). 사람이 영상을 확인해 채운다. 비어 있으면 공통값(`INTRO_SKIP_SECONDS`).
+ * 영상을 보고 짐작해 채우지 않는다. 지금은 하나도 없다.
+ */
+export const INTRO_END_BY_VIDEO: Readonly<Record<string, number>> = {};
+
+/** 인트로 건너뛰기를 켰을 때 시작·반복 지점 */
+export function introSkipFor(videoId: string): number {
+  return INTRO_END_BY_VIDEO[videoId] ?? INTRO_SKIP_SECONDS;
+}
+
+/**
+ * 재생이 시작된(PLAYING) 뒤 정지 화면 덮개를 걷어 내기까지(ms). controls=0이어도 YouTube는 시작 직후 제목·채널 바와
+ * 가운데 일시정지 표시, 공유·채널 단추를 띄운다. 헤드리스 Chrome 실측(7라운드, 밭다리후리기·업어치기)에서 3.75초에도
+ * 남아 있고 4.0초에는 사라졌다. 여유를 둬 4.5초.
+ */
+export const REVEAL_AFTER_PLAYING_MS = 4500;
 
 export const YOUTUBE_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 
