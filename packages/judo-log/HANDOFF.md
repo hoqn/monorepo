@@ -88,7 +88,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/screens/CheckinSheet.tsx` | 「어제 다녀왔어요?」 시트 |
 | `src/screens/SettingsSheet.tsx` | 톱니 시트: 수련 요일, 영상 자동 재생, 백업 내려받기·가져오기, 모든 데이터 지우기 |
 | `src/screens/Organize.tsx` `Handoff.tsx` `Review.tsx` | 정리 → 복습 흐름(전체 화면, Dock 없음) |
-| `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼. 흐름에서는 TopNav도 없다. 본문만 움직인다(들어올 때 rise, 다음 단계 next) |
+| `src/screens/FlowFrame.tsx` | 흐름의 틀: 위 「나중에」+진행 막대, 아래 고정 행동 버튼, 그 바로 위 「되돌리기」 한 줄(`FlowNoticeContext`). 흐름에서는 TopNav도 없다. 본문만 움직인다(들어올 때 rise, 다음 단계 next) |
 | `src/screens/TechniqueMark.tsx` | 기술 목록·상세 앞 표식. 기본은 분류 픽토그램, `kind="thumbnail"`은 비교용으로만 남김 |
 | `src/components/CategoryIcons.tsx` | 분류 8종 픽토그램 SVG(currentColor만) |
 | `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
@@ -97,7 +97,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next·rise(라운드 6), WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. `FlowEntryContext`(흐름에 들어간 시각). div를 쓰는 곳 |
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
-| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`는 v2에 더한 키(버전 그대로) |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`은 v2에 더한 키(버전 그대로) |
 | `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
 | `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
 | `src/data/guide-index.ts` | 가이드 있는 기술 ID·안전 등급만. 목록·상세가 본문 없이 쓴다. 원본과 어긋나면 테스트가 잡음 |
@@ -109,13 +109,13 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/card-tone.ts` | 카드 유형별 Token 색 |
 | `src/lib/storage.ts` | localStorage 키·읽기·쓰기. v1 → v2 자동 이전, v1 원본은 남김 |
 | `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
-| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`)와 저장된 초안 확인 |
+| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`, 건너뛴 기술의 카드 규칙 포함). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`), 다음 기술 초안(`advanceDraft`), 「되돌리기」(`undoSkipState`), 저장된 초안 확인 |
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
 | `src/lib/persist.ts` | 앱을 열 때 영구 저장 요청(`navigator.storage.persist`). 실패해도 조용히 넘어간다 |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
 | `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
-| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정, 하루 상한 |
+| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한 |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
 | `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
@@ -131,7 +131,11 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 
 **정리하는 행위가 첫 번째 복습이다.** 그래서 정리 화면에서 표준 설명은 기본으로 접혀 있다.
 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다. `Organize`의 `isStandardOpen` 기본값을
-`true`로 바꾸지 말 것.
+`true`로 바꾸지 말 것. 같은 이유로 한 글자라도 쓰기 전에는 열리지 않는다(2차 개선).
+
+**기억 안 나면 건너뛸 수 있다(2차 개선).** 빈 칸으로 「다음 기술」은 여전히 안 눌린다. 깜빡 누른 것과 기억 안 나는 것을
+구분해야 해서 「기억 안 나요」를 따로 두었다. 건너뛰어도 표준 설명을 바로 보여 주지 않는다(정답 보기 버튼이 된다).
+답은 내일 카드에서 한 번 떠올린 뒤에 본다.
 
 **사용자가 쓴 문장이 그대로 카드 뒷면이 된다.** "내 메모" 카드 유형이 그것이다. 이게 없으면
 정리할 이유가 없어서 루프가 안 닫힌다.
@@ -288,6 +292,24 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - **정리 초안은 상태에 저장한다(1차 개선, `organizeDraft`).** 한 글자마다 저장해 정리 도중 꺼도 쓰던 기술과 글자부터 이어진다.
   기록 ID + 기술 ID로 묶고, 정리를 끝내면 지운다. 없어졌거나 이미 정리한 기록의 초안·깨진 초안은 불러올 때 버린다.
   상태에 있으니 백업에도 들어가고 「모든 데이터 지우기」에서 같이 지워진다. 다시 열 때 표준 설명은 늘 접혀 있다(4장).
+  건너뛴 기술(`memo: null`)과 이름 맞추기를 넘긴 것(`isMatchSkipped`)도 초안에 담겨 이어진다(2차 개선).
+- **정리에서 건너뛰기(2차 개선).** 「기억 안 나요」는 이 기술만, 「나중에」는 정리 전체를 미룬다. 3일 이상 지난 기록의 첫 기술에는
+  「모두 건너뛰기」가 있다(기술이 2개 이상일 때). 건너뛴 기술마다 카드 하나를 내일(step 0)로: 내 메모 → 순서 → 예전에 건너뛰며 만든
+  명칭 카드가 있으면 당기고, 없을 때만 순서(표준 단계가 있을 때) 또는 명칭 카드를 새로 만든다. 뒷면은 앱에 이미 있는 글만 쓴다.
+  메모·연습 횟수·복습 기록은 건드리지 않고 `Session.skippedTechniqueIds`에 남긴다. 「카드 N장이 생겼어요」는 새로 만든 것만 센다.
+- **건너뛰기 「되돌리기」는 시간이 아니라 다음 행동에서 사라진다(2차 개선).** 토스트는 아래 버튼을 덮어서 쓰지 않았다. 정리가 이미 끝났으면
+  `cards`·`notes`·`sessions`만 건너뛰기 전으로 돌리고 초안을 되살린다. 그사이 다음 기술에 쓴 글은 초안의 `held`에 맡아 둔다.
+  줄 자체는 저장하지 않아 앱을 껐다 켜면 없다.
+- **이름을 끝내 모르면 넘어간다(2차 개선).** 「모르겠어요, 넘어갈게요」. 못 맞춘 글은 `unknownNotes`에 남긴 채 정리를 끝낸 것으로 친다.
+  이름을 아는 기술이 하나도 없으면 기술 단계 없이 정리를 끝낸다.
+- **정리로 새로 생긴 카드의 첫 복습은 3일 뒤(2차 개선).** 전에는 문구만 3일 뒤이고 날짜는 오늘이라 쓰자마자 다시 물었다.
+  step 1의 간격(`INTERVALS`)이다. 이미 있던 카드의 날짜는 안 바꾼다.
+- **방금 떠올린 카드는 그날 앞당기지 않는다(2차 개선).** 수련 1~2일 전 앞당김에서 그날 정리로 만들거나 당긴 카드(`Card.organizedAt`)와
+  그날 이미 복습한 카드(`reviewLog`)를 뺀다. 다음 날부터는 원래 규칙대로다. 복습일이 된 카드는 상관없이 나온다.
+  **수련 전날 정리한 카드가 그 수련 전에 다시 안 나오는 것은 의도한 동작이다.**
+- **정리 끝 화면의 「다음 복습은 내일이에요 / N일 뒤예요」는 실제 날이다(2차 개선).** 큐와 같은 조건(`boostRule`)으로 계산하므로
+  (`nextReviewDate`) 앞당김 규칙을 바꾸면 문구도 따라간다. 메모를 쓴 카드 중 가장 이른 날, 건너뛴 카드와 하루 상한은 세지 않는다.
+  복습 평가 버튼 아래 「N일 후」는 그대로 간격만 보인다.
 - **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
 - **영상은 소리 없이 자동 재생된다(4라운드, 기획서 「새 기능 5」 2026-12-06 결정으로 「눌러야 재생」을 뒤집음).**
   인트로 건너뛰기 지점부터 끝나면 그 지점으로 돌아가 반복, 영상을 누르면 소리. 톱니 시트 「영상 자동 재생」(기본 켬,
