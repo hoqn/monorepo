@@ -1,0 +1,691 @@
+{
+  "meta": {
+    "version": 1,
+    "round": "방어 가이드 1판 (공격받을 때 순간: 메치기 4개 + 공통 원칙)",
+    "accessed": "2026-12-07",
+    "status": "조사됨(사범님 검수 전)",
+    "conventions": [
+      "모든 설명은 오른쪽 맞잡기(右組)끼리 기준이다. 상대가 오른쪽으로 걸어 오고 나는 받는 쪽이다. 왼쪽 맞잡기는 좌우를 바꾼다.",
+      "'나'는 받는 쪽(受)이다. 출처 원문에서 방어하는 사람이 'Tori'로 적힌 경우(강도관 되치기 설명)도 여기서는 '나'로 옮겼다.",
+      "화면에 보이는 설명 문장은 해요체로 썼다. phrase는 명사구·조건구·'~기'로 끝낸다.",
+      "출처가 없는 칸은 비우고 gaps와 askInstructor에 남겼다."
+    ],
+    "schema": {
+      "sources[]": "이 파일에서 새로 쓴 출처만 둔다. 형식은 technique-guides.json의 sources와 같다: {id, title, publisher, url, accessed, kind}. 기존 출처는 reusedSourceIds에 id만 적고 technique-guides.json의 sources를 쓴다.",
+      "reusedSourceIds[]": "technique-guides.json에서 재사용한 출처 id",
+      "common[]": "{id, topic, rule, detail, phrase|null, sourceIds, conflict|null, askInstructor[]}. 기술과 상관없는 입문자 방어 원칙. phrase는 계획 문장에 넣을 수 있는 짧은 표현. conflict는 출처끼리 다른 점과 고른 쪽·이유.",
+      "guides[].techniqueId": "src/data/techniques.ts의 기술 ID(상대가 거는 기술)",
+      "guides[].whyChosen": "고른 이유 한 줄 + sourceIds",
+      "guides[].signals[]": "{signal, basis, detail, sourceIds}. basis='defender': 출처가 받는 쪽 관점에서 그 순간을 말함. basis='mirrored': 출처는 거는 쪽 조건(무너뜨리기·들어가기)만 말하고, 받는 쪽이 느낄 모습으로 뒤집어 읽은 것. mirrored는 '받는 쪽 신호로 쓰라'는 말이 출처에 없다는 뜻이므로 사범님 확인 전까지 보조로만 쓴다.",
+      "guides[].defenses[]": "{kind, how, caution|null, sourceIds}. kind = evade(몸 피하기) | block(막기·버티기) | posture(자세) | avoid(하지 말 것)",
+      "guides[].followUpsAgainstMe[]": "{byTechniqueId|null, name, note, sourceIds}. 내가 그 방어를 했을 때 상대가 이어 거는 기술. DB에 없으면 null.",
+      "guides[].counters[]": "{byTechniqueId|null, name, how, linkedGuide|null, sourceIds}. 방어에서 내가 되치기로 잇는 기술. byTechniqueId는 내가 거는 기술. linkedGuide = {techniqueId, field:'counters', name}: technique-guides.json에서 같은 되치기를 '당하는 쪽'으로 적어 둔 항목.",
+      "guides[].safety": "{level:'high'|'normal', injuryPatterns[], ukemiWhen[], beginnerLimits[], sourceIds}. ukemiWhen = 막기를 그만두고 낙법으로 받아야 할 때.",
+      "guides[].defenseTriggers[]": "{phrase, basis, detail, sourceIds}. 계획 문장 「{trigger}, {cue}」나 「{기술} 오면 {대응}」의 조건 칸. basis는 signals와 같다.",
+      "guides[].defenseCue": "{phrase, kind, detail, sourceIds} | null. 대응 칸에 넣는 한 가지 동작.",
+      "guides[].askInstructor[]": "짧은 해요체 질문. 앱 「사범님께 물을 것」에 그대로 들어간다.",
+      "guides[].gaps[]": "출처를 찾지 못한 것"
+    },
+    "selection": {
+      "rule": "입문자가 '당하는' 기술을 직접 센 조사는 찾지 못했다. 대신 (1) 입문자(중1·고1)가 던져져 다친 사고 통계, (2) 입문자가 처음 배우는 기술 목록(그래서 대련 상대도 이 기술을 건다), (3) 받는 쪽 안전 지침이 따로 있는지를 근거로 골랐다.",
+      "chosen": ["o-soto-gari", "seoi-nage", "o-uchi-gari", "ko-uchi-gari"],
+      "notChosen": [
+        {"techniqueId": "tai-otoshi", "why": "중1·고1 부활동 중대 장해에서 받는 쪽 3건으로 안다리후리기(2건)보다 많다. 다만 문부과학성 안전 표의 빗당겨치기 항목은 거는 쪽 주의만 있고, 받는 쪽 방어를 말하는 출처를 이번에 찾지 못했다. 다음 후보.", "sourceIds": ["nakatani-2017-chukyo", "mext-safety-2012-practice"]},
+        {"techniqueId": "uchi-mata", "why": "목 중대 사고 1위지만 대부분 거는 쪽이 머리부터 처박힌 사고다. 입문 단계(중학교) 기술 목록에도 없다. 강도관 허벅다리걸기 피해 던지기 설명이 있어 다음 판에 넣기 쉽다.", "sourceIds": ["ajjf-safety-6", "mext-tebiki-ch2", "kodokan-uchi-mata-sukashi"]}
+      ]
+    },
+    "conflicts": [
+      {
+        "topic": "자호체(自護体)는 방어에 좋은 자세인가",
+        "sides": [
+          "가노 지고로(오카모토 2016 인용): 자호체로 가끔 자신을 지킬 필요는 있어요. 하지만 자연체를 원칙으로 하지 않으면 몸 모양이 나빠지고 자유롭게 움직이지 못해요. 자호체가 지키기에 가장 좋은 자세인 것도 아니에요. 어떤 공격엔 맞지만 다른 공격엔 불리할 때가 많아요.",
+          "전일본유도연맹 부활동 지도 안내(2018): 자호체 단독 연습에서 '방어로 유효한 자세임을 이해시킨다'고 적어요."
+        ],
+        "chosen": "기본은 자연체, 자호체는 공격이 들어오는 순간에만 잠깐.",
+        "why": "두 출처 모두 자호체를 '방어하는 자세'로 보는 데는 같아요. 연맹 자료도 계속 자호체로 서라고 하지는 않아요. 문부과학성 학습지도요령 해설·지도 안내서는 대련 자세를 모두 자연체로 적어요. 강도관 설명에서도 공격을 피하는 순간에만 자호체를 잡아요.",
+        "sourceIds": ["okamoto-2016-shizentai", "ajjf-bukatsu-2018", "mext-cos-commentary", "mext-tebiki-ch5", "kodokan-sukui-nage"]
+      },
+      {
+        "topic": "허리를 '낮추기'와 '뒤로 빼기'",
+        "sides": [
+          "문부과학성 지도 안내서(3장)는 방어 방법 예로 '허리를 낮춘다(腰を落とす)'를 들어요. 강도관 떠메치기 설명에서도 허리후리기·허벅다리걸기를 막을 때 허리를 낮춰요.",
+          "가노 지고로는 '허리를 뒤로 빼고 팔에 힘을 주어 방어만 하는' 자세가 승부에도 체육에도 좋지 않다고 해요. 전일본유도연맹 안전 지도는 허리를 빼거나 팔을 뻗치는 것을 '부적절한 방어'로 들고, 상대가 무리하게 기술을 걸게 되어 사고를 부를 수 있다고 해요."
+        ],
+        "chosen": "'허리 낮추기'는 출처가 있는 방어로 두고, '허리 뒤로 빼기'와 '팔 뻗치기'는 하지 말 것(avoid)으로 둔다. 둘은 다른 동작으로 다룬다.",
+        "why": "낮추기(落とす)와 빼기(引く)는 원문에서 다른 말이에요. 빼기를 권하는 출처는 없고, 빼기를 말리는 출처는 둘(가노, 연맹)이에요. 입문자는 두 동작을 헷갈리기 쉬우니 사범님께 직접 봐 달라고 하는 질문을 붙였어요.",
+        "sourceIds": ["mext-tebiki-ch3", "kodokan-sukui-nage", "okamoto-2016-shizentai", "ajjf-safety-6"]
+      },
+      {
+        "topic": "버티기(踏みとどまる)",
+        "sides": [
+          "문부과학성 안전 표는 받는 쪽이 밭다리후리기를 '방어로 버틴' 상황을 그대로 적고, 그때 거는 쪽이 덮쳐 같이 쓰러지지 말라고 해요. 버티기 자체를 금지하지는 않아요.",
+          "같은 표와 지도 안내서는 '무리한 방어를 하지 말고 깨끗이 낙법'을 치라고 하고, 잘 들어왔으면 순순히 낙법을 치라고 해요."
+        ],
+        "chosen": "들어오기 전·걸리기 전에는 피하거나 버틸 수 있다. 깊이 들어와 다리가 걸렸으면 버티지 않고 낙법.",
+        "why": "두 문장은 시점이 달라 함께 성립해요. 강도관 안뒤축되치기 설명도 '발이 뒤꿈치에 닿은 뒤에는 피하기 어렵다'고 시점을 나눠요.",
+        "sourceIds": ["mext-safety-2012-practice", "mext-tebiki-ch2", "kodokan-kouchi-gaeshi"]
+      }
+    ],
+    "mergeNotes": [
+      "sources의 id는 technique-guides.json과 겹치지 않는다. 합칠 때 그대로 이어 붙이면 된다.",
+      "counters[].byTechniqueId는 '내가 되치기로 거는 기술'이다. technique-guides.json의 counters[].byTechniqueId('내 기술을 되치기하는 기술')와 방향이 반대다. 같은 필드로 합치지 말 것.",
+      "basis='mirrored' 신호·trigger는 거는 쪽 조건을 뒤집어 읽은 것이다. 칩에 보여 준다면 꼬리표를 달거나 사범님 답이 온 뒤에 켜는 것을 권한다.",
+      "deguchi-2014-seoi-posture는 초록만 확인했다(기존 가이드도 같은 상태)."
+    ]
+  },
+  "reusedSourceIds": [
+    "kodokan-definitions",
+    "kodokan-seoi-nage",
+    "kodokan-sukui-nage",
+    "kodokan-kouchi-gaeshi",
+    "kodokan-uchi-mata-sukashi",
+    "ijf-o-soto-gari",
+    "ijf-o-uchi-gari",
+    "ajjf-safety-6",
+    "mext-safety-2012-practice",
+    "mext-cos-commentary",
+    "mext-tebiki-ch2",
+    "mext-tebiki-ch3",
+    "mext-tebiki-ch5",
+    "deguchi-2013-seoi",
+    "deguchi-2014-seoi-posture"
+  ],
+  "sources": [
+    {
+      "id": "kodokan-uki-otoshi",
+      "title": "Uki-Otoshi (hand technique)",
+      "publisher": "Kodokan Judo Institute (講道館), Nage-waza Digest",
+      "url": "https://www.kodokan.org/en/techniques/uki-otoshi/",
+      "accessed": "2026-12-07",
+      "kind": "web"
+    },
+    {
+      "id": "kodokan-kibisu-gaeshi",
+      "title": "Kibisu-Gaeshi (hand technique)",
+      "publisher": "Kodokan Judo Institute (講道館), Nage-waza Digest",
+      "url": "https://www.kodokan.org/en/techniques/kibisu-gaeshi/",
+      "accessed": "2026-12-07",
+      "kind": "web"
+    },
+    {
+      "id": "nakatani-2017-chukyo",
+      "title": "学校管理下における柔道の死亡・重篤障害の特徴 ～中学1年生・高校1年生を対象に～ (中京大学体育研究所紀要 31, 2017)",
+      "publisher": "中京大学体育研究所, 中谷祐実・近藤良享",
+      "url": "https://chukyo-u.repo.nii.ac.jp/record/16932/files/1690103102_%E4%BD%93%E8%82%B2%E7%A0%94%E7%A9%B6%E6%89%80%E7%B4%80%E8%A6%81%E7%AC%AC31%E5%8F%B7.pdf",
+      "accessed": "2026-12-07",
+      "kind": "document"
+    },
+    {
+      "id": "okamoto-2016-shizentai",
+      "title": "柔道の乱取稽古における寝技の基本姿勢に関する一考察 (富山県立大学紀要 26, 2016) ※ 가노 지고로 글(講道館監修『嘉納治五郎大系』)을 인용한 2차 출처",
+      "publisher": "富山県立大学, 岡本啓",
+      "url": "https://pu-toyama.repo.nii.ac.jp/record/330/files/%E6%9F%94%E9%81%93%E3%81%AE%E4%B9%B1%E5%8F%96%E7%A8%BD%E5%8F%A4%E3%81%AB%E3%81%8A%E3%81%91%E3%82%8B%E5%AF%9D%E6%8A%80%E3%81%AE%E5%9F%BA%E6%9C%AC%E5%A7%BF%E5%8B%A2%E3%81%AB%E9%96%A2%E3%81%99%E3%82%8B%E3%83%BC%E8%80%83%E5%AF%9F.pdf",
+      "accessed": "2026-12-07",
+      "kind": "document"
+    },
+    {
+      "id": "ajjf-bukatsu-2018",
+      "title": "柔道部部活動の指導手引き【平成30年度】",
+      "publisher": "公益財団法人 全日本柔道連盟 (島根県教育委員会 사이트 게재본)",
+      "url": "https://www.pref.shimane.lg.jp/education/kyoiku/taiiku/sport/index.data/judo.pdf",
+      "accessed": "2026-12-07",
+      "kind": "document"
+    },
+    {
+      "id": "miyagi-boe-2012",
+      "title": "柔道の安全な授業を目指して ―一層の安全に配慮した柔道授業の手引― (2012年7月)",
+      "publisher": "宮城県教育委員会 (미야기현 교육위원회)",
+      "url": "https://www.pref.miyagi.jp/documents/11124/91175_1.pdf",
+      "accessed": "2026-12-07",
+      "kind": "document"
+    }
+  ],
+  "common": [
+    {
+      "id": "shizentai-base",
+      "topic": "기본자세는 자연체",
+      "rule": "대련의 기본자세는 자연체예요. 힘을 빼고 서 있다가 필요할 때 필요한 곳에만 힘을 줘요.",
+      "detail": "문부과학성 지도 안내서는 자유 연습(대련)에서 '자연체가 기본이다. 변형된 자세나 힘이 들어가 굳은 자세로는 상대 변화에 대응할 수 없다'고 해요. 학습지도요령 해설도 '상대 움직임에 대응하기 쉬운 자연체로 잡는다'고 적어요. 가노 지고로는 자연체로 서 있으면 어느 쪽에서 공격받아도 몸을 돌려 피하기 쉽고, 거기서 바로 공격으로 나갈 수 있다고 해요.",
+      "phrase": "자연체로 서기",
+      "sourceIds": ["mext-tebiki-ch5", "mext-cos-commentary", "okamoto-2016-shizentai"],
+      "conflict": null,
+      "askInstructor": ["제가 대련할 때 자연체로 잘 서 있는지 봐 주실 수 있어요?"]
+    },
+    {
+      "id": "jigotai-when",
+      "topic": "자호체는 언제",
+      "rule": "자호체는 공격이 들어오는 순간 잠깐 쓰는 자세예요. 계속 자호체로 서 있지 않아요.",
+      "detail": "자호체는 자연체보다 두 발을 더 벌리고 몸을 조금 낮춰 힘을 준 자세예요(가노). 가노는 가끔 자호체로 지킬 필요는 있지만 자연체가 원칙이라고 해요. 자호체도 어떤 공격엔 맞지만 다른 공격엔 불리할 때가 많다고 해요. 강도관 설명에서도 밭다리후리기가 들어오는 순간에 오른발을 크게 빼며 왼자호체를 잡는 식으로, 공격을 받는 순간에만 써요.",
+      "phrase": null,
+      "sourceIds": ["okamoto-2016-shizentai", "ajjf-bukatsu-2018", "kodokan-sukui-nage"],
+      "conflict": "전일본유도연맹 부활동 지도 안내는 자호체를 '방어로 유효한 자세'로 가르쳐요. 가노는 '지키기에 가장 좋은 자세인 것도 아니다'라고 해요. 이 파일은 '기본 자연체, 순간에만 자호체'를 택했어요(meta.conflicts 참고).",
+      "askInstructor": ["저는 대련할 때 자연체와 자호체 중 어느 걸로 서는 게 좋아요?"]
+    },
+    {
+      "id": "no-hip-back",
+      "topic": "허리 빼고 팔 뻗치지 않기",
+      "rule": "허리를 뒤로 빼고 팔을 뻗쳐 버티는 방어는 하지 않아요.",
+      "detail": "가노는 지지 않으려고 허리를 뒤로 빼고 팔에 힘을 주어 방어만 하면 승부에도 체육에도 좋지 않고, 방어만 생각하면 공격도 못 하고 방어도 다 못 하게 된다고 해요. 전일본유도연맹 안전 지도는 약속 연습 없이 대련으로 가면 허리를 빼거나 팔을 뻗치는 부적절한 방어에 빠지기 쉽고, 그러면 상대가 무리한 자세로 억지로 기술을 걸어 사고를 부를 수 있다고 해요.",
+      "phrase": "허리 빼지 않기",
+      "sourceIds": ["okamoto-2016-shizentai", "ajjf-safety-6"],
+      "conflict": "문부과학성 지도 안내서는 방어 방법으로 '허리를 낮춘다'를 들어요. 낮추기와 뒤로 빼기는 다른 동작이에요(meta.conflicts 참고). 그래서 '허리 뒤로 빼기'는 계획 문장 재료로 쓰지 않아요.",
+      "askInstructor": ["제가 막을 때 허리가 뒤로 빠지는지 봐 주실 수 있어요?", "허리를 낮추는 것과 뒤로 빼는 것은 어떻게 달라요?"]
+    },
+    {
+      "id": "attack-vs-stronger",
+      "topic": "나보다 잘하는 상대와는",
+      "rule": "나보다 잘하는 상대와 할 때는 막기에 매달리지 말고, 던져지는 걸 꺼리지 말고 기술을 걸어요.",
+      "detail": "문부과학성 지도 안내서는 상대 기량이 위면 '방어로 돌지 말고, 던져지는 것을 꺼리지 말고, 겁내지 말고 적극적으로 기술을 걸어 실력 향상을 노린다'고 해요. 기량이 비슷하면 그때 '상대 기술을 막으며' 대등하게 공방해요. 전일본유도연맹 부활동 지도 안내도 '윗사람과는 무리한 방어를 하지 않고 적극적으로 기술을 건다'고 적어요. 가노도 '막기보다 공격을 주로 하면 공격도 되고 방어도 된다'고 해요.",
+      "phrase": "윗사람과는 막기보다 걸기",
+      "sourceIds": ["mext-tebiki-ch5", "ajjf-bukatsu-2018", "okamoto-2016-shizentai"],
+      "conflict": null,
+      "askInstructor": ["윗사람과 대련할 때는 막지 말고 제 기술을 걸어 보는 게 맞아요?"]
+    },
+    {
+      "id": "ukemi-not-resist",
+      "topic": "잘 들어왔으면 낙법",
+      "rule": "상대 기술이 잘 들어왔으면 무리하게 버티지 말고 스스로 낙법을 쳐요.",
+      "detail": "문부과학성 지도 안내서는 기술을 받는 쪽도 무리하게 방어하지 말고, 잘 들어왔으면 순순히 바르게 낙법을 치라고 해요. 문부과학성 안전 표는 밭다리후리기·안뒤축후리기에서 몸을 비틀어 손을 짚으면 손목·팔꿈치를 다친다고 해요. 전일본유도연맹 안전 지도는 점수를 안 주려고 낙법을 치지 않고 머리부터 처박혀 목을 다친 사례를 들어요. 부활동 지도 안내는 '몸을 비틀거나 브리지하지 않는 낙법'을 연습 항목으로 둬요.",
+      "phrase": "깊이 들어오면 낙법",
+      "sourceIds": ["mext-tebiki-ch2", "mext-safety-2012-practice", "ajjf-safety-6", "ajjf-bukatsu-2018"],
+      "conflict": null,
+      "askInstructor": ["어디까지 버티고 언제부터 낙법을 쳐야 하는지 알려 주실 수 있어요?"]
+    },
+    {
+      "id": "learn-evasion-first",
+      "topic": "방어를 배우는 순서",
+      "rule": "기술별 방어는 기술을 어느 정도 익힌 뒤에 배워요. 처음에는 몸 피하기(体さばき)로 상대 기술을 피하는 방법부터예요.",
+      "detail": "문부과학성 지도 안내서의 말이에요. 같은 책의 지도 계획 예는 조금 나아간 단계에서 ① 몸 피하기로 피하기 ② 허리 낮추기 ③ 가슴을 펴고 끌어당기는 손 끊기 ④ 쓰리테(깃 잡은 손) 누르기를 방어 방법으로 들어요. 전일본유도연맹 안전 지도는 공방을 정해 두고 하는 약속 연습을 건너뛰고 대련으로 가면 받는 법을 몰라 부적절한 방어에 빠지기 쉽다고 해요.",
+      "phrase": "몸 돌려 피하기",
+      "sourceIds": ["mext-tebiki-ch3", "ajjf-safety-6"],
+      "conflict": null,
+      "askInstructor": ["방어를 약속 연습으로 따로 연습해 볼 수 있어요?"]
+    },
+    {
+      "id": "extreme-defense-penalty",
+      "topic": "지나친 방어 자세",
+      "rule": "지나치게 방어만 하는 자세는 시합에서 벌칙을 받을 수 있어요.",
+      "detail": "문부과학성 지도 안내서의 학교 시합 규칙 예는 '극단적인 방어 자세나 적극적으로 기술을 걸지 않는 경우'를 지도(指導) 벌칙으로 둬요. 학교 수업용 예시이고, 실제 대회 규정은 이번에 열어 보지 않았어요.",
+      "phrase": null,
+      "sourceIds": ["mext-tebiki-ch5"],
+      "conflict": null,
+      "askInstructor": []
+    },
+    {
+      "id": "beginner-limits",
+      "topic": "입문자가 받지 않는 것",
+      "rule": "시작하고 약 3개월은 대련과 높은 자세에서 던지기 받기를 하지 않아요. 밭다리후리기를 높은 자세에서 받는 건 5개월 이후예요. 체격·기량 차가 큰 상대와는 하지 않아요.",
+      "detail": "전일본유도연맹 안전 지도의 입문자 지침이에요. 같은 자료는 입문자에게 밭다리후리기 던지기를 받게 하지 말라고 해요. 머리 중대 사고는 중1·고1 같은 입문자에게 많아요.",
+      "phrase": null,
+      "sourceIds": ["ajjf-safety-6"],
+      "conflict": null,
+      "askInstructor": ["제가 지금 대련에서 받아도 되는 기술은 어디까지예요?"]
+    }
+  ],
+  "guides": [
+    {
+      "techniqueId": "o-soto-gari",
+      "whyChosen": {
+        "text": "입문자 머리 중대 사고에서 던져진 기술 1위예요(연맹). 중1·고1 사망·중대 장해도 밭다리후리기가 가장 많고 투기 사망 46건 중 18건이에요. 중학교 기본 기술 6개에도 들어 있어요.",
+        "sourceIds": ["ajjf-safety-6", "nakatani-2017-chukyo", "mext-safety-2012-practice"]
+      },
+      "signals": [
+        {
+          "signal": "내가 뒤로 물러설 때 들어와요",
+          "basis": "defender",
+          "detail": "강도관 떠메치기 설명은 '내가 뒤로 물러설 때 상대가 오른 밭다리후리기를 건다'는 장면에서 방어를 시작해요.",
+          "sourceIds": ["kodokan-sukui-nage"]
+        },
+        {
+          "signal": "내 체중이 오른발 뒤꿈치에 실릴 때",
+          "basis": "mirrored",
+          "detail": "IJF 설명은 상대를 뒤나 오른쪽 뒤 모서리로 무너뜨려 체중 대부분을 오른발 뒤꿈치로 옮긴 뒤에 후린다고 해요. 거는 쪽 조건을 받는 쪽으로 뒤집어 읽었어요.",
+          "sourceIds": ["ijf-o-soto-gari", "kodokan-definitions"]
+        }
+      ],
+      "defenses": [
+        {
+          "kind": "evade",
+          "how": "상대가 다리를 후리기 직전에 오른발을 뒤로 빼서 피해요. 헛친 상대 몸은 왼쪽 앞으로 떠요.",
+          "caution": "강도관은 상대가 후릴 것을 미리 읽고 재빨리 발을 빼야 한다고 해요. 늦으면 피할 수 없어요.",
+          "sourceIds": ["kodokan-uki-otoshi"]
+        },
+        {
+          "kind": "evade",
+          "how": "밭다리후리기가 들어오는 순간 오른발을 크게 뒤로 빼며 왼자호체를 잡아요.",
+          "caution": "강도관에서는 이 뒤에 떠메치기로 되치는 순서로 나와요. 되치기까지 하라는 뜻은 아니에요.",
+          "sourceIds": ["kodokan-sukui-nage"]
+        },
+        {
+          "kind": "avoid",
+          "how": "몸을 비틀어 손을 짚으며 막지 않아요. 손목·팔꿈치를 다쳐요.",
+          "caution": null,
+          "sourceIds": ["mext-safety-2012-practice"]
+        }
+      ],
+      "followUpsAgainstMe": [],
+      "counters": [
+        {
+          "byTechniqueId": "uki-otoshi",
+          "name": "피해서 뜨게 하여 떨어뜨리기(浮落)",
+          "how": "오른발을 빼서 피한 뒤 왼손을 밀어 올리고 오른손을 당겨 던져요.",
+          "linkedGuide": null,
+          "sourceIds": ["kodokan-uki-otoshi"]
+        },
+        {
+          "byTechniqueId": null,
+          "name": "떠메치기(掬投)",
+          "how": "오른발을 크게 빼 왼자호체를 잡고 몸을 돌려 상대 뒤로 가서, 왼손을 상대 다리 사이에 넣어 허리를 안고 떠올려 떨어뜨려요.",
+          "linkedGuide": {"techniqueId": "o-soto-gari", "field": "counters", "name": "떠메치기 (掬投, 스쿠이나게)"},
+          "sourceIds": ["kodokan-sukui-nage"]
+        },
+        {
+          "byTechniqueId": null,
+          "name": "밭다리되치기(大外返)",
+          "how": "공격당한 그 다리로 밭다리후리기를 되받아 후려요. 정의만 있고 방법은 없어요.",
+          "linkedGuide": {"techniqueId": "o-soto-gari", "field": "counters", "name": "밭다리되치기 (大外返, 오소토가에시)"},
+          "sourceIds": ["kodokan-definitions"]
+        }
+      ],
+      "safety": {
+        "level": "high",
+        "injuryPatterns": [
+          "뒤통수를 박아 생기는 머리 중대 사고(급성 경막하 혈종)가 가장 많은 기술이에요. 대련뿐 아니라 던지기 연습에서도 일어나요.",
+          "몸을 비틀어 손을 짚으면 손목·팔꿈치를 다쳐요.",
+          "내가 버텼는데 상대가 덮치며 같이 쓰러지면 바로 뒤로 넘어가 뒤통수를 박을 수 있어요(거는 쪽 금지 사항).",
+          "체력 차가 큰 상대의 밭다리후리기를 받다가 무릎 인대가 끊어진 사례가 있어요.",
+          "체격 차가 있을 때 자주 쓰이는 기술이에요. 체중 차 60kg 넘는 상대에게 받아 크게 다친 보도 사례가 있어요."
+        ],
+        "ukemiWhen": [
+          "깊이 들어와 다리가 걸렸으면 버티거나 비틀지 말고 깨끗이 낙법을 쳐요.",
+          "약속 연습에서는 상대가 들어온 순간 넘어지기 전에 왼다리를 크게 한 걸음 빼고, 왼발이 매트에 닿은 뒤 엉덩이를 대며 스스로 낙법을 쳐요(미야기현 수업 안내의 받는 법)."
+        ],
+        "beginnerLimits": [
+          "입문자는 밭다리후리기 던지기를 받지 않아요. 높은 자세에서 받는 건 시작하고 5개월 이후예요.",
+          "받는 연습은 단계식(혼자 낙법 → 낮은 자세 → 선 자세 → 이동 중)으로 해요."
+        ],
+        "sourceIds": ["ajjf-safety-6", "nakatani-2017-chukyo", "mext-safety-2012-practice", "mext-tebiki-ch2", "miyagi-boe-2012"]
+      },
+      "defenseTriggers": [
+        {
+          "phrase": "뒤로 물러설 때",
+          "basis": "defender",
+          "detail": "강도관 설명에서 밭다리후리기가 들어오는 장면이에요.",
+          "sourceIds": ["kodokan-sukui-nage"]
+        },
+        {
+          "phrase": "뒤꿈치에 체중 실리면",
+          "basis": "mirrored",
+          "detail": "거는 쪽이 노리는 상태예요. 받는 쪽 신호로 쓰라는 말은 출처에 없어요.",
+          "sourceIds": ["ijf-o-soto-gari"]
+        }
+      ],
+      "defenseCue": {
+        "phrase": "오른발 뒤로 빼기",
+        "kind": "evade",
+        "detail": "후리기 직전에 오른발을 뒤로 빼서 피해요. 늦었으면 버티지 말고 낙법이에요.",
+        "sourceIds": ["kodokan-uki-otoshi", "kodokan-sukui-nage", "mext-safety-2012-practice"]
+      },
+      "askInstructor": [
+        "제가 지금 대련에서 밭다리후리기를 받아도 되는 단계예요?",
+        "밭다리가 들어오기 전에 어떤 낌새를 보면 돼요?",
+        "밭다리가 올 때 오른발을 뒤로 빼서 피하는 연습을 해 봐도 돼요?",
+        "밭다리가 깊이 들어왔을 때 어디까지 버티고 언제 낙법 쳐요?",
+        "체격 차가 큰 사람과 대련할 때 밭다리는 어떻게 대비해요?"
+      ],
+      "gaps": [
+        "들어오기 전 신호를 받는 쪽 관점에서 말하는 출처 없음(거는 쪽 조건을 뒤집은 것만 있음)",
+        "버티는(block) 방법: 문부과학성 표가 '버틴 상황'을 적을 뿐 방법은 없음",
+        "피하기는 강도관 되치기 설명 속 동작이라 입문자 수준 연습법은 없음",
+        "떠메치기처럼 다리를 잡는 되치기의 대회 규정 여부: 규정 문서를 열어 보지 않음"
+      ],
+      "status": "조사됨(사범님 검수 전)"
+    },
+    {
+      "techniqueId": "seoi-nage",
+      "whyChosen": {
+        "text": "중1·고1 사망·중대 장해에서 밭다리후리기 다음으로 많아요(부활동 중대 장해 받는 쪽 6건). 받는 쪽이 머리로 막다가 목을 다치는 패턴이 따로 적혀 있어요. 중학교 단계 기술이에요.",
+        "sourceIds": ["nakatani-2017-chukyo", "ajjf-safety-6", "mext-tebiki-ch2"]
+      },
+      "signals": [
+        {
+          "signal": "등에 실려 몸이 떠오를 때",
+          "basis": "defender",
+          "detail": "강도관 발뒤축되치기 설명은 업어치기에 들려 몸이 뜨는 순간 받는 쪽이 오른발을 앞으로 내디뎌 피한다고 해요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        },
+        {
+          "signal": "상대가 등을 돌려 내 앞으로 들어올 때",
+          "basis": "mirrored",
+          "detail": "강도관 설명은 거는 쪽이 오른발을 받는 쪽 오른발 앞에 놓고 돌아 등과 가슴을 붙인다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.",
+          "sourceIds": ["kodokan-seoi-nage"]
+        }
+      ],
+      "defenses": [
+        {
+          "kind": "evade",
+          "how": "들려서 몸이 뜨면 오른발을 앞으로 내디뎌 피해요.",
+          "caution": "강도관은 바로 이 순간 상대가 내 오른발목을 잡아 넘기는 발뒤축되치기를 소개해요. 내디딘 발에 체중이 실려 흔들리는 순간이 약점이에요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        },
+        {
+          "kind": "avoid",
+          "how": "머리로 버티거나 손을 짚어 막지 않아요. 점수를 안 주려고 낙법을 안 치고 머리부터 떨어지면 목을 다쳐요.",
+          "caution": null,
+          "sourceIds": ["ajjf-safety-6"]
+        },
+        {
+          "kind": "posture",
+          "how": "받는 쪽이 방어 자세나 앞으로 숙인 자세면, 바른 자세일 때보다 거는 쪽이 팔꿈치를 세게 접고 겨드랑이를 닫고 무릎을 크게 굽히고 상체를 지나치게 웅크려요(측정 연구, 초록만 확인).",
+          "caution": "이 연구는 막기가 잘 되는지 말하지 않아요. 다른 연구는 겨드랑이를 닫고 거는 미숙한 업어치기가 위험하다고 해요. 그래서 '숙여서 막기'를 권하지 않아요.",
+          "sourceIds": ["deguchi-2014-seoi-posture", "deguchi-2013-seoi"]
+        }
+      ],
+      "followUpsAgainstMe": [
+        {
+          "byTechniqueId": null,
+          "name": "발뒤축되치기(踵返)",
+          "note": "오른발을 앞으로 내디뎌 업어치기를 피하면, 상대가 그 발목이나 발뒤축을 손으로 잡아 넘겨요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        }
+      ],
+      "counters": [],
+      "safety": {
+        "level": "high",
+        "injuryPatterns": [
+          "무릎을 꿇는 낮은 업어치기에 머리로 막으면 목 중대 사고가 나요. 얼굴부터 매트에 박혀 목이 젖혀지는 게 전형이에요.",
+          "점수를 안 주려고 낙법을 치지 않고 머리부터 처박히는 사고가 있어요.",
+          "던져질 때 낙법 대신 손을 짚으면 손목 골절, 어깨·팔꿈치 탈구가 나요.",
+          "무릎 꿇는 낮은 업어치기는 경험자라도 체격·기량 차가 크거나 지쳤을 때 받으면 매우 위험해요."
+        ],
+        "ukemiWhen": [
+          "등에 실려 넘어가면 점수와 상관없이 낙법을 쳐요. 머리로 버티지 않아요."
+        ],
+        "beginnerLimits": [
+          "입문 단계에서는 무릎 꿇는 낮은 업어치기를 받지 않아요(기존 가이드와 같음)."
+        ],
+        "sourceIds": ["ajjf-safety-6", "nakatani-2017-chukyo"]
+      },
+      "defenseTriggers": [
+        {
+          "phrase": "몸이 떠오르면",
+          "basis": "defender",
+          "detail": "강도관 설명에서 받는 쪽이 피하는 순간이에요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        },
+        {
+          "phrase": "상대 등이 내 앞으로 돌면",
+          "basis": "mirrored",
+          "detail": "거는 쪽이 돌아 들어오는 동작이에요. 받는 쪽 신호로 쓰라는 말은 출처에 없어요.",
+          "sourceIds": ["kodokan-seoi-nage"]
+        }
+      ],
+      "defenseCue": {
+        "phrase": "머리로 버티지 않기",
+        "kind": "avoid",
+        "detail": "막는 동작은 출처가 강도관 한 곳뿐이고 바로 되치기당하는 약점도 함께 적혀 있어요. 입문자에게 출처가 분명한 건 머리로 막지 않고 낙법 치는 쪽이라 이것을 대응 칸 기본으로 뒀어요. '오른발 앞으로 내딛기'는 사범님 확인 뒤 쓸 후보예요.",
+        "sourceIds": ["ajjf-safety-6", "kodokan-kibisu-gaeshi"]
+      },
+      "askInstructor": [
+        "업어치기로 들어올 때 미리 알아챌 수 있는 낌새가 있어요?",
+        "업어치기에 몸이 뜰 때 오른발을 앞으로 내디뎌 피해도 돼요?",
+        "무릎 꿇고 낮게 들어오는 업어치기는 어떻게 받아야 안전해요?",
+        "업어치기를 막을 때 허리를 낮추는 건 괜찮고 숙이는 건 안 되는 거예요?",
+        "업어치기를 피한 다음에 되치기로 이어 가는 기술이 있어요?"
+      ],
+      "gaps": [
+        "들어오기 전 신호를 받는 쪽 관점에서 말하는 출처 없음",
+        "업어치기를 피한 뒤 내가 되치기로 잇는 기술: 출처 없음(강도관 되치기 설명은 반대로 상대가 나를 잡는 기술뿐)",
+        "업어치기에 특정한 막기(허리 낮추기·끌어당기는 손 끊기 등) 방법: 문부과학성은 기술을 가리지 않는 목록만 있음",
+        "deguchi-2014 본문 미확인(초록만)"
+      ],
+      "status": "조사됨(사범님 검수 전)"
+    },
+    {
+      "techniqueId": "o-uchi-gari",
+      "whyChosen": {
+        "text": "입문자끼리 대련에서 안다리후리기를 받다 주저앉아 상대 무릎 인대를 끊는 사고가 적혀 있어요. 뒤로 넘어지는 기술이라 밭다리후리기와 같은 단계식 확인을 하라고 해요. 중학교 단계 기술이고, 중1·고1 중대 장해 받는 쪽 2건이 있어요.",
+        "sourceIds": ["ajjf-safety-6", "mext-tebiki-ch2", "nakatani-2017-chukyo"]
+      },
+      "signals": [
+        {
+          "signal": "상대 오른발이 내 두 다리 사이로 깊이 들어올 때",
+          "basis": "mirrored",
+          "detail": "IJF 설명은 오른다리를 깊이 디뎌 상대 왼다리를 안쪽에서 후린다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.",
+          "sourceIds": ["ijf-o-uchi-gari", "kodokan-definitions"]
+        },
+        {
+          "signal": "내 다리가 넓게 벌어질 때",
+          "basis": "mirrored",
+          "detail": "IJF 설명은 상대를 왼쪽 뒤 모서리로 무너뜨려 다리가 넓게 벌어지게 한다고 해요.",
+          "sourceIds": ["ijf-o-uchi-gari"]
+        }
+      ],
+      "defenses": [
+        {
+          "kind": "evade",
+          "how": "후리기 직전에 왼발을 뒤로 빼서 오른자세가 되며 피해요. 헛친 상대는 왼쪽 앞으로 무너져요.",
+          "caution": "강도관은 상대가 후릴 것을 미리 읽고 재빨리 발을 빼야 한다고 해요.",
+          "sourceIds": ["kodokan-uki-otoshi"]
+        },
+        {
+          "kind": "evade",
+          "how": "오른발을 뒤로 빼 몸을 받치고, 공격받는 왼발을 들어 피해요.",
+          "caution": "강도관은 이때 상대가 내 왼발뒤축을 손으로 잡아 밀어 넘기는 발뒤축되치기를 소개해요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        },
+        {
+          "kind": "avoid",
+          "how": "안 넘어가려고 주저앉듯 쓰러지지 않아요. 상대 무릎 위로 떨어져 상대 무릎 인대를 끊을 수 있어요.",
+          "caution": null,
+          "sourceIds": ["ajjf-safety-6"]
+        }
+      ],
+      "followUpsAgainstMe": [
+        {
+          "byTechniqueId": null,
+          "name": "발뒤축되치기(踵返)",
+          "note": "왼발을 들어 안다리후리기를 피하면, 상대가 그 왼발뒤축을 바깥에서 손으로 잡아 떠올리며 밀어 넘겨요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        }
+      ],
+      "counters": [
+        {
+          "byTechniqueId": "uki-otoshi",
+          "name": "피해서 뜨게 하여 떨어뜨리기(浮落)",
+          "how": "왼발을 빼서 피한 뒤 오른손을 당기고 왼손을 밀어 비틀어 넘겨요.",
+          "linkedGuide": null,
+          "sourceIds": ["kodokan-uki-otoshi"]
+        },
+        {
+          "byTechniqueId": null,
+          "name": "안다리되치기(大内返)",
+          "how": "공격당한 그 다리로 안다리후리기를 되받아 후려요. 정의만 있고 방법은 없어요.",
+          "linkedGuide": {"techniqueId": "o-uchi-gari", "field": "counters", "name": "안다리되치기 (大内返, 오우치가에시)"},
+          "sourceIds": ["kodokan-definitions"]
+        }
+      ],
+      "safety": {
+        "level": "normal",
+        "injuryPatterns": [
+          "입문자끼리 대련에서 받는 쪽이 낙법을 못 치고 주저앉듯 쓰러져 상대 무릎 위로 떨어지면 상대 무릎 인대가 끊어질 수 있어요.",
+          "던져질 때 낙법 대신 손을 짚으면 손목 골절, 어깨·팔꿈치 탈구가 나요."
+        ],
+        "ukemiWhen": [
+          "걸렸으면 주저앉지 말고 뒤로 낙법을 쳐요."
+        ],
+        "beginnerLimits": [
+          "뒤로 넘어지는 기술이라 밭다리후리기와 같은 단계식 낙법 확인을 거쳐요."
+        ],
+        "sourceIds": ["ajjf-safety-6"]
+      },
+      "defenseTriggers": [
+        {
+          "phrase": "상대 오른발이 다리 사이로 오면",
+          "basis": "mirrored",
+          "detail": "거는 쪽이 들어오는 발이에요. 받는 쪽 신호로 쓰라는 말은 출처에 없어요.",
+          "sourceIds": ["ijf-o-uchi-gari"]
+        },
+        {
+          "phrase": "다리 넓게 벌어지면",
+          "basis": "mirrored",
+          "detail": "거는 쪽이 노리는 상태예요. 기존 가이드의 공격 trigger와 같은 말이에요.",
+          "sourceIds": ["ijf-o-uchi-gari"]
+        }
+      ],
+      "defenseCue": {
+        "phrase": "왼발 뒤로 빼기",
+        "kind": "evade",
+        "detail": "후리기 직전에 공격받는 왼발을 뒤로 빼서 피해요. 걸렸으면 주저앉지 말고 낙법이에요.",
+        "sourceIds": ["kodokan-uki-otoshi", "ajjf-safety-6"]
+      },
+      "askInstructor": [
+        "안다리가 들어오는 걸 어떻게 먼저 알아채요?",
+        "안다리를 피하려고 왼발을 뒤로 뺄 때 타이밍은 언제예요?",
+        "안다리에 걸렸을 때 주저앉지 않고 낙법 치는 연습은 어떻게 해요?",
+        "안다리를 피하고 왼발을 들었을 때 발뒤축을 잡히면 어떻게 해요?"
+      ],
+      "gaps": [
+        "받는 쪽 관점의 신호: 출처 없음(거는 쪽 조건을 뒤집은 것만 있음)",
+        "버티는(block) 방법: 출처 없음",
+        "문부과학성 안전 표에는 안다리후리기 칸이 없어 '비틀어 손 짚기' 주의는 일반 원칙(연맹)으로만 확인"
+      ],
+      "status": "조사됨(사범님 검수 전)"
+    },
+    {
+      "techniqueId": "ko-uchi-gari",
+      "whyChosen": {
+        "text": "중학교 기본 기술 6개 중 하나이고, 받는 쪽이 비틀어 손을 짚다 다치는 사고가 따로 적혀 있어요. 받는 쪽 관점의 피하는 법·타이밍을 말하는 강도관 설명이 가장 많은 기술이에요.",
+        "sourceIds": ["mext-safety-2012-practice", "mext-tebiki-ch2", "kodokan-kouchi-gaeshi"]
+      },
+      "signals": [
+        {
+          "signal": "내가 오른발을 앞으로 내디디려는 순간",
+          "basis": "defender",
+          "detail": "강도관 안뒤축되치기 1형은 받는 쪽이 오른발을 내딛기 직전에 안뒤축후리기가 들어온다고 해요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "signal": "내가 밀려서 뒤로 물러서는 순간",
+          "basis": "defender",
+          "detail": "강도관 안뒤축되치기 2형은 상대가 밀고 들어와 받는 쪽이 왼발·오른발을 물리는 순간에 건다고 해요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "signal": "상대 발이 내 오른발뒤꿈치에 닿기 전인가 뒤인가",
+          "basis": "defender",
+          "detail": "강도관은 후리는 발이 뒤꿈치에 닿은 뒤에는 이미 무너져 피하기 어렵다고 해요. 닿기 전에 먼저 움직여야 해요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        }
+      ],
+      "defenses": [
+        {
+          "kind": "evade",
+          "how": "후리기 전에 왼발에 체중을 싣고 오른발을 띄워 헛치게 해요.",
+          "caution": "발뒤꿈치에 닿은 뒤에는 피하기 어려워요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi", "kodokan-kibisu-gaeshi"]
+        },
+        {
+          "kind": "evade",
+          "how": "왼발을 뒤로 빼 거리를 벌리고, 균형을 지키며 오른발을 가볍게 들어 피해요.",
+          "caution": null,
+          "sourceIds": ["kodokan-kouchi-gaeshi", "kodokan-kibisu-gaeshi"]
+        },
+        {
+          "kind": "evade",
+          "how": "후리기 직전에 오른발을 뒤로 빼서 왼자세가 되며 피해요.",
+          "caution": "강도관은 상대가 후릴 것을 미리 읽고 재빨리 발을 빼야 한다고 해요.",
+          "sourceIds": ["kodokan-uki-otoshi"]
+        },
+        {
+          "kind": "avoid",
+          "how": "몸을 비틀어 손을 짚으며 막지 않아요. 손목·팔꿈치를 다쳐요.",
+          "caution": null,
+          "sourceIds": ["mext-safety-2012-practice"]
+        }
+      ],
+      "followUpsAgainstMe": [
+        {
+          "byTechniqueId": null,
+          "name": "발뒤축되치기(踵返)",
+          "note": "왼발로 버티며 오른발을 들어 피하면, 상대가 그 오른발뒤축을 바깥에서 손으로 잡아 밀어 넘겨요. 내가 왼발을 빼서 거리를 벌리면 상대는 재빨리 따라 들어와야 해요.",
+          "sourceIds": ["kodokan-kibisu-gaeshi"]
+        }
+      ],
+      "counters": [
+        {
+          "byTechniqueId": null,
+          "name": "안뒤축되치기(小内返)",
+          "how": "오른발을 띄워 피한 뒤 오른발·왼발을 물려 거리를 두고, 오른손을 밀어 올리고 왼손을 끌어내려 헛친 상대를 비틀어 넘겨요.",
+          "linkedGuide": {"techniqueId": "ko-uchi-gari", "field": "counters", "name": "안뒤축되치기 (小内返, 고우치가에시)"},
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "byTechniqueId": "hiza-guruma",
+          "name": "무릎대돌리기",
+          "how": "피하려고 띄운 오른발을 상대 왼무릎에 대어 던지면 무릎대돌리기예요.",
+          "linkedGuide": null,
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "byTechniqueId": "de-ashi-harai",
+          "name": "나오는발차기",
+          "how": "피한 뒤 오른발을 뒤로 디뎌 몸을 받치고, 왼발로 상대의 후리는 발을 쓸면 나오는발차기예요.",
+          "linkedGuide": null,
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "byTechniqueId": "uki-otoshi",
+          "name": "피해서 뜨게 하여 떨어뜨리기(浮落)",
+          "how": "오른발을 빼서 피하면 상대 체중이 왼발뒤꿈치에 실려요. 왼손을 당기고 오른손을 밀어 비틀어 넘겨요.",
+          "linkedGuide": null,
+          "sourceIds": ["kodokan-uki-otoshi"]
+        }
+      ],
+      "safety": {
+        "level": "normal",
+        "injuryPatterns": [
+          "몸을 비틀어 손을 짚으면 손목·팔꿈치를 다쳐요.",
+          "상대가 기세가 넘쳐 같이 쓰러지면 바로 뒤로 넘어가 뒤통수를 박을 수 있어요(거는 쪽 금지 사항)."
+        ],
+        "ukemiWhen": [
+          "후리는 발이 이미 뒤꿈치에 닿아 무너졌으면 피하려 하지 말고 스스로 뒤로 낙법을 쳐요."
+        ],
+        "beginnerLimits": [
+          "뒤로 넘어지는 기술이라 밭다리후리기와 같은 단계식 낙법 확인을 거쳐요."
+        ],
+        "sourceIds": ["mext-safety-2012-practice", "kodokan-kouchi-gaeshi", "ajjf-safety-6"]
+      },
+      "defenseTriggers": [
+        {
+          "phrase": "오른발 내딛는 순간",
+          "basis": "defender",
+          "detail": "강도관 설명에서 안뒤축후리기가 들어오는 순간이에요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        },
+        {
+          "phrase": "밀려서 물러서는 순간",
+          "basis": "defender",
+          "detail": "강도관 설명 2형의 장면이에요.",
+          "sourceIds": ["kodokan-kouchi-gaeshi"]
+        }
+      ],
+      "defenseCue": {
+        "phrase": "오른발 띄우기",
+        "kind": "evade",
+        "detail": "왼발에 체중을 싣고 오른발을 띄워 헛치게 해요. 뒤꿈치에 닿은 뒤면 낙법이에요.",
+        "sourceIds": ["kodokan-kouchi-gaeshi", "kodokan-kibisu-gaeshi", "mext-safety-2012-practice"]
+      },
+      "askInstructor": [
+        "안뒤축후리기를 피하려고 오른발을 띄울 때 발뒤축을 잡히면 어떻게 해요?",
+        "안뒤축후리기를 피한 다음 무릎대돌리기로 되치는 연습을 해도 되는 단계예요?",
+        "안뒤축후리기가 뒤꿈치에 닿았으면 바로 낙법 쳐야 해요?"
+      ],
+      "gaps": [
+        "버티는(block) 방법: 출처 없음",
+        "피하기는 강도관 되치기 설명 속 동작이라 입문자 수준 연습법은 없음"
+      ],
+      "status": "조사됨(사범님 검수 전)"
+    }
+  ]
+}
