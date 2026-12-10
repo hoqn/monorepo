@@ -13,7 +13,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import type { OrganizeEntry } from '../lib/use-app-state';
+import type { OrganizeEntry } from '../lib/organize';
 import { formatKoreanDate } from '../lib/date';
 import { Reveal } from '../components/Motion';
 

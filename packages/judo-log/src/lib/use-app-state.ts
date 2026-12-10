@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Card, Checkin, Grade, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
-import { byId } from '../data/techniques';
+import type { AppState, Checkin, Grade, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
 import * as questions from './questions';
+import { organizeState, type OrganizeEntry } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
-
-export interface OrganizeEntry {
-  techniqueId: string;
-  memo: string;
-}
 
 export function useAppState() {
   const [initial] = useState(() => loadState());
@@ -59,56 +54,16 @@ export function useAppState() {
     [],
   );
 
-  /**
-   * 정리 끝 → 카드 생성. 사용자가 쓴 문장이 그대로 '내 메모' 카드의 뒷면이 된다.
-   * 이게 없으면 정리할 이유가 없어서 루프가 안 닫힌다.
-   * 표준 단계가 있는 기술만 '순서' 카드를 함께 만든다.
-   */
-  const organizeSession = useCallback((sessionId: string, entries: OrganizeEntry[]) => {
-    const today = todayISO();
-    setState((prev) => {
-      const added: Card[] = [];
-      const notes = { ...prev.notes };
-
-      entries.forEach((entry) => {
-        const tech = byId(entry.techniqueId);
-        if (tech === undefined) return;
-
-        added.push({
-          id: createId('card'),
-          techniqueId: tech.id,
-          type: '내 메모',
-          front: `${tech.ko} — 내가 적어둔 포인트는?`,
-          back: entry.memo,
-          memoDate: today,
-          // 정리하며 짜낸 것 자체가 1회차 복습이라, 첫 간격을 한 단계 앞선 데서 시작한다.
-          step: 1,
-          dueDate: today,
-        });
-
-        if (tech.steps.length > 0) {
-          added.push({
-            id: createId('card'),
-            techniqueId: tech.id,
-            type: '순서',
-            front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려 보세요`,
-            step: 1,
-            dueDate: today,
-          });
-        }
-
-        notes[tech.id] = [{ memo: entry.memo, date: today }, ...(notes[tech.id] ?? [])];
-      });
-
-      return {
-        ...prev,
-        cards: [...prev.cards, ...added],
-        notes,
-        sessions: prev.sessions.map((s) => (s.id === sessionId ? { ...s, organizedAt: today } : s)),
-      };
-    });
-    return entries.length;
-  }, []);
+  /** 정리 끝 → 카드 생성. 실제로 만든 카드 수를 돌려준다. 규칙은 `lib/organize.ts`. */
+  const organizeSession = useCallback(
+    (sessionId: string, entries: OrganizeEntry[]): number => {
+      const today = todayISO();
+      const createCardId = () => createId('card');
+      setState((prev) => organizeState(prev, sessionId, entries, today, createCardId).state);
+      return organizeState(state, sessionId, entries, today, createCardId).made;
+    },
+    [state],
+  );
 
   const gradeCard = useCallback((cardId: string, grade: Grade) => {
     const today = todayISO();
