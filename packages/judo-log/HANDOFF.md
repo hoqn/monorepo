@@ -111,6 +111,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
 | `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`)와 저장된 초안 확인 |
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
+| `src/lib/persist.ts` | 앱을 열 때 영구 저장 요청(`navigator.storage.persist`). 실패해도 조용히 넘어간다 |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
 | `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
@@ -273,6 +274,8 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - **TypeScript로 전환.** 모노레포가 TS 기반이고, 5장의 prop 오류들이 컴파일 타임에 잡힌다.
 - **패키지·서비스 이름: `judo-log` (`@hoqn/judo-log`).** 화면에 보이는 앱 이름은 아직 "유도 복습"이다
   (매니페스트·`index.html`). 「매트밖」은 가칭이라 바꾸지 않았다. 백업 파일의 `app` 값만 `matbak`이다.
+- **앱을 열 때 브라우저에 영구 저장을 요청한다(1차 개선).** 받아들일지는 브라우저가 정한다. 거절·미지원·예외여도 화면에 알리지 않는다.
+  이미 켜져 있으면 다시 묻지 않는다(Firefox는 요청 때 브라우저 권한 창이 뜬다).
 - **홈 화면 아이콘은 임시 그림이다(1차 개선).** 짙은 바탕에 「유」 한 글자. 디자이너 그림이 오면 같은 이름·같은 크기로 파일만 바꾼다:
   `public/icons/icon-192.png`(192) · `public/icons/icon-512.png`(512) · `public/icons/icon-maskable-512.png`(512, 안드로이드가 가장자리를
   잘라 내므로 그림은 가운데 지름 80% 원 안에) · `public/apple-touch-icon.png`(180, 투명 없이). 목록은 `vite.config.ts` 매니페스트 `icons`와 `index.html`.

@@ -3,8 +3,12 @@ import ReactDOM from 'react-dom/client';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import App from './App.tsx';
+import { requestPersistentStorage } from './lib/persist';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
   ReactDOM.createRoot(rootEl).render(<App />);
 }
+
+// 기록이 이 브라우저에만 있다. 실패해도 앱은 그대로다.
+void requestPersistentStorage();
