@@ -36,11 +36,12 @@ export default defineConfig(({ command }) => {
           display: 'standalone',
           background_color: '#ffffff',
           theme_color: '#ffffff',
-          // 임시 그림이다. 바꿀 파일은 HANDOFF 9장 「홈 화면 아이콘」. 주소는 start_url과 같은 이유로 상대경로
+          // 주소는 start_url과 같은 이유로 상대경로
           icons: [
-            { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: {
