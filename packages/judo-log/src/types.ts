@@ -169,6 +169,20 @@ export type GripPresetId = 'grip-sleeve' | 'grip-collar' | 'grip-both';
  */
 export type PartOrigin =
   | { kind: 'guide'; techniqueId: string; field: 'trigger' | 'combination' | 'cue'; index: number; sourceIds: string[] }
+  /**
+   * 방어 가이드(`docs/content/defense-guides.json`). `techniqueId`는 **상대가** 거는 기술이고, 공통 원칙이면 없다.
+   * - isMirrored: 거는 쪽 설명을 뒤집어 읽은 신호. 화면이 「사범님 확인 전」을 단다
+   * - isAvoid: 하라는 동작이 아니라 하지 말 것. 화면이 「하지 말 것」을 단다
+   */
+  | {
+      kind: 'defense';
+      field: 'cue' | 'trigger' | 'common';
+      techniqueId?: string;
+      index: number;
+      sourceIds: string[];
+      isMirrored?: boolean;
+      isAvoid?: boolean;
+    }
   | { kind: 'preset'; presetId: GripPresetId | 'grip-simple' }
   | { kind: 'record'; sessionIds: string[] }
   | { kind: 'card'; cardId: string }
@@ -197,7 +211,7 @@ export interface PlanContent {
   grip?: PlanPart;
   /** move: 잡기 머리를 붙였는지 */
   hasGripHead?: boolean;
-  /** move: 신호 */
+  /** move: 신호 · defend: 알아채는 신호(고르지 않으면 「{기술} 오면」) */
   trigger?: PlanPart;
   /** move: 걸 기술 · chain: 막히는 첫 기술 · defend: 상대가 거는 기술 */
   techniqueId?: string;

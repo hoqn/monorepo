@@ -7,7 +7,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Token } from '@astryxdesign/core/Token';
 import type { InstructorQuestion, SparringPlan } from '../types';
 import { PLAN_ACTION_LABEL } from '../lib/primary-action';
-import { MOMENT_LABEL, ladderPosition } from '../lib/plan';
+import { MOMENT_LABEL, ladderPosition, planCaveats } from '../lib/plan';
 import { createGlosser } from '../lib/term-gloss';
 
 export interface PlanSuggestionView {
@@ -115,6 +115,11 @@ export default function PlanCard({
             {sentence}
           </Text>
           {cue !== undefined ? <Text type="supporting">힘은 · {cue}</Text> : null}
+          {planCaveats(plan).map((c) => (
+            <Text key={c} type="supporting">
+              {c}
+            </Text>
+          ))}
           {plan.isEdited ? <Text type="supporting">내 말로 고침</Text> : null}
         </VStack>
         {plan.kind === 'moment' ? <Text type="supporting">나머지 순간은 버티기만 해도 돼요</Text> : null}

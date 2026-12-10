@@ -1,11 +1,12 @@
 import type { Moment, PartOrigin, PlanCheck, PlanContent, PlanPart, Session, SparringPlan } from '../types';
 import { CORE_TECHNIQUES, byId, groupOf } from '../data/techniques';
-import { GUIDE_FILE, classifyQuestion, guideFor, sourceById, sourceShortName } from '../data/technique-guides';
+import { GUIDE_FILE, classifyQuestion, guideFor } from '../data/technique-guides';
+import { DEFENSE_FILE, classifyDefenseQuestion, defenseFor, type DefenseQuestionKind } from '../data/defense-guides';
 import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import type { PlanQuestionDraft } from './questions';
 import { diffDays, type DateString } from './date';
 import { withJosa } from './josa';
-import { chainsFrom, thrownByOrder } from './plan';
+import { chainsFrom, defenseResponse, isMirrored, thrownByOrder } from './plan';
 
 /**
  * 계획 문장 칸의 재료(설계 2-5). 가이드 원본을 쓰므로 이 모듈은 계획 만들기 화면과 함께 지연 로딩된다
@@ -53,12 +54,14 @@ export function moveTechniqueOrder(sessions: Session[], today: DateString): stri
 }
 
 /**
- * 막기 칸 「어떤 기술이 올 때?」 칩 순서(설계 2-5): 최근 8주 회고에서 나를 넘긴 기술(많은 순) → 입문 메치기.
+ * 막기 칸 「어떤 기술이 올 때?」 칩 순서(설계 2-5): 최근 8주 회고에서 나를 넘긴 기술(많은 순) →
+ * 막는 법 자료가 있는 기술(원본 순서) → 입문 메치기.
  * 넘어간 기록은 공격받을 때 계획의 회고에서 생긴다(U4).
  */
 export function defendTechniqueOrder(plans: SparringPlan[], checks: PlanCheck[], today: DateString): string[] {
   const core = CORE_TECHNIQUES.filter((t) => groupOf(t.category) === '메치기').map((t) => t.id);
-  return [...new Set([...thrownByOrder(plans, checks, today), ...core])];
+  const withGuide = DEFENSE_FILE.guides.map((g) => g.techniqueId);
+  return [...new Set([...thrownByOrder(plans, checks, today), ...withGuide, ...core])];
 }
 
 /** 「언제?」 칩: 그 기술의 `triggers[]` 전부. 가이드가 없으면 빈 배열(지어내지 않는다). */
@@ -86,25 +89,75 @@ export function followChoices(techniqueId: string | undefined): Array<{ to: stri
   return chainsFrom(techniqueId);
 }
 
-/** 출처 줄(설계 5-3) */
-export function originLine(origin: PartOrigin | undefined): string | null {
-  if (origin === undefined) return null;
-  switch (origin.kind) {
-    case 'guide': {
-      const source = origin.sourceIds[0] !== undefined ? sourceById(origin.sourceIds[0]) : undefined;
-      return source !== undefined ? `출처 · ${sourceShortName(source)}` : null;
-    }
-    case 'mine':
-      return '내가 쓴 말';
-    case 'record':
-      return origin.sessionIds.length > 0 ? `내 기록에서 · ${origin.sessionIds.length}번` : '내 기록에서';
-    case 'card':
-      return '내 상황 카드에서';
-    case 'instructor':
-      return '사범님 지도';
-    case 'preset':
-      return null;
-  }
+// ── 상대가 공격해 올 때(방어 가이드). 여기서 기술은 상대가 거는 기술이다. ──
+
+/** 받는 쪽 안전이 high인 기술(밭다리후리기·업어치기). 내가 거는 쪽 등급(`isHighSafety`)과 따로 본다 */
+export function isHighDefenseSafety(techniqueId: string | undefined): boolean {
+  return defenseFor(techniqueId)?.safety.level === 'high';
+}
+
+/** 「언제 알아채요?」 칩. `basis`가 mirrored인 것은 화면이 「사범님 확인 전」으로 따로 묶고, 아무것도 미리 고르지 않는다 */
+export function defenseTriggerParts(techniqueId: string | undefined): PlanPart[] {
+  const guide = defenseFor(techniqueId);
+  if (guide === undefined) return [];
+  return guide.defenseTriggers.map((t, index) => ({
+    text: t.phrase,
+    origin: {
+      kind: 'defense',
+      field: 'trigger',
+      techniqueId: guide.techniqueId,
+      index,
+      sourceIds: t.sourceIds,
+      ...(t.basis === 'mirrored' ? { isMirrored: true } : {}),
+    },
+  }));
+}
+
+/**
+ * 어느 기술에나 쓸 수 있는 대응 칩. 공통 원칙의 `phrase` 중 「{기술} 오면 …」에 그대로 이어지는 둘만 쓴다.
+ * 나머지(자연체로 서기, 윗사람과는 막기보다 걸기, 깊이 들어오면 낙법)는 조건이나 평소 자세라 원칙 목록에만 보인다.
+ */
+const COMMON_RESPONSES: ReadonlyArray<{ id: string; isAvoid: boolean }> = [
+  { id: 'learn-evasion-first', isAvoid: false },
+  { id: 'no-hip-back', isAvoid: true },
+];
+
+export function commonResponseParts(): PlanPart[] {
+  return COMMON_RESPONSES.flatMap(({ id, isAvoid }): PlanPart[] => {
+    const index = DEFENSE_FILE.common.findIndex((c) => c.id === id);
+    const principle = DEFENSE_FILE.common[index];
+    if (principle === undefined || principle.phrase === null) return [];
+    return [
+      {
+        text: principle.phrase,
+        origin: {
+          kind: 'defense',
+          field: 'common',
+          index,
+          sourceIds: principle.sourceIds,
+          ...(isAvoid ? { isAvoid } : {}),
+        },
+      },
+    ];
+  });
+}
+
+/** 대응 칩: 그 기술의 대응(있으면) → 공통 원칙 */
+export function responseParts(techniqueId: string | undefined): PlanPart[] {
+  const own = defenseResponse(techniqueId);
+  return [...(own !== undefined ? [own] : []), ...commonResponseParts()];
+}
+
+/** 고른 대응의 근거 한 줄(원문 그대로) */
+export function responseDetail(part: PlanPart | undefined): string | null {
+  if (part?.origin.kind !== 'defense') return null;
+  return part.origin.field === 'common'
+    ? (DEFENSE_FILE.common[part.origin.index]?.rule ?? null)
+    : (defenseFor(part.origin.techniqueId)?.defenseCue?.detail ?? null);
+}
+
+function defenseQuestions(techniqueId: string | undefined, kind: DefenseQuestionKind): string[] {
+  return defenseFor(techniqueId)?.askInstructor.filter((q) => classifyDefenseQuestion(q) === kind) ?? [];
 }
 
 const GRIP_Q = /잡았을|잡아요|어떻게 잡/;
@@ -126,8 +179,8 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
   const tech = content.techniqueId !== undefined ? byId(content.techniqueId) : undefined;
   const name = tech?.ko ?? content.techniqueId ?? '';
   const out: PlanQuestionDraft[] = [];
-  const add = (text: string, origin: PlanQuestionDraft['origin'], techniqueId = content.techniqueId) =>
-    out.push({ text, origin, techniqueId, moment });
+  const add = (text: string, origin: PlanQuestionDraft['origin'], ...about: [techniqueId?: string]) =>
+    out.push({ text, origin, techniqueId: about.length > 0 ? about[0] : content.techniqueId, moment });
 
   switch (moment) {
     case 'grip':
@@ -150,11 +203,27 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
         else add(`${withJosa(name, '가')} 막혔을 때 이어 갈 기술은 뭐가 좋아요?`, 'template');
       }
       break;
-    case 'defend':
-      if (content.shape === 'ask' && content.techniqueId !== undefined) {
+    case 'defend': {
+      // 방어 가이드의 질문이 앱 질문 틀보다 먼저다. 피하는 법 하나, 뒤집어 읽은 신호를 골랐으면 낌새 하나, 안전 high면 안전 질문 전부.
+      const evade = defenseQuestions(content.techniqueId, 'evade')[0];
+      if (evade !== undefined && content.response?.origin.kind !== 'mine') add(evade, 'guide');
+      else if (content.shape === 'ask' && content.techniqueId !== undefined) {
         add(`${withJosa(name, '가')} 들어올 때 어떻게 막아요?`, 'template');
       }
+      if (content.shape === 'full' && isMirrored(content.trigger)) {
+        const signal = defenseQuestions(content.techniqueId, 'signal')[0];
+        if (signal !== undefined) add(signal, 'guide');
+      }
+      const { response } = content;
+      if (content.shape === 'full' && response?.origin.kind === 'defense' && response.origin.field === 'common') {
+        const common = DEFENSE_FILE.common[response.origin.index]?.askInstructor[0];
+        if (common !== undefined) add(common, 'guide', undefined);
+      }
+      if (isHighDefenseSafety(content.techniqueId)) {
+        defenseQuestions(content.techniqueId, 'safety').forEach((q) => add(q, 'guide'));
+      }
       break;
+    }
   }
 
   // 잡기 머리를 붙인 move는 그 기술의 「잡았을 때」 가이드 질문을 더한다(그립은 모든 가이드에서 출처 없음).
@@ -163,7 +232,7 @@ export function questionsForPlan(content: PlanContent): PlanQuestionDraft[] {
     if (grip !== undefined) add(grip, 'guide');
   }
 
-  // 안전 high: 내가 거는 기술(move·chain의 두 기술)
+  // 안전 high: 내가 거는 기술(move·chain의 두 기술). 상대가 거는 기술은 위에서 받는 쪽 등급으로 따로 봤다
   const own =
     moment === 'defend' ? [] : [content.techniqueId, moment === 'chain' ? content.followTechniqueId : undefined];
   own.forEach((id) => {

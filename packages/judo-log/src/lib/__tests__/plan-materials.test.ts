@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { PlanContent } from '../../types';
 import { guideFor } from '../../data/technique-guides';
 import { BLOCK_CHAINS } from '../plan';
+import { originLine } from '../origin-line';
 import {
   STANDING_GUIDE_IDS,
   cuePart,
   followChoices,
   isHighSafety,
   moveTechniqueOrder,
-  originLine,
   questionsForPlan,
   triggerParts,
 } from '../plan-materials';
@@ -119,9 +119,9 @@ describe('계획과 함께 담기는 질문(설계 2-6)', () => {
         followTechniqueId: 'o-soto-gari',
       }),
     ).toEqual(['guide:제가 지금 밭다리후리기 받는 낙법 몇 단계까지 해도 돼요?']);
-    // 상대가 거는 기술(defend)에는 내 안전 질문을 붙이지 않는다
-    expect(texts({ kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'o-soto-gari' })).toEqual([
-      'template:밭다리후리기가 들어올 때 어떻게 막아요?',
-    ]);
+    // 상대가 거는 기술(defend)에는 내가 거는 쪽 안전 질문을 붙이지 않는다(받는 쪽 질문은 defense-guides.test.ts)
+    expect(texts({ kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'o-soto-gari' })).not.toContain(
+      'guide:제가 지금 밭다리후리기 받는 낙법 몇 단계까지 해도 돼요?',
+    );
   });
 });

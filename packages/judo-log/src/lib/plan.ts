@@ -14,6 +14,7 @@ import {
 } from '../types';
 import { byId, groupOf } from '../data/techniques';
 import { hasGuide } from '../data/guide-index';
+import { DEFENSE_CUES } from '../data/defense-index';
 import { dateOfInstant, diffDays, startOfWeek, type DateString } from './date';
 import { withJosa } from './josa';
 
@@ -138,6 +139,7 @@ export function assembleSentence(
       return `${tech} 막히면 ${withJosa(nameOf(content.followTechniqueId), '로')}`;
     case 'defend':
       if (content.shape === 'ask') return `${tech} 오는 장면, 사범님께 묻기`;
+      if (content.trigger !== undefined) return `${content.trigger.text}, ${content.response?.text ?? BLANK}`;
       return `${tech} 오면 ${content.response?.text ?? BLANK}`;
     default:
       return BLANK;
@@ -164,6 +166,30 @@ export function missingSlot(content: PlanContent): string | null {
     default:
       return '순간을 골라 주세요';
   }
+}
+
+/** 상대가 이 기술을 걸어올 때의 기본 대응(방어 가이드의 `defenseCue`). 없으면 사범님께 묻는다 */
+export function defenseResponse(techniqueId: string | undefined): PlanPart | undefined {
+  return techniqueId === undefined ? undefined : DEFENSE_CUES[techniqueId];
+}
+
+/** 거는 쪽 설명을 뒤집어 읽은 신호인가 */
+export function isMirrored(part: PlanPart | undefined): boolean {
+  return part?.origin.kind === 'defense' && part.origin.isMirrored === true;
+}
+
+/** 하라는 동작이 아니라 하지 말 것인가 */
+export function isAvoid(part: PlanPart | undefined): boolean {
+  return part?.origin.kind === 'defense' && part.origin.isAvoid === true;
+}
+
+/** 공격받을 때 계획 문장 밑에 늘 함께 보일 말. 문장만 보면 하라는 동작이나 확인된 신호로 읽힐 수 있어서다 */
+export function planCaveats(content: PlanContent): string[] {
+  if (content.moment !== 'defend' || content.shape !== 'full') return [];
+  return [
+    ...(isAvoid(content.response) ? [`「${content.response?.text ?? ''}」는 막는 동작이 아니라 하지 말 것이에요`] : []),
+    ...(isMirrored(content.trigger) ? ['신호는 사범님 확인 전이에요'] : []),
+  ];
 }
 
 /** 공백·문장부호를 뺀 글자 수(설계 2-2) */
@@ -548,13 +574,19 @@ function chainPlan(techniqueId: string | undefined, origin?: PartOrigin): PlanCo
     : { kind: 'moment', moment: 'chain', shape: 'ask', techniqueId, techniqueOrigin: origin };
 }
 
-function defendPlan(techniqueId: string | undefined): PlanContent {
+/** 공격받을 때. 출처 있는 대응이 있으면 그것이, 없으면 「사범님께 묻기」가 기본이다(설계 3-3). 신호는 미리 고르지 않는다 */
+export function defendPlan(
+  techniqueId: string | undefined,
+  techniqueOrigin: PartOrigin | undefined = techniqueId !== undefined ? { kind: 'record', sessionIds: [] } : undefined,
+): PlanContent {
+  const response = defenseResponse(techniqueId);
   return {
     kind: 'moment',
     moment: 'defend',
-    shape: 'ask',
+    shape: response !== undefined ? 'full' : 'ask',
     techniqueId,
-    techniqueOrigin: techniqueId !== undefined ? { kind: 'record', sessionIds: [] } : undefined,
+    techniqueOrigin,
+    ...(response !== undefined ? { response } : {}),
   };
 }
 
@@ -613,7 +645,7 @@ export function easierSuggestion(
       return to({ ...movePlan(plan.techniqueId, { ...ctx, lastGrip: undefined }, plan) });
     case 'defend':
       if (reason === 'no-chance') return to(defendPlan(undefined));
-      if (plan.shape === 'full') return to({ ...plan, shape: 'ask', response: undefined });
+      if (plan.shape === 'full') return to({ ...plan, shape: 'ask', response: undefined, trigger: undefined });
       return to(chainPlan(undefined));
     default:
       return null;
@@ -973,7 +1005,7 @@ export function nextPlanChoices(
       kind: s.origin,
       tag: content.moment !== undefined ? `${tag} · ${MOMENT_LABEL[content.moment]}` : tag,
       title: isComplete ? sentence : content.moment !== undefined ? MOMENT_FORM[content.moment] : sentence,
-      note: isComplete ? note : '칸을 채우러 계획 만들기로 가요',
+      note: isComplete ? ([note, ...planCaveats(content)].filter(Boolean).join(' · ') || null) : '칸을 채우러 계획 만들기로 가요',
       ...(isComplete
         ? { content, origin: s.origin }
         : { route: { moment: content.moment, from: s.origin === 'next' ? 'next' : 'easier' } }),
