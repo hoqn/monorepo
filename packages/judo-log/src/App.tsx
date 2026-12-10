@@ -13,11 +13,12 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { Card, Session } from './types';
+import type { Card, OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
 import { buildQueue } from './lib/scheduler';
 import { todayISO } from './lib/date';
 import { downloadBackup } from './lib/backup';
+import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
 import { byId } from './data/techniques';
@@ -37,7 +38,7 @@ import Handoff from './screens/Handoff';
 import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
 import SettingsSheet from './screens/SettingsSheet';
-import FlowFrame from './screens/FlowFrame';
+import FlowFrame, { FlowNoticeContext, type FlowNotice } from './screens/FlowFrame';
 import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
 import PlanReflect from './screens/PlanReflect';
@@ -129,9 +130,17 @@ function Shell() {
    * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (그 수련에 계획이 있으면) RP 계획 돌아보기 →
    * (남은 기록이 없고 활성 계획이 있으면) R4 다음 계획, 아니면 정리 끝(Handoff).
    */
-  const [organized, setOrganized] = useState<{ session: Session; made: number; step: 'reflect' | 'after' } | null>(
-    null,
-  );
+  const [organized, setOrganized] = useState<{
+    session: Session;
+    made: number;
+    hasMemo: boolean;
+    step: 'reflect' | 'after';
+  } | null>(null);
+  /** 방금 건너뛴 것의 「되돌리기」. 정리 흐름의 다음 행동에서 사라진다. 저장하지 않는다. */
+  const [skipNotice, setSkipNotice] = useState<FlowNotice | null>(null);
+  useEffect(() => {
+    if (route.name !== 'organize') setSkipNotice(null);
+  }, [route.name]);
 
   // 빠른 기록을 연 시각. 같은 날 그 뒤에 만든 계획은 그 수련의 계획이 아니다(설계 8장).
   const logOpenedAt = useRef<string | null>(null);
@@ -359,6 +368,7 @@ function Shell() {
                 { planId: sessionPlan.id, sessionId: organized.session.id, date: organized.session.date },
                 answer,
               );
+              setSkipNotice(null);
               setOrganized({ ...organized, step: 'after' });
             }}
             onExit={exitFlow}
@@ -384,9 +394,13 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
+          hasMemo={organized.hasMemo}
           due={queue.cards.length}
           hasMore={pendingSessions.length > 0}
-          onNext={() => setOrganized(null)}
+          onNext={() => {
+            setSkipNotice(null);
+            setOrganized(null);
+          }}
           onReview={() => enterReview({ replace: true })}
           onExit={exitFlow}
         />
@@ -403,16 +417,43 @@ function Shell() {
         </FlowFrame>
       );
     }
+    const finishOrganize = (entries: OrganizeEntry[]) => {
+      const made = app.organizeSession(pending.id, entries);
+      setOrganized({ session: pending, made, hasMemo: entries.some((e) => e.memo !== null), step: 'reflect' });
+    };
+    /** 건너뛰기. `next`가 초안이면 다음 기술로, 답 목록이면 마지막이라 정리를 끝낸다. */
+    const skip = (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => {
+      const isFinished = Array.isArray(next);
+      const before = isFinished ? { cards: state.cards, notes: state.notes, sessions: state.sessions } : null;
+      if (isFinished) finishOrganize(next);
+      else app.saveOrganizeDraft(next);
+      const name =
+        techniqueIds.length === 1 ? (byId(techniqueIds[0] ?? '')?.ko ?? '') : `기술 ${techniqueIds.length}개`;
+      setSkipNotice({
+        text: `${withJosa(name, '는')} 카드로 다시 볼게요`,
+        onUndo: () => {
+          app.undoSkip(undo, before);
+          setOrganized(null);
+          setSkipNotice(null);
+        },
+      });
+    };
     return (
       <Organize
         key={pending.id}
         session={pending}
+        today={today}
         draft={state.organizeDraft}
         onChangeDraft={app.saveOrganizeDraft}
+        onNext={(draft) => {
+          setSkipNotice(null);
+          app.saveOrganizeDraft(draft);
+        }}
+        onSkip={skip}
         onMatchUnknown={(noteIndex, techniqueId) => app.matchUnknownNote(pending.id, noteIndex, techniqueId)}
         onDone={(entries) => {
-          const made = app.organizeSession(pending.id, entries);
-          setOrganized({ session: pending, made, step: 'reflect' });
+          setSkipNotice(null);
+          finishOrganize(entries);
         }}
         onExit={exitFlow}
       />
@@ -567,7 +608,11 @@ function Shell() {
     <AppShell height="fill" contentPadding={0} mobileNav={false} variant="section" topNav={topNav}>
       {/* 흐름(정리·복습)은 FlowFrame이 위(「나중에」)와 아래(행동 버튼)를 직접 맡는다. */}
       {isFlow ? (
-        <FlowEntryContext.Provider value={flowEnteredAt.current}>{renderFlow()}</FlowEntryContext.Provider>
+        <FlowEntryContext.Provider value={flowEnteredAt.current}>
+          <FlowNoticeContext.Provider value={route.name === 'organize' ? skipNotice : null}>
+            {renderFlow()}
+          </FlowNoticeContext.Provider>
+        </FlowEntryContext.Provider>
       ) : (
         <Layout
           height="fill"

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
@@ -13,15 +14,23 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import { resumeOrganize } from '../lib/organize';
-import { formatKoreanDate } from '../lib/date';
+import { advanceDraft, resumeOrganize, writingDraft } from '../lib/organize';
+import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
+
+/** 이만큼 지난 기록이면 건너뛰어도 된다고 먼저 말한다 */
+const OLD_RECORD_DAYS = 3;
 
 interface OrganizeProps {
   session: Session;
+  today: DateString;
   /** 하던 정리. 쓰던 기술·글·앞 기술의 메모는 이 화면이 아니라 저장되는 상태가 들고 있다 */
   draft: OrganizeDraft | null;
   onChangeDraft: (draft: OrganizeDraft) => void;
+  /** 다음 기술로 넘어갔을 때의 초안 */
+  onNext: (draft: OrganizeDraft) => void;
+  /** 건너뛰었을 때. `undo`는 되돌릴 초안, `next`는 다음 기술의 초안이거나(남았으면) 모든 답(끝났으면) */
+  onSkip: (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => void;
   onMatchUnknown: (noteIndex: number, techniqueId: string) => void;
   onDone: (entries: OrganizeEntry[]) => void;
   onExit: () => void;
@@ -62,17 +71,87 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
   );
 }
 
-export default function Organize({ session, draft, onChangeDraft, onMatchUnknown, onDone, onExit }: OrganizeProps) {
+/** 표준 설명. 기술마다 새로 그려져(key) 다음 기술에서는 다시 접힌 채로 시작한다. */
+function StandardGuide({ tech, hasMemo }: { tech: Technique; hasMemo: boolean }) {
   // 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
+  // 같은 이유로 한 글자라도 쓰기 전에는 열리지 않는다. Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다.
   // 이 기본값을 true로 바꾸지 말 것.
   const [isStandardOpen, setIsStandardOpen] = useState(false);
 
-  const { techniqueId, memo, done, position, total, isLast } = resumeOrganize(session, draft);
-  const tech: Technique | undefined = byId(techniqueId ?? '');
+  if (tech.steps.length === 0 && tech.description === undefined) {
+    return <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>;
+  }
 
-  if (session.unknownNotes.length > 0) {
+  const trigger = isStandardOpen
+    ? '표준 설명 접기'
+    : hasMemo
+      ? '다 적었으면 표준 설명과 맞춰 보기'
+      : '적고 나면 표준 설명과 맞춰 볼 수 있어요';
+
+  return (
+    <Collapsible
+      isOpen={isStandardOpen}
+      isDisabled={!hasMemo && !isStandardOpen}
+      onOpenChange={setIsStandardOpen}
+      trigger={<Text type="label">{trigger}</Text>}
+    >
+      <Reveal preset="drop" when="show">
+        <XCard variant="muted">
+          <VStack gap={3}>
+            {tech.steps.length > 0 ? (
+              <List listStyle="decimal" density="compact">
+                {tech.steps.map((step) => (
+                  <ListItem key={step} label={step} />
+                ))}
+              </List>
+            ) : null}
+            {tech.mistakes.length > 0 ? (
+              <>
+                <Divider />
+                <VStack gap={1}>
+                  <Text type="supporting">자주 하는 실수</Text>
+                  <Text size="sm">{tech.mistakes.join(' · ')}</Text>
+                </VStack>
+              </>
+            ) : null}
+            {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+          </VStack>
+        </XCard>
+      </Reveal>
+    </Collapsible>
+  );
+}
+
+export default function Organize({
+  session,
+  today,
+  draft,
+  onChangeDraft,
+  onNext,
+  onSkip,
+  onMatchUnknown,
+  onDone,
+  onExit,
+}: OrganizeProps) {
+  const { techniqueId, memo, done, position, total, isLast, isMatchSkipped } = resumeOrganize(session, draft);
+  const tech: Technique | undefined = byId(techniqueId ?? '');
+  /** 들어올 때 본 첫 기술. FlowFrame이 본문을 이미 움직여 주므로 옆 움직임을 겹치지 않는다 */
+  const [firstTechniqueId] = useState(techniqueId);
+
+  if (session.unknownNotes.length > 0 && !isMatchSkipped) {
+    const skipMatch = () => {
+      // 이름을 아는 기술이 하나도 없으면 정리할 것이 없으니 여기서 끝낸다. 적어 둔 글은 기록에 남는다.
+      if (total === 0) onDone([]);
+      else onNext({ ...writingDraft(session, draft, { techniqueId: techniqueId ?? '', memo, done }), isMatchSkipped: true });
+    };
     return (
-      <FlowFrame onExit={onExit} status={formatKoreanDate(session.date)}>
+      <FlowFrame
+        onExit={onExit}
+        status={formatKoreanDate(session.date)}
+        actions={
+          <Button label="모르겠어요, 넘어갈게요" variant="secondary" size="lg" width="100%" onClick={skipMatch} />
+        }
+      >
         <VStack gap={5}>
           <VStack gap={1}>
             <Heading level={1}>먼저 이름부터 맞춰요</Heading>
@@ -97,18 +176,18 @@ export default function Organize({ session, draft, onChangeDraft, onMatchUnknown
     );
   }
 
-  const hasStandard = tech.steps.length > 0 || tech.description !== undefined;
+  const hasMemo = memo.trim() !== '';
+  const writing = writingDraft(session, draft, { techniqueId: tech.id, memo, done });
 
   const advance = () => {
     const all = [...done, { techniqueId: tech.id, memo: memo.trim() }];
-    if (isLast) {
-      onDone(all);
-      return;
-    }
-    // 다음 기술은 ID로 다시 고른다(아직 안 쓴 첫 기술).
-    const next = resumeOrganize(session, { sessionId: session.id, techniqueId: '', memo: '', done: all });
-    onChangeDraft({ sessionId: session.id, techniqueId: next.techniqueId ?? '', memo: '', done: all });
-    setIsStandardOpen(false);
+    if (isLast) onDone(all);
+    else onNext(advanceDraft(session, draft, all));
+  };
+
+  const skip = (techniqueIds: string[]) => {
+    const all = [...done, ...techniqueIds.map((id): OrganizeEntry => ({ techniqueId: id, memo: null }))];
+    onSkip(techniqueIds, writing, all.length >= total ? all : advanceDraft(session, draft, all));
   };
 
   return (
@@ -117,72 +196,60 @@ export default function Organize({ session, draft, onChangeDraft, onMatchUnknown
       status={`정리 ${position} / ${total}`}
       progress={{ value: position, max: total, label: '정리 진행' }}
       actions={
-        <Button
-          label={isLast ? '정리 끝내기' : '다음 기술'}
-          variant="primary"
-          size="lg"
-          width="100%"
-          isDisabled={memo.trim() === ''}
-          onClick={advance}
-        />
+        <HStack gap={2} vAlign="center">
+          <Button
+            label={isLast ? '정리 끝내기' : '다음 기술'}
+            variant="primary"
+            size="lg"
+            width="100%"
+            isDisabled={!hasMemo}
+            onClick={advance}
+          />
+          {hasMemo ? null : (
+            <Button label="기억 안 나요" variant="secondary" size="lg" onClick={() => skip([tech.id])} />
+          )}
+        </HStack>
       }
     >
-      <VStack gap={5}>
-        {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
-        <VStack gap={1}>
-          <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
-          <Heading level={1}>{tech.ko}</Heading>
-          <Text type="supporting">
-            {tech.kanji} · {tech.jp}
-          </Text>
+      {/* 기술이 바뀌면 복습 카드처럼 오른쪽에서 짧게 들어온다. 없으면 건너뛴 것이 티가 안 난다. */}
+      <Reveal key={tech.id} preset="next" isEnabled={position > 1 && tech.id !== firstTechniqueId}>
+        <VStack gap={5}>
+          {position === 1 && diffDays(session.date, today) >= OLD_RECORD_DAYS ? (
+            <HStack hAlign="between" vAlign="center" gap={2}>
+              <Text type="supporting">기억 안 나는 건 건너뛰어도 돼요</Text>
+              {total > 1 ? (
+                <Button
+                  label="모두 건너뛰기"
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => skip([...new Set(session.techniqueIds)])}
+                />
+              ) : null}
+            </HStack>
+          ) : null}
+
+          {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
+          <VStack gap={1}>
+            <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
+            <Heading level={1}>{tech.ko}</Heading>
+            <Text type="supporting">
+              {tech.kanji} · {tech.jp}
+            </Text>
+          </VStack>
+
+          <TextArea
+            label="기억나는 대로 적어 봐요"
+            description="어떻게 잡고, 어디로 밀고, 발은 어디에. 여기 쓴 문장이 그대로 복습 카드가 돼요."
+            placeholder="예: 깃을 당기면서 오른발을 깊게 디뎠어요"
+            value={memo}
+            onChange={(value) => onChangeDraft({ ...writing, memo: value })}
+            rows={6}
+            width="100%"
+          />
+
+          <StandardGuide tech={tech} hasMemo={hasMemo} />
         </VStack>
-
-        <TextArea
-          label="기억나는 대로 적어 봐요"
-          description="어떻게 잡고, 어디로 밀고, 발은 어디에. 여기 쓴 문장이 그대로 복습 카드가 돼요."
-          placeholder="예: 깃을 당기면서 오른발을 깊게 디뎠어요"
-          value={memo}
-          onChange={(value) => onChangeDraft({ sessionId: session.id, techniqueId: tech.id, memo: value, done })}
-          rows={6}
-          width="100%"
-        />
-
-        {/* 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
-              Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다. isStandardOpen 기본값을 true로 바꾸지 말 것. */}
-        {hasStandard ? (
-          <Collapsible
-            isOpen={isStandardOpen}
-            onOpenChange={setIsStandardOpen}
-            trigger={<Text type="label">{isStandardOpen ? '표준 설명 접기' : '다 적었으면 표준 설명과 맞춰 보기'}</Text>}
-          >
-            <Reveal preset="drop" when="show">
-              <XCard variant="muted">
-                <VStack gap={3}>
-                  {tech.steps.length > 0 ? (
-                    <List listStyle="decimal" density="compact">
-                      {tech.steps.map((step) => (
-                        <ListItem key={step} label={step} />
-                      ))}
-                    </List>
-                  ) : null}
-                  {tech.mistakes.length > 0 ? (
-                    <>
-                      <Divider />
-                      <VStack gap={1}>
-                        <Text type="supporting">자주 하는 실수</Text>
-                        <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-                      </VStack>
-                    </>
-                  ) : null}
-                  {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
-                </VStack>
-              </XCard>
-            </Reveal>
-          </Collapsible>
-        ) : (
-          <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>
-        )}
-      </VStack>
+      </Reveal>
     </FlowFrame>
   );
 }

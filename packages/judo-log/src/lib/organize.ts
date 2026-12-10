@@ -1,6 +1,7 @@
-import type { AppState, Card, OrganizeDraft, OrganizeEntry, Session } from '../types';
+import type { AppState, Card, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import { byId } from '../data/techniques';
 import type { DateString } from './date';
+import { applyGrade } from './scheduler';
 import { hasStepCard } from './step-cards';
 
 /** 정리 화면이 지금 보여 줄 자리 */
@@ -13,6 +14,8 @@ export interface OrganizeStep {
   position: number;
   total: number;
   isLast: boolean;
+  /** 이름 맞추기를 이미 넘겼는지 */
+  isMatchSkipped: boolean;
 }
 
 /**
@@ -41,8 +44,64 @@ export function resumeOrganize(session: Session, draft: OrganizeDraft | null): O
     techniqueId = last?.techniqueId;
     memo = last?.memo ?? '';
   }
+  if (memo === '' && mine?.held !== undefined && mine.held.techniqueId === techniqueId) memo = mine.held.memo;
 
-  return { techniqueId, memo, done, position: done.length + 1, total: ids.length, isLast: done.length + 1 >= ids.length };
+  return {
+    techniqueId,
+    memo,
+    done,
+    position: done.length + 1,
+    total: ids.length,
+    isLast: done.length + 1 >= ids.length,
+    isMatchSkipped: mine?.isMatchSkipped === true,
+  };
+}
+
+/** 지금 기술을 쓰고 있는 초안. 이 기록의 초안에 딸린 것(이름 맞추기를 넘긴 것, 맡아 둔 글)은 그대로 들고 간다. */
+export function writingDraft(
+  session: Session,
+  draft: OrganizeDraft | null,
+  now: Pick<OrganizeDraft, 'techniqueId' | 'memo' | 'done'>,
+): OrganizeDraft {
+  const mine = draft !== null && draft.sessionId === session.id ? draft : null;
+  const next: OrganizeDraft = { sessionId: session.id, techniqueId: now.techniqueId, memo: now.memo, done: now.done };
+  if (mine?.isMatchSkipped === true) next.isMatchSkipped = true;
+  // 맡아 둔 글의 기술을 쓰기 시작했거나 이미 넘겼으면 더 들고 있지 않는다.
+  if (
+    mine?.held !== undefined &&
+    mine.held.techniqueId !== now.techniqueId &&
+    !now.done.some((e) => e.techniqueId === mine.held?.techniqueId)
+  ) {
+    next.held = mine.held;
+  }
+  return next;
+}
+
+/** 기술을 넘긴 뒤의 초안. 다음 기술은 ID로 다시 고른다(아직 안 넘긴 첫 기술). */
+export function advanceDraft(session: Session, draft: OrganizeDraft | null, done: OrganizeEntry[]): OrganizeDraft {
+  const base = writingDraft(session, draft, { techniqueId: '', memo: '', done });
+  const next = resumeOrganize(session, base);
+  return writingDraft(session, base, { techniqueId: next.techniqueId ?? '', memo: next.memo, done });
+}
+
+/** 되돌릴 때 건너뛰기 전 값으로 돌리는 키. 정리가 끝난 뒤의 되돌리기에만 쓴다. */
+export type OrganizeSlice = Pick<AppState, 'cards' | 'notes' | 'sessions'>;
+
+/**
+ * 「되돌리기」. 건너뛴 기술의 초안을 되살린다. 정리가 끝나 카드까지 생겼으면 `before`로 세 키만 되돌린다.
+ * 그사이 다음 기술에 쓴 글은 버리지 않고 맡아 둔다.
+ */
+export function undoSkipState(prev: AppState, draft: OrganizeDraft, before: OrganizeSlice | null): AppState {
+  const now = prev.organizeDraft;
+  const typed =
+    now !== null && now.sessionId === draft.sessionId && now.techniqueId !== draft.techniqueId && now.memo.trim() !== ''
+      ? { held: { techniqueId: now.techniqueId, memo: now.memo } }
+      : {};
+  return {
+    ...prev,
+    ...(before === null ? {} : { cards: before.cards, notes: before.notes, sessions: before.sessions }),
+    organizeDraft: { ...draft, ...typed },
+  };
 }
 
 /** 저장된 초안 확인. 없어졌거나 이미 정리한 기록의 초안, 형태가 깨진 초안은 버리고 살릴 수 있는 메모는 살린다. */
@@ -50,20 +109,52 @@ export function sanitizeOrganizeDraft(value: unknown, sessions: Session[]): Orga
   if (!isRecord(value) || typeof value.sessionId !== 'string') return null;
   const { sessionId } = value;
   if (!sessions.some((s) => isRecord(s) && s.id === sessionId && s.organizedAt === undefined)) return null;
-  return {
+  const draft: OrganizeDraft = {
     sessionId,
     techniqueId: typeof value.techniqueId === 'string' ? value.techniqueId : '',
     memo: typeof value.memo === 'string' ? value.memo : '',
     done: (Array.isArray(value.done) ? value.done : []).flatMap((e: unknown): OrganizeEntry[] =>
-      isRecord(e) && typeof e.techniqueId === 'string' && typeof e.memo === 'string'
+      isRecord(e) && typeof e.techniqueId === 'string' && (typeof e.memo === 'string' || e.memo === null)
         ? [{ techniqueId: e.techniqueId, memo: e.memo }]
         : [],
     ),
   };
+  if (value.isMatchSkipped === true) draft.isMatchSkipped = true;
+  const { held } = value;
+  if (isRecord(held) && typeof held.techniqueId === 'string' && typeof held.memo === 'string') {
+    draft.held = { techniqueId: held.techniqueId, memo: held.memo };
+  }
+  return draft;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function stepCardFront(tech: Technique): string {
+  return `${tech.ko}를 ${tech.steps.length}단계로 떠올려 보세요`;
+}
+
+/** 건너뛴 기술의 기본 카드. 앱이 이미 가진 글만 쓴다(표준 설명은 지어내지 않는다). */
+function defaultCardContent(tech: Technique): Pick<Card, 'type' | 'front' | 'back'> {
+  if (tech.steps.length > 0) return { type: '순서', front: stepCardFront(tech) };
+  if (tech.description !== undefined) {
+    return { type: '명칭', front: `${tech.ko}, 어떤 기술이었어요?`, back: tech.description };
+  }
+  return { type: '명칭', front: `도장에서 「${tech.jp}」라고 하면 어떤 기술이에요?`, back: `${tech.ko} · ${tech.kanji}` };
+}
+
+/**
+ * 건너뛴 기술에서 다시 볼, 이미 있는 카드 하나: 가장 최근 「내 메모」 → 「순서」 → 예전에 건너뛰며 만든 「명칭」.
+ * 기본 제공 카드(`isSeed`)는 세지 않는다.
+ */
+function cardToPull(cards: Card[], tech: Technique): Card | undefined {
+  const own = cards.filter((c) => c.techniqueId === tech.id && c.isSeed !== true);
+  return (
+    own.filter((c) => c.type === '내 메모').at(-1) ??
+    own.find((c) => c.type === '순서') ??
+    own.find((c) => c.front === defaultCardContent(tech).front)
+  );
 }
 
 /**
@@ -72,9 +163,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * '순서' 카드는 표준 단계가 있고 아직 그 기술의 '순서' 카드가 없을 때만 함께 만든다.
  * 이미 있으면 그 카드의 간격(step·dueDate)은 건드리지 않는다.
  *
+ * 건너뛴 기술(memo가 null)은 카드 하나만 내일 다시 보게 한다. 이미 있는 카드가 있으면 새로 만들지 않고 그것을 당긴다.
+ * 복습도 메모도 아니라서 `reviewLog`와 `notes`에는 남기지 않는다.
+ *
  * 이 기록의 초안은 여기서 지운다.
  *
- * `made`는 실제로 만든 카드 수. 화면의 「카드 N장이 생겼어요」가 이 값을 쓴다.
+ * `made`는 실제로 만든 카드 수(당긴 카드는 빼고). 화면의 「카드 N장이 생겼어요」가 이 값을 쓴다.
  */
 export function organizeState(
   prev: AppState,
@@ -85,10 +179,24 @@ export function organizeState(
 ): { state: AppState; made: number } {
   const cards: Card[] = [...prev.cards];
   const notes = { ...prev.notes };
+  const skippedTechniqueIds: string[] = [];
 
   entries.forEach((entry) => {
     const tech = byId(entry.techniqueId);
     if (tech === undefined) return;
+
+    if (entry.memo === null) {
+      skippedTechniqueIds.push(tech.id);
+      const existing = cardToPull(cards, tech);
+      // 「다시 볼래요」와 같은 자리(step 0, 내일). 방금 모른다고 한 것을 바로 다시 묻지 않는다.
+      if (existing !== undefined) {
+        cards[cards.indexOf(existing)] = applyGrade(existing, 0, today);
+      } else {
+        const fresh = { id: createCardId(), techniqueId: tech.id, ...defaultCardContent(tech), step: 0, dueDate: today };
+        cards.push(applyGrade(fresh, 0, today));
+      }
+      return;
+    }
 
     cards.push({
       id: createCardId(),
@@ -107,7 +215,7 @@ export function organizeState(
         id: createCardId(),
         techniqueId: tech.id,
         type: '순서',
-        front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려 보세요`,
+        front: stepCardFront(tech),
         step: 1,
         dueDate: today,
       });
@@ -121,7 +229,11 @@ export function organizeState(
       ...prev,
       cards,
       notes,
-      sessions: prev.sessions.map((s) => (s.id === sessionId ? { ...s, organizedAt: today } : s)),
+      sessions: prev.sessions.map((s) =>
+        s.id === sessionId
+          ? { ...s, organizedAt: today, ...(skippedTechniqueIds.length > 0 ? { skippedTechniqueIds } : {}) }
+          : s,
+      ),
       organizeDraft: prev.organizeDraft?.sessionId === sessionId ? null : prev.organizeDraft,
     },
     made: cards.length - prev.cards.length,

@@ -96,6 +96,8 @@ export interface Session {
    * 기술 상세의 '이력' 탭이 이 기록들로 성장을 보여주기 때문이다.
    */
   organizedAt?: string;
+  /** 정리에서 「기억 안 나요」로 넘긴 기술. 하나라도 있을 때만 쓴다 */
+  skippedTechniqueIds?: string[];
 }
 
 export interface ReviewLogEntry {
@@ -273,10 +275,10 @@ export interface ReviewProgress {
   date: string;
 }
 
-/** 정리에서 기술 하나에 쓴 메모 */
+/** 정리에서 기술 하나에 한 답. memo가 null이면 「기억 안 나요」로 건너뛴 것 */
 export interface OrganizeEntry {
   techniqueId: string;
-  memo: string;
+  memo: string | null;
 }
 
 /**
@@ -288,8 +290,12 @@ export interface OrganizeDraft {
   /** 지금 쓰던 기술과 쓰던 글 그대로 */
   techniqueId: string;
   memo: string;
-  /** 「다음 기술」로 넘긴 앞 기술의 메모 */
+  /** 「다음 기술」·「기억 안 나요」로 넘긴 앞 기술 */
   done: OrganizeEntry[];
+  /** 이름 맞추기를 「모르겠어요, 넘어갈게요」로 넘겼으면 true. 다시 열어도 또 묻지 않는다 */
+  isMatchSkipped?: boolean;
+  /** 건너뛴 다음 기술에 글을 쓰다가 「되돌리기」를 눌렀을 때 그 글. 그 기술로 다시 가면 이어진다 */
+  held?: { techniqueId: string; memo: string };
 }
 
 /**

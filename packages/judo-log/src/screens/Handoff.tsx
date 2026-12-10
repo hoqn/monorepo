@@ -7,7 +7,10 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import FlowFrame from './FlowFrame';
 
 interface HandoffProps {
+  /** 정리로 새로 생긴 카드 수. 건너뛰며 당긴 카드는 세지 않아 0일 수 있다 */
   made: number;
+  /** 메모를 하나라도 썼는지. 모두 건너뛰었으면 「첫 복습」 문장이 맞지 않는다 */
+  hasMemo: boolean;
   due: number;
   /** 아직 정리 안 된 기록이 더 있는지 */
   hasMore: boolean;
@@ -17,7 +20,7 @@ interface HandoffProps {
 }
 
 /** 정리 끝 → 복습으로 넘기는 자리. 활성 계획이 있고 남은 기록이 없으면 R4 「다음 계획」(`NextPlan`)이 대신한다(U4). */
-export default function Handoff({ made, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
+export default function Handoff({ made, hasMemo, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
   return (
     <FlowFrame
       onExit={onExit}
@@ -41,11 +44,13 @@ export default function Handoff({ made, due, hasMore, onNext, onReview, onExit }
       <VStack gap={3} hAlign="center" paddingBlock={10}>
         <StatusDot variant="success" label="정리 끝" icon={<Icon icon="check" size="xsm" />} />
         <Heading level={1} justify="center">
-          카드 {made}장이 생겼어요
+          {made > 0 ? `카드 ${made}장이 생겼어요` : '정리 끝났어요'}
         </Heading>
-        <Text color="secondary" justify="center">
-          방금 떠올린 게 첫 복습이라, 다음 복습은 3일 뒤예요
-        </Text>
+        {hasMemo ? (
+          <Text color="secondary" justify="center">
+            방금 떠올린 게 첫 복습이라, 다음 복습은 3일 뒤예요
+          </Text>
+        ) : null}
       </VStack>
     </FlowFrame>
   );

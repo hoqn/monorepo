@@ -4,7 +4,7 @@ import { clearAllState, createId, createInitialState, loadState, saveState } fro
 import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
 import * as questions from './questions';
-import { organizeState } from './organize';
+import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
@@ -69,6 +69,11 @@ export function useAppState() {
     },
     [state],
   );
+
+  /** 건너뛰기 「되돌리기」. 정리가 이미 끝났으면 `before`(끝나기 전 카드·메모·기록)도 함께 준다. */
+  const undoSkip = useCallback((draft: OrganizeDraft, before: OrganizeSlice | null) => {
+    setState((prev) => undoSkipState(prev, draft, before));
+  }, []);
 
   const gradeCard = useCallback((cardId: string, grade: Grade) => {
     const today = todayISO();
@@ -231,6 +236,7 @@ export function useAppState() {
     reflectPlan,
     saveOrganizeDraft,
     organizeSession,
+    undoSkip,
     gradeCard,
     startReview,
     setTrainingWeekdays,
