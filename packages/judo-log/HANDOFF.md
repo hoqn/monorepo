@@ -273,6 +273,9 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - **TypeScript로 전환.** 모노레포가 TS 기반이고, 5장의 prop 오류들이 컴파일 타임에 잡힌다.
 - **패키지·서비스 이름: `judo-log` (`@hoqn/judo-log`).** 화면에 보이는 앱 이름은 아직 "유도 복습"이다
   (매니페스트·`index.html`). 「매트밖」은 가칭이라 바꾸지 않았다. 백업 파일의 `app` 값만 `matbak`이다.
+- **홈 화면 아이콘은 임시 그림이다(1차 개선).** 짙은 바탕에 「유」 한 글자. 디자이너 그림이 오면 같은 이름·같은 크기로 파일만 바꾼다:
+  `public/icons/icon-192.png`(192) · `public/icons/icon-512.png`(512) · `public/icons/icon-maskable-512.png`(512, 안드로이드가 가장자리를
+  잘라 내므로 그림은 가운데 지름 80% 원 안에) · `public/apple-touch-icon.png`(180, 투명 없이). 목록은 `vite.config.ts` 매니페스트 `icons`와 `index.html`.
 - **기술 ID는 judo 사전 앱 체계(강도관 로마자, `o-soto-gari`).** 옛 judo 주소를 그대로 넘기려고 골랐다.
   judo-log v1 ID는 `technique-id-map.ts`로 옮긴다.
 - **「순서」 카드는 기술 하나에 한 장(1차 개선).** 뒷면이 표준 단계라 또 만들어도 같은 카드다. 이미 있으면 정리해도 새로 만들지 않고
