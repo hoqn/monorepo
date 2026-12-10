@@ -1,8 +1,13 @@
 import type { AppState, Card, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import { byId } from '../data/techniques';
-import type { DateString } from './date';
-import { applyGrade } from './scheduler';
+import { addDays, type DateString } from './date';
+import { applyGrade, intervalDays } from './scheduler';
 import { hasStepCard } from './step-cards';
+
+/** 정리하며 짜낸 것 자체가 1회차 복습이라, 새 카드는 한 단계 앞선 데서 시작한다. */
+const FIRST_STEP = 1;
+/** 정리로 새로 생긴 카드를 처음 다시 볼 때까지의 날. 정리 끝 화면의 문구도 이 값을 쓴다. */
+export const FIRST_REVIEW_DAYS = intervalDays(FIRST_STEP);
 
 /** 정리 화면이 지금 보여 줄 자리 */
 export interface OrganizeStep {
@@ -180,6 +185,7 @@ export function organizeState(
   const cards: Card[] = [...prev.cards];
   const notes = { ...prev.notes };
   const skippedTechniqueIds: string[] = [];
+  const firstReviewDate = addDays(today, FIRST_REVIEW_DAYS);
 
   entries.forEach((entry) => {
     const tech = byId(entry.techniqueId);
@@ -205,9 +211,8 @@ export function organizeState(
       front: `${tech.ko} — 내가 적어둔 포인트는?`,
       back: entry.memo,
       memoDate: today,
-      // 정리하며 짜낸 것 자체가 1회차 복습이라, 첫 간격을 한 단계 앞선 데서 시작한다.
-      step: 1,
-      dueDate: today,
+      step: FIRST_STEP,
+      dueDate: firstReviewDate,
     });
 
     if (tech.steps.length > 0 && !hasStepCard(cards, tech.id)) {
@@ -216,8 +221,8 @@ export function organizeState(
         techniqueId: tech.id,
         type: '순서',
         front: stepCardFront(tech),
-        step: 1,
-        dueDate: today,
+        step: FIRST_STEP,
+        dueDate: firstReviewDate,
       });
     }
 

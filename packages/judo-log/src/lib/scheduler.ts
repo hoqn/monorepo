@@ -14,15 +14,19 @@ function clampStep(step: number): number {
   return Math.min(Math.max(step, 0), INTERVALS.length - 1);
 }
 
+/** 그 단계의 간격(일) */
+export function intervalDays(step: number): number {
+  return INTERVALS[clampStep(step)] ?? 1;
+}
+
 /**
  * 이 평가를 주면 다음 복습이 며칠 뒤가 되는지.
  * 「까먹음」 간격 초기화 / 「애매하다」 같은 간격 한 번 더 / 「기억남」 다음 단계.
  * 평가 버튼 밑에 미리 보여줘서 사용자가 시스템을 신뢰하게 만드는 값이기도 하다.
  */
 export function nextIntervalDays(step: number, grade: Grade): number {
-  if (grade === 0) return INTERVALS[0] ?? 1;
-  const nextStep = clampStep(grade === 1 ? step : step + 1);
-  return INTERVALS[nextStep] ?? 1;
+  if (grade === 0) return intervalDays(0);
+  return intervalDays(grade === 1 ? step : step + 1);
 }
 
 /** 평가 결과를 카드에 실제로 반영한다. 프로토타입과 달리 배열에서 빼지 않고 dueDate를 옮긴다. */

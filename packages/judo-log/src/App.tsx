@@ -186,6 +186,8 @@ function Shell() {
     return progress.queue.map((id) => byCardId.get(id)).filter((c): c is Card => c !== undefined);
   }, [progress, today, queue.cards, state.cards]);
   const reviewIndex = progress !== null && progress.date === today ? progress.index : 0;
+  /** 지금 복습을 누르면 볼 장수. 하던 복습이 있으면 그 큐가 이어지므로 남은 것만 센다. */
+  const dueCount = isResumable ? reviewCards.length - reviewIndex : queue.cards.length;
 
   // ── 대련 계획(6라운드) ──
   const activePlan = selectActivePlan(state.plans);
@@ -210,7 +212,7 @@ function Shell() {
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
-        dueCards: isResumable ? reviewCards.length - reviewIndex : queue.cards.length,
+        dueCards: dueCount,
         resume: isResumable ? { flow: 'review', done: reviewIndex, total: reviewCards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
@@ -227,7 +229,7 @@ function Shell() {
       isResumable,
       reviewCards.length,
       reviewIndex,
-      queue.cards.length,
+      dueCount,
     ],
   );
 
@@ -384,7 +386,7 @@ function Shell() {
               state={state}
               today={today}
               made={organized.made}
-              due={queue.cards.length}
+              due={dueCount}
               onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
               onExit={exitFlow}
             />
@@ -395,7 +397,7 @@ function Shell() {
         <Handoff
           made={organized.made}
           hasMemo={organized.hasMemo}
-          due={queue.cards.length}
+          due={dueCount}
           hasMore={pendingSessions.length > 0}
           onNext={() => {
             setSkipNotice(null);

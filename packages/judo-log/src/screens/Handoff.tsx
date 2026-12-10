@@ -4,6 +4,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { FIRST_REVIEW_DAYS } from '../lib/organize';
 import FlowFrame from './FlowFrame';
 
 interface HandoffProps {
@@ -48,7 +49,7 @@ export default function Handoff({ made, hasMemo, due, hasMore, onNext, onReview,
         </Heading>
         {hasMemo ? (
           <Text color="secondary" justify="center">
-            방금 떠올린 게 첫 복습이라, 다음 복습은 3일 뒤예요
+            방금 떠올린 게 첫 복습이라, 다음 복습은 {FIRST_REVIEW_DAYS}일 뒤예요
           </Text>
         ) : null}
       </VStack>
