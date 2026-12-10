@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { parseHash, routeToPath, type Route } from '../router';
+import { byId } from '../../data/techniques';
+
+const isTechnique = (id: string) => byId(id) !== undefined;
+const parse = (hash: string) => parseHash(hash, isTechnique);
+
+describe('새 주소', () => {
+  it.each<[string, Route]>([
+    ['', { name: 'week' }],
+    ['#/', { name: 'week' }],
+    ['#/tech', { name: 'tech' }],
+    ['#/tech/o-soto-gari', { name: 'tech-detail', id: 'o-soto-gari' }],
+    ['#/tech/basics', { name: 'basics' }],
+    ['#/tech/glossary', { name: 'glossary' }],
+    ['#/log', { name: 'log' }],
+    ['#/log?date=2026-12-10', { name: 'log', date: '2026-12-10' }],
+    ['#/checkin', { name: 'checkin' }],
+    ['#/settings', { name: 'settings' }],
+    ['#/organize', { name: 'organize' }],
+    ['#/review', { name: 'review' }],
+  ])('%s', (hash, route) => {
+    expect(parse(hash)).toEqual({ route });
+  });
+
+  it('routeToPath와 parseHash가 왕복한다', () => {
+    const routes: Route[] = [
+      { name: 'week' },
+      { name: 'tech' },
+      { name: 'tech-detail', id: 'uchi-mata' },
+      { name: 'basics' },
+      { name: 'glossary' },
+      { name: 'log', date: '2026-12-01' },
+      { name: 'settings' },
+    ];
+    routes.forEach((r) => expect(parse(`#${routeToPath(r)}`).route).toEqual(r));
+  });
+
+  it('이상한 날짜는 무시한다', () => {
+    expect(parse('#/log?date=yesterday')).toEqual({ route: { name: 'log' } });
+  });
+});
+
+describe('옛 judo 사전 앱 주소는 리다이렉트', () => {
+  it.each([
+    ['#/techniques/seoi-nage', '/tech/seoi-nage'],
+    ['#/techniques', '/tech'],
+    ['#/glossary', '/tech/glossary'],
+    ['#/basics', '/tech/basics'],
+    ['#/quiz', '/tech'],
+    ['#/techniques/nope', '/tech'],
+  ])('%s → %s', (hash, redirect) => {
+    expect(parse(hash).redirect).toBe(redirect);
+  });
+
+  it('judo의 46개 기술 ID가 전부 상세로 간다', () => {
+    ['seoi-nage', 'de-ashi-harai', 'kuzure-kesa-gatame', 'ashi-garami', 'ude-hishigi-sankaku-gatame'].forEach((id) =>
+      expect(parse(`#/techniques/${id}`).route).toEqual({ name: 'tech-detail', id }),
+    );
+  });
+});
+
+describe('없는 주소', () => {
+  it('없는 기술은 기술 목록으로', () => {
+    expect(parse('#/tech/nope')).toEqual({ route: { name: 'tech' }, redirect: '/tech' });
+  });
+  it('옛 judo-log 기술 ID는 새 ID로', () => {
+    expect(parse('#/tech/osoto')).toEqual({
+      route: { name: 'tech-detail', id: 'o-soto-gari' },
+      redirect: '/tech/o-soto-gari',
+    });
+  });
+  it('모르는 주소는 이번 주로', () => {
+    expect(parse('#/what')).toEqual({ route: { name: 'week' }, redirect: '/' });
+    expect(parse('#/tech/a/b')).toEqual({ route: { name: 'week' }, redirect: '/' });
+  });
+});
+
+describe('대련 계획 주소(6라운드)', () => {
+  it('#/plan과 미리 채우기 매개변수, 바꾸기 시트', async () => {
+    const { parseHash, routeToPath } = await import('../router');
+    const yes = () => true;
+    expect(parseHash('#/plan', yes).route).toEqual({ name: 'plan' });
+    expect(parseHash('#/plan?moment=chain&from=next', yes).route).toEqual({ name: 'plan', moment: 'chain', from: 'next' });
+    expect(parseHash('#/plan?moment=jump&from=x', yes).route).toEqual({ name: 'plan' });
+    expect(parseHash('#/plan/change', yes).route).toEqual({ name: 'plan-change' });
+    expect(routeToPath({ name: 'plan', moment: 'move', from: 'easier' })).toBe('/plan?moment=move&from=easier');
+    expect(routeToPath({ name: 'plan' })).toBe('/plan');
+  });
+});

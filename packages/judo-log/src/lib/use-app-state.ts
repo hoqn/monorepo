@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Card, Grade, Session } from '../types';
+import type { AppState, Card, Checkin, Grade, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { byId } from '../data/techniques';
-import { createId, loadState, saveState } from './storage';
+import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
+import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
+import * as questions from './questions';
 import { todayISO } from './date';
+import * as plan from './plan';
+import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
 
 export interface OrganizeEntry {
   techniqueId: string;
@@ -11,12 +15,16 @@ export interface OrganizeEntry {
 }
 
 export function useAppState() {
-  const [state, setState] = useState<AppState>(() => loadState());
+  const [initial] = useState(() => loadState());
+  const [state, setState] = useState<AppState>(initial.state);
+  /** 첫 실행 때 v1 데이터를 옮겼으면 그 요약. 화면이 한 번 알리고 나면 지운다. */
+  const [migrated, setMigrated] = useState<MigrationSummary | null>(initial.migrated);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // 상태가 바뀔 때마다 통째로 저장한다. 데이터가 한 사람 몫이라 크지 않고,
   // "내릴 때 끄면 그 자리부터"를 보장하려면 지연 없이 써 두는 편이 안전하다.
   useEffect(() => {
-    saveState(state);
+    setSaveFailed(!saveState(state));
   }, [state]);
 
   const pendingSessions = useMemo(() => state.sessions.filter((s) => s.organizedAt === undefined), [state.sessions]);
@@ -27,21 +35,29 @@ export function useAppState() {
     return [...new Set(recent.flatMap((s) => s.techniqueIds))];
   }, [state.sessions]);
 
-  const logSession = useCallback((techniqueIds: string[], unknownNotes: string[]) => {
-    const session: Session = {
-      id: createId('session'),
-      date: todayISO(),
-      techniqueIds,
-      unknownNotes,
-    };
-    setState((prev) => {
-      const reps = { ...prev.reps };
-      techniqueIds.forEach((id) => {
-        reps[id] = (reps[id] ?? 0) + 1;
-      });
-      return { ...prev, sessions: [...prev.sessions, session], reps };
-    });
-  }, []);
+  /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
+  const logSession = useCallback(
+    (techniqueIds: string[], unknownNotes: string[], date: string = todayISO(), answer: PlanAnswerInput | null = null) => {
+      const session: Session = {
+        id: createId('session'),
+        date,
+        techniqueIds,
+        unknownNotes,
+      };
+      const checkId = createId('check');
+      setState((prev) => logSessionState(prev, session, answer, checkId));
+    },
+    [],
+  );
+
+  /** 정리 RP 「계획 돌아보기」의 답 */
+  const reflectPlan = useCallback(
+    (target: { planId: string; sessionId: string; date: string }, answer: plan.PlanAnswer | null) => {
+      const checkId = createId('check');
+      setState((prev) => reflectState(prev, target, answer, checkId));
+    },
+    [],
+  );
 
   /**
    * 정리 끝 → 카드 생성. 사용자가 쓴 문장이 그대로 '내 메모' 카드의 뒷면이 된다.
@@ -75,7 +91,7 @@ export function useAppState() {
             id: createId('card'),
             techniqueId: tech.id,
             type: '순서',
-            front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려봐`,
+            front: `${tech.ko}를 ${tech.steps.length}단계로 떠올려 보세요`,
             step: 1,
             dueDate: today,
           });
@@ -142,15 +158,131 @@ export function useAppState() {
     });
   }, []);
 
+  /** 「다녀왔어요?」에 답한다. 같은 수련일은 다시 묻지 않는다. */
+  const answerCheckin = useCallback((date: string, answer: Checkin['answer']) => {
+    setState((prev) => ({
+      ...prev,
+      checkins: [...prev.checkins.filter((c) => c.date !== date), { date, answer }],
+    }));
+  }, []);
+
+  const setAutoplayVideo = useCallback((on: boolean) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, autoplayVideo: on } }));
+  }, []);
+
+  /** 가이드의 질문을 「사범님께 물을 것」에 담는다. 규칙은 `lib/questions.ts`. */
+  const addQuestion = useCallback((techniqueId: string, text: string) => {
+    setState((prev) => ({
+      ...prev,
+      questions: questions.addQuestion(prev.questions, techniqueId, text, todayISO(), () => createId('question')),
+    }));
+  }, []);
+
+  const removeQuestion = useCallback((techniqueId: string, text: string) => {
+    setState((prev) => ({ ...prev, questions: questions.removeQuestion(prev.questions, techniqueId, text) }));
+  }, []);
+
+  /** 「답 들었어요」. 목록에서 빠지지만 기록은 남는다. */
+  const answerQuestion = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, questions: questions.answerQuestion(prev.questions, id, todayISO()) }));
+  }, []);
+
+  const unanswerQuestion = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, questions: questions.unanswerQuestion(prev.questions, id) }));
+  }, []);
+
+  /**
+   * 대련 계획 확정(설계 5-5). 앞 활성 계획을 끝내고 새 계획을 활성으로, 질문을 담아 계획에 잇는다.
+   * 심상 카드 생성(9장)은 U5에서 더한다.
+   */
+  const savePlan = useCallback(
+    (
+      content: PlanContent,
+      options: { origin: PlanOrigin; editedSentence?: string; questions: questions.PlanQuestionDraft[] },
+    ): SparringPlan => {
+      const now = new Date().toISOString();
+      const id = createId('plan');
+      const committed = plan.commitPlan(state.plans, content, { id, now, origin: options.origin, editedSentence: options.editedSentence });
+      setState((prev) => {
+        const { plans, plan: made } = plan.commitPlan(prev.plans, content, {
+          id,
+          now,
+          origin: options.origin,
+          editedSentence: options.editedSentence,
+        });
+        const added = questions.addPlanQuestions(prev.questions, options.questions, id, todayISO(), () => createId('question'));
+        return {
+          ...prev,
+          questions: added.list,
+          plans: plans.map((p) => (p.id === made.id ? { ...p, questionIds: added.ids } : p)),
+        };
+      });
+      return committed.plan;
+    },
+    [state.plans],
+  );
+
+  /** 「한 번 더」: 같은 제안을 다음 기록 전까지 숨긴다 */
+  const dismissPlanSuggestion = useCallback((planId: string) => {
+    setState((prev) => ({ ...prev, plans: plan.dismissSuggestion(prev.plans, planId, todayISO()) }));
+  }, []);
+
+  const editPlanSentence = useCallback((planId: string, sentence: string) => {
+    setState((prev) => ({ ...prev, plans: plan.editSentence(prev.plans, planId, sentence) }));
+  }, []);
+
+  /** 「이번 주는 계획 없이」 */
+  const setPlanOffThisWeek = useCallback(() => {
+    setState((prev) => ({ ...prev, ...plan.setPlanOffThisWeek(prev.plans, prev.planOffWeeks, todayISO()) }));
+  }, []);
+
+  /** 「아직 모르겠어요 · 하얘지는 곳만 봐 두기」 */
+  const startObservePlan = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      plans: plan.commitPlan(prev.plans, { kind: 'observe' }, { id: createId('plan'), now: new Date().toISOString(), origin: 'builder' }).plans,
+    }));
+  }, []);
+
+  /** 백업에서 가져온 상태로 통째로 바꾼다. */
+  const replaceState = useCallback((next: AppState) => {
+    setState(next);
+  }, []);
+
+  /** 모든 데이터 지우기. 옛 v1 키까지 지우고 기본 카드부터 다시 시작한다. */
+  const resetAll = useCallback(() => {
+    clearAllState();
+    setState(createInitialState());
+  }, []);
+
+  const clearMigrated = useCallback(() => setMigrated(null), []);
+
   return {
     state,
+    migrated,
+    clearMigrated,
+    saveFailed,
+    answerCheckin,
+    replaceState,
+    resetAll,
     pendingSessions,
     recentTechniqueIds,
     logSession,
+    reflectPlan,
     organizeSession,
     gradeCard,
     startReview,
     setTrainingWeekdays,
+    setAutoplayVideo,
     matchUnknownNote,
+    addQuestion,
+    removeQuestion,
+    answerQuestion,
+    unanswerQuestion,
+    savePlan,
+    dismissPlanSuggestion,
+    editPlanSentence,
+    setPlanOffThisWeek,
+    startObservePlan,
   };
 }

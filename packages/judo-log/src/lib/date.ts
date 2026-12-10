@@ -70,3 +70,28 @@ export function nextTrainingDate(from: DateString, weekdays: number[]): DateStri
   }
   return null;
 }
+
+/** 그 날짜가 속한 주의 월요일. 「이번 주」와 지난 기록 묶음이 월요일에 시작한다. */
+export function startOfWeek(date: DateString): DateString {
+  const weekday = weekdayOf(date);
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+/** "12/4 (목)" 짧은 표기 */
+export function formatShortDate(date: DateString): string {
+  const d = toDate(date);
+  return `${d.getMonth() + 1}/${d.getDate()} (${weekdayLabel(d.getDay())})`;
+}
+
+/** 앞으로 며칠 남았는지 해요체 문구 조각: "오늘" / "내일" / "3일 뒤" */
+export function formatDaysAhead(from: DateString, to: DateString): string {
+  const gap = diffDays(from, to);
+  if (gap <= 0) return '오늘';
+  if (gap === 1) return '내일';
+  return `${gap}일 뒤`;
+}
+
+/** ISO 시각(예: `new Date().toISOString()`)이 이 기기 시간대로 며칠인지. UTC 날짜를 그대로 자르면 하루가 밀린다. */
+export function dateOfInstant(iso: string): DateString {
+  return toDateString(new Date(iso));
+}

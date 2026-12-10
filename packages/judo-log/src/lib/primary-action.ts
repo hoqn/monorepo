@@ -1,0 +1,187 @@
+import { addDays, diffDays, weekdayLabel, weekdayOf, type DateString } from './date';
+import { estimateMinutes } from './scheduler';
+
+/**
+ * Dock 주 버튼 규칙 (설계 3-4). 상태를 받아 주 버튼 하나와 「다음 할 일」을 돌려주는 순수 함수다.
+ *
+ * 시각은 받지 않는다(결정됨). 판단 재료는 오늘 날짜, 수련 요일, 휴식 주, 기록 유무,
+ * 「어제 물었는지」뿐이다.
+ *
+ * | 순위 | 조건                                        | 주 버튼                       |
+ * | 0    | 하다 만 흐름이 있다                           | 이어서 하기 · 복습 4/12        |
+ * | 1    | 오늘이 수련일, 휴식 주 아님, 오늘 기록 없음      | 도장 다녀왔어요                |
+ * | 2    | 지난 수련일 기록 없음, 아직 안 물음              | 어제 다녀왔어요?               |
+ * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
+ * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 계획 세우기 · 약 1분       |
+ * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
+ * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
+ *
+ * 순위 4(6라운드, 설계 4-2): 활성 계획 없음 · 휴식 주 아님 · 복귀 모드 아님 · 이번 주 「계획 없이」 안 고름.
+ * 정리 뒤인 이유: 정리 흐름의 끝이 곧 다음 계획이다. 복습 앞인 이유: 계획은 1분이고 대련 전에만 쓸모가 있다.
+ * 관찰 계획이 첫 사용에서 자동으로 서므로 자주 뜨지 않는 게 정상이다.
+ * 계획은 「다음 할 일」(others)에 넣지 않는다. 이번 주 맨 위 계획 카드가 이미 그 버튼을 갖고 있다.
+ *
+ * 1단계에서 끼울 자리
+ * - 순위 0에 「회고 2/3」 같은 다른 흐름: `ResumeState`에 flow를 더한다
+ * - 휴식 주: `isRestWeek`를 실제 값으로 채운다 (지금은 늘 false)
+ * - 복귀 모드: 순위 4의 문구와 장수를 바꾼다 → `reviewLabel` 하나만 고치면 된다
+ */
+
+export interface ResumeState {
+  flow: 'review';
+  /** 이미 끝낸 장수 */
+  done: number;
+  total: number;
+}
+
+export interface PrimaryActionInput {
+  today: DateString;
+  /** 0=일 … 6=토. 비어 있으면 「요일이 매번 달라요」로 보고 순위 1·2를 끈다. */
+  trainingWeekdays: number[];
+  /** 이번 주가 휴식 주인지. 1단계 기능이라 0단계에서는 늘 false다. */
+  isRestWeek: boolean;
+  /** 빠른 기록을 남긴 날짜들 */
+  sessionDates: DateString[];
+  /** 「다녀왔어요?」를 이미 물어본 수련일 */
+  checkedDates: DateString[];
+  /** 정리 안 된 기록 수와 그 기록들에 붙은 기술 수(시간 어림용) */
+  pendingSessions: number;
+  pendingTechniques: number;
+  /** 오늘 복습할 카드 수 */
+  dueCards: number;
+  resume: ResumeState | null;
+  /** 활성 대련 계획이 있는가(관찰·복귀 계획 포함) */
+  hasActivePlan: boolean;
+  /** 이번 주에 「이번 주는 계획 없이」를 골랐는가 */
+  isPlanOffThisWeek: boolean;
+  /** 복귀 모드인가(U6 전에는 늘 false) */
+  isReturnMode: boolean;
+}
+
+export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
+
+export type PrimaryAction =
+  | { kind: 'resume'; flow: 'review'; label: string }
+  | { kind: 'log'; date: DateString; label: string }
+  | { kind: 'checkin'; date: DateString; label: string }
+  | { kind: 'organize'; label: string; minutes: number }
+  | { kind: 'review'; label: string; count: number; minutes: number }
+  | { kind: 'plan'; label: string; minutes: 1 };
+
+export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface DockPlan {
+  rank: Rank;
+  primary: PrimaryAction;
+  /** 주 버튼은 순위 6(할 일 없음)일 때만 secondary다. */
+  variant: 'primary' | 'secondary';
+  /**
+   * 주 버튼에 가려진 정리·복습. 순위 0~2가 Dock을 차지하면 본문에 「다음 할 일」로 한 줄씩 띄운다.
+   */
+  others: PrimaryAction[];
+  /** 이번 주 할 일이 끝났는지(완료 상태 표시용) */
+  isAllDone: boolean;
+}
+
+/** 정리 시간 어림. 기술 하나를 떠올려 적는 데 2~3분. 설계 문구의 「약 5분」은 기술 2개 기준이다. */
+export function estimateOrganizeMinutes(techniques: number): number {
+  return Math.max(2, Math.round(techniques * 2.5));
+}
+
+export function reviewLabel(count: number): string {
+  return `복습 ${count}장 · 약 ${estimateMinutes(count)}분`;
+}
+
+/** 오늘보다 앞선 가장 가까운 수련일(최대 7일 전까지). 없으면 null. */
+export function lastTrainingDayBefore(today: DateString, weekdays: number[]): DateString | null {
+  if (weekdays.length === 0) return null;
+  for (let back = 1; back <= 7; back += 1) {
+    const candidate = addDays(today, -back);
+    if (weekdays.includes(weekdayOf(candidate))) return candidate;
+  }
+  return null;
+}
+
+export function checkinLabel(date: DateString, today: DateString): string {
+  return diffDays(date, today) === 1 ? '어제 다녀왔어요?' : `${weekdayLabel(weekdayOf(date))}요일에 다녀왔어요?`;
+}
+
+function organizeAction(input: PrimaryActionInput): PrimaryAction | null {
+  if (input.pendingSessions === 0) return null;
+  const minutes = estimateOrganizeMinutes(Math.max(1, input.pendingTechniques));
+  return { kind: 'organize', label: `정리하기 · 약 ${minutes}분`, minutes };
+}
+
+function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
+  if (input.dueCards === 0) return null;
+  return {
+    kind: 'review',
+    label: reviewLabel(input.dueCards),
+    count: input.dueCards,
+    minutes: estimateMinutes(input.dueCards),
+  };
+}
+
+export function planDock(input: PrimaryActionInput): DockPlan {
+  const { today, trainingWeekdays, isRestWeek, sessionDates, checkedDates } = input;
+  const organize = organizeAction(input);
+  const review = reviewAction(input);
+  const chores = [organize, review].filter((a): a is PrimaryAction => a !== null);
+
+  // 「다음 할 일」은 순위 0~2가 Dock을 차지해 정리·복습이 가려질 때만 띄운다(설계 3-4).
+  // 순위 3이면 정리 끝에서 복습으로 이어지므로 따로 띄우지 않는다.
+  const withOthers = (rank: Rank, primary: PrimaryAction): DockPlan => ({
+    rank,
+    primary,
+    variant: 'primary',
+    others:
+      rank <= 2
+        ? chores.filter((c) => c.kind !== primary.kind && !(primary.kind === 'resume' && c.kind === 'review'))
+        : [],
+    isAllDone: false,
+  });
+
+  // 순위 0: 하다 만 흐름
+  const { resume } = input;
+  if (resume !== null && resume.done > 0 && resume.done < resume.total) {
+    return withOthers(0, {
+      kind: 'resume',
+      flow: resume.flow,
+      label: `이어서 하기 · 복습 ${resume.done + 1}/${resume.total}`,
+    });
+  }
+
+  const hasSessionOn = (date: DateString) => sessionDates.includes(date);
+  const isTrainingDay = (date: DateString) => trainingWeekdays.includes(weekdayOf(date));
+
+  // 순위 1: 오늘이 수련일이고 아직 기록이 없다
+  if (isTrainingDay(today) && !isRestWeek && !hasSessionOn(today)) {
+    return withOthers(1, { kind: 'log', date: today, label: '도장 다녀왔어요' });
+  }
+
+  // 순위 2: 지난 수련일에 기록이 없고 아직 안 물었다. 그날 이후 기록이 하나라도 있으면 묻지 않는다.
+  const last = lastTrainingDayBefore(today, trainingWeekdays);
+  if (last !== null && !isRestWeek && !checkedDates.includes(last) && !sessionDates.some((date) => date >= last)) {
+    return withOthers(2, { kind: 'checkin', date: last, label: checkinLabel(last, today) });
+  }
+
+  // 순위 3: 정리
+  if (organize !== null) return withOthers(3, organize);
+
+  // 순위 4: 대련 계획
+  if (!input.hasActivePlan && !isRestWeek && !input.isReturnMode && !input.isPlanOffThisWeek) {
+    return withOthers(4, { kind: 'plan', label: PLAN_ACTION_LABEL, minutes: 1 });
+  }
+
+  // 순위 5: 복습
+  if (review !== null) return withOthers(5, review);
+
+  // 순위 6: 할 일 없음
+  return {
+    rank: 6,
+    primary: { kind: 'log', date: today, label: '도장 다녀왔어요' },
+    variant: 'secondary',
+    others: [],
+    isAllDone: true,
+  };
+}

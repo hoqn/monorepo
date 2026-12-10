@@ -1,0 +1,628 @@
+import type { ReactNode } from 'react';
+import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Collapsible, CollapsibleGroup } from '@astryxdesign/core/Collapsible';
+import { Divider } from '@astryxdesign/core/Divider';
+import { Icon } from '@astryxdesign/core/Icon';
+import { Link } from '@astryxdesign/core/Link';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { Token } from '@astryxdesign/core/Token';
+import type { Technique } from '../types';
+import type { GuideSectionKey, TechniqueGuide } from '../data/guide-types';
+import { GUIDE_SECTION_LABEL } from '../data/guide-types';
+import {
+  collectSources,
+  guideFor,
+  isSectionEmpty,
+  questionsBySection,
+  sourceShortName,
+  splitUkeStages,
+} from '../data/technique-guides';
+import { byId } from '../data/techniques';
+import { josa } from '../lib/josa';
+import { glossGuide } from '../lib/term-gloss';
+import { Reveal } from '../components/Motion';
+
+/**
+ * 기술 가이드 화면 조각들. 상세(`Detail.tsx`)가 `React.lazy`로 불러온다. 가이드 원본(JSON 약 117KB)이
+ * 이 모듈과 같은 덩어리에 묶여 첫 화면 번들에서 빠진다.
+ *
+ * 위계(입문자가 압도되지 않게)
+ * - 안전 high 기술은 영상보다 위에 받는 쪽 단계(`GuideSafetyTop`). 안 접는다. 그 질문(「몇 단계까지 해도 돼요?」)은
+ *   맨 위 카드를 길게 만들지 않도록 가이드 탭의 「안전」 칸에 둔다.
+ * - 가이드 탭: 「들어가는 법」만 펼치고(핵심 감각 → 무너뜨리기 방향 → 단계 → 핵심 포인트), 나머지 칸은 접어서
+ *   제목 옆에 몇 가지인지(또는 「비어 있어요」)만 보인다. 칸 순서는 안전 → 들어가는 법 → 실전 상황·신호 → 연결 →
+ *   되치기 → 흔한 실수 → 혼자 하는 연습.
+ * - 비어 있는 칸도 숨기지 않는다. 「아직 확인된 자료가 없어요」와 그 자리의 사범님께 물을 질문을 둔다.
+ * - 항목마다 출처 이름이 링크로 붙는다. 사범님 지도(kind=instructor)는 「사범님 지도」 표시로 구분하고 맨 앞에 둔다.
+ *
+ * 문장은 원본 그대로다. 표시용으로만 「(걸지 말아야 할 때)」 같은 앞 괄호를 떼어 표시(Token)로 옮긴다.
+ */
+
+export interface AskProps {
+  /** 지금 「사범님께 물을 것」에 담겨 있는지 */
+  isQueued: (techniqueId: string, text: string) => boolean;
+  onToggleQuestion: (techniqueId: string, text: string, next: boolean) => void;
+}
+
+interface GuideProps extends AskProps {
+  tech: Technique;
+  onOpenTechnique: (id: string) => void;
+}
+
+/**
+ * 표시용 가이드: 용어 데이터에 있는 일본어 용어를 이 화면에서 처음 나올 때만 괄호로 풀어 준다(7라운드, `lib/term-gloss`).
+ * 원본은 그대로다. 안전 카드·요약·본문이 같은 사본을 써야 「처음」이 한 화면 기준이 되어 기술마다 한 번 만든다.
+ */
+const displayed = new Map<string, TechniqueGuide | undefined>();
+function displayGuide(techniqueId: string): TechniqueGuide | undefined {
+  if (!displayed.has(techniqueId)) {
+    const raw = guideFor(techniqueId);
+    displayed.set(techniqueId, raw === undefined ? undefined : glossGuide(raw));
+  }
+  return displayed.get(techniqueId);
+}
+
+/* ───────────── 작은 조각 ───────────── */
+
+/** 「(걸지 말아야 할 때) …」의 앞 괄호를 떼어 표시로 옮긴다. 문장 자체는 그대로. */
+const LEADING_TAG = /^\(([^)]+)\)\s*/;
+
+function splitTag(text: string): { tag: string | null; rest: string } {
+  const m = LEADING_TAG.exec(text);
+  return m === null ? { tag: null, rest: text } : { tag: m[1] ?? null, rest: text.slice(m[0].length) };
+}
+
+/**
+ * 항목 옆 출처. 이름을 누르면 원문이 새 탭으로 열린다.
+ * 같은 기관 자료가 여럿이면(문부과학성 문서 두 개 등) 이름은 한 번만 쓰고 뒤에 1·2로 각 문서를 잇는다.
+ */
+function SourceLine({ ids }: { ids: string[] }) {
+  const sources = collectSources(ids);
+  if (sources.length === 0) return null;
+  const groups: Array<{ name: string; list: typeof sources }> = [];
+  sources.forEach((s) => {
+    const name = sourceShortName(s);
+    const group = groups.find((g) => g.name === name);
+    if (group === undefined) groups.push({ name, list: [s] });
+    else group.list.push(s);
+  });
+  return (
+    <HStack gap={1} wrap="wrap" vAlign="center">
+      <Text type="supporting">출처</Text>
+      {groups.map((g, i) => (
+        <HStack key={g.name} gap={1} vAlign="center">
+          {i > 0 ? <Text type="supporting">·</Text> : null}
+          {g.list.map((s, j) =>
+            s.kind === 'instructor' ? (
+              <HStack key={s.id} gap={1} vAlign="center">
+                <Token label="사범님 지도" size="sm" color="green" />
+                <Text type="supporting">
+                  {s.instructor} · {s.date}
+                </Text>
+              </HStack>
+            ) : (
+              <Link key={s.id} href={s.url} target="_blank" size="sm" color="secondary" hasUnderline tooltip={s.title}>
+                {g.list.length === 1 ? g.name : j === 0 ? `${g.name} 1` : String(j + 1)}
+              </Link>
+            ),
+          )}
+        </HStack>
+      ))}
+    </HStack>
+  );
+}
+
+/** 번호 붙은 줄. ListItem의 label은 한 줄로 잘려서 긴 문장에는 Text를 쓴다. */
+function Numbered({ items }: { items: string[] }) {
+  return (
+    <VStack gap={2}>
+      {items.map((item, i) => (
+        <HStack key={item} gap={2} vAlign="start">
+          <Text weight="bold" hasTabularNumbers>
+            {i + 1}
+          </Text>
+          <Text>{item}</Text>
+        </HStack>
+      ))}
+    </VStack>
+  );
+}
+
+function Bullets({ items }: { items: string[] }) {
+  return (
+    <VStack gap={2}>
+      {items.map((item) => (
+        <HStack key={item} gap={2} vAlign="start">
+          <Text color="secondary">·</Text>
+          <Text>{item}</Text>
+        </HStack>
+      ))}
+    </VStack>
+  );
+}
+
+/** 한 항목: 제목(굵게) · 본문 · 출처. */
+function Item({
+  title,
+  tag,
+  tagColor = 'gray',
+  children,
+  ids,
+  end,
+}: {
+  title: string;
+  tag?: string | null;
+  tagColor?: 'gray' | 'red' | 'blue' | 'green';
+  children?: ReactNode;
+  ids: string[];
+  end?: ReactNode;
+}) {
+  return (
+    <VStack gap={1}>
+      {tag !== undefined && tag !== null ? (
+        <HStack>
+          <Token label={tag} size="sm" color={tagColor} />
+        </HStack>
+      ) : null}
+      <Text weight="semibold">{title}</Text>
+      {children}
+      <SourceLine ids={ids} />
+      {end}
+    </VStack>
+  );
+}
+
+function ItemList({ children }: { children: ReactNode[] }) {
+  return (
+    <VStack gap={4}>
+      {children.map((child, i) => (
+        <VStack key={i} gap={4}>
+          {i > 0 ? <Divider /> : null}
+          {child}
+        </VStack>
+      ))}
+    </VStack>
+  );
+}
+
+/**
+ * 원본에 질문이 없는 빈 칸에 둘 질문 틀. 앱이 쓰는 문구라 기술 설명이 아니다(「지어내지 않는다」의 대상 밖).
+ * 원본 질문들과 같은 말투로 맞췄다.
+ */
+function fallbackQuestion(key: GuideSectionKey, ko: string): string {
+  switch (key) {
+    case 'safety':
+      return `${josa(ko, '을', '를')} 배울 때 안전하게 받는 법을 알려 주실 수 있어요?`;
+    case 'entry':
+      return `${josa(ko, '은', '는')} 어떻게 들어가요?`;
+    case 'situations':
+      return `${josa(ko, '은', '는')} 대련에서 언제 걸면 잘 들어가요?`;
+    case 'combinations':
+      return `${josa(ko, '이', '가')} 막히면 다음에 뭘로 이어 가요?`;
+    case 'counters':
+      return `${josa(ko, '을', '를')} 걸 때 상대가 받아치는 기술이 있어요?`;
+    case 'mistakes':
+      return `${ko} 할 때 입문자가 자주 하는 실수가 뭐예요?`;
+    case 'solo':
+      return `${josa(ko, '을', '를')} 집에서 혼자 연습하는 방법이 있어요?`;
+  }
+}
+
+/** 「사범님께 물어보기」 묶음. 질문마다 「물어볼 목록에 담기」. */
+function AskBlock({
+  tech,
+  questions,
+  isQueued,
+  onToggleQuestion,
+}: AskProps & { tech: Technique; questions: string[] }) {
+  if (questions.length === 0) return null;
+  return (
+    <Card variant="muted" padding={3}>
+      <VStack gap={3}>
+        <Text type="label">사범님께 물어보기</Text>
+        {questions.map((q) => {
+          const queued = isQueued(tech.id, q);
+          return (
+            <VStack key={q} gap={2}>
+              <Text>{q}</Text>
+              <HStack>
+                <ToggleButton
+                  label={queued ? '물어볼 목록에 있어요' : '물어볼 목록에 담기'}
+                  size="lg"
+                  isPressed={queued}
+                  icon={queued ? <Icon icon="check" /> : undefined}
+                  onPressedChange={(next) => onToggleQuestion(tech.id, q, next)}
+                >
+                  {queued ? '물어볼 목록에 있어요' : '물어볼 목록에 담기'}
+                </ToggleButton>
+              </HStack>
+            </VStack>
+          );
+        })}
+      </VStack>
+    </Card>
+  );
+}
+
+function Empty() {
+  return <Text color="secondary">아직 확인된 자료가 없어요</Text>;
+}
+
+/* ───────────── 맨 위 안전 카드 (high) ───────────── */
+
+/**
+ * 안전 high 기술의 맨 위 카드. normal이면 아무것도 그리지 않는다.
+ *
+ * 5라운드: 맨 위에서 눈에 띄되 첫 화면을 다 먹지 않게, 노란 머리 아래 「무엇이 몇 개 있는지」 한 줄만 보인다.
+ * 그 줄을 누르면 받는 쪽 단계가 바로 나오고 나머지 주의는 그 아래 다시 접혀 있다(4라운드 위계 그대로).
+ * 펼쳐 두지 않았던 4라운드에는 밭다리후리기에서 영상이 첫 화면(375×812) 밖으로 밀렸다(`r5-before-detail-osoto-top.png`).
+ */
+export function GuideSafetyTop({ tech }: { tech: Technique }) {
+  const guide = displayGuide(tech.id);
+  if (guide === undefined || guide.safety.level !== 'high') return null;
+  const { stages, notes } = splitUkeStages(guide.safety.forUke);
+  // 단계가 따로 없는 기술(허리후리기·허벅다리걸기)은 받는 쪽 주의 자체를 펼친다.
+  const shown = stages.length > 0 ? stages : notes;
+  const folded = stages.length > 0 ? notes : [];
+  const tori = guide.safety.forTori.length;
+  const summary =
+    stages.length > 0
+      ? `받는 쪽 낙법 ${stages.length}단계 · 주의 ${folded.length + tori}가지`
+      : `받는 쪽 주의 ${shown.length}가지 · 거는 쪽 주의 ${tori}가지`;
+
+  // Banner 자체의 접기 단추는 작은 아이콘뿐이라(손가락 표적이 작고 무엇을 펼치는지 말하지 않는다) 쓰지 않는다.
+  // 노란 머리는 늘 보이고, 그 아래 한 줄 전체가 펼치기 단추다.
+  return (
+    <Banner status="warning" collapsible={false} title="받는 쪽 안전부터 봐요">
+      <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{summary}</Text>}>
+        <Reveal preset="drop" when="show">
+          <VStack gap={4}>
+            <VStack gap={2}>
+              <Text type="label">{stages.length > 0 ? '받는 쪽 낙법 단계' : '받는 쪽'}</Text>
+              {stages.length > 0 ? <Numbered items={shown} /> : <Bullets items={shown} />}
+            </VStack>
+            <CollapsibleGroup type="multiple" hasDividers density="compact">
+              {folded.length > 0 ? (
+                <Collapsible
+                  value="uke"
+                  defaultIsOpen={false}
+                  trigger={<Text type="label">받는 쪽 주의 {folded.length}가지</Text>}
+                >
+                  <Reveal preset="drop" when="show">
+                    <Bullets items={folded} />
+                  </Reveal>
+                </Collapsible>
+              ) : null}
+              <Collapsible value="tori" defaultIsOpen={false} trigger={<Text type="label">거는 쪽 주의 {tori}가지</Text>}>
+                <Reveal preset="drop" when="show">
+                  <Bullets items={guide.safety.forTori} />
+                </Reveal>
+              </Collapsible>
+            </CollapsibleGroup>
+            <SourceLine ids={guide.safety.sourceIds} />
+          </VStack>
+        </Reveal>
+      </Collapsible>
+    </Banner>
+  );
+}
+
+/** 영상 아래 한 단락. 가이드의 요약(출처 있는 문장). */
+export function GuideSummary({ tech }: { tech: Technique }) {
+  const guide = displayGuide(tech.id);
+  if (guide === undefined) return null;
+  return <Text>{guide.summary}</Text>;
+}
+
+/* ───────────── 가이드 탭 본문 ───────────── */
+
+function sectionMeta(guide: TechniqueGuide, key: GuideSectionKey, asks: number): string {
+  if (isSectionEmpty(guide, key)) return asks > 0 ? `비어 있어요 · 물어볼 것 ${asks}` : '비어 있어요';
+  const count = {
+    safety: guide.safety.forUke.length + guide.safety.forTori.length,
+    entry: guide.entry.steps.length,
+    situations: guide.situations.length,
+    combinations: guide.combinations.length,
+    counters: guide.counters.length,
+    mistakes: guide.mistakes.length,
+    solo: guide.soloDrills.length,
+  }[key];
+  const unit = key === 'entry' ? '단계' : '가지';
+  return `${count}${unit}`;
+}
+
+function SectionTrigger({ label, meta }: { label: string; meta: string }) {
+  return (
+    <HStack gap={2} vAlign="center" wrap="wrap">
+      <Heading level={3}>{label}</Heading>
+      <Text type="supporting">{meta}</Text>
+    </HStack>
+  );
+}
+
+export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }: GuideProps) {
+  const guide = displayGuide(tech.id);
+  if (guide === undefined) return null;
+  const asks = questionsBySection(guide);
+  const ask = { isQueued, onToggleQuestion };
+  /** 빈 칸에는 원본 질문, 없으면 질문 틀 하나를 둔다. */
+  const asksFor = (key: GuideSectionKey) =>
+    asks[key].length === 0 && isSectionEmpty(guide, key) ? [fallbackQuestion(key, tech.ko)] : asks[key];
+
+  const isHigh = guide.safety.level === 'high';
+
+  const body: Record<GuideSectionKey, ReactNode> = {
+    safety: (
+      <VStack gap={4}>
+        {guide.safety.forUke.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">받는 쪽</Text>
+            <Bullets items={guide.safety.forUke} />
+          </VStack>
+        ) : null}
+        {guide.safety.forTori.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">거는 쪽</Text>
+            <Bullets items={guide.safety.forTori} />
+          </VStack>
+        ) : null}
+        <SourceLine ids={guide.safety.sourceIds} />
+      </VStack>
+    ),
+    entry: (
+      <VStack gap={4}>
+        {guide.cue !== null ? (
+          <Card variant="blue" padding={4}>
+            <VStack gap={1}>
+              <Text type="label">핵심 감각</Text>
+              <Text type="large" weight="bold">
+                「{guide.cue.phrase}」
+              </Text>
+              <Text>{guide.cue.detail}</Text>
+              <SourceLine ids={guide.cue.sourceIds} />
+            </VStack>
+          </Card>
+        ) : (
+          <Card variant="muted" padding={4}>
+            <VStack gap={1}>
+              <Text type="label">핵심 감각</Text>
+              <Empty />
+            </VStack>
+          </Card>
+        )}
+        {guide.entry.kuzushi !== null ? (
+          <VStack gap={1}>
+            <Text type="label">무너뜨리기 방향</Text>
+            <Text>{guide.entry.kuzushi}</Text>
+          </VStack>
+        ) : null}
+        {guide.entry.steps.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">단계</Text>
+            <Numbered items={guide.entry.steps} />
+          </VStack>
+        ) : null}
+        {guide.entry.keyPoints.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">핵심 포인트</Text>
+            <Bullets items={guide.entry.keyPoints} />
+          </VStack>
+        ) : null}
+        <SourceLine ids={guide.entry.sourceIds} />
+      </VStack>
+    ),
+    situations: (
+      <VStack gap={4}>
+        {guide.triggers.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">신호 · 이럴 때 걸어요</Text>
+            <ItemList>
+              {guide.triggers.map((t) => (
+                <Item key={t.phrase} title={`「${t.phrase}」`} ids={t.sourceIds}>
+                  <Text color="secondary">{t.detail}</Text>
+                </Item>
+              ))}
+            </ItemList>
+          </VStack>
+        ) : null}
+        {guide.situations.length > 0 ? (
+          <VStack gap={2}>
+            <Text type="label">실전 상황</Text>
+            <ItemList>
+              {guide.situations.map((s) => {
+                const { tag, rest } = splitTag(s.when);
+                return (
+                  <Item
+                    key={s.when}
+                    title={rest}
+                    tag={tag}
+                    tagColor={tag !== null && tag.includes('말아야') ? 'red' : 'gray'}
+                    ids={s.sourceIds}
+                  >
+                    <Text color="secondary">{s.why}</Text>
+                  </Item>
+                );
+              })}
+            </ItemList>
+          </VStack>
+        ) : null}
+      </VStack>
+    ),
+    combinations: (
+      <ItemList>
+        {guide.combinations.map((c) => {
+          const other = byId(c.toTechniqueId);
+          const otherKo = other?.ko ?? c.toTechniqueId;
+          const [from, to] = c.direction === 'to' ? [tech.ko, otherKo] : [otherKo, tech.ko];
+          return (
+            <Item
+              key={`${c.direction}-${c.toTechniqueId}`}
+              title={`${from} → ${to}`}
+              tag={c.direction === 'to' ? '여기서 이어 가기' : '여기로 이어 오기'}
+              tagColor="blue"
+              ids={c.sourceIds}
+              end={
+                other !== undefined ? (
+                  <HStack>
+                    <Button
+                      label={`${otherKo} 보기`}
+                      variant="secondary"
+                      size="lg"
+                      onClick={() => onOpenTechnique(other.id)}
+                    />
+                  </HStack>
+                ) : null
+              }
+            >
+              <Text color="secondary">{c.how}</Text>
+            </Item>
+          );
+        })}
+      </ItemList>
+    ),
+    counters: (
+      <ItemList>
+        {guide.counters.map((c) => {
+          const by = c.byTechniqueId === null ? undefined : byId(c.byTechniqueId);
+          return (
+            <Item
+              key={c.name}
+              title={c.name}
+              ids={c.sourceIds}
+              end={
+                by !== undefined ? (
+                  <HStack>
+                    <Button
+                      label={`${by.ko} 보기`}
+                      variant="secondary"
+                      size="lg"
+                      onClick={() => onOpenTechnique(by.id)}
+                    />
+                  </HStack>
+                ) : null
+              }
+            >
+              <Text color="secondary">{c.howToAvoid}</Text>
+            </Item>
+          );
+        })}
+      </ItemList>
+    ),
+    mistakes: (
+      <ItemList>
+        {guide.mistakes.map((m) => {
+          const { tag, rest } = splitTag(m.mistake);
+          return (
+            <Item key={m.mistake} title={rest} tag={tag} ids={m.sourceIds}>
+              <Text color="secondary">{m.fix}</Text>
+            </Item>
+          );
+        })}
+      </ItemList>
+    ),
+    solo: (
+      <ItemList>
+        {guide.soloDrills.map((d) => (
+          <Item key={d.name} title={d.name} tag={d.where} tagColor={d.where === '집' ? 'green' : 'gray'} ids={d.sourceIds}>
+            <Text color="secondary">{d.how}</Text>
+            <HStack gap={1} vAlign="start">
+              <Icon icon="warning" size="sm" color="secondary" />
+              <Text type="supporting">{d.safety}</Text>
+            </HStack>
+          </Item>
+        ))}
+      </ItemList>
+    ),
+  };
+
+  const keys: GuideSectionKey[] = (
+    ['safety', 'entry', 'situations', 'combinations', 'counters', 'mistakes', 'solo'] as GuideSectionKey[]
+);
+
+  const allSources = collectSources([
+    guide.safety.sourceIds,
+    guide.entry.sourceIds,
+    guide.cue?.sourceIds ?? [],
+    ...guide.triggers.map((x) => x.sourceIds),
+    ...guide.situations.map((x) => x.sourceIds),
+    ...guide.combinations.map((x) => x.sourceIds),
+    ...guide.counters.map((x) => x.sourceIds),
+    ...guide.mistakes.map((x) => x.sourceIds),
+    ...guide.soloDrills.map((x) => x.sourceIds),
+  ].flat());
+
+  return (
+    <VStack gap={4}>
+      <Text type="supporting">오른쪽 맞잡기 기준이에요. 사범님 지도와 다르면 사범님 말을 따라요.</Text>
+
+      <CollapsibleGroup type="multiple" hasDividers defaultValue={['entry']}>
+        {keys.map((key) => {
+          const questions = asksFor(key);
+          const empty = isSectionEmpty(guide, key);
+          return (
+            <Collapsible
+              key={key}
+              value={key}
+              trigger={
+                <SectionTrigger
+                  label={GUIDE_SECTION_LABEL[key]}
+                  meta={key === 'safety' && isHigh ? '맨 위 노란 카드' : sectionMeta(guide, key, asks[key].length)}
+                />
+              }
+            >
+              <Reveal preset="drop" when="show">
+                <VStack gap={4}>
+                  {key === 'safety' && isHigh ? (
+                    // 안전 high는 받는 쪽 단계가 화면 맨 위 카드에 있다. 여기엔 질문만 둔다.
+                    <Text color="secondary">받는 쪽 단계와 주의는 맨 위 노란 카드에 접혀 있어요.</Text>
+                  ) : empty && key !== 'entry' ? (
+                    <Empty />
+                  ) : (
+                    body[key]
+                  )}
+                  <AskBlock tech={tech} questions={questions} {...ask} />
+                </VStack>
+              </Reveal>
+            </Collapsible>
+          );
+        })}
+      </CollapsibleGroup>
+
+      <Collapsible defaultIsOpen={false} trigger={<Text type="label">출처 전체 {allSources.length}개 · {guide.status}</Text>}>
+        <Reveal preset="drop" when="show">
+          <VStack gap={3}>
+            {allSources.map((s) =>
+              s.kind === 'instructor' ? (
+                <VStack key={s.id} gap={1}>
+                  <HStack gap={2} vAlign="center">
+                    <Token label="사범님 지도" size="sm" color="green" />
+                    <Text weight="semibold">{s.instructor}</Text>
+                  </HStack>
+                  <Text type="supporting">
+                    {[s.dojo, s.date].filter((v) => v !== undefined).join(' · ')}
+                  </Text>
+                  <Text>{s.note}</Text>
+                </VStack>
+              ) : (
+                <VStack key={s.id} gap={1}>
+                  <Link href={s.url} target="_blank" isExternalLink>
+                    {s.title}
+                  </Link>
+                  <Text type="supporting">
+                    {s.publisher} · {s.accessed} 확인
+                  </Text>
+                </VStack>
+              ),
+            )}
+          </VStack>
+        </Reveal>
+      </Collapsible>
+    </VStack>
+  );
+}
