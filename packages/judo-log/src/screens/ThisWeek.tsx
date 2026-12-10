@@ -91,7 +91,11 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
               `약 ${action.minutes}분 · ${formatShortDate(pending.date)} · ${techniqueNames(pending)}`,
       };
     case 'review':
-      return { label: `복습 ${action.count}장`, description: `약 ${action.minutes}분 · 한 장씩 떠올려 봐요` };
+      if (action.planCard === 'only') return { label: '계획 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
+      return {
+        label: `복습 ${action.count}장`,
+        description: `약 ${action.minutes}분 · ${action.planCard === 'first' ? '대련 계획부터 떠올려요' : '한 장씩 떠올려 봐요'}`,
+      };
     case 'resume':
       return { label: action.label, description: '하던 자리부터 이어서 봐요' };
     case 'checkin':
@@ -150,6 +154,12 @@ export default function ThisWeek({
   /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
   const isQuestionDay = isTrainingToday || trainingWeekdays.includes(weekdayOf(addDays(today, -1)));
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
+  /** 계획 카드는 다녀온 기록이 생기면 그날은 안 나온다. 그래서 「다녀와서」가 아니라 가기 전에 볼 것이다 */
+  const when = (action: PrimaryAction) => {
+    if (!isAfterDojo) return '';
+    if (action.kind === 'review' && action.planCard !== null) return plan.primary.kind === 'log' ? '가기 전에 · ' : '';
+    return '다녀와서 · ';
+  };
 
   const questionRow = (q: InstructorQuestion) => (
     <VStack key={q.id} gap={2}>
@@ -302,7 +312,7 @@ export default function ThisWeek({
                     key={action.kind}
                     label={label}
                     // Dock 주 버튼이 기록·확인이면 여기 남는 일은 도장 다녀온 뒤의 일이다(전의 「다녀와서 할 일」 제목)
-                    description={isAfterDojo ? `다녀와서 · ${description}` : description}
+                    description={`${when(action)}${description}`}
                     startContent={
                       isNow ? (
                         <StatusDot variant="accent" label="지금 할 일" />

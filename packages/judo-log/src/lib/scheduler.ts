@@ -35,6 +35,15 @@ export function applyGrade(card: Card, grade: Grade, today: DateString): Card {
   return { ...card, step: nextStep, dueDate: addDays(today, nextIntervalDays(card.step, grade)) };
 }
 
+/** 지금 떠올릴 대련 계획(`plan-cards.ts`의 `rehearsalOf`) */
+export interface Rehearsal {
+  planId: string;
+  /** 계획을 정한 날 */
+  madeOn: DateString;
+  /** 수련 며칠 전부터 올릴지. 보통 1, 계획을 거듭 잊었으면 2 */
+  leadDays: number;
+}
+
 export interface QueueOptions {
   today: DateString;
   trainingWeekdays: number[];
@@ -42,6 +51,44 @@ export interface QueueOptions {
   recentTechniqueIds: string[];
   /** 그날 이미 복습한 카드를 가려내는 데 쓴다 */
   reviewLog: ReviewLogEntry[];
+  /** 수련 기록이 있는 날. 계획 카드를 올릴지 정할 때만 쓴다 */
+  sessionDates?: DateString[];
+  /** 없으면 계획 카드를 올리지 않는다 */
+  rehearsal?: Rehearsal | null;
+}
+
+/**
+ * 활성 계획 카드를 그날 큐 맨 앞에 올릴지 정하는 **단 하나의 판정**(설계 9장). 조건을 더할 때 여기만 고친다
+ * (다음 작업: 쉬는 주에는 앞당기지 않고, 복귀 중에는 올리지 않는다).
+ *
+ * - 다음 수련 전날(`leadDays`)과 당일. 요일이 매번 다르면 본 날부터 2일마다
+ * - 계획을 정한 그날은 올리지 않는다. 방금 정한 문장이다
+ * - 오늘 다녀온 기록이 있으면 오늘은 수련일로 치지 않는다. 다음 수련이 내일이면 전날로 올린다
+ * - 오늘 이미 떠올렸으면(`Card.rehearsedAt`) 올리지 않는다. 전날 봤어도 당일에는 다시 올린다
+ */
+export function planFirstRule({
+  today,
+  trainingWeekdays,
+  sessionDates = [],
+  rehearsal,
+}: QueueOptions): (card: Card) => boolean {
+  if (rehearsal == null || rehearsal.madeOn >= today) return () => false;
+  const isMine = (card: Card) => card.planId === rehearsal.planId && card.archivedAt === undefined;
+  const hasTrained = sessionDates.includes(today);
+
+  if (trainingWeekdays.length === 0) {
+    return (card) =>
+      isMine(card) && !hasTrained && (card.rehearsedAt === undefined || diffDays(card.rehearsedAt, today) >= 2);
+  }
+  const training = nextTrainingDate(hasTrained ? addDays(today, 1) : today, trainingWeekdays);
+  const isNear = training !== null && diffDays(today, training) <= rehearsal.leadDays;
+  return (card) => isNear && isMine(card) && card.rehearsedAt !== today;
+}
+
+/** 간격 반복을 따르는 카드인지. 활성 계획 카드와 보관한 카드는 복습일로 나오지 않는다. */
+function isSpaced(card: Card, rehearsal: QueueOptions['rehearsal']): boolean {
+  if (card.archivedAt !== undefined) return false;
+  return card.planId === undefined || card.planId !== rehearsal?.planId;
 }
 
 /**
@@ -84,6 +131,7 @@ export interface Queue {
 /**
  * 오늘 복습할 카드를 고른다.
  *
+ * 0. 활성 계획 카드. 올릴 날이면 맨 앞(조건은 `planFirstRule`)
  * 1. 다음 수련이 1~2일 앞이면, 최근 배운 기술의 카드를 간격 무시하고 앞당겨 넣는다(조건은 `boostRule`)
  * 2. 이어서 dueDate가 오늘 이하인 카드 (연체가 오래된 것, 덜 익은 것 순)
  * 3. 20장에서 자름
@@ -96,8 +144,10 @@ export interface Queue {
 export function buildQueue(cards: Card[], options: QueueOptions): Queue {
   const { today } = options;
 
-  const due = cards.filter((c) => c.dueDate <= today);
-  const notDue = cards.filter((c) => c.dueDate > today);
+  const planFirst = cards.filter(planFirstRule(options));
+  const spaced = cards.filter((c) => isSpaced(c, options.rehearsal));
+  const due = spaced.filter((c) => c.dueDate <= today);
+  const notDue = spaced.filter((c) => c.dueDate > today);
 
   due.sort((a, b) => {
     if (a.dueDate !== b.dueDate) return a.dueDate < b.dueDate ? -1 : 1;
@@ -106,7 +156,7 @@ export function buildQueue(cards: Card[], options: QueueOptions): Queue {
 
   const boosted = notDue.filter(boostRule(options)).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
 
-  const combined = [...boosted, ...due];
+  const combined = [...planFirst, ...boosted, ...due];
   const cut = combined.slice(0, DAILY_LIMIT);
 
   return {

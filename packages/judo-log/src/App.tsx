@@ -13,10 +13,10 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { Card, OrganizeDraft, OrganizeEntry, Session } from './types';
+import type { OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
 import { daysUntilFirstReview } from './lib/organize';
-import { buildQueue, type QueueOptions } from './lib/scheduler';
+import { dueAfterPlanChange, planSavedToast, queueOptionsOf, reviewNow } from './lib/review-state';
 import { todayISO } from './lib/date';
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
@@ -166,31 +166,11 @@ function Shell() {
     clearMigrated();
   }, [migrated, clearMigrated, toast]);
 
-  const queueOptions: QueueOptions = useMemo(
-    () => ({
-      today,
-      trainingWeekdays: state.settings.trainingWeekdays,
-      recentTechniqueIds,
-      reviewLog: state.reviewLog,
-    }),
-    [state.settings.trainingWeekdays, state.reviewLog, recentTechniqueIds, today],
-  );
-  const queue = useMemo(() => buildQueue(state.cards, queueOptions), [state.cards, queueOptions]);
-
-  /**
-   * 복습 중이던 큐가 남아 있으면 그 순서를 그대로 이어간다 ("내릴 때 끄면 그 자리부터").
-   * 날짜가 바뀌었으면 오늘 큐로 새로 만든다.
-   */
-  const progress = state.reviewProgress;
-  const isResumable = progress !== null && progress.date === today && progress.index < progress.queue.length;
-  const reviewCards: Card[] = useMemo(() => {
-    if (progress === null || progress.date !== today) return queue.cards;
-    const byCardId = new Map(state.cards.map((c) => [c.id, c]));
-    return progress.queue.map((id) => byCardId.get(id)).filter((c): c is Card => c !== undefined);
-  }, [progress, today, queue.cards, state.cards]);
-  const reviewIndex = progress !== null && progress.date === today ? progress.index : 0;
-  /** 지금 복습을 누르면 볼 장수. 하던 복습이 있으면 그 큐가 이어지므로 남은 것만 센다. */
-  const dueCount = isResumable ? reviewCards.length - reviewIndex : queue.cards.length;
+  /** 오늘 큐와 하던 복습 ("내릴 때 끄면 그 자리부터"). 날짜가 바뀌었으면 오늘 큐로 새로 만든다. */
+  const review = useMemo(() => reviewNow(state, today), [state, today]);
+  const { queue, isResumable } = review;
+  /** 지금 복습을 누르면 볼 장수 */
+  const dueCount = review.next.length;
 
   // ── 대련 계획(6라운드) ──
   const activePlan = selectActivePlan(state.plans);
@@ -216,7 +196,8 @@ function Shell() {
         pendingSessions: pendingSessions.length,
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
         dueCards: dueCount,
-        resume: isResumable ? { flow: 'review', done: reviewIndex, total: reviewCards.length } : null,
+        planCard: review.planCard,
+        resume: isResumable ? { flow: 'review', done: review.index, total: review.cards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
         isReturnMode: false,
@@ -230,24 +211,22 @@ function Shell() {
       state.checkins,
       pendingSessions,
       isResumable,
-      reviewCards.length,
-      reviewIndex,
+      review,
       dueCount,
     ],
   );
 
   const { startReview } = app;
+  const progress = state.reviewProgress;
   const enterReview = (options: { replace?: boolean } = {}) => {
-    startReview(queue.cards.map((c) => c.id));
+    startReview();
     navigate(routeToPath({ name: 'review' }), options);
   };
 
   // #/review로 바로 들어왔는데 오늘 큐가 아직 없으면 만든다.
   useEffect(() => {
-    if (route.name === 'review' && (progress === null || progress.date !== today)) {
-      startReview(queue.cards.map((c) => c.id));
-    }
-  }, [route.name, progress, today, queue.cards, startReview]);
+    if (route.name === 'review' && (progress === null || progress.date !== today)) startReview();
+  }, [route.name, progress, today, startReview]);
 
   const runAction = (action: PrimaryAction) => {
     switch (action.kind) {
@@ -295,7 +274,7 @@ function Shell() {
     }
     if (result.kind === 'commit') {
       app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+      toast({ body: planSavedToast(state.settings.trainingWeekdays, today) });
     } else if (result.dismiss && activePlan !== undefined) {
       app.dismissPlanSuggestion(activePlan.id);
     }
@@ -342,7 +321,7 @@ function Shell() {
             onSave={(content, options) => {
               app.savePlan(content, options);
               goBack(routeToPath({ name: 'week' }));
-              toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+              toast({ body: planSavedToast(state.settings.trainingWeekdays, today) });
             }}
           />
         </Suspense>
@@ -351,9 +330,11 @@ function Shell() {
     if (route.name === 'review') {
       return (
         <Review
-          cards={reviewCards}
-          index={reviewIndex}
+          cards={review.cards}
+          index={review.index}
+          plans={state.plans}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
+          onRehearsed={(card) => app.rehearseCard(card.id)}
           onExit={exitFlow}
         />
       );
@@ -390,6 +371,7 @@ function Shell() {
               today={today}
               made={organized.made}
               due={dueCount}
+              dueAfterChange={dueAfterPlanChange(state, today)}
               onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
               onExit={exitFlow}
             />
@@ -399,7 +381,7 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
-          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptions)}
+          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today))}
           due={dueCount}
           hasMore={pendingSessions.length > 0}
           onNext={() => {

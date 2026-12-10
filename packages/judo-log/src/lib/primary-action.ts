@@ -14,6 +14,7 @@ import { estimateMinutes } from './scheduler';
  * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
  * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 계획 세우기 · 약 1분       |
  * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
+ * |      | (계획 심상 카드 한 장뿐이면)                   | 계획 떠올리기 · 30초            |
  * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
  *
  * 순위 4(6라운드, 설계 4-2): 활성 계획 없음 · 휴식 주 아님 · 복귀 모드 아님 · 이번 주 「계획 없이」 안 고름.
@@ -49,6 +50,8 @@ export interface PrimaryActionInput {
   pendingTechniques: number;
   /** 오늘 복습할 카드 수 */
   dueCards: number;
+  /** 그중 활성 계획 카드가 맨 앞이거나(first) 그것뿐인지(only) */
+  planCard?: 'only' | 'first' | null;
   resume: ResumeState | null;
   /** 활성 대련 계획이 있는가(관찰·복귀 계획 포함) */
   hasActivePlan: boolean;
@@ -59,13 +62,15 @@ export interface PrimaryActionInput {
 }
 
 export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
+/** 볼 카드가 계획 심상 카드 한 장뿐일 때(설계 4-2) */
+export const PLAN_REVIEW_LABEL = '계획 떠올리기 · 30초';
 
 export type PrimaryAction =
   | { kind: 'resume'; flow: 'review'; label: string }
   | { kind: 'log'; date: DateString; label: string }
   | { kind: 'checkin'; date: DateString; label: string }
   | { kind: 'organize'; label: string; minutes: number }
-  | { kind: 'review'; label: string; count: number; minutes: number }
+  | { kind: 'review'; label: string; count: number; minutes: number; planCard: 'only' | 'first' | null }
   | { kind: 'plan'; label: string; minutes: 1 };
 
 export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -116,9 +121,10 @@ function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
   if (input.dueCards === 0) return null;
   return {
     kind: 'review',
-    label: reviewLabel(input.dueCards),
+    label: input.planCard === 'only' ? PLAN_REVIEW_LABEL : reviewLabel(input.dueCards),
     count: input.dueCards,
     minutes: estimateMinutes(input.dueCards),
+    planCard: input.planCard ?? null,
   };
 }
 

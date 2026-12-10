@@ -77,6 +77,12 @@ export interface Card {
   dueDate: string;
   /** 정리로 새로 생기거나, 정리에서 건너뛰어 당겨진 날 'YYYY-MM-DD'. 그날은 수련 전 앞당김에서 뺀다 */
   organizedAt?: string;
+  /** 대련 계획의 심상 카드면 그 계획. 그 계획이 활성인 동안은 step·dueDate를 쓰지 않는다(`plan-cards.ts`) */
+  planId?: string;
+  /** 활성 계획 카드를 마지막으로 떠올린 날 'YYYY-MM-DD'. 평가가 없어 reviewLog 대신 여기 남긴다 */
+  rehearsedAt?: string;
+  /** 큐에서 뺀 날 'YYYY-MM-DD'. 바뀐 계획의 카드. 지우지 않는다 */
+  archivedAt?: string;
   /** '내 메모' 카드에서, 그 메모를 쓴 날짜 표시용 */
   memoDate?: string;
   /** 콜드 스타트용 기본 제공 카드인지. 서랍 통계에서 내 기록과 구분한다. */
@@ -316,7 +322,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와
- * 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`은 v2에 **더한 키**라
+ * 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
