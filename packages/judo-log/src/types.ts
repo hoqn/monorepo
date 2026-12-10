@@ -273,8 +273,27 @@ export interface ReviewProgress {
   date: string;
 }
 
+/** 정리에서 기술 하나에 쓴 메모 */
+export interface OrganizeEntry {
+  techniqueId: string;
+  memo: string;
+}
+
 /**
- * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`는 v2에 **더한 키**라
+ * 정리 도중 앱을 껐을 때 쓰던 기술과 글자부터 이어가기 위한 초안. 정리는 늘 가장 오래된 기록부터 하나씩이라 하나면 된다.
+ * 몇 번째인지가 아니라 ID로 묶는다: 기록의 기술이 바뀌어도 메모가 다른 기술에 붙지 않는다.
+ */
+export interface OrganizeDraft {
+  sessionId: string;
+  /** 지금 쓰던 기술과 쓰던 글 그대로 */
+  techniqueId: string;
+  memo: string;
+  /** 「다음 기술」로 넘긴 앞 기술의 메모 */
+  done: OrganizeEntry[];
+}
+
+/**
+ * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`는 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -297,4 +316,6 @@ export interface AppState {
   planChecks: PlanCheck[];
   /** 「이번 주는 계획 없이」를 고른 주의 월요일 'YYYY-MM-DD' */
   planOffWeeks: string[];
+  /** 하던 정리. 끝내면 null */
+  organizeDraft: OrganizeDraft | null;
 }

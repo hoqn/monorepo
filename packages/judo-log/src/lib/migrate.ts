@@ -14,6 +14,7 @@ import {
 } from '../types';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { currentSeedContent } from '../data/seed-cards';
+import { sanitizeOrganizeDraft } from './organize';
 import { dedupeStepCards } from './step-cards';
 
 /**
@@ -150,11 +151,12 @@ function sanitizePlanChecks(value: unknown): PlanCheck[] {
 export function reconcile(raw: unknown, fallback: AppState): AppState {
   if (!isRecord(raw)) return fallback;
   const settings = isRecord(raw.settings) ? raw.settings : {};
+  const sessions = Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions;
 
   return dedupeStepCards({
     schemaVersion: SCHEMA_VERSION,
     cards: Array.isArray(raw.cards) ? (raw.cards as Card[]) : fallback.cards,
-    sessions: Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions,
+    sessions,
     notes: isRecord(raw.notes) ? (raw.notes as AppState['notes']) : fallback.notes,
     reps: isRecord(raw.reps) ? (raw.reps as AppState['reps']) : fallback.reps,
     reviewLog: Array.isArray(raw.reviewLog) ? (raw.reviewLog as AppState['reviewLog']) : fallback.reviewLog,
@@ -171,6 +173,7 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     planOffWeeks: Array.isArray(raw.planOffWeeks)
       ? [...new Set(raw.planOffWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))]
       : [],
+    organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
   });
 }
 

@@ -97,7 +97,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next·rise(라운드 6), WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. `FlowEntryContext`(흐름에 들어간 시각). div를 쓰는 곳 |
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
-| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`는 v2에 더한 키(버전 그대로) |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`는 v2에 더한 키(버전 그대로) |
 | `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
 | `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
 | `src/data/guide-index.ts` | 가이드 있는 기술 ID·안전 등급만. 목록·상세가 본문 없이 쓴다. 원본과 어긋나면 테스트가 잡음 |
@@ -109,7 +109,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/card-tone.ts` | 카드 유형별 Token 색 |
 | `src/lib/storage.ts` | localStorage 키·읽기·쓰기. v1 → v2 자동 이전, v1 원본은 남김 |
 | `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
-| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`). 만든 카드 수 `made`도 여기서 센다 |
+| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`)와 저장된 초안 확인 |
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
 | `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
@@ -240,7 +240,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - 빠른 기록 시트는 `BottomSheet` 하나다. S2~S4는 `BottomSheetSwitcher`로 바꿔 끼우면 된다
 
 **0단계 안에서 줄인 것**
-- 「이어서 하기」(순위 0)는 복습만 안다. 정리 초안은 저장하지 않아 정리 도중 끄면 그 기술부터 다시다
+- Dock의 「이어서 하기」(순위 0)는 복습만 안다. 정리도 쓰던 자리부터 이어지지만(9장 「정리 초안」) 버튼 문구는 「정리하기」 그대로다
 - 첫 사용(수련 요일 → 「지난번 뭐 했어요?」), 「몸 연습을 대신하지 않아요」 고지 `Banner`
 - 톱니 시트의 「요일이 매번 달라요」 스위치. 지금은 요일을 비우면 같은 뜻이다
 - 영상 명칭 카드(judo 퀴즈 흡수). 설계상 「집에서」 묶음에만 나오는데 그 묶음이 1~2단계다
@@ -278,6 +278,9 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - **「순서」 카드는 기술 하나에 한 장(1차 개선).** 뒷면이 표준 단계라 또 만들어도 같은 카드다. 이미 있으면 정리해도 새로 만들지 않고
   그 카드의 step·dueDate를 그대로 둔다(「내 메모」는 정리할 때마다 만든다). 예전에 겹쳐 저장된 것은 불러올 때 모은다: step이 가장 높은 것 →
   복습일이 이른 것 → 먼저 만든 것을 남기고, 복습 기록과 하던 큐는 남은 카드로 잇는다.
+- **정리 초안은 상태에 저장한다(1차 개선, `organizeDraft`).** 한 글자마다 저장해 정리 도중 꺼도 쓰던 기술과 글자부터 이어진다.
+  기록 ID + 기술 ID로 묶고, 정리를 끝내면 지운다. 없어졌거나 이미 정리한 기록의 초안·깨진 초안은 불러올 때 버린다.
+  상태에 있으니 백업에도 들어가고 「모든 데이터 지우기」에서 같이 지워진다. 다시 열 때 표준 설명은 늘 접혀 있다(4장).
 - **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
 - **영상은 소리 없이 자동 재생된다(4라운드, 기획서 「새 기능 5」 2026-12-06 결정으로 「눌러야 재생」을 뒤집음).**
   인트로 건너뛰기 지점부터 끝나면 그 지점으로 돌아가 반복, 영상을 누르면 소리. 톱니 시트 「영상 자동 재생」(기본 켬,

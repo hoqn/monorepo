@@ -407,6 +407,8 @@ function Shell() {
       <Organize
         key={pending.id}
         session={pending}
+        draft={state.organizeDraft}
+        onChangeDraft={app.saveOrganizeDraft}
         onMatchUnknown={(noteIndex, techniqueId) => app.matchUnknownNote(pending.id, noteIndex, techniqueId)}
         onDone={(entries) => {
           const made = app.organizeSession(pending.id, entries);

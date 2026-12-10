@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Checkin, Grade, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
+import type { AppState, Checkin, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyGrade } from './scheduler';
 import * as questions from './questions';
-import { organizeState, type OrganizeEntry } from './organize';
+import { organizeState } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
@@ -53,6 +53,11 @@ export function useAppState() {
     },
     [],
   );
+
+  /** 정리하며 쓰는 글. 한 글자마다 저장해 언제 꺼도 그대로 이어진다. */
+  const saveOrganizeDraft = useCallback((draft: OrganizeDraft) => {
+    setState((prev) => ({ ...prev, organizeDraft: draft }));
+  }, []);
 
   /** 정리 끝 → 카드 생성. 실제로 만든 카드 수를 돌려준다. 규칙은 `lib/organize.ts`. */
   const organizeSession = useCallback(
@@ -224,6 +229,7 @@ export function useAppState() {
     recentTechniqueIds,
     logSession,
     reflectPlan,
+    saveOrganizeDraft,
     organizeSession,
     gradeCard,
     startReview,
