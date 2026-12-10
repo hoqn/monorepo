@@ -10,15 +10,18 @@ import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import type { Session, Technique } from '../types';
+import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import type { OrganizeEntry } from '../lib/use-app-state';
+import { resumeOrganize } from '../lib/organize';
 import { formatKoreanDate } from '../lib/date';
 import { Reveal } from '../components/Motion';
 
 interface OrganizeProps {
   session: Session;
+  /** 하던 정리. 쓰던 기술·글·앞 기술의 메모는 이 화면이 아니라 저장되는 상태가 들고 있다 */
+  draft: OrganizeDraft | null;
+  onChangeDraft: (draft: OrganizeDraft) => void;
   onMatchUnknown: (noteIndex: number, techniqueId: string) => void;
   onDone: (entries: OrganizeEntry[]) => void;
   onExit: () => void;
@@ -59,16 +62,13 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
   );
 }
 
-export default function Organize({ session, onMatchUnknown, onDone, onExit }: OrganizeProps) {
-  const [index, setIndex] = useState(0);
-  const [memo, setMemo] = useState('');
+export default function Organize({ session, draft, onChangeDraft, onMatchUnknown, onDone, onExit }: OrganizeProps) {
   // 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
   // 이 기본값을 true로 바꾸지 말 것.
   const [isStandardOpen, setIsStandardOpen] = useState(false);
-  const [collected, setCollected] = useState<OrganizeEntry[]>([]);
 
-  const techniqueIds = session.techniqueIds;
-  const tech: Technique | undefined = byId(techniqueIds[index] ?? '');
+  const { techniqueId, memo, done, position, total, isLast } = resumeOrganize(session, draft);
+  const tech: Technique | undefined = byId(techniqueId ?? '');
 
   if (session.unknownNotes.length > 0) {
     return (
@@ -97,26 +97,25 @@ export default function Organize({ session, onMatchUnknown, onDone, onExit }: Or
     );
   }
 
-  const isLast = index === techniqueIds.length - 1;
   const hasStandard = tech.steps.length > 0 || tech.description !== undefined;
 
   const advance = () => {
-    const all = [...collected, { techniqueId: tech.id, memo: memo.trim() }];
+    const all = [...done, { techniqueId: tech.id, memo: memo.trim() }];
     if (isLast) {
       onDone(all);
       return;
     }
-    setCollected(all);
-    setIndex(index + 1);
-    setMemo('');
+    // 다음 기술은 ID로 다시 고른다(아직 안 쓴 첫 기술).
+    const next = resumeOrganize(session, { sessionId: session.id, techniqueId: '', memo: '', done: all });
+    onChangeDraft({ sessionId: session.id, techniqueId: next.techniqueId ?? '', memo: '', done: all });
     setIsStandardOpen(false);
   };
 
   return (
     <FlowFrame
       onExit={onExit}
-      status={`정리 ${index + 1} / ${techniqueIds.length}`}
-      progress={{ value: index + 1, max: techniqueIds.length, label: '정리 진행' }}
+      status={`정리 ${position} / ${total}`}
+      progress={{ value: position, max: total, label: '정리 진행' }}
       actions={
         <Button
           label={isLast ? '정리 끝내기' : '다음 기술'}
@@ -143,7 +142,7 @@ export default function Organize({ session, onMatchUnknown, onDone, onExit }: Or
           description="어떻게 잡고, 어디로 밀고, 발은 어디에. 여기 쓴 문장이 그대로 복습 카드가 돼요."
           placeholder="예: 깃을 당기면서 오른발을 깊게 디뎠어요"
           value={memo}
-          onChange={(value) => setMemo(value)}
+          onChange={(value) => onChangeDraft({ sessionId: session.id, techniqueId: tech.id, memo: value, done })}
           rows={6}
           width="100%"
         />

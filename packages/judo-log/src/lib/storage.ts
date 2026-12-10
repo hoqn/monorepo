@@ -36,6 +36,7 @@ export function createInitialState(today = todayISO()): AppState {
     plans: [createObservePlan(FIRST_PLAN_ID, new Date(`${today}T00:00:00`).toISOString())],
     planChecks: [],
     planOffWeeks: [],
+    organizeDraft: null,
   };
 }
 

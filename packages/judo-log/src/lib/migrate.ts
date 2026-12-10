@@ -14,6 +14,8 @@ import {
 } from '../types';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { currentSeedContent } from '../data/seed-cards';
+import { sanitizeOrganizeDraft } from './organize';
+import { dedupeStepCards } from './step-cards';
 
 /**
  * 저장 데이터의 형태 확인과 스키마 이전. 전부 순수 함수다(localStorage는 `storage.ts`만 만진다).
@@ -145,15 +147,16 @@ function sanitizePlanChecks(value: unknown): PlanCheck[] {
   });
 }
 
-/** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. */
+/** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. 예전에 겹쳐 만든 「순서」 카드도 여기서 한 장으로 모은다. */
 export function reconcile(raw: unknown, fallback: AppState): AppState {
   if (!isRecord(raw)) return fallback;
   const settings = isRecord(raw.settings) ? raw.settings : {};
+  const sessions = Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions;
 
-  return {
+  return dedupeStepCards({
     schemaVersion: SCHEMA_VERSION,
     cards: Array.isArray(raw.cards) ? (raw.cards as Card[]) : fallback.cards,
-    sessions: Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions,
+    sessions,
     notes: isRecord(raw.notes) ? (raw.notes as AppState['notes']) : fallback.notes,
     reps: isRecord(raw.reps) ? (raw.reps as AppState['reps']) : fallback.reps,
     reviewLog: Array.isArray(raw.reviewLog) ? (raw.reviewLog as AppState['reviewLog']) : fallback.reviewLog,
@@ -170,7 +173,8 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     planOffWeeks: Array.isArray(raw.planOffWeeks)
       ? [...new Set(raw.planOffWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))]
       : [],
-  };
+    organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
+  });
 }
 
 /** v1이 만든 「순서」 카드 앞면은 반말이다. 같은 틀이면 해요체로 바꾼다. 사용자가 쓴 문장은 건드리지 않는다. */
@@ -225,11 +229,12 @@ export interface MigrationSummary {
  * - 기술 ID를 통합 DB의 ID로 옮긴다: 카드, 세션, 메모·연습 횟수의 키
  * - 모르는 기술 ID는 버리지 않고 그대로 둔다(화면은 이름 대신 ID를 보여 준다)
  * - 기본 제공 카드 문구를 현재 문구(해요체)로 바꾼다. 복습 간격은 그대로
+ * - 옛 ID와 새 ID로 나뉘어 있던 「순서」 카드가 같은 기술로 모이면 한 장만 남긴다
  * - 새 키(`checkins`, `questions`)는 빈 값으로, `settings.autoplayVideo`는 켬으로 시작한다
  */
 export function migrateV1(raw: unknown, fallback: AppState): AppState {
   const base = reconcile(raw, fallback);
-  return {
+  return dedupeStepCards({
     ...base,
     cards: base.cards.map((c) => (isRecord(c) ? migrateCard(c) : c)),
     sessions: base.sessions.map((s) => (isRecord(s) ? migrateSession(s) : s)),
@@ -237,7 +242,7 @@ export function migrateV1(raw: unknown, fallback: AppState): AppState {
       [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].sort((x, y) => (x.date < y.date ? 1 : -1)),
     ),
     reps: remapKeys<number>(base.reps, (a, b) => (Number(a) || 0) + (Number(b) || 0)),
-  };
+  });
 }
 
 /** 저장된 값이 어느 버전이든 v2로 올린다. 버전 표시가 없으면 v1로 본다. */

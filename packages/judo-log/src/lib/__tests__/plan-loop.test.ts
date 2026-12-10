@@ -48,6 +48,7 @@ function emptyState(): AppState {
     plans: [],
     planChecks: [],
     planOffWeeks: [],
+    organizeDraft: null,
   };
 }
 

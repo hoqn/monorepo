@@ -407,11 +407,11 @@ function Shell() {
       <Organize
         key={pending.id}
         session={pending}
+        draft={state.organizeDraft}
+        onChangeDraft={app.saveOrganizeDraft}
         onMatchUnknown={(noteIndex, techniqueId) => app.matchUnknownNote(pending.id, noteIndex, techniqueId)}
         onDone={(entries) => {
-          app.organizeSession(pending.id, entries);
-          // 기술 하나당 '내 메모' + (표준 단계가 있으면) '순서' 카드가 생긴다
-          const made = entries.reduce((n, e) => n + 1 + ((byId(e.techniqueId)?.steps.length ?? 0) > 0 ? 1 : 0), 0);
+          const made = app.organizeSession(pending.id, entries);
           setOrganized({ session: pending, made, step: 'reflect' });
         }}
         onExit={exitFlow}

@@ -23,6 +23,8 @@ export default defineConfig(({ command }) => {
       // 지하철·지하 구간에서 쓰는 앱이라 오프라인 우선이 전제다(기획서 2장).
       VitePWA({
         registerType: 'autoUpdate',
+        // 아이콘은 아래 globPatterns(png)가 이미 담는다. 켜 두면 사전 캐시 목록에 두 번 들어간다.
+        includeManifestIcons: false,
         manifest: {
           name: '유도 복습 — 출퇴근길에 머리로 굴리는 유도',
           short_name: '유도 복습',
@@ -34,6 +36,13 @@ export default defineConfig(({ command }) => {
           display: 'standalone',
           background_color: '#ffffff',
           theme_color: '#ffffff',
+          // 주소는 start_url과 같은 이유로 상대경로
+          icons: [
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
