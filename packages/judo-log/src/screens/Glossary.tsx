@@ -15,7 +15,7 @@ const CATEGORIES = Object.keys(TERM_CATEGORY_LABEL) as TermCategory[];
  * 용어. judo 사전 앱의 GlossaryPage를 옮겼다. 검색은 Dock의 기술 검색이 용어까지 찾는다.
  *
  * 4라운드: 분류 9개를 가로 TabList로 두면 375폭에서 오른쪽이 잘려 뒤쪽 분류가 안 보였다(3라운드 잔여).
- * 기술 화면처럼 분류마다 섹션(제목 + 개수)으로 묶어 한 번에 훑어 내려가게 바꿨다. 35개라 한 화면 스크롤로 충분하다.
+ * 기술 화면처럼 분류마다 섹션(제목 + 개수)으로 묶어 한 번에 훑어 내려가게 바꿨다. 37개라 한 화면 스크롤로 충분하다.
  */
 export default function Glossary() {
   const [openId, setOpenId] = useState<string | null>(null);
