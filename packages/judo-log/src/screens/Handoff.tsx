@@ -4,14 +4,13 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { FIRST_REVIEW_DAYS } from '../lib/organize';
 import FlowFrame from './FlowFrame';
 
 interface HandoffProps {
   /** 정리로 새로 생긴 카드 수. 건너뛰며 당긴 카드는 세지 않아 0일 수 있다 */
   made: number;
-  /** 메모를 하나라도 썼는지. 모두 건너뛰었으면 「첫 복습」 문장이 맞지 않는다 */
-  hasMemo: boolean;
+  /** 방금 메모를 쓴 카드가 며칠 뒤에 처음 나오는지. 모두 건너뛰었으면 null이고 그 문장을 비운다 */
+  firstReviewDays: number | null;
   due: number;
   /** 아직 정리 안 된 기록이 더 있는지 */
   hasMore: boolean;
@@ -21,7 +20,7 @@ interface HandoffProps {
 }
 
 /** 정리 끝 → 복습으로 넘기는 자리. 활성 계획이 있고 남은 기록이 없으면 R4 「다음 계획」(`NextPlan`)이 대신한다(U4). */
-export default function Handoff({ made, hasMemo, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
+export default function Handoff({ made, firstReviewDays, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
   return (
     <FlowFrame
       onExit={onExit}
@@ -47,9 +46,9 @@ export default function Handoff({ made, hasMemo, due, hasMore, onNext, onReview,
         <Heading level={1} justify="center">
           {made > 0 ? `카드 ${made}장이 생겼어요` : '정리 끝났어요'}
         </Heading>
-        {hasMemo ? (
+        {firstReviewDays !== null ? (
           <Text color="secondary" justify="center">
-            방금 떠올린 게 첫 복습이라, 다음 복습은 {FIRST_REVIEW_DAYS}일 뒤예요
+            방금 떠올린 게 첫 복습이라, 다음 복습은 {firstReviewDays === 1 ? '내일이에요' : `${firstReviewDays}일 뒤예요`}
           </Text>
         ) : null}
       </VStack>

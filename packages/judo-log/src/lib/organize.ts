@@ -1,13 +1,11 @@
 import type { AppState, Card, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import { byId } from '../data/techniques';
-import { addDays, type DateString } from './date';
-import { applyGrade, intervalDays } from './scheduler';
+import { addDays, diffDays, type DateString } from './date';
+import { applyGrade, intervalDays, nextReviewDate, type QueueOptions } from './scheduler';
 import { hasStepCard } from './step-cards';
 
 /** 정리하며 짜낸 것 자체가 1회차 복습이라, 새 카드는 한 단계 앞선 데서 시작한다. */
 const FIRST_STEP = 1;
-/** 정리로 새로 생긴 카드를 처음 다시 볼 때까지의 날. 정리 끝 화면의 문구도 이 값을 쓴다. */
-export const FIRST_REVIEW_DAYS = intervalDays(FIRST_STEP);
 
 /** 정리 화면이 지금 보여 줄 자리 */
 export interface OrganizeStep {
@@ -185,7 +183,7 @@ export function organizeState(
   const cards: Card[] = [...prev.cards];
   const notes = { ...prev.notes };
   const skippedTechniqueIds: string[] = [];
-  const firstReviewDate = addDays(today, FIRST_REVIEW_DAYS);
+  const firstReviewDate = addDays(today, intervalDays(FIRST_STEP));
 
   entries.forEach((entry) => {
     const tech = byId(entry.techniqueId);
@@ -196,10 +194,10 @@ export function organizeState(
       const existing = cardToPull(cards, tech);
       // 「다시 볼래요」와 같은 자리(step 0, 내일). 방금 모른다고 한 것을 바로 다시 묻지 않는다.
       if (existing !== undefined) {
-        cards[cards.indexOf(existing)] = applyGrade(existing, 0, today);
+        cards[cards.indexOf(existing)] = { ...applyGrade(existing, 0, today), organizedAt: today };
       } else {
         const fresh = { id: createCardId(), techniqueId: tech.id, ...defaultCardContent(tech), step: 0, dueDate: today };
-        cards.push(applyGrade(fresh, 0, today));
+        cards.push({ ...applyGrade(fresh, 0, today), organizedAt: today });
       }
       return;
     }
@@ -213,6 +211,7 @@ export function organizeState(
       memoDate: today,
       step: FIRST_STEP,
       dueDate: firstReviewDate,
+      organizedAt: today,
     });
 
     if (tech.steps.length > 0 && !hasStepCard(cards, tech.id)) {
@@ -223,6 +222,7 @@ export function organizeState(
         front: stepCardFront(tech),
         step: FIRST_STEP,
         dueDate: firstReviewDate,
+        organizedAt: today,
       });
     }
 
@@ -243,4 +243,25 @@ export function organizeState(
     },
     made: cards.length - prev.cards.length,
   };
+}
+
+/**
+ * 방금 메모를 쓴 기술의 새 카드가 며칠 뒤에 처음 나오는지. 날이 다르면 가장 이른 날.
+ * 건너뛴 기술은 세지 않으므로 모두 건너뛰었으면 null이다.
+ */
+export function daysUntilFirstReview(
+  cards: Card[],
+  memoTechniqueIds: string[],
+  options: QueueOptions,
+): number | null {
+  const days = cards
+    .filter(
+      (c) =>
+        c.type === '내 메모' &&
+        c.organizedAt === options.today &&
+        c.techniqueId !== undefined &&
+        memoTechniqueIds.includes(c.techniqueId),
+    )
+    .map((c) => diffDays(options.today, nextReviewDate(c, options)));
+  return days.length === 0 ? null : Math.min(...days);
 }

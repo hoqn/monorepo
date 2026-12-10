@@ -15,7 +15,8 @@ import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
 import type { Card, OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
-import { buildQueue } from './lib/scheduler';
+import { daysUntilFirstReview } from './lib/organize';
+import { buildQueue, type QueueOptions } from './lib/scheduler';
 import { todayISO } from './lib/date';
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
@@ -133,7 +134,8 @@ function Shell() {
   const [organized, setOrganized] = useState<{
     session: Session;
     made: number;
-    hasMemo: boolean;
+    /** 메모를 쓴 기술(건너뛴 것은 빼고) */
+    memoTechniqueIds: string[];
     step: 'reflect' | 'after';
   } | null>(null);
   /** 방금 건너뛴 것의 「되돌리기」. 정리 흐름의 다음 행동에서 사라진다. 저장하지 않는다. */
@@ -164,15 +166,16 @@ function Shell() {
     clearMigrated();
   }, [migrated, clearMigrated, toast]);
 
-  const queue = useMemo(
-    () =>
-      buildQueue(state.cards, {
-        today,
-        trainingWeekdays: state.settings.trainingWeekdays,
-        recentTechniqueIds,
-      }),
-    [state.cards, state.settings.trainingWeekdays, recentTechniqueIds, today],
+  const queueOptions: QueueOptions = useMemo(
+    () => ({
+      today,
+      trainingWeekdays: state.settings.trainingWeekdays,
+      recentTechniqueIds,
+      reviewLog: state.reviewLog,
+    }),
+    [state.settings.trainingWeekdays, state.reviewLog, recentTechniqueIds, today],
   );
+  const queue = useMemo(() => buildQueue(state.cards, queueOptions), [state.cards, queueOptions]);
 
   /**
    * 복습 중이던 큐가 남아 있으면 그 순서를 그대로 이어간다 ("내릴 때 끄면 그 자리부터").
@@ -396,7 +399,7 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
-          hasMemo={organized.hasMemo}
+          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptions)}
           due={dueCount}
           hasMore={pendingSessions.length > 0}
           onNext={() => {
@@ -421,7 +424,8 @@ function Shell() {
     }
     const finishOrganize = (entries: OrganizeEntry[]) => {
       const made = app.organizeSession(pending.id, entries);
-      setOrganized({ session: pending, made, hasMemo: entries.some((e) => e.memo !== null), step: 'reflect' });
+      const memoTechniqueIds = entries.filter((e) => e.memo !== null).map((e) => e.techniqueId);
+      setOrganized({ session: pending, made, memoTechniqueIds, step: 'reflect' });
     };
     /** 건너뛰기. `next`가 초안이면 다음 기술로, 답 목록이면 마지막이라 정리를 끝낸다. */
     const skip = (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => {

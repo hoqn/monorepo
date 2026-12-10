@@ -1,4 +1,4 @@
-import type { Card, Grade } from '../types';
+import type { Card, Grade, ReviewLogEntry } from '../types';
 import { addDays, diffDays, nextTrainingDate, type DateString } from './date';
 
 /** 기획서 8장의 기본 간격. step은 이 배열의 인덱스(0-based)다. */
@@ -40,6 +40,37 @@ export interface QueueOptions {
   trainingWeekdays: number[];
   /** 최근 세션에서 태그한 기술. 다음 수련에 또 나올 가능성이 높다고 본다. */
   recentTechniqueIds: string[];
+  /** 그날 이미 복습한 카드를 가려내는 데 쓴다 */
+  reviewLog: ReviewLogEntry[];
+}
+
+/**
+ * 그날 간격을 무시하고 앞당길 카드인지 판정하는 함수를 만든다. 수련이 1~2일 앞이고 최근 배운 기술의 카드여야 한다.
+ * 그날 정리로 만들거나 당긴 카드와 그날 이미 복습한 카드는 뺀다. 방금 떠올린 것을 바로 또 묻지 않기 위해서다.
+ * 그래서 수련 전날 정리한 카드는 그 수련 전에 다시 나오지 않는다(의도한 동작).
+ */
+function boostRule({ today, trainingWeekdays, recentTechniqueIds, reviewLog }: QueueOptions): (card: Card) => boolean {
+  const training = nextTrainingDate(today, trainingWeekdays);
+  const daysUntilTraining = training === null ? 0 : diffDays(today, training);
+  if (daysUntilTraining <= 0 || daysUntilTraining > BOOST_WINDOW_DAYS) return () => false;
+
+  // 저장값은 믿지 않는다. 깨진 줄이 섞여 있어도 넘어간다(`migrate.ts` 복구 방침).
+  const reviewed = new Set(reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
+  return (card) =>
+    card.techniqueId !== undefined &&
+    recentTechniqueIds.includes(card.techniqueId) &&
+    card.organizedAt !== today &&
+    !reviewed.has(card.id);
+}
+
+/**
+ * 이 카드가 실제로 다음에 나오는 날. 복습 큐와 같은 조건으로 하루씩 넘겨 본다(하루 상한은 세지 않는다).
+ * 정리 끝 화면의 「다음 복습은 N일 뒤예요」가 이 값을 쓴다.
+ */
+export function nextReviewDate(card: Card, options: QueueOptions): DateString {
+  let date = options.today;
+  while (card.dueDate > date && !boostRule({ ...options, today: date })(card)) date = addDays(date, 1);
+  return date;
 }
 
 export interface Queue {
@@ -53,7 +84,7 @@ export interface Queue {
 /**
  * 오늘 복습할 카드를 고른다.
  *
- * 1. 다음 수련이 1~2일 앞이면, 최근 배운 기술의 카드를 간격 무시하고 앞당겨 넣는다
+ * 1. 다음 수련이 1~2일 앞이면, 최근 배운 기술의 카드를 간격 무시하고 앞당겨 넣는다(조건은 `boostRule`)
  * 2. 이어서 dueDate가 오늘 이하인 카드 (연체가 오래된 것, 덜 익은 것 순)
  * 3. 20장에서 자름
  *
@@ -63,7 +94,7 @@ export interface Queue {
  * 태그한 기술로만 좁혀져 있어 밀린 카드를 통째로 밀어내지도 않는다.
  */
 export function buildQueue(cards: Card[], options: QueueOptions): Queue {
-  const { today, trainingWeekdays, recentTechniqueIds } = options;
+  const { today } = options;
 
   const due = cards.filter((c) => c.dueDate <= today);
   const notDue = cards.filter((c) => c.dueDate > today);
@@ -73,15 +104,7 @@ export function buildQueue(cards: Card[], options: QueueOptions): Queue {
     return a.step - b.step;
   });
 
-  const training = nextTrainingDate(today, trainingWeekdays);
-  const daysUntilTraining = training === null ? null : diffDays(today, training);
-  const isBoostWindow = daysUntilTraining !== null && daysUntilTraining > 0 && daysUntilTraining <= BOOST_WINDOW_DAYS;
-
-  const boosted = isBoostWindow
-    ? notDue
-        .filter((c) => c.techniqueId !== undefined && recentTechniqueIds.includes(c.techniqueId))
-        .sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1))
-    : [];
+  const boosted = notDue.filter(boostRule(options)).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
 
   const combined = [...boosted, ...due];
   const cut = combined.slice(0, DAILY_LIMIT);

@@ -53,13 +53,13 @@ describe('건너뛴 기술의 카드', () => {
     const cards = [card('m1'), card('step', { type: '순서' }), card('m2')];
     const { state, made } = skipAll(stateWith(session([STEPS]), cards), [STEPS]);
     expect(made).toBe(0);
-    expect(state.cards).toEqual([cards[0], cards[1], { ...cards[2], step: 0, dueDate: TOMORROW }]);
+    expect(state.cards).toEqual([cards[0], cards[1], { ...cards[2], step: 0, dueDate: TOMORROW, organizedAt: TODAY }]);
   });
 
   it('② 내 메모가 없고 순서가 있으면 그것을 당긴다', () => {
     const { state, made } = skipAll(stateWith(session([STEPS]), [card('step', { type: '순서' })]), [STEPS]);
     expect(made).toBe(0);
-    expect(state.cards).toEqual([card('step', { type: '순서', step: 0, dueDate: TOMORROW })]);
+    expect(state.cards).toEqual([card('step', { type: '순서', step: 0, dueDate: TOMORROW, organizedAt: TODAY })]);
   });
 
   it('③ 카드가 없고 표준 단계가 있으면 순서 카드를 내일로 만든다', () => {
@@ -73,6 +73,7 @@ describe('건너뛴 기술의 카드', () => {
         front: expect.stringMatching(/^업어치기를 \d단계로 떠올려 보세요$/),
         step: 0,
         dueDate: TOMORROW,
+        organizedAt: TODAY,
       },
     ]);
   });
@@ -88,6 +89,7 @@ describe('건너뛴 기술의 카드', () => {
         back: DESCRIBED.description,
         step: 0,
         dueDate: TOMORROW,
+        organizedAt: TODAY,
       },
     ]);
   });
