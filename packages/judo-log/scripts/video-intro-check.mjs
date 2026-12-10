@@ -4,6 +4,7 @@
  * 자동 판정은 하지 않는다. 결과·결론은 `docs/content/video-intro-check.md`.
  *
  *   node scripts/video-intro-check.mjs [기준 주소] [영상ID ...]   # /tmp/judo-intro/<id>-<초>s.png + contact sheet
+ *   INTRO_TIMES=2,4,4.5,8 INTRO_OUT=<폴더> node scripts/…         # 볼 시점과 저장할 곳 바꾸기
  *
  * 영상마다 플레이어를 새로 만들고(무음·controls=0, 앱과 같은 playerVars), 재생을 한 번 시작한 뒤 멈춘 채 각 시점으로
  * seekTo하고 프레임이 그려질 때까지 기다렸다 찍는다. 멈춤 화면에 YouTube 표시가 덮일 수 있지만 그 아래 영상 프레임은 보인다.
@@ -16,8 +17,8 @@ import { launch, sleep } from './cdp.mjs';
 
 const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
 const ids = process.argv.slice(3);
-const TIMES = [2, 3, 4, 4.5, 5, 5.5, 6];
-const OUT = '/tmp/judo-intro';
+const TIMES = (process.env.INTRO_TIMES ?? '2,3,4,4.5,5,5.5,6').split(',').map(Number);
+const OUT = process.env.INTRO_OUT ?? '/tmp/judo-intro';
 mkdirSync(OUT, { recursive: true });
 
 const browser = await launch();
