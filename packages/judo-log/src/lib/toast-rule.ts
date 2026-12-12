@@ -30,3 +30,12 @@ export function closesOnFlowEntry(kind: ToastKind): boolean {
 export function closesOnRouteChange(kind: ToastKind, prev: RouteName | null, next: RouteName): boolean {
   return entersFlow(prev, next) && closesOnFlowEntry(kind);
 }
+
+/**
+ * 이 화면으로 옮기면서 알림을 띄울까. 흐름(정리·복습·계획)으로 가는 이동이면 띄우지 않는다: 흐름의 아래 버튼을 가리고,
+ * 흐름 안에서 옮기는 것(정리 끝 → 바로 복습)은 `closesOnRouteChange`가 닫지 않는다(2026-12-12 결정).
+ * 정리 끝 「다음 계획」을 확정하고 바로 복습으로 가면 계획 알림이 없다. 계획 카드가 언제 나오는지는 나중에 화면 문구로 다룬다.
+ */
+export function showsNoticeGoingTo(next: RouteName): boolean {
+  return !FLOW_ROUTES.has(next);
+}

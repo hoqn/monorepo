@@ -33,7 +33,7 @@ import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
-import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
+import { closesOnRouteChange, showsNoticeGoingTo, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
@@ -375,7 +375,9 @@ function Shell() {
     }
     if (result.kind === 'commit') {
       app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      notify({ body: planSavedToast(queueOptionsOf(state, today), today) });
+      if (showsNoticeGoingTo(thenReview ? 'review' : 'week')) {
+        notify({ body: planSavedToast(queueOptionsOf(state, today), today) });
+      }
     } else if (result.dismiss && activePlan !== undefined) {
       app.dismissPlanSuggestion(activePlan.id);
     }

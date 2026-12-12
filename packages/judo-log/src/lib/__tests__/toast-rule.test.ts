@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { closesOnFlowEntry, closesOnRouteChange, entersFlow, type ToastKind } from '../toast-rule';
+import { closesOnFlowEntry, closesOnRouteChange, entersFlow, showsNoticeGoingTo, type ToastKind } from '../toast-rule';
 import { FLOW_ROUTES, SHEET_ROUTES, type Route } from '../router';
 
 type Name = Route['name'];
@@ -52,6 +52,21 @@ describe('토스트 종류별로 닫기', () => {
 
   it('흐름을 나와 목적지로 오면서 띄운 알림(계획 저장)은 닫지 않는다', () => {
     expect(closesOnRouteChange('notice', 'plan', 'week')).toBe(false);
+  });
+});
+
+describe('옮기면서 띄우는 알림', () => {
+  it('흐름으로 가는 이동이면 띄우지 않는다(정리 끝 → 바로 복습의 계획 알림)', () => {
+    for (const next of FLOWS) expect(showsNoticeGoingTo(next), next).toBe(false);
+  });
+
+  it('목적지로 나가면 띄운다(정리 끝 → 이번 주, 계획 만들기 → 이번 주)', () => {
+    for (const next of DESTINATIONS) expect(showsNoticeGoingTo(next), next).toBe(true);
+  });
+
+  it('흐름 안 이동은 닫는 규칙이 다루지 않으니 띄우는 쪽에서 막아야 한다', () => {
+    expect(closesOnRouteChange('notice', 'organize', 'review')).toBe(false);
+    expect(showsNoticeGoingTo('review')).toBe(false);
   });
 });
 
