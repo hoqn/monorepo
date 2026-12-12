@@ -226,7 +226,7 @@ export default function QuickLog({
               ) : (
                 <VStack gap={1}>
                   <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
-                  <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
+                  <Text color="secondary">기억나는 기술만 눌러요. 없어도 남길 수 있어요.</Text>
                   {isSameDayWarning ? (
                     <Text type="supporting">이날 남긴 기록이 이미 있어요. 저장하면 하나 더 생겨요.</Text>
                   ) : null}
@@ -352,12 +352,12 @@ export default function QuickLog({
               // 기술을 모두 빼도 저장할 수 있다: 다녀온 것만 남은 기록(스펙 3)
               <Button label="저장" variant="primary" size="lg" width="100%" isDisabled={!isChanged} onClick={trySave} />
             ) : (
+              // 늘 눌린다. 아무것도 안 골랐으면 하는 일을 그대로 말하고 secondary로 둔다(스펙 3)
               <Button
-                label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
-                variant="primary"
+                label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : answer !== null ? '저장' : '다녀온 것만 남기기'}
+                variant={hasSomething || answer !== null ? 'primary' : 'secondary'}
                 size="lg"
                 width="100%"
-                isDisabled={!hasSomething}
                 onClick={save}
               />
             )}

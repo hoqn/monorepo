@@ -7,7 +7,11 @@ import { applyGrade, buildQueue, planFirstRule, type Queue, type QueueOptions } 
 
 /** 최근 세션에서 태그한 기술 — 수련일 보정에서 "또 나올 가능성이 높은 기술"로 본다. */
 export function recentTechniqueIds(sessions: Session[]): string[] {
-  const recent = [...sessions].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3);
+  // 다녀온 것만 남긴 기록(기술 0개)은 건너뛴다. 안 그러면 최근 칩이 빈다(스펙 3)
+  const recent = sessions
+    .filter((s) => s.techniqueIds.length > 0)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 3);
   return [...new Set(recent.flatMap((s) => s.techniqueIds))];
 }
 

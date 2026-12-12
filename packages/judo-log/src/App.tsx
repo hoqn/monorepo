@@ -694,7 +694,7 @@ function Shell() {
         onSave={(ids, notes, date, answer, logPlan) => {
           app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
           closeOverlay();
-          toast({ body: savedToast(logPlan, answer) });
+          toast({ body: savedToast(logPlan, answer, ids.length + notes.length > 0) });
         }}
       />
 

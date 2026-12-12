@@ -186,6 +186,36 @@ async function run(width, height, withShots) {
     await has('이날 남긴 기록이 이미 있어요. 저장하면 하나 더 생겨요.');
     await shot('log-same-day');
   }
+  if (wants('empty')) {
+    // ── 기술 없이 다녀온 것만 ── 오늘은 기록이 없고 정리할 것도 없는 상태
+    const base = recordsState();
+    const st = { ...base, sessions: base.sessions.map((s) => ({ ...s, organizedAt: s.organizedAt ?? s.date })) };
+    await seed(p, BASE, st);
+    await p.goto(`${BASE}/#/log`, 1500);
+    await has('기억나는 기술만 눌러요. 없어도 남길 수 있어요.');
+    await has('다녀온 것만 남기기', '아무것도 안 고르면 버튼 문구');
+    const chipsBefore = await p.eval(`[...document.querySelectorAll('[aria-pressed]')].map((n) => n.textContent.trim()).join(',')`);
+    await shot('empty-sheet');
+    const fits = await p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((n) => n.textContent.trim() === '다녀온 것만 남기기'); return b ? b.scrollWidth <= b.clientWidth + 1 : false; })()`);
+    expect(fits, `${width}px 버튼 글자가 잘리지 않는다`);
+    await p.click('업어치기');
+    await has('저장 · 1개', '고르면 저장 · N개');
+    await shot('empty-picked');
+    await p.click('업어치기');
+    await has('다녀온 것만 남기기', '다시 빼면 돌아온다');
+    await p.click('다녀온 것만 남기기', 900);
+    await has('다녀온 날로 남겼어요');
+    const after = await saved();
+    const added = after.sessions.at(-1);
+    expect(added.techniqueIds.length === 0 && added.organizedAt === iso(day(0)), `${width}px 빈 기록은 정리한 것으로`);
+    await hasNot('정리하기', 'Dock에 정리하기가 없다');
+    await p.scrollTo('지난 기록');
+    await has('출석만 남겼어요');
+    await shot('empty-saved');
+    await p.goto(`${BASE}/#/log`, 1500);
+    const chipsAfter = await p.eval(`[...document.querySelectorAll('[aria-pressed]')].map((n) => n.textContent.trim()).join(',')`);
+    expect(chipsAfter === chipsBefore, `${width}px 최근 기술 칩이 그대로`);
+  }
   await p.close();
   await sleep(100);
 }

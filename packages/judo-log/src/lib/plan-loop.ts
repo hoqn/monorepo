@@ -1,5 +1,6 @@
 import type { AppState, Session } from '../types';
 import { upsertPlanCheck, type PlanAnswer } from './plan';
+import type { DateString } from './date';
 
 /**
  * 회고 연결(U4)의 상태 바꾸기. `use-app-state`가 그대로 부르고, 테스트가 기록 → 판정 → 제안을 끝에서 끝까지 잇는다.
@@ -10,13 +11,19 @@ export interface PlanAnswerInput extends PlanAnswer {
   planId: string;
 }
 
-/** 빠른 기록 저장. 계획 칩을 골랐으면 그 수련의 회고도 함께 남긴다(탈의실 칩 하나로 루프가 닫힌다) */
+/**
+ * 빠른 기록 저장. 계획 칩을 골랐으면 그 수련의 회고도 함께 남긴다(탈의실 칩 하나로 루프가 닫힌다).
+ * 기술도 이름 없는 메모도 없는 기록(다녀온 것만)은 정리할 것이 없어 오늘 정리한 것으로 둔다(스펙 3). Dock에 「정리하기」가 안 뜬다.
+ */
 export function logSessionState(
   prev: AppState,
-  session: Session,
+  input: Session,
   answer: PlanAnswerInput | null,
   checkId: string,
+  today: DateString = input.date,
 ): AppState {
+  const isEmpty = input.techniqueIds.length === 0 && input.unknownNotes.length === 0;
+  const session: Session = isEmpty && input.organizedAt === undefined ? { ...input, organizedAt: today } : input;
   const reps = { ...prev.reps };
   session.techniqueIds.forEach((id) => {
     reps[id] = (reps[id] ?? 0) + 1;

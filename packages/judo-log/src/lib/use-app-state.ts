@@ -47,7 +47,8 @@ export function useAppState() {
         unknownNotes,
       };
       const checkId = createId('check');
-      setState((prev) => logSessionState(prev, session, answer, checkId));
+      const today = todayISO();
+      setState((prev) => logSessionState(prev, session, answer, checkId, today));
     },
     [],
   );

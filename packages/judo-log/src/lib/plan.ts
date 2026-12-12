@@ -906,14 +906,19 @@ export const BLANK_MOMENT_LABEL: Record<Moment, string> = {
 export const BLANK_UNSURE_LABEL = '잘 모르겠어요';
 
 /** 저장 토스트(설계 11-3, 12-4). 막힘 칩에 위로·평가를 붙이지 않는다 */
-export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | null): string {
+/**
+ * 빠른 기록 저장 토스트. 기술도 이름 없는 메모도 없으면(`hasTechniques` false) 정리할 것이 없어 「정리는 …」을 빼고,
+ * 계획 답도 없으면 「다녀온 날로 남겼어요」(스펙 3).
+ */
+export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | null, hasTechniques = true): string {
+  if (!hasTechniques && answer === null) return '다녀온 날로 남겼어요';
   if (plan?.kind === 'moment' && answer?.reach != null && reachOutcome(answer.reach) === 'success') {
     if (plan.shape === 'ask') return '저장했어요 · 물어봤어요';
     return plan.moment === 'move' || plan.moment === 'chain'
       ? '저장했어요 · 계획대로 한 번 걸어 봤어요'
       : '저장했어요 · 계획대로 해 봤어요';
   }
-  return '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요';
+  return hasTechniques ? '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' : '저장했어요';
 }
 
 /** 「루프가 닫힌 수련」 수(설계 8장). 검증 데이터에 숫자로만 보인다(비율 없음) */
