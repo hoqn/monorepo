@@ -2,6 +2,7 @@
  * 화면에 보이는 자료 문장의 두 규칙(2026-12-12).
  * 1. 기술 ID(`ippon-seoi-nage` 꼴)가 그대로 나오지 않는다. 기술은 한국어 이름으로 쓴다.
  * 2. 가이드·막는 법의 설명 문장은 평서체(-다, -었다, -한다)로 끝나지 않는다. 해요체로 쓴다.
+ * 3. 내부 필드 이름(`nameNote` 같은 camelCase)이 나오지 않는다.
  *
  * 고치는 곳은 원본 JSON(`docs/content/*.json`)이다. 화면은 문장을 바꾸지 않는다(HANDOFF 4장).
  * 따옴표 안('…', 「…」, "…")은 출처를 옮긴 인용이라 말투를 보지 않는다.
@@ -103,9 +104,13 @@ const PLAIN_END = /[가-힣]*다(?=\s*(?:\([^()]*\))?\s*(?:[.:;]|\s\/|\s*[①-�
 const PARTICLE = /(보|마)다$/;
 const QUOTED = /'[^']*'|「[^」]*」|"[^"]*"|‘[^’]*’|“[^”]*”/g;
 
+/** camelCase 낱말(내부 필드 이름 꼴). 영문 이름 표기(Seoi-nage, IJF)는 대문자로 시작해 걸리지 않는다 */
+const FIELD_FORM = /(?<![A-Za-z])[a-z]+[A-Z][A-Za-z]*/g;
+
 /** 일부러 남겨 두는 것. `어디: 낱말` 꼴. 지금은 없다. 더할 때는 이유를 주석으로 단다 */
 const ID_FORM_ALLOWED: string[] = [];
 const PLAIN_END_ALLOWED: string[] = [];
+const FIELD_FORM_ALLOWED: string[] = [];
 
 function plainEndings(text: string): string[] {
   return [...text.replace(QUOTED, '“”').matchAll(PLAIN_END)].map((m) => m[0]).filter((w) => w !== '다' && !PARTICLE.test(w));
@@ -135,7 +140,16 @@ describe('화면에 보이는 자료 문장', () => {
     expect(found.filter((f) => !PLAIN_END_ALLOWED.includes(f))).toEqual([]);
   });
 
+  it('내부 필드 이름(camelCase)이 나오지 않는다', () => {
+    const found = [...guideLines, ...otherLines()].flatMap(([where, text]) =>
+      (text.match(FIELD_FORM) ?? []).map((w) => `${where}: ${w}`),
+    );
+    expect(found.filter((f) => !FIELD_FORM_ALLOWED.includes(f))).toEqual([]);
+  });
+
   it('검사 자체가 잡아야 할 것을 잡는다', () => {
+    expect('국내 명칭이 자료마다 갈려 DB에 nameNote가 있고'.match(FIELD_FORM)).toEqual(['nameNote']);
+    expect('IJF 설명 · Seoi-nage · YouTube'.match(FIELD_FORM)).toBeNull();
     expect(plainEndings('숙련자와 미숙련자를 가른 차이로 연구가 꼽았다(숙련자 2명·미숙련자 2명).')).toEqual(['꼽았다']);
     expect(plainEndings('① 스스로 낙법으로 들어간다 ② 걸어 봐요.')).toEqual(['들어간다']);
     expect(plainEndings('오른 맞잡기 그대로 오른발로 건다(반대쪽 무릎대돌리기)')).toEqual(['건다']);
