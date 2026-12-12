@@ -37,6 +37,11 @@ interface VideoPlayerProps {
    * false면 정지 화면 위 「재생」을 눌러야 재생한다.
    */
   autoplay?: boolean;
+  /**
+   * 위에 시트가 떠 있어 잠시 쉬는 중(헷갈리는 기술 시트, 스펙 7-4). 재생 중이면 멈추고, 풀리면 우리가 멈춘 것만 다시 튼다.
+   * 영상 두 개가 동시에 소리 내지 않게 한다.
+   */
+  isSuspended?: boolean;
 }
 
 const YT_ENDED = 0;
@@ -135,7 +140,7 @@ function isOnline(): boolean {
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
-export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPlayerProps) {
+export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false }: VideoPlayerProps) {
   const [isRequested, setIsRequested] = useState(() => autoplay && isOnline());
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
@@ -157,6 +162,24 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YT.Player | null>(null);
   const revealTimer = useRef<number | null>(null);
+  const suspendedRef = useRef(isSuspended);
+  /** 시트 때문에 우리가 멈췄는지. 풀리면 이것만 다시 튼다 */
+  const pausedBySuspend = useRef(false);
+
+  useEffect(() => {
+    suspendedRef.current = isSuspended;
+    const player = playerRef.current;
+    if (player === null) return;
+    if (isSuspended) {
+      if (player.getPlayerState() === YT_PLAYING) {
+        pausedBySuspend.current = true;
+        player.pauseVideo();
+      }
+    } else if (pausedBySuspend.current) {
+      pausedBySuspend.current = false;
+      player.playVideo();
+    }
+  }, [isSuspended]);
 
   // 다른 기술로 옮겨 가면 처음 상태로 돌린다.
   useEffect(() => {
@@ -236,14 +259,15 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
               else event.target.unMute();
               setMuted(startMuted);
               if (startSeconds > 0) event.target.seekTo(startSeconds, true);
-              event.target.playVideo();
+              if (suspendedRef.current) pausedBySuspend.current = true;
+              else event.target.playVideo();
               observer = new IntersectionObserver(
                 ([entry]) => {
                   if (entry === undefined) return;
                   if (!entry.isIntersecting && event.target.getPlayerState() === YT_PLAYING) {
                     pausedByScroll = true;
                     event.target.pauseVideo();
-                  } else if (entry.isIntersecting && pausedByScroll) {
+                  } else if (entry.isIntersecting && pausedByScroll && !suspendedRef.current) {
                     pausedByScroll = false;
                     event.target.playVideo();
                   }

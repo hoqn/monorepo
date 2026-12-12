@@ -13,6 +13,7 @@ describe('새 주소', () => {
     ['#/tech/o-soto-gari', { name: 'tech-detail', id: 'o-soto-gari' }],
     ['#/tech/basics', { name: 'basics' }],
     ['#/tech/glossary', { name: 'glossary' }],
+    ['#/tech/seoi-nage/vs', { name: 'tech-compare', id: 'seoi-nage' }],
     ['#/log', { name: 'log' }],
     ['#/log?date=2026-12-10', { name: 'log', date: '2026-12-10' }],
     ['#/checkin', { name: 'checkin' }],
@@ -31,6 +32,7 @@ describe('새 주소', () => {
       { name: 'week' },
       { name: 'tech' },
       { name: 'tech-detail', id: 'uchi-mata' },
+      { name: 'tech-compare', id: 'o-uchi-gari' },
       { name: 'basics' },
       { name: 'glossary' },
       { name: 'log', date: '2026-12-01' },
@@ -71,6 +73,11 @@ describe('없는 주소', () => {
     expect(parse('#/tech/nope')).toEqual({ route: { name: 'tech' }, redirect: '/tech' });
   });
   it('옛 judo-log 기술 ID는 새 ID로', () => {
+    expect(parse('#/tech/nope/vs')).toEqual({ route: { name: 'tech' }, redirect: '/tech' });
+    expect(parse('#/tech/osoto/vs')).toEqual({
+      route: { name: 'tech-compare', id: 'o-soto-gari' },
+      redirect: '/tech/o-soto-gari/vs',
+    });
     expect(parse('#/tech/osoto')).toEqual({
       route: { name: 'tech-detail', id: 'o-soto-gari' },
       redirect: '/tech/o-soto-gari',

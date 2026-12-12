@@ -250,6 +250,8 @@ function Shell() {
   // 시트 주소(#/settings 등)일 때 뒤에 깔 목적지. 주소로 바로 들어오면 「이번 주」.
   const baseRef = useRef<Route>({ name: 'week' });
   if (!SHEET_ROUTES.has(route.name)) baseRef.current = route;
+  // 비교 시트는 그 기술 상세 위에 뜬다(주소로 바로 들어와도)
+  if (route.name === 'tech-compare') baseRef.current = { name: 'tech-detail', id: route.id };
   const base = baseRef.current;
 
   // v1 데이터를 옮겼으면 한 번 알린다.
@@ -411,7 +413,7 @@ function Shell() {
   }, [route, viewTechnique]);
   useEffect(() => {
     if (detailFrom === null) return;
-    if (route.name === 'tech-detail' || route.name === detailFrom.flow) return;
+    if (route.name === 'tech-detail' || route.name === 'tech-compare' || route.name === detailFrom.flow) return;
     setDetailFrom(null);
   }, [route.name, detailFrom]);
 
@@ -617,6 +619,10 @@ function Shell() {
             autoplayVideo={state.settings.autoplayVideo}
             onOpenTechnique={openTechnique}
             onOpenGlossary={() => navigate(routeToPath({ name: 'glossary' }))}
+            isCompareOpen={route.name === 'tech-compare' && route.id === tech.id}
+            onOpenCompare={() => navigate(routeToPath({ name: 'tech-compare', id: tech.id }))}
+            onCloseCompare={closeOverlay}
+            onSwitchTechnique={(id) => navigate(routeToPath({ name: 'tech-detail', id }), { replace: true })}
             isQueued={(techniqueId, text) => isQueued(state.questions, techniqueId, text)}
             onToggleQuestion={toggleQuestion}
           />

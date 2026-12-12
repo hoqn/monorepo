@@ -8,9 +8,15 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { Token } from '@astryxdesign/core/Token';
+import { Card } from '@astryxdesign/core/Card';
+import { Icon } from '@astryxdesign/core/Icon';
+import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import type { Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
 import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
+import { confusableOf, orderedFor } from '../data/confusables';
+import { byId } from '../data/techniques';
+import { josa } from '../lib/josa';
 import { formatKoreanDate } from '../lib/date';
 import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
 import VideoPlayer from '../components/VideoPlayer';
@@ -25,6 +31,8 @@ const GuideSafetyTop = lazy(() => loadGuide().then((m) => ({ default: m.GuideSaf
 const GuideSummary = lazy(() => loadGuide().then((m) => ({ default: m.GuideSummary })));
 const GuideBody = lazy(() => loadGuide().then((m) => ({ default: m.GuideBody })));
 const GuideGlance = lazy(() => loadGuide().then((m) => ({ default: m.GuideGlance })));
+// 비교 시트 본문은 가이드 원문을 쓴다. 시트를 열 때 불러온다
+const CompareSheet = lazy(() => import('./CompareSheet'));
 
 /** 기술 목록이 떠 있을 때 미리 불러 두면 상세를 열 때 기다리지 않는다. */
 export function preloadGuide(): void {
@@ -38,6 +46,12 @@ interface DetailProps extends AskProps {
   autoplayVideo: boolean;
   onOpenTechnique: (id: string) => void;
   onOpenGlossary: () => void;
+  /** 헷갈리는 기술 시트(#/tech/:id/vs)가 떠 있는지 */
+  isCompareOpen: boolean;
+  onOpenCompare: () => void;
+  onCloseCompare: () => void;
+  /** 시트에서 다른 기술 상세로(시트 주소를 바꿔 끼운다) */
+  onSwitchTechnique: (id: string) => void;
 }
 
 /**
@@ -57,6 +71,10 @@ export default function Detail({
   autoplayVideo,
   onOpenTechnique,
   onOpenGlossary,
+  isCompareOpen,
+  onOpenCompare,
+  onCloseCompare,
+  onSwitchTechnique,
   isQueued,
   onToggleQuestion,
 }: DetailProps) {
@@ -70,6 +88,8 @@ export default function Detail({
   // 가이드 없는 기술의 한 줄: description 첫 문장(끝 어미만 해요체). 설명이 없으면 카드가 없다
   const plainGlance = hasGuide ? undefined : glanceFromTechnique(tech);
   const description = tech.description === undefined ? undefined : hideHanjaInParens(tech.description);
+  const confusable = confusableOf(tech.id);
+  const others = confusable === undefined ? [] : orderedFor(confusable, tech.id).slice(1).map((id) => byId(id)?.ko ?? id);
 
   return (
     <VStack gap={5}>
@@ -111,7 +131,12 @@ export default function Detail({
       ) : null}
 
       {tech.videoId !== undefined ? (
-        <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} />
+        <VideoPlayer
+          videoId={tech.videoId}
+          title={`${tech.ko} 시연 영상`}
+          autoplay={autoplayVideo}
+          isSuspended={isCompareOpen}
+        />
       ) : null}
 
       {/* 한눈에 카드. 가이드가 있으면 가이드 덩어리에서(기술 목록에서 미리 받아 둔다). 자리표시는 카드 높이쯤 */}
@@ -133,6 +158,21 @@ export default function Detail({
         <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 2.5)" />}>
           <GuideSafetyTop tech={tech} />
         </Suspense>
+      ) : null}
+
+      {/* 헷갈리는 기술(스펙 7-4): 안전 줄 아래, 탭 위. 묶음에 든 기술만 */}
+      {confusable !== undefined ? (
+        <Card padding={0}>
+          <List>
+            <ListItem
+              label="헷갈리는 기술"
+              description={`${josa(others.join(' · '), '과', '와')} 나란히 보기`}
+              startContent={<Icon icon="viewColumns" color="secondary" />}
+              endContent={<Icon icon="chevronRight" color="secondary" />}
+              onClick={onOpenCompare}
+            />
+          </List>
+        </Card>
       ) : null}
 
       <TabList value={tab} onChange={setTab} layout="fill" size="lg">
@@ -209,6 +249,31 @@ export default function Detail({
           <Text type="supporting">눌린 쪽에서 어떻게 빠져나오는지 보여 주는 영상이에요.</Text>
           <VideoPlayer videoId={tech.escapeVideoId} title={`${tech.ko} 탈출법 영상`} autoplay={false} />
         </VStack>
+      ) : null}
+
+      {confusable !== undefined ? (
+        <BottomSheet
+          isOpen={isCompareOpen}
+          onOpenChange={(open) => {
+            if (!open) onCloseCompare();
+          }}
+          label="헷갈리는 기술"
+          height="tall"
+          purpose="info"
+        >
+          {isCompareOpen ? (
+            <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 6)" />}>
+              <CompareSheet
+                group={confusable}
+                openedId={tech.id}
+                autoplayVideo={autoplayVideo}
+                isQueued={isQueued}
+                onToggleQuestion={onToggleQuestion}
+                onGoToTechnique={onSwitchTechnique}
+              />
+            </Suspense>
+          ) : null}
+        </BottomSheet>
       ) : null}
 
       <TermSheet

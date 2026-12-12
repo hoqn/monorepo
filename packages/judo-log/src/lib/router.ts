@@ -12,6 +12,7 @@ export type PlanEntry = 'next' | 'easier' | 'redo';
  *   #/                이번 주
  *   #/tech            기술
  *   #/tech/:id        기술 상세
+ *   #/tech/:id/vs     헷갈리는 기술 나란히 보기 시트(스펙 7-4). 뒤에는 그 기술 상세가 깔린다
  *   #/tech/basics     기본기 (낙법·예법)
  *   #/tech/glossary   용어
  *   #/log[?date=]     빠른 기록 시트 (날짜를 주면 그날로 기록)
@@ -35,6 +36,7 @@ export type Route =
   | { name: 'week' }
   | { name: 'tech' }
   | { name: 'tech-detail'; id: string }
+  | { name: 'tech-compare'; id: string }
   | { name: 'basics' }
   | { name: 'glossary' }
   | { name: 'log'; date?: string }
@@ -48,7 +50,15 @@ export type Route =
   | { name: 'plan-change' };
 
 /** 시트로 열리는 주소. 뒤에는 직전 목적지 화면이 그대로 깔린다. */
-export const SHEET_ROUTES = new Set<Route['name']>(['log', 'log-edit', 'checkin', 'settings', 'rhythm', 'plan-change']);
+export const SHEET_ROUTES = new Set<Route['name']>([
+  'log',
+  'log-edit',
+  'checkin',
+  'settings',
+  'rhythm',
+  'plan-change',
+  'tech-compare',
+]);
 /** Dock 없이 전체 화면을 쓰는 흐름 */
 export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review', 'plan']);
 
@@ -68,6 +78,8 @@ export function routeToPath(route: Route): string {
       return '/tech';
     case 'tech-detail':
       return `/tech/${encodeURIComponent(route.id)}`;
+    case 'tech-compare':
+      return `/tech/${encodeURIComponent(route.id)}/vs`;
     case 'basics':
       return '/tech/basics';
     case 'glossary':
@@ -112,6 +124,11 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
   const at = (route: Route): ParsedRoute => ({ route });
 
   const [first, second, ...rest] = segments;
+  if (first === 'tech' && second !== undefined && rest.length === 1 && rest[0] === 'vs') {
+    const id = toCurrentTechniqueId(decodeURIComponent(second));
+    if (!isTechnique(id)) return to({ name: 'tech' });
+    return id === decodeURIComponent(second) ? at({ name: 'tech-compare', id }) : to({ name: 'tech-compare', id });
+  }
   if (rest.length > 0) return to({ name: 'week' });
 
   switch (first) {
