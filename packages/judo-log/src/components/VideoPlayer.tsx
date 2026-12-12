@@ -13,6 +13,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import {
   REVEAL_AFTER_PLAYING_MS,
   YOUTUBE_NOCOOKIE_HOST,
+  firstPlayStart,
   introSkipFor,
   introSkipPreference,
   loadYouTubeIframeApi,
@@ -117,8 +118,8 @@ function isOnline(): boolean {
 /**
  * YouTube 영상. judo 사전 앱의 `VideoEmbed`를 옮겼다(설계 9-7 커스텀 목록).
  *
- * - 자동 재생(기본): 화면에 들어오면 **소리 없이** 재생한다. 인트로 건너뛰기 지점에서 시작해 끝나면 다시
- *   그 지점으로 돌아가 핵심 구간을 반복한다. 영상을 누르면 소리가 켜진다. 화면 밖으로 나가면 멈추고 돌아오면 이어 간다.
+ * - 자동 재생(기본): 화면에 들어오면 **소리 없이** 재생한다. 덮개가 걷힐 때 첫 시연이 보이도록 인트로 건너뛰기 지점보다
+ *   덮개 시간만큼 앞에서 틀고(`firstPlayStart`), 끝나면 건너뛰기 지점으로 돌아가 핵심 구간을 반복한다. 영상을 누르면 소리가 켜진다. 화면 밖으로 나가면 멈추고 돌아오면 이어 간다.
  * - 재생 전과 불러오는 동안에는 YouTube 정지 화면(`mqdefault`)을 깐다. 오프라인이면 깨진 그림 대신 차분한 자리 표시.
  * - iOS 저전력 모드처럼 무음 자동 재생까지 막히면 정지 화면 위 「재생」 버튼으로 돌아간다.
  *
@@ -187,7 +188,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
       .then((api) => {
         if (cancelled || container === null) return;
         const skipTo = introSkipFor(videoId);
-        const startSeconds = introSkipPreference.get() ? skipTo : 0;
+        const startSeconds = firstPlayStart(skipTo, introSkipPreference.get());
         const clearReveal = () => {
           if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
           revealTimer.current = null;

@@ -35,6 +35,7 @@ node packages/judo-log/scripts/shoot-r8.mjs motion   # 흐름 들어가기·다�
 node packages/judo-log/scripts/shoot-r7-video.mjs   # 실제 YouTube: 덮개 걷히는 시점·첫 재생/반복 시점·건너뛰기 끄기/켜기·멈춤(r7-video-*.png)
 node packages/judo-log/scripts/shoot-r9.mjs      # 9라운드 막는 법·계획 심상 카드 스크린샷(r9-*.png) + 375·320 넘침 + 「다음」 뒤 다시 안 나오는지(다르면 실패)
 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 실제 YouTube: 영상별 시연 시작 지점을 눈으로 볼 프레임(결과 docs/content/video-intro-check.md)
+node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
 
@@ -445,6 +446,12 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   PWA 사전 캐시에 없어 오프라인에서 빈 회색 자리만 남고, 같은 배경·같은 도복이라 기술끼리 구별도 잘 안 됐다
   (`docs/design-pass/compare-*.png`).
 
+- **첫 재생은 덮개 시간만큼 앞에서 튼다(10라운드, 9라운드 질문을 닫음).** 인트로 건너뛰기가 켜져 있으면 첫 재생은
+  `firstPlayStart(skipTo) = max(0, 시작 지점 − 4.5초)`에서 시작해 덮개가 걷히는 순간 첫 시연이 나온다. 반복은 잰 시작 지점으로,
+  건너뛰기를 끄면 0초부터(그대로). 덮개 시간은 바꾸지 않았다. 헤드리스 실측(`scripts/video-first-play.mjs`, 375 빌드):
+  seoi-nage 4.5→첫 재생 0.08·걷힐 때 4.60, uki-goshi 4.5→0.05·4.60(반복 4.72), hiza-guruma 4.75→0.31·4.79,
+  ura-nage 5→0.55·5.02(반복 5.25), o-soto-gari 5.5→1.08·5.53, kesa-gatame 5.5→1.04·5.53(반복 5.72), 기본기 ukemi 21.5→17.06·21.54,
+  건너뛰기 끔→0.04~0.09(세 번 중 세 번. 네 번째 실행은 헤드리스에서 값을 못 읽음). 사진 `docs/design-pass/r10-video-*.png`. 시작 지점이 4.5초보다 짧은 영상은 없어 0에서 잘리는 영상은 없다.
 ---
 
 ## 10. 사람에게 물어야 할 것
@@ -460,9 +467,6 @@ iOS Safari에서 칩 `:active`가 누르는 순간 보이는지.
 **(9라운드) 영상 실기기 확인.** 헤드리스 Chrome에서는 60초 남짓에서 유튜브가 재생을 끊어, 1분 넘는 영상(업어치기·밭다리후리기 등)의
 반복은 끝까지 보지 못했다(1분 안쪽 영상 3개는 반복까지 확인). 실제 휴대전화에서도 끊기는지, 시작 지점이 자연스러운지.
 목록은 `docs/content/video-intro-check.md` 「사람이 볼 것」.
-
-**(9라운드) 첫 재생의 덮개.** 덮개가 재생 뒤 4.5초 동안 덮여 있어 첫 시연(보통 6~8초)이 가려진다. 전에도 대부분 가려졌다.
-건너뛴 지점보다 앞에서 틀기 시작해 덮개가 걷힐 때 시연이 나오게 할지.
 
 **(9라운드) 사범님께 확인받을 막는 법.** 거는 쪽 조건을 뒤집어 읽은 신호(화면에 「사범님 확인 전」)와 비워 둔 칸(7장). 목록은 `docs/content/defense-guides.md`.
 

@@ -60,7 +60,7 @@ export const INTRO_END_BY_VIDEO: Readonly<Record<string, number>> = {
   zbBtzBd9Eg4: 21.5, // 걷기·이동
 };
 
-/** 인트로 건너뛰기를 켰을 때 시작·반복 지점 */
+/** 인트로 건너뛰기를 켰을 때 시연이 시작되는 지점. 반복할 때 여기로 돌아간다(첫 재생은 `firstPlayStart`) */
 export function introSkipFor(videoId: string): number {
   return INTRO_END_BY_VIDEO[videoId] ?? INTRO_SKIP_SECONDS;
 }
@@ -71,6 +71,14 @@ export function introSkipFor(videoId: string): number {
  * 남아 있고 4.0초에는 사라졌다. 여유를 둬 4.5초.
  */
 export const REVEAL_AFTER_PLAYING_MS = 4500;
+
+/**
+ * 첫 재생을 트는 지점(초). 덮개가 덮여 있는 동안 제목 화면이 지나가고, 걷히는 순간 첫 시연이 시작하도록 덮개 시간만큼 앞당긴다.
+ * `skipTo`는 `introSkipFor`의 값이다. 반복할 때는 덮개가 없으니 이 값이 아니라 `skipTo`로 돌아간다. 건너뛰기를 껐으면 처음부터 튼다.
+ */
+export function firstPlayStart(skipTo: number, isSkipOn: boolean): number {
+  return isSkipOn ? Math.max(0, skipTo - REVEAL_AFTER_PLAYING_MS / 1000) : 0;
+}
 
 export const YOUTUBE_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 
