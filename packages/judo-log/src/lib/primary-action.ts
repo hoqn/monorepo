@@ -59,6 +59,8 @@ export interface PrimaryActionInput {
   dueCards: number;
   /** 그중 활성 계획 카드가 맨 앞이거나(first) 그것뿐인지(only) */
   planCard?: 'only' | 'first' | null;
+  /** 그중 내 카드(`isOwnCard`) 수. 이번 주 할 일 줄 「내 카드 N장부터」(스펙 6-4) */
+  ownCards?: number;
   resume: ResumeState | null;
   /** 활성 대련 계획이 있는가(관찰·복귀 계획 포함) */
   hasActivePlan: boolean;
@@ -80,7 +82,15 @@ export type PrimaryAction =
   | { kind: 'edit'; sessionId: string; label: string }
   | { kind: 'checkin'; date: DateString; label: string }
   | { kind: 'organize'; label: string; minutes: number }
-  | { kind: 'review'; label: string; count: number; minutes: number; planCard: 'only' | 'first' | null }
+  | {
+      kind: 'review';
+      label: string;
+      count: number;
+      minutes: number;
+      planCard: 'only' | 'first' | null;
+      /** 그중 내 카드 수 */
+      ownCards: number;
+    }
   | { kind: 'plan'; label: string; minutes: 1 };
 
 export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -135,7 +145,22 @@ function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
     count: input.dueCards,
     minutes: estimateMinutes(input.dueCards),
     planCard: input.planCard ?? null,
+    ownCards: input.ownCards ?? 0,
   };
+}
+
+/**
+ * 이번 주 할 일 줄의 복습 설명(스펙 6-4). 계획 카드가 맨 앞이면 그것부터, 내 카드가 있으면 「내 카드 N장부터」
+ * (내 카드는 기본 카드보다 앞에 선다, `buildQueue`), 없으면 지금 그대로.
+ */
+export function reviewDescription(action: Extract<PrimaryAction, { kind: 'review' }>): string {
+  const lead =
+    action.planCard === 'first'
+      ? '대련 계획부터 떠올려요'
+      : action.ownCards > 0
+        ? `내 카드 ${action.ownCards}장부터`
+        : '한 장씩 떠올려 봐요';
+  return `약 ${action.minutes}분 · ${lead}`;
 }
 
 export function planDock(input: PrimaryActionInput): DockPlan {

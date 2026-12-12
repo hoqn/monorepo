@@ -36,6 +36,8 @@ node packages/judo-log/scripts/shoot-r7-video.mjs   # 실제 YouTube: 덮개 걷
 node packages/judo-log/scripts/shoot-r9.mjs      # 9라운드 막는 법·계획 심상 카드 스크린샷(r9-*.png) + 375·320 넘침 + 「다음」 뒤 다시 안 나오는지(다르면 실패)
 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 실제 YouTube: 영상별 시연 시작 지점을 눈으로 볼 프레임(결과 docs/content/video-intro-check.md)
 node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   # 10라운드 기록 고치기·기술 없이·리듬 스크린샷(r10-*.png) + 375·320 넘침 + 저장값 확인(다르면 실패)
+node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # 저장 알림이 정리 화면에 남는지·업어치기 요약과 핵심 감각(toast-copy-*.png). after는 다르면 실패
+node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
@@ -83,6 +85,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/plan.ts` | **대련 계획 순수 함수**(가이드 JSON 안 씀): 문장 조립·길이, 회고 판정(사다리 상수는 파일 맨 위 한 곳), 제안, 계획 바꾸기, 회고 연결(U4·U5용 `planForSession`·`isLoopClosed` 포함) |
 | `src/lib/plan-materials.ts` | 칸 재료(가이드 신호·힘 줄 곳·이어 갈 기술 허용 3쌍·출처 줄)와 계획에 담는 질문, 칸 맞추기(`settlePlan`), 막기 칸 기록순. 가이드 JSON을 쓰므로 빌더·R4와 함께 지연 로딩 |
 | `src/lib/plan-cards.ts` | 대련 계획 심상 카드(U5): 활성 계획마다 한 장 맞추기(`syncPlanCards`, 불러올 때와 바꿀 때 같은 함수), 계획 바꾸기는 모두 `applyPlans`로, 잊었을 때 이틀 전(`rehearsalOf`) |
+| `src/lib/toast-rule.ts` | **토스트를 화면 이동에 맞춰 닫는 규칙**(순수 함수). 토스트 종류(알림·기록 되돌리기·물을 것 되돌리기)별로 흐름에 들어갈 때 닫을지, 흐름으로 가며 알림을 띄울지. 토스트는 모두 `App`의 `notify`로 띄운다 |
 | `src/lib/review-state.ts` | 복습 큐와 진행 상태 순수 함수. 이번 주의 장수·복습 화면·하던 자리·「이어서 복습 N장」·계획 저장 알림이 모두 여기 하나로 계산 |
 | `src/lib/origin-line.ts` `src/screens/SourceLinks.tsx` | 출처 한 줄, 출처 링크 목록(가이드와 막는 법이 같이 씀) |
 | `src/screens/DefenseNotes.tsx` | 계획 만들기 「상대가 공격해 올 때」의 막는 법 근거(접힌 5칸). 확인 전 표시 포함 |
@@ -120,13 +123,13 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/card-tone.ts` | 카드 유형별 Token 색 |
 | `src/lib/storage.ts` | localStorage 키·읽기·쓰기. v1 → v2 자동 이전, v1 원본은 남김 |
 | `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
-| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`, 건너뛴 기술의 카드 규칙 포함). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`), 다음 기술 초안(`advanceDraft`), 「되돌리기」(`undoSkipState`), 저장된 초안 확인 |
+| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`, 건너뛴 기술의 카드 규칙 포함). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`), 다음 기술 초안(`advanceDraft`), 「되돌리기」(`undoSkipState`), 저장된 초안 확인, 정리 끝 문구(`organizedCopy`) |
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
 | `src/lib/persist.ts` | 앱을 열 때 영구 저장 요청(`navigator.storage.persist`). 실패해도 조용히 넘어간다 |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
 | `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
-| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한 |
+| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한, 내 카드 판정(`isOwnCard`)과 기본 카드 몫(`SEED_FILL`) |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
 | `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
@@ -168,6 +171,10 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 「(걸지 말아야 할 때)」를 표시로 옮기거나 「1단계:」를 번호로 바꾸는 것만 한다. 빈 칸은 숨기지 않고
 「아직 확인된 자료가 없어요」 + 사범님께 물을 질문을 둔다. 원본에 질문이 없는 빈 칸에만 앱이 같은 말투의 질문 틀을 쓴다
 (`Guide.tsx` `fallbackQuestion`. 질문이라 기술 설명이 아니다).
+**말투와 이름도 원본 JSON에서 고친다(2026-12-12).** 화면에 보이는 가이드·막는 법 문장은 해요체, 기술은 한국어 이름(기술 ID 금지),
+내부 필드 이름(camelCase) 금지. 화면에서 바꾸지 않은 이유: 표시 단계에서 어미를 바꾸면 괄호 근거·① 목록·인용 때문에 규칙이 깨지기 쉽고,
+`.md` 사본·계획 문장 재료·「사범님께 물을 것」 비교가 원문을 그대로 쓰므로 원본이 곧 화면 글이어야 어긋나지 않는다.
+`src/data/__tests__/visible-copy.test.ts`가 막는다(따옴표 안 인용은 말투를 보지 않는다, 예외 목록은 테스트 안에 비어 있음).
 
 ---
 
@@ -200,7 +207,8 @@ plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 **`Icon`의 이름 아이콘에 settings가 없다.** 톱니는 `components/GearIcon.tsx`를 `Icon icon={GearIcon}`으로 넘긴다.
 
 **`useToast`는 `LayerProvider` 안쪽 컴포넌트에서 부를 것.** 없으면 콘솔에 fallback 경고가 뜬다.
-`App` → `Theme` → `LayerProvider` → `Shell`(여기서 `useToast`) 구조다.
+`App` → `Theme` → `LayerProvider` → `Shell`(여기서 `useToast`) 구조다. **`useToast`는 `App.tsx`에서만 부르고** 다른 화면은 `notify`를 받는다
+(흐름에 들어갈 때 닫히게, `toast-rule.test.ts`가 확인). 토스트 하나하나는 `toast()`가 돌려주는 닫기 함수로 닫는다.
 
 **`Layout padding`은 본문(content)에 여백을 주지 않는다.** 본문 여백은 `LayoutContent padding={4}`로 준다.
 
@@ -315,14 +323,26 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   줄 자체는 저장하지 않아 앱을 껐다 켜면 없다.
 - **이름을 끝내 모르면 넘어간다(2차 개선).** 「모르겠어요, 넘어갈게요」. 못 맞춘 글은 `unknownNotes`에 남긴 채 정리를 끝낸 것으로 친다.
   이름을 아는 기술이 하나도 없으면 기술 단계 없이 정리를 끝낸다.
-- **정리로 새로 생긴 카드의 첫 복습은 3일 뒤(2차 개선).** 전에는 문구만 3일 뒤이고 날짜는 오늘이라 쓰자마자 다시 물었다.
-  step 1의 간격(`INTERVALS`)이다. 이미 있던 카드의 날짜는 안 바꾼다.
+- **정리로 새로 생긴 카드의 첫 복습은 다음 날(2026-12-13, 스펙 6-1. 2차 개선의 「3일 뒤」를 뒤집음).** `FIRST_STEP = 0`, step 0의 간격 1일,
+  그다음은 3 → 7 → 14 → 30일 그대로. 「정리가 1회차 복습」이라는 3일 근거보다 입문자에게는 「내가 쓴 문장이 다음 날 돌아온다」는 확인이
+  복습을 이어 가게 한다(사용자 S씨). 건너뛴 기술도 내일이라 정리 결과가 모두 다음 날로 같다. 오늘 정리한 카드를 오늘 다시 묻지는 않는다.
+  **이미 있던 카드의 날짜는 옮기지 않는다**(예전에 3일 뒤로 잡힌 카드는 그대로 3일 뒤에 나온다, `my-cards-first.test.ts` 「기존 사용자」).
+- **내 카드가 기본 카드보다 먼저, 내 카드가 있는 날 기본 카드는 합쳐 10장까지(2026-12-13, 스펙 6-2·6-3).** 「내 카드」는 `isOwnCard`
+  (기본 카드도 계획 카드도 아닌 것). `buildQueue` 순서: 계획 카드 → 앞당긴 카드 → 복습일이 된 내 카드 → 복습일이 된 기본 카드, 묶음 안은 그대로.
+  오늘 큐에 내 카드가 있으면 복습일이 된 기본 카드는 `SEED_FILL`(10) − 앞 묶음 장수까지만. 앞당긴 카드(기술 있는 기본 카드 포함)와 계획 카드는
+  자르지 않고 장수에만 든다. 미룬 기본 카드는 복습일이 지난 채로 다음 날 나오고 「밀린 카드」(`deferredCount`)로 세지 않는다.
+  내 카드만으로 10장이 넘으면 하루 상한(20)·복귀 상한(5)까지 내 카드만. 간격은 건드리지 않는다. **기존 사용자에게도 바로 적용**(기획자 결정).
 - **방금 떠올린 카드는 그날 앞당기지 않는다(2차 개선).** 수련 1~2일 전 앞당김에서 그날 정리로 만들거나 당긴 카드(`Card.organizedAt`)와
   그날 이미 복습한 카드(`reviewLog`)를 뺀다. 다음 날부터는 원래 규칙대로다. 복습일이 된 카드는 상관없이 나온다.
   **수련 전날 정리한 카드가 그 수련 전에 다시 안 나오는 것은 의도한 동작이다.**
-- **정리 끝 화면의 「다음 복습은 내일이에요 / N일 뒤예요」는 실제 날이다(2차 개선).** 큐와 같은 조건(`boostRule`)으로 계산하므로
+- **정리 끝 화면의 「내일 복습에 먼저 나와요」는 실제 날이다(2차 개선, 문구는 2026-12-13 스펙 6-4).** 큐와 같은 조건(`boostRule`)으로 계산하므로
   (`nextReviewDate`) 앞당김 규칙을 바꾸면 문구도 따라간다. 메모를 쓴 카드 중 가장 이른 날, 건너뛴 카드와 하루 상한은 세지 않는다.
   복습 평가 버튼 아래 「N일 후」는 그대로 간격만 보인다.
+- **내 카드가 언제 나오는지 네 곳(2026-12-13, 스펙 6-4).** 문구는 순수 함수에서만 만든다.
+  정리 끝 계획 고르기 위 한 줄 「정리 끝 · 카드 N장은 내일 복습에 나와요」와 계획 고르기 없는 정리 끝 「내일 복습에 먼저 나와요」(`organizedCopy`),
+  이번 주 할 일 줄 「약 N분 · 내 카드 N장부터」(`reviewDescription`, 내 카드 없으면 「한 장씩 떠올려 봐요」, 계획 카드가 맨 앞이면 계획부터),
+  복습 끝 「내 카드는 N일 뒤에 다시 나와요」(`ownCardsBackInDays` → `reviewDoneCopy`, 오늘 평가한 내 카드 중 가장 이른 날, 없으면 「내일 또 몇 장 꺼내 둘게요」).
+  복습 카드에는 기본 카드에만 회색 작은 Token 「기본 카드」. Dock 버튼 문구는 그대로다(「할 일 · 시간」 꼴). 화면 확인 `scripts/shoot-my-cards.mjs`(my-cards-*.png).
 - **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
 - **영상은 소리 없이 자동 재생된다(4라운드, 기획서 「새 기능 5」 2026-12-06 결정으로 「눌러야 재생」을 뒤집음).**
   인트로 건너뛰기 지점부터 끝나면 그 지점으로 돌아가 반복, 영상을 누르면 소리. 톱니 시트 「영상 자동 재생」(기본 켬,
@@ -482,6 +502,17 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   앞당기지 않는 규칙과 관찰·복귀 계획이 심상 카드를 만들지 않는 규칙은 그대로. Dock: 쉬는 주는 순위 1·2·4를 건너뛰고, 지난 쉬는 주의
   수련일은 묻지 않는다. 복귀 중은 수련일이면 「도장 다녀왔어요」, 아니면 「가볍게 N장」이 정리보다 앞(정리는 카드 줄로), 2·4는 건너뛴다.
   쉬기 전 계획은 `paused`로 바꾸지 않는다(복귀 카드 「다시 왔네요」에 한 줄로만). 화면 확인 `scripts/shoot-r10.mjs rhythm`.
+- **흐름에 들어가면 알림 토스트를 닫는다(2026-12-12).** 빠른 기록 저장 뒤 바로 「정리하기」면 「저장했어요…」가 정리 화면 「다음 기술」 위에 남던 것.
+  규칙은 `lib/toast-rule.ts` 하나: 흐름 밖(목적지·시트) → 정리·복습·계획 이동에서 알림(오류 포함)과 기록 「되돌리기」는 닫고,
+  「사범님께 물을 것」 「되돌리기」(5초)는 닫지 않는다(질문 하나만 되돌려 흐름과 상관없음, 원래 동작). 흐름끼리 옮기는 것은 닫지 않으므로
+  흐름으로 가는 이동에서는 알림을 아예 띄우지 않는다(`showsNoticeGoingTo`): 정리 끝 「다음 계획」 확정 → 바로 복습이면 계획 알림 없음(기획자 결정,
+  계획 카드가 언제 나오는지는 나중에 화면 문구로). 토스트별 확인: 저장했어요·다녀온 날로 남겼어요·복귀 첫 수련(빠른 기록), 계획 저장·관찰 계획·
+  문장 고침·계획 없이(계획), 물을 것에 담았어요(상세), v1 가져옴, 백업 내려받음·가져옴·지움·백업 아님 오류(톱니) → 닫음. 기록 되돌리기 → 닫음(전과 같음).
+  물을 것 되돌리기 → 그대로. 화면 확인 `scripts/shoot-toast-copy.mjs`(toast-copy-*.png).
+- **가이드 문장 손질(2026-12-12).** `technique-guides.json` 14문장: 해요체 12, 업어치기 요약 「별도 기술(ippon-seoi-nage)」 → 「(한팔업어치기)」,
+  나오는발차기 요약 한 문장(「모두걸기(okuri-ashi-harai)와는」 → 「모두걸기와는」, 같은 문장의 「갈려 DB에 nameNote가 있고」 → 「갈리고」).
+  `.md` 사본 11문장(해요체 3문장은 이미 바뀌어 있었다). `defense-guides.json`은 0.
+  이름만 쓰고 링크는 만들지 않았다(기획자 결정). 그 전 말투 검사는 괄호 근거 앞 「~다(…)」와 ① 목록 안을 놓쳤다.
 ---
 
 ## 10. 사람에게 물어야 할 것

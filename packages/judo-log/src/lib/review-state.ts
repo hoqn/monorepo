@@ -1,8 +1,16 @@
 import type { AppState, Card, Grade, Session } from '../types';
-import { addDays, startOfWeek, type DateString } from './date';
+import { addDays, diffDays, startOfWeek, type DateString } from './date';
 import { RETURN_LIMIT, isReturnMode, isReturnWeek } from './rhythm';
 import { applyPlans, rehearsalOf } from './plan-cards';
-import { applyGrade, buildQueue, planFirstRule, type Queue, type QueueOptions } from './scheduler';
+import {
+  applyGrade,
+  buildQueue,
+  isOwnCard,
+  nextReviewDate,
+  planFirstRule,
+  type Queue,
+  type QueueOptions,
+} from './scheduler';
 
 /** 복습 큐와 진행 상태의 순수 함수. 화면의 「복습 N장」과 실제로 나오는 카드가 같은 계산을 쓰게 한곳에 모았다. */
 
@@ -84,6 +92,8 @@ export interface ReviewNow {
   next: Card[];
   /** 지금 볼 카드 중 활성 계획 카드: only = 그것뿐, first = 맨 앞 */
   planCard: 'only' | 'first' | null;
+  /** 지금 볼 카드 중 내 카드(`isOwnCard`) 수. 이번 주 할 일 줄 「내 카드 N장부터」(스펙 6-4) */
+  ownCount: number;
 }
 
 export function reviewNow(state: AppState, today: DateString): ReviewNow {
@@ -100,7 +110,27 @@ export function reviewNow(state: AppState, today: DateString): ReviewNow {
     isResumable,
     next,
     planCard: !isPlan ? null : next.length === 1 ? 'only' : 'first',
+    ownCount: next.filter(isOwnCard).length,
   };
+}
+
+/**
+ * 오늘 평가한 내 카드가 다시 나오는 날 중 가장 이른 날까지 며칠(복습 끝 「내 카드는 N일 뒤에 다시 나와요」, 스펙 6-4).
+ * 큐와 같은 조건(`queueOptionsOf` → `nextReviewDate`)이라 앞당김도 반영한다. 오늘 본 내 카드가 없으면 null.
+ */
+export function ownCardsBackInDays(state: AppState, today: DateString): number | null {
+  const graded = new Set(state.reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
+  const options = queueOptionsOf(state, today);
+  const days = state.cards
+    .filter((c) => graded.has(c.id) && isOwnCard(c) && c.archivedAt === undefined)
+    .map((c) => diffDays(today, nextReviewDate(c, options)));
+  return days.length === 0 ? null : Math.min(...days);
+}
+
+/** 복습 끝 설명. 오늘 본 내 카드가 없으면 지금 그대로 */
+export function reviewDoneCopy(ownBackInDays: number | null): string {
+  if (ownBackInDays === null) return '내일 또 몇 장 꺼내 둘게요';
+  return `내 카드는 ${ownBackInDays <= 1 ? '내일' : `${ownBackInDays}일 뒤에`} 다시 나와요`;
 }
 
 /** 복습 큐를 고정해 둔다. 앱을 껐다 켜도 같은 순서로 그 자리부터 이어진다. 하던 것이 남았으면 그대로 둔다. */

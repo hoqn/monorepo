@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
-import type { DockPlan, PrimaryAction } from '../lib/primary-action';
+import { reviewDescription, type DockPlan, type PrimaryAction } from '../lib/primary-action';
 import { Reveal } from '../components/Motion';
 import { MOMENT_LABEL } from '../lib/plan';
 import {
@@ -105,7 +105,7 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
       if (action.planCard === 'only') return { label: '계획 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
       return {
         label: `복습 ${action.count}장`,
-        description: `약 ${action.minutes}분 · ${action.planCard === 'first' ? '대련 계획부터 떠올려요' : '한 장씩 떠올려 봐요'}`,
+        description: reviewDescription(action),
       };
     case 'resume':
       return { label: action.label, description: '하던 자리부터 이어서 봐요' };

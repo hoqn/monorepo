@@ -8,16 +8,23 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { useToast } from '@astryxdesign/core/Toast';
+import { useToast, type ToastOptions } from '@astryxdesign/core/Toast';
 import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
 import type { OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
-import { daysUntilFirstReview } from './lib/organize';
+import { daysUntilFirstReview, organizedCopy } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
-import { dueAfterPlanChange, planSavedToast, queueOptionsOf, reviewNow } from './lib/review-state';
+import {
+  dueAfterPlanChange,
+  ownCardsBackInDays,
+  planSavedToast,
+  queueOptionsOf,
+  reviewDoneCopy,
+  reviewNow,
+} from './lib/review-state';
 import { startOfWeek, todayISO } from './lib/date';
 import {
   isFirstBack,
@@ -33,6 +40,7 @@ import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
+import { closesOnRouteChange, showsNoticeGoingTo, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
@@ -181,33 +189,57 @@ function Shell() {
     if (isMissingRecord) navigate(routeToPath({ name: 'week' }), { replace: true });
   }, [isMissingRecord]);
 
-  /** 「되돌리기」 토스트를 닫는 함수. 정리·복습·계획에 들어가면 닫는다: 그사이 바뀐 카드를 옛 값으로 덮지 않는다 */
-  const undoToast = useRef<(() => void) | null>(null);
-  const isFlowRoute = FLOW_ROUTES.has(route.name);
-  useEffect(() => {
-    if (!isFlowRoute) return;
-    undoToast.current?.();
-    undoToast.current = null;
-  }, [isFlowRoute]);
-  const showUndo = (body: string, before: RecordSnapshot) => {
-    const dismiss = toast({
-      body,
-      uniqueID: RECORD_UNDO_TOAST,
-      autoHideDuration: 8000,
-      endContent: (
-        <Button
-          label="되돌리기"
-          variant="secondary"
-          size="lg"
-          onClick={() => {
-            app.restoreSnapshot(before);
-            undoToast.current?.();
-            undoToast.current = null;
-          }}
-        />
-      ),
+  /**
+   * 앱의 토스트는 모두 이것으로 띄운다. 열린 토스트를 종류와 함께 쥐고, 화면을 옮길 때 닫을지는 `lib/toast-rule.ts`가 정한다.
+   * 정리·복습·계획에 들어가면 알림과 기록 「되돌리기」를 닫는다(되돌리기는 그사이 바뀐 카드를 옛 값으로 덮지 않으려고).
+   */
+  const openToasts = useRef(new Map<number, { kind: ToastKind; dismiss: () => void }>());
+  const toastSeq = useRef(0);
+  const notify = (options: ToastOptions, kind: ToastKind = 'notice'): (() => void) => {
+    toastSeq.current += 1;
+    const key = toastSeq.current;
+    const shown = toast({
+      ...options,
+      onHide: (reason) => {
+        openToasts.current.delete(key);
+        options.onHide?.(reason);
+      },
     });
-    undoToast.current = typeof dismiss === 'function' ? dismiss : null;
+    const dismiss = () => {
+      openToasts.current.delete(key);
+      if (typeof shown === 'function') shown();
+    };
+    openToasts.current.set(key, { kind, dismiss });
+    return dismiss;
+  };
+  const prevRouteName = useRef<Route['name'] | null>(null);
+  useEffect(() => {
+    const prev = prevRouteName.current;
+    prevRouteName.current = route.name;
+    for (const { kind, dismiss } of [...openToasts.current.values()]) {
+      if (closesOnRouteChange(kind, prev, route.name)) dismiss();
+    }
+  }, [route.name]);
+  const showUndo = (body: string, before: RecordSnapshot) => {
+    const dismiss = notify(
+      {
+        body,
+        uniqueID: RECORD_UNDO_TOAST,
+        autoHideDuration: 8000,
+        endContent: (
+          <Button
+            label="되돌리기"
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              app.restoreSnapshot(before);
+              dismiss();
+            }}
+          />
+        ),
+      },
+      'record-undo',
+    );
   };
 
   // 시트 주소(#/settings 등)일 때 뒤에 깔 목적지. 주소로 바로 들어오면 「이번 주」.
@@ -220,7 +252,7 @@ function Shell() {
   useEffect(() => {
     if (migrated === null) return;
     if (migrated.sessions > 0 || migrated.cards > 0) {
-      toast({ body: `기록 ${migrated.sessions}개, 카드 ${migrated.cards}장을 가져왔어요` });
+      notify({ body: `기록 ${migrated.sessions}개, 카드 ${migrated.cards}장을 가져왔어요` });
     }
     clearMigrated();
   }, [migrated, clearMigrated, toast]);
@@ -266,6 +298,7 @@ function Shell() {
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
         dueCards: dueCount,
         planCard: review.planCard,
+        ownCards: review.ownCount,
         resume: isResumable ? { flow: 'review', done: review.index, total: review.cards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
@@ -350,7 +383,9 @@ function Shell() {
     }
     if (result.kind === 'commit') {
       app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
+      if (showsNoticeGoingTo(thenReview ? 'review' : 'week')) {
+        notify({ body: planSavedToast(queueOptionsOf(state, today), today) });
+      }
     } else if (result.dismiss && activePlan !== undefined) {
       app.dismissPlanSuggestion(activePlan.id);
     }
@@ -369,7 +404,7 @@ function Shell() {
   const toggleQuestion = (techniqueId: string, text: string, next: boolean) => {
     if (next) {
       addQuestion(techniqueId, text);
-      toast({ body: '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요' });
+      notify({ body: '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요' });
     } else {
       removeQuestion(techniqueId, text);
     }
@@ -392,12 +427,12 @@ function Shell() {
             onObserve={() => {
               app.startObservePlan();
               goBack(routeToPath({ name: 'week' }));
-              toast({ body: '어디서 하얘지는지 봐 둘게요. 대련 끝나고 하나만 물을게요' });
+              notify({ body: '어디서 하얘지는지 봐 둘게요. 대련 끝나고 하나만 물을게요' });
             }}
             onSave={(content, options) => {
               app.savePlan(content, options);
               goBack(routeToPath({ name: 'week' }));
-              toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
+              notify({ body: planSavedToast(queueOptionsOf(state, today), today) });
             }}
           />
         </Suspense>
@@ -409,6 +444,7 @@ function Shell() {
           cards={review.cards}
           index={review.index}
           plans={state.plans}
+          doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
           onRehearsed={(card) => app.rehearseCard(card.id)}
           onExit={exitFlow}
@@ -438,6 +474,11 @@ function Shell() {
           />
         );
       }
+      // 새 카드가 언제 나오는지. 큐와 같은 판정(`queueOptionsOf` → `nextReviewDate`)이다(스펙 6-4)
+      const organizedText = organizedCopy(
+        organized.made,
+        daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
+      );
       if (!organized.isLater && pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
         return (
           <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
@@ -446,7 +487,7 @@ function Shell() {
               plan={activePlan}
               state={state}
               today={today}
-              made={organized.made}
+              doneLine={organizedText.status}
               due={dueCount}
               dueAfterChange={dueAfterPlanChange(state, today)}
               onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
@@ -458,7 +499,7 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
-          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today))}
+          firstReview={organizedText.when}
           due={dueCount}
           hasMore={!organized.isLater && pendingSessions.length > 0}
           onNext={() => {
@@ -603,12 +644,15 @@ function Shell() {
             questions={openQuestions(state.questions)}
             onAnswerQuestion={(id) => {
               answerQuestion(id);
-              toast({
-                body: '목록에서 뺐어요',
-                endContent: (
-                  <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />
-                ),
-              });
+              notify(
+                {
+                  body: '목록에서 뺐어요',
+                  endContent: (
+                    <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />
+                  ),
+                },
+                'question-undo',
+              );
             }}
           />
         );
@@ -728,7 +772,7 @@ function Shell() {
         onSave={(ids, notes, date, answer, logPlan) => {
           app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
           closeOverlay();
-          toast({
+          notify({
             body: isFirstBack(sessionDates, date)
               ? '저장했어요 · 복귀 첫 수련이에요'
               : savedToast(logPlan, answer, ids.length + notes.length > 0),
@@ -822,12 +866,12 @@ function Shell() {
         onEditSentence={(sentence) => {
           if (activePlan !== undefined) app.editPlanSentence(activePlan.id, sentence);
           closeOverlay();
-          toast({ body: '문장을 고쳤어요' });
+          notify({ body: '문장을 고쳤어요' });
         }}
         onPlanOff={() => {
           app.setPlanOffThisWeek();
           closeOverlay();
-          toast({ body: '이번 주는 계획 없이 가요. 다음 주에 다시 물어볼게요' });
+          notify({ body: '이번 주는 계획 없이 가요. 다음 주에 다시 물어볼게요' });
         }}
       />
 
@@ -856,6 +900,7 @@ function Shell() {
         onImport={app.replaceState}
         onReset={app.resetAll}
         loopClosedSessions={loopClosedCount(state.sessions, state.plans, state.planChecks)}
+        notify={(options) => notify(options)}
       />
     </AppShell>
   );
