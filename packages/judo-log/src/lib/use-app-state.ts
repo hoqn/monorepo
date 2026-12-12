@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppState, Checkin, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
+import { pushRecentView } from './recent-views';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyPlans } from './plan-cards';
@@ -268,6 +269,11 @@ export function useAppState() {
 
   const clearMigrated = useCallback(() => setMigrated(null), []);
 
+  /** 상세를 열었다(스펙 7-1 최근 본 기술). 이미 맨 앞이면 상태를 바꾸지 않는다(저장도 안 한다) */
+  const viewTechnique = useCallback((id: string) => {
+    setState((prev) => (prev.recentViews?.[0] === id ? prev : { ...prev, recentViews: pushRecentView(prev.recentViews, id) }));
+  }, []);
+
   return {
     state,
     migrated,
@@ -302,5 +308,6 @@ export function useAppState() {
     setPlanOffThisWeek,
     setRestWeek,
     startObservePlan,
+    viewTechnique,
   };
 }

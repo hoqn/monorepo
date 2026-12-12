@@ -153,6 +153,11 @@ function Shell() {
 
   const [query, setQuery] = useState('');
   /**
+   * 흐름(복습·정리)에서 기술 상세로 잠깐 나갔는가(스펙 7-1). 상세의 뒤로 가기 이름을 「복습」「정리」로 바꾸고,
+   * 복습이면 돌아왔을 때 그 카드의 답을 연 채로 둔다(카드 ID). 흐름으로 돌아오거나 다른 목적지로 가면 지운다.
+   */
+  const [detailFrom, setDetailFrom] = useState<{ flow: 'review' | 'organize'; cardId?: string } | null>(null);
+  /**
    * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (그 수련에 계획이 있으면) RP 계획 돌아보기 →
    * (남은 기록이 없고 활성 계획이 있으면) R4 다음 계획, 아니면 정리 끝(Handoff).
    */
@@ -394,6 +399,21 @@ function Shell() {
   };
 
   const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
+  /** 흐름 안에서 「영상과 설명 보기」. 복습 진행·정리 초안은 이미 저장돼 있어 뒤로 가면 같은 자리다 */
+  const openTechniqueFromFlow = (id: string, from: { flow: 'review' | 'organize'; cardId?: string }) => {
+    setDetailFrom(from);
+    openTechnique(id);
+  };
+  // 상세를 열면 최근 본 기술에 쌓는다. 흐름 밖 다른 목적지로 가면 흐름에서 나온 표시를 지운다.
+  const { viewTechnique } = app;
+  useEffect(() => {
+    if (route.name === 'tech-detail') viewTechnique(route.id);
+  }, [route, viewTechnique]);
+  useEffect(() => {
+    if (detailFrom === null) return;
+    if (route.name === 'tech-detail' || route.name === detailFrom.flow) return;
+    setDetailFrom(null);
+  }, [route.name, detailFrom]);
 
   // 기술 화면에 오면 상세의 가이드 덩어리를 미리 받아 둔다(지연 로딩이라도 열 때 기다리지 않게).
   useEffect(() => {
@@ -447,6 +467,8 @@ function Shell() {
           doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
           onRehearsed={(card) => app.rehearseCard(card.id)}
+          revealedCardId={detailFrom?.flow === 'review' ? detailFrom.cardId : undefined}
+          onOpenTechnique={(id, cardId) => openTechniqueFromFlow(id, { flow: 'review', cardId })}
           onExit={exitFlow}
         />
       );
@@ -563,6 +585,7 @@ function Shell() {
           setSkipNotice(null);
           finishOrganize(entries);
         }}
+        onOpenTechnique={(id) => openTechniqueFromFlow(id, { flow: 'organize' })}
         onExit={exitFlow}
       />
     );
@@ -574,6 +597,7 @@ function Shell() {
         return (
           <Tech
             query={query}
+            recentViews={state.recentViews ?? []}
             reps={state.reps}
             notes={state.notes}
             onOpenTechnique={openTechnique}
@@ -671,7 +695,8 @@ function Shell() {
       <TextInput
         label="기술 검색"
         isLabelHidden
-        placeholder="안다리 · 오우치 · ouchi"
+        placeholder="기술 이름으로 찾기"
+        startIcon="search"
         size="lg"
         hasClear
         width="100%"
@@ -710,7 +735,13 @@ function Shell() {
       label="주 메뉴"
       heading={
         isTechSubpage(shown) ? (
-          <Button label="기술" variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} onClick={backToTech} />
+          <Button
+            label={detailFrom === null ? '기술' : detailFrom.flow === 'review' ? '복습' : '정리'}
+            variant="ghost"
+            size="lg"
+            icon={<Icon icon="chevronLeft" />}
+            onClick={backToTech}
+          />
         ) : (
           <TopNavHeading heading={headingOf(shown)} />
         )

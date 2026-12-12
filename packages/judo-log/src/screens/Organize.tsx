@@ -33,6 +33,8 @@ interface OrganizeProps {
   onSkip: (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => void;
   onMatchUnknown: (noteIndex: number, techniqueId: string) => void;
   onDone: (entries: OrganizeEntry[]) => void;
+  /** 표준 설명을 펼친 자리의 「영상과 설명 보기」(스펙 7-1). 쓰던 글은 초안에 남는다 */
+  onOpenTechnique: (techniqueId: string) => void;
   onExit: () => void;
 }
 
@@ -72,14 +74,32 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
 }
 
 /** 표준 설명. 기술마다 새로 그려져(key) 다음 기술에서는 다시 접힌 채로 시작한다. */
-function StandardGuide({ tech, hasMemo }: { tech: Technique; hasMemo: boolean }) {
+function StandardGuide({
+  tech,
+  hasMemo,
+  onOpenTechnique,
+}: {
+  tech: Technique;
+  hasMemo: boolean;
+  onOpenTechnique: (techniqueId: string) => void;
+}) {
   // 표준 설명은 기본으로 접혀 있다. 먼저 보여주면 베껴 쓰고 끝나서 인출 연습이 사라진다.
   // 같은 이유로 한 글자라도 쓰기 전에는 열리지 않는다. Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다.
   // 이 기본값을 true로 바꾸지 말 것.
   const [isStandardOpen, setIsStandardOpen] = useState(false);
 
+  // 상세로 가는 길(스펙 7-1). 표준 설명과 같은 조건(한 글자라도 쓴 뒤)에서만 보인다
+  const openDetail = (
+    <Button label="영상과 설명 보기" variant="ghost" size="lg" width="100%" onClick={() => onOpenTechnique(tech.id)} />
+  );
+
   if (tech.steps.length === 0 && tech.description === undefined) {
-    return <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>;
+    return (
+      <VStack gap={2}>
+        <Text type="supporting">아직 표준 설명이 없어요. 사범님께 배운 대로 적으면 그게 카드가 돼요.</Text>
+        {hasMemo ? openDetail : null}
+      </VStack>
+    );
   }
 
   const trigger = isStandardOpen
@@ -96,27 +116,30 @@ function StandardGuide({ tech, hasMemo }: { tech: Technique; hasMemo: boolean })
       trigger={<Text type="label">{trigger}</Text>}
     >
       <Reveal preset="drop" when="show">
-        <XCard variant="muted">
-          <VStack gap={3}>
-            {tech.steps.length > 0 ? (
-              <List listStyle="decimal" density="compact">
-                {tech.steps.map((step) => (
-                  <ListItem key={step} label={step} />
-                ))}
-              </List>
-            ) : null}
-            {tech.mistakes.length > 0 ? (
-              <>
-                <Divider />
-                <VStack gap={1}>
-                  <Text type="supporting">자주 하는 실수</Text>
-                  <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-                </VStack>
-              </>
-            ) : null}
-            {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
-          </VStack>
-        </XCard>
+        <VStack gap={2}>
+          <XCard variant="muted">
+            <VStack gap={3}>
+              {tech.steps.length > 0 ? (
+                <List listStyle="decimal" density="compact">
+                  {tech.steps.map((step) => (
+                    <ListItem key={step} label={step} />
+                  ))}
+                </List>
+              ) : null}
+              {tech.mistakes.length > 0 ? (
+                <>
+                  <Divider />
+                  <VStack gap={1}>
+                    <Text type="supporting">자주 하는 실수</Text>
+                    <Text size="sm">{tech.mistakes.join(' · ')}</Text>
+                  </VStack>
+                </>
+              ) : null}
+              {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+            </VStack>
+          </XCard>
+          {openDetail}
+        </VStack>
       </Reveal>
     </Collapsible>
   );
@@ -131,6 +154,7 @@ export default function Organize({
   onSkip,
   onMatchUnknown,
   onDone,
+  onOpenTechnique,
   onExit,
 }: OrganizeProps) {
   const { techniqueId, memo, done, position, total, isLast, isMatchSkipped } = resumeOrganize(session, draft);
@@ -248,7 +272,7 @@ export default function Organize({
             width="100%"
           />
 
-          <StandardGuide tech={tech} hasMemo={hasMemo} />
+          <StandardGuide tech={tech} hasMemo={hasMemo} onOpenTechnique={onOpenTechnique} />
         </VStack>
       </Reveal>
     </FlowFrame>

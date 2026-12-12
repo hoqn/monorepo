@@ -38,10 +38,23 @@ interface ReviewProps {
   onGrade: (card: Card, grade: Grade) => void;
   /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
   onRehearsed: (card: Card) => void;
+  /** 답을 연 뒤 「○○ 영상과 설명 보기」(스펙 7-1). 상세에서 돌아오면 `revealedCardId` 카드는 답이 열린 채다 */
+  onOpenTechnique: (techniqueId: string, cardId: string) => void;
+  revealedCardId?: string;
   onExit: () => void;
 }
 
-export default function Review({ cards, index, plans, doneDescription, onGrade, onRehearsed, onExit }: ReviewProps) {
+export default function Review({
+  cards,
+  index,
+  plans,
+  doneDescription,
+  onGrade,
+  onRehearsed,
+  onOpenTechnique,
+  revealedCardId,
+  onExit,
+}: ReviewProps) {
   const [isRevealed, setIsRevealed] = useState(false);
   /** 흐름에 들어올 때 본 첫 카드. 그 카드는 FlowFrame이 아래에서 올려 주므로 옆 움직임을 겹치지 않는다 */
   const [firstIndex] = useState(index);
@@ -58,9 +71,12 @@ export default function Review({ cards, index, plans, doneDescription, onGrade, 
    */
   const isRehearsal = plan?.status === 'active';
 
+  // 상세에 다녀온 카드는 답을 연 채로 돌아온다(심상 카드도 시간을 다시 세지 않는다)
+  const isReturning = card !== undefined && card.id === revealedCardId;
   useEffect(() => {
-    setIsRevealed(false);
-    setSeconds(isMental ? MENTAL_SECONDS : null);
+    setIsRevealed(isReturning);
+    setSeconds(isMental && !isReturning ? MENTAL_SECONDS : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 카드가 바뀔 때만 다시 정한다
   }, [index, isMental]);
 
   useEffect(() => {
@@ -185,6 +201,16 @@ export default function Review({ cards, index, plans, doneDescription, onGrade, 
                       </VStack>
                     )}
                   </XCard>
+                  {/* 답을 본 뒤에만: 떠올리기 전에 상세를 보면 인출 연습이 사라진다 */}
+                  {tech !== undefined ? (
+                    <Button
+                      label={`${tech.ko} 영상과 설명 보기`}
+                      variant="ghost"
+                      size="lg"
+                      width="100%"
+                      onClick={() => onOpenTechnique(tech.id, card.id)}
+                    />
+                  ) : null}
                 </Reveal>
               ) : (
                 <Text color="secondary">머릿속으로 먼저 떠올려 보고 답을 확인해요</Text>
