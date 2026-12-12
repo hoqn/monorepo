@@ -12,7 +12,7 @@
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
 영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기), 6라운드(대련 한 장 계획 U1~U3:
 데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기), 7라운드(회고 연결 U4·입문자 용어 풀이·YouTube 표시 가리기),
-디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀)까지 얹은 상태**다
+디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀), 스펙 7 기술 찾아보기(최근 본 기술·한눈에 카드·낱말 풀이·영상 도구·헷갈리는 기술 나란히 보기, 장면·단계 바로 가기 시험)까지 얹은 상태**다
 (10라운드 브랜치 `hoqn/judo-records-rhythm`, 그 앞 9라운드 `hoqn/judo-defense-imagery`. 그 앞은 `feat/judo-design-r6`, 그 아래 `feat/judo-sparring-plan` → `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
 디자인 라운드 6의 진단·대안 비교·결정은 `docs/design-round6.md`.
 대련 계획 설계는 `docs/design-round4-sparring-plan.md`(4라운드 디자이너)다.
@@ -39,6 +39,9 @@ node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   #
 node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # 저장 알림이 정리 화면에 남는지·업어치기 요약과 핵심 감각(toast-copy-*.png). after는 다르면 실패
 node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
+node packages/judo-log/scripts/shoot-browse.mjs [주소] [way|explain|video|compare|scenes]   # 스펙 7 기술 찾아보기(browse-*.png) + 375·320 넘침·44px + 저장값. 다르면 실패
+node packages/judo-log/scripts/measure-video-ready.mjs [주소] [반복]   # 「영상 준비 중」 시간 측정(모바일 흉내·Fast 3G/와이파이·캐시·IFrame API 미리 불러오기). 결과는 9장 「측정」
+INTRO_EVERY=0.5 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 영상 전체를 0.5초 간격으로(장면 찾기). INTRO_EVERY=0.25 INTRO_FROM= INTRO_TO=로 구간만
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
 
@@ -76,8 +79,15 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/App.tsx` | 셸(AppShell + TopNav 톱니) · `Layout` + 한 줄 Dock · 해시 라우트별 화면과 시트 |
 | `src/screens/ThisWeek.tsx` | 「이번 주」 세 층(라운드 6): 계획 카드 → 이번 주 카드 하나(띠·할 일·다음 수련) → 사범님께 물을 것(수련일·다음 날 펼침)·지난 기록(최근 한 주) |
 | `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 내 기술, 기본과 용어, 전체 사전(분류 탭) |
-| `src/screens/Detail.tsx` | 기술 상세: [안전 high 카드] → 영상(자동 재생) → 요약 → 가이드/내 메모/이력(가이드 없으면 내 메모/표준/이력), 누르기 탈출 영상 |
-| `src/screens/Guide.tsx` | 가이드 화면 조각(맨 위 안전 카드·요약·가이드 탭). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩 |
+| `src/screens/Detail.tsx` | 기술 상세(스펙 7-2): 이름 → 영상·영상 도구 → 한눈에 카드 → [안전 high 한 줄] → [헷갈리는 기술 줄] → 자세히/내 메모/이력, 누르기 탈출 영상. 낱말 풀이 시트·비교 시트(`#/tech/:id/vs`)를 띄운다 |
+| `src/screens/Guide.tsx` | 가이드 화면 조각(한눈에 카드·안전 한 줄·요약·가이드 본문·출처 전체). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩. 표시용 사본은 괄호 속 한자를 숨긴다 |
+| `src/screens/GlanceCard.tsx` `TermSheet.tsx` | 한눈에 카드(한 줄·핵심 감각·낱말 풀이 칩 4개까지), 낱말 풀이 시트(용어 뜻, 「글에서는 「…」」) |
+| `src/screens/CompareSheet.tsx` | 헷갈리는 기술 시트 본문(스펙 7-4): 고르기 칩 → 영상 하나 → 한 줄·무너뜨리기 방향·거는 곳 → 무엇이 다른지(가이드 원문+출처) → 물어보기 → 상세로 가기. 가이드와 함께 지연 로딩 |
+| `src/data/confusables.ts` | 헷갈리는 기술 묶음 4개. 차이 문장은 가이드 원문 그대로 + 위치 + 출처(`confusables.test.ts`가 원문 일치를 본다) |
+| `src/lib/glance.ts` | 한 줄(`glance`) 규칙: 원문 어절을 지우기만 했는지(`isEojeolSubsequence`), 가이드 없는 기술의 첫 문장, 괄호 속 한자 숨기기, 낱말 풀이 칩 찾기(`termsIn`) |
+| `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
+| `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 11개 「오너 확인 전」), 용어 데이터에 없어 풀지 못한 낱말 |
+| `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 3개, 모두 「사람 확인 전」)와 캡처(`video-scene-check/`). 오너가 본 줄만 `VIDEO_SCENES`에 싣는다 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 37개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
 | `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 계획」 카드: 문장(display-3)·힘 줄 곳·사다리 「2 / 4」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
@@ -103,12 +113,12 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/screens/TechniqueMark.tsx` | 기술 목록·상세 앞 표식. 기본은 분류 픽토그램, `kind="thumbnail"`은 비교용으로만 남김 |
 | `src/components/CategoryIcons.tsx` | 분류 8종 픽토그램 SVG(currentColor만) |
 | `src/theme.ts` | 매트밖 테마 = neutral 확장(9장 「테마」) |
-| `src/components/VideoPlayer.tsx` | YouTube 래퍼. 무음 자동 재생(끄면 눌러서), 인트로 건너뛰기·반복, 누르면 소리, 정지 화면·오프라인 자리 표시. 16:9 상자 규칙은 파일 주석. div를 쓰는 곳 |
+| `src/components/VideoPlayer.tsx` | YouTube 래퍼. 무음 자동 재생(끄면 눌러서), 인트로 건너뛰기·반복, 누르면 소리, 정지 화면·오프라인 자리 표시, 영상 도구(0.5배·멈춤·‹ › 0.2초·소리), 단계·장면 줄(데이터 있을 때만), 시트가 떠 있으면 쉬기(`isSuspended`). 16:9 상자 규칙은 파일 주석. div를 쓰는 곳 |
 | `src/components/MediaIcons.tsx` | 재생·스피커 SVG (Astryx 이름 아이콘에 없음) |
 | `src/components/Motion.tsx` | **들어오는 움직임 `Reveal` 하나**(5라운드). 프리셋 drop·push·next·rise(라운드 6), WAAPI로 transform·opacity만, 모션 토큰을 런타임에 읽음. `FlowEntryContext`(흐름에 들어간 시각). div를 쓰는 곳 |
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
-| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 더한 키(버전 그대로) |
+| `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. 선택 키 `recentViews`(스펙 7), `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 더한 키(버전 그대로) |
 | `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
 | `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
 | `docs/content/defense-guides.json` `.md` | **막는 법 원본**(밭다리후리기·업어치기·안다리후리기·안뒤축후리기와 공통 원칙, 출처 포함). 내용은 여기서만 고친다 |
@@ -131,7 +141,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
 | `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한, 내 카드 판정(`isOwnCard`)과 기본 카드 몫(`SEED_FILL`) |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
-| `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
+| `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키, 0.5배 `judo-log:video-half-speed`), 한 칸 이동(`stepFrom`), 장면·단계 자리(`VIDEO_SCENES`, 비어 있음), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
 | `src/**/__tests__/*.test.ts` | vitest |
 | `src/main.tsx` | reset.css → astryx.css 순서로 import. **이 순서 지킬 것.** 테마 CSS는 `src/theme.ts`를 `<Theme>`이 런타임에 주입한다 |
@@ -513,9 +523,54 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   나오는발차기 요약 한 문장(「모두걸기(okuri-ashi-harai)와는」 → 「모두걸기와는」, 같은 문장의 「갈려 DB에 nameNote가 있고」 → 「갈리고」).
   `.md` 사본 11문장(해요체 3문장은 이미 바뀌어 있었다). `defense-guides.json`은 0.
   이름만 쓰고 링크는 만들지 않았다(기획자 결정). 그 전 말투 검사는 괄호 근거 앞 「~다(…)」와 ① 목록 안을 놓쳤다.
+- **기술 찾아보기(스펙 7, 브랜치 `hoqn/judo-technique-browse`).** 화면 확인은 `scripts/shoot-browse.mjs`(browse-*.png).
+  - 가는 길: `AppState.recentViews`(선택 키, 버전 2 그대로, 최근이 앞·최대 6, 화면은 4개 칩, 없으면 줄 없음, `reconcile`이 이상한 값은 버림, 「모든 데이터 지우기」가 지움).
+    검색 칸은 돋보기 + 「기술 이름으로 찾기」(용어 검색은 별칭도 찾는다). 복습은 답을 연 뒤 「○○ 영상과 설명 보기」, 다녀오면 **같은 카드가 답이 열린 채**
+    (스펙의 「A군 확인」을 열린 채로 정함). 정리는 표준 설명을 펼친 자리, 표준 설명이 없는 기술은 **문장을 적은 뒤에만** 버튼이 보인다(빈 칸에서 바로 떠나는 길을 만들지 않으려고).
+    흐름에서 연 상세의 뒤로 가기 이름은 「복습」·「정리」.
+  - 설명: 영상과 한눈에 한 줄이 안전 줄보다 위, 하는 법(단계)은 「자세히」 탭 안이라 안전 아래(Z씨 결정 1). 「가이드」·「표준」 탭은 「자세히」 하나(결정 2).
+    **한 줄은 원문 요약에서 어절을 지우기만 한다**(마지막 어절은 끝 어미만 「~이에요/예요」로). `glance.test.ts`가 16개 모두 부분열인지 본다. 5개는 스펙 표 그대로,
+    11개는 같은 규칙으로 만든 초안이라 「오너 확인 전」(`docs/content/glance-check.md`). 가이드 없는 기술은 `description` 첫 문장(어미만 해요체), 설명이 없으면 카드 없음.
+    낱말 풀이 칩은 용어 데이터에 있는 말만(이름·별칭·한글 읽기, 앞뒤가 한글 낱말 경계일 때), 분류는 자세·기술 갈래·낙법만, 4개까지. 용어 뜻 56개를 해요체로 바꿨다(내용 그대로).
+    「자연본체」는 자연체의 별칭으로 이었다(9라운드 질문에 대한 답으로 보고, 시트에 「글에서는 「자연본체」」).
+    화면 글의 괄호 속 한자·가나는 숨긴다(원본 JSON 그대로). 단 「출처 전체」의 원 제목은 원문 그대로 보인다(출처 제목을 바꾸면 찾을 수 없다).
+    출처 줄은 짧은 이름(`sourceShortName`)이 링크, 원 제목은 한 줄 보조 글. 접는 칸 머리는 테마에서 최소 높이 44(`collapsible-trigger`).
+  - 영상 도구: 0.5배는 기기 설정(기술을 옮겨도 유지), **덮개가 걷힌 뒤에 건다**(덮개 동안 1배여야 걷히는 순간 첫 시연). 멈추면 ‹ ›(0.2초, 멈춘 채 seekTo)와 「재생」.
+    ‹ ›를 누르면 **덮개를 걷는다**(멈춤만 누르면 덮개가 YouTube 일시정지 화면을 가린다). 「인트로 건너뛰기」는 톱니 시트 「영상」으로. 멈춘 상태 도구 줄은 폭 375에서 두 줄이 된다(받아들임).
+  - 헷갈리는 기술: 묶음 4개(`confusables.ts`), 차이 문장은 원문 그대로 2개(업어치기 요약·핵심 포인트), 나머지 묶음은 「사범님께 물어봐요」. 시트 `#/tech/:id/vs`(시트 주소, 뒤에 그 기술 상세).
+    **고르기는 SegmentedControl 대신 ToggleButton 칩**(SegmentedControl lg가 40px이라 스펙 완료 확인 10 「44px」과 부딪침). 영상은 하나, 시트가 떠 있는 동안 상세 영상은 멈췄다가 닫으면 이어 간다.
+    질문은 연 기술 ID로 담는다. 「(고른 기술) 상세로 가기」는 시트 주소를 replace(뒤로 가면 처음 상세).
+  - 장면·단계 바로 가기: `VIDEO_SCENES`는 **비워서** 커밋한다(표 줄은 모두 「사람 확인 전」, 오너가 본 줄만 싣는다). 비어 있으면 줄이 없다. 단계는 그 자리로 가서 멈추고(덮개 걷음), 장면은 이어서 튼다.
+- **측정: 「영상 준비 중」이 긴 이유(스펙 7-3 질문, 2026-12-13, 동작은 바꾸지 않음).** `scripts/measure-video-ready.mjs`.
+  방법: 데스크톱 Chrome 헤드리스 + 모바일 흉내(375×812, 안드로이드 Chrome UA, 터치, CPU 4배 느리게), 사이트 격리를 꺼 YouTube iframe 요청에도
+  네트워크 제한이 걸리게 함. 기술 목록 2초 → 업어치기 상세로 해시 이동을 0으로. 칸 8개(Fast 3G[DevTools 값 562.5ms·180KB/s]·와이파이[20ms·3.75MB/s] ×
+  캐시 끔/켬 × IFrame API 미리 불러오기 없음/있음)를 번갈아 **칸마다 4회(32회)**. 5회째는 맥이 덮개 닫힘 잠자기(16:53:32Z)에 들어가 버렸다.
+  `pmset -g log`로 본 32회는 모두 잠자기 전(16:45:24~16:53:30Z)이고 잠자기와 겹친 회는 없다. 4회째 와이파이 값이 1~3회째의 절반쯤으로 낮다(전원·부하 변화 추정, 원인 모름).
+  | 칸 | 불러오기(재생 시작까지) 중앙값(최소~최대) | 덮개 | 열고 걷히기까지 |
+  |---|---|---|---|
+  | 와이파이 · 캐시 끔 · 미리 없음 | 2.87초 (1.61~3.51) | 4.50 | 7.39 |
+  | 와이파이 · 캐시 끔 · 미리 있음 | 2.85 (1.46~3.01) | 4.48 | 7.28 |
+  | 와이파이 · 캐시 켬 · 미리 없음 | 3.03 (1.36~3.49) | 4.50 | 7.42 |
+  | 와이파이 · 캐시 켬 · 미리 있음 | 2.56 (1.25~2.94) | 4.48 | 6.96 |
+  | Fast 3G · 캐시 끔 · 미리 없음 | 10.59 (10.35~10.61) | 4.51 | 15.11 |
+  | Fast 3G · 캐시 끔 · 미리 있음 | 9.25 (8.83~11.33) | 4.51 | 13.75 |
+  | Fast 3G · 캐시 켬 · 미리 없음 | 4.20 (3.82~4.57) | 4.51 | 8.70 |
+  | Fast 3G · 캐시 켬 · 미리 있음 | 3.42 (3.11~3.69) | 4.51 | 7.95 |
+  읽기: 와이파이에서는 기다림의 **약 60%가 덮개(4.5초)**, 불러오기는 3초 안팎. Fast 3G 처음 여는 사람은 불러오기가 10초대로 덮개보다 크다(플레이어 JS·영상 첫 조각).
+  IFrame API를 기술 목록에서 미리 불러 두면 0.3~1.3초 줄었다(와이파이 0~0.5, Fast 3G 0.8~1.3). 더 큰 몫은 플레이어 iframe 자체라 API 미리 불러오기만으로는 덮개만큼 줄지 않는다.
+  한계: 실제 휴대전화가 아니다(iOS Safari·LTE는 못 잼), 영상 하나(업어치기), 칸마다 4회. 실기기 측정은 10장.
 ---
 
 ## 10. 사람에게 물어야 할 것
+
+**(스펙 7) 오너 확인.** 한눈에 한 줄 11개 초안(`docs/content/glance-check.md` 「오너 확인 전」), 장면·단계 표(`docs/content/video-scene-check.md`, 모두 「사람 확인 전」, 본 줄만 `VIDEO_SCENES`로).
+
+**(스펙 7) 정해 주면 좋을 것.**
+- 「짓기」·「걸기」를 용어 데이터 「들어가기·실행」(츠쿠리·카케)의 `aliases`로 이을지. 지금은 「쓰쿠리」 표기로만 칩이 되고 「짓기」·「걸기」는 칩이 되지 않는다. 풀지 못한 말 목록은 `docs/content/unglossed-words.md`.
+- 글 속 출처 링크(높이 21 안팎)는 44 규칙 밖으로 두었다(예전부터 글자 높이). 바꿀지.
+
+**(스펙 7) 실기기에서 볼 것.** iOS Safari에서 멈춘 채 0.2초 seekTo하면 프레임이 다시 그려지는지(헤드리스 Chrome은 1~3초 안에 그려짐), 멈춘 상태에서
+YouTube 「동영상 더보기」 겹침이 실제 기기에서 뜨는지(헤드리스에서는 안 보임), 「영상 준비 중」 실측(9장 「측정」은 데스크톱 흉내다).
 
 **(1차 개선) 실기기에서 볼 것.** iOS에서 홈 화면에 추가했을 때와 Android 설치 아이콘이 잘리지 않는지.
 

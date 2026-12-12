@@ -14,7 +14,8 @@ const CHROME =
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function launch() {
+/** `args`: Chrome에 더 넘길 플래그(측정 스크립트가 사이트 격리를 끄는 데 쓴다) */
+export async function launch({ args = [] } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'judo-log-cdp-'));
   const port = 9300 + Math.floor(Math.random() * 500);
   const proc = spawn(
@@ -26,6 +27,7 @@ export async function launch() {
       '--no-first-run',
       '--no-default-browser-check',
       '--hide-scrollbars',
+      ...args,
       'about:blank',
     ],
     { stdio: 'ignore' },
