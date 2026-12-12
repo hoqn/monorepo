@@ -48,9 +48,9 @@ async function open(hash, { state = fixtureState({ autoplayVideo: false }), widt
   return p;
 }
 
-/** 누르는 것(버튼·탭·링크) 중 높이 44px 미만 */
+/** 누르는 것(버튼·탭) 중 높이 44px 미만. 글 속 출처 링크는 예전부터 글자 높이라 뺀다(스펙 7-2 「버린 안」의 이유와 같다) */
 const smallTargets = (p) =>
-  p.eval(`(() => [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="radio"], a[href]')]
+  p.eval(`(() => [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="radio"]')]
     .filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; })
     .filter((n) => n.getBoundingClientRect().height < 43.5)
     .map((n) => (n.getAttribute('aria-label') || n.textContent.trim()).slice(0, 20) + ' ' + Math.round(n.getBoundingClientRect().height)))()`);
@@ -126,6 +126,73 @@ try {
     const draft = await o.eval(`document.querySelector('textarea')?.value`);
     expect(draft === '등을 붙여요', `돌아오면 쓰던 글이 남아 있다 (${draft})`);
     await o.close();
+  }
+
+  // ── 2. 설명 ──
+  if (want('explain')) {
+    // 업어치기 첫 화면: 영상과 한 줄이 함께(7-2). 자동 재생을 켜 실제 플레이어 높이로
+    const p = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    await sleep(1500);
+    const glanceLine = '몸을 돌려 등을 붙이고, 업은 채 오른어깨 너머로 던지는 손기술';
+    const box = await p.eval(`(() => {
+      const t = [...document.querySelectorAll('span,p')].find((n) => n.textContent.trim() === ${JSON.stringify(glanceLine)});
+      const v = document.querySelector('iframe, [aria-label$="시연 영상"]');
+      return { glance: t ? t.getBoundingClientRect().bottom : null, video: v ? v.getBoundingClientRect().top : null, vh: innerHeight };
+    })()`);
+    expect(box.glance !== null && box.glance <= box.vh && box.video !== null && box.video >= 0, `375×812 첫 화면에 영상과 한 줄이 함께 (영상 위 ${Math.round(box.video)}, 한 줄 아래 ${Math.round(box.glance)} / ${box.vh})`);
+    await shot(p, 'seoi-first');
+    let text = await body(p);
+    expect(text.includes('핵심 감각') && text.includes('쓰리테 위팔은 어깨 높이'), '한눈에 카드에 핵심 감각');
+    const tabs = await p.eval(`[...document.querySelectorAll('nav button')].map((n) => n.innerText.trim()).filter((t) => ['자세히', '내 메모', '이력', '가이드', '표준'].includes(t))`);
+    expect(JSON.stringify(tabs) === JSON.stringify(['자세히', '내 메모', '이력']), `탭 「자세히 | 내 메모 | 이력」 (${tabs.join(' | ')})`);
+    const chips = await p.eval(`(() => { const l = [...document.querySelectorAll('span')].find((n) => n.textContent.trim() === '낱말 풀이'); return l ? [...l.parentElement.parentElement.querySelectorAll('button')].map((b) => b.textContent.trim()) : []; })()`);
+    expect(chips.includes('자연본체') && !chips.includes('시작') && chips.length <= 4, `낱말 풀이 칩 (${chips.join(', ')})`);
+    await p.click('자연본체', 900);
+    text = await body(p);
+    expect(text.includes('글에서는 「자연본체」') && text.includes('몸에 힘을 빼고 자연스럽게 선 기본 자세'), '「자연본체」 → 자연체 풀이 시트, 「글에서는 「자연본체」」');
+    expect(!text.includes('기본자세입니다'), '풀이 시트 뜻이 해요체');
+    await shot(p, 'term-sheet');
+    await p.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(600);
+    // 화면에 기술 ID·괄호 속 한자가 없다(자세히 탭의 모든 칸을 펼쳐서)
+    // 출처 전체(원 제목을 그대로 보이는 곳)는 빼고 펼친다
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체')).forEach((b) => b.click())`);
+    await sleep(800);
+    // 출처 전체 목록의 원 제목(작은 글씨 한 줄)은 원문 그대로라 빼고 본다
+    text = await body(p);
+    expect(!/ippon-seoi-nage|seoi-otoshi/.test(text), '화면에 기술 ID 없음');
+    expect(!/\([^)]*[\u3040-\u30ff\u4e00-\u9fff][^)]*\)/.test(text), '화면에 괄호 속 한자·가나 없음 ' + (text.match(/\([^)]*[\u3040-\u30ff\u4e00-\u9fff][^)]*\)/) ?? [''])[0]);
+    await shot(p, 'seoi-detail-open');
+    await p.click('출처 전체', 700);
+    const sourceRows = await p.eval(`[...document.querySelectorAll('a[target="_blank"]')].filter((a) => a.getBoundingClientRect().height > 0).map((a) => a.textContent.replace('(새 탭에서 열림)', '').trim())`);
+    const long = sourceRows.filter((t) => t.length > 20);
+    expect(long.length === 0 && sourceRows.some((t) => t.includes('강도관')), `출처 줄 제목은 짧은 이름 ${long.length ? JSON.stringify(long) : ''}`);
+    await p.scrollTo('출처 전체', 400);
+    await shot(p, 'seoi-sources');
+    const small = await smallTargets(p);
+    expect(small.length === 0, `업어치기 상세 누르는 것 44px 이상 ${small.length ? JSON.stringify(small.slice(0, 6)) : ''}`);
+    await p.close();
+
+    // 밭다리후리기: 안전 한 줄이 한눈에 카드 바로 아래
+    const o = await open('#/tech/o-soto-gari');
+    await sleep(800);
+    const order = await o.eval(`(() => {
+      const top = (txt) => { const n = [...document.querySelectorAll('body *')].filter((x) => x.children.length === 0 || x.innerText?.trim() === txt).find((x) => x.textContent.trim() === txt); return n ? n.getBoundingClientRect().top : null; };
+      return { glance: top('내 오른다리로 상대 오른다리를 바깥에서 후려 뒤로 넘기는 발기술'), safety: top('받는 쪽 안전부터 봐요'), tabs: [...document.querySelectorAll('nav button')].find((b) => b.innerText.trim() === '자세히')?.getBoundingClientRect().top ?? null };
+    })()`);
+    expect(order.glance !== null && order.safety !== null && order.glance < order.safety && order.safety < order.tabs, `밭다리후리기: 한 줄 → 안전 한 줄 → 탭 (${JSON.stringify(order)})`);
+    await shot(o, 'osoto-safety');
+    await o.close();
+
+    // 가이드 없는 기술: 설명 첫 문장이 한 줄, 자세히 탭에 설명
+    const n = await open('#/tech/kata-guruma');
+    text = await body(n);
+    expect(text.includes('그대로 돌려 앞으로 떨어뜨리는 기술이에요') && text.includes('자세히'), '가이드 없는 기술: 한 줄(설명 첫 문장, 해요체)과 자세히 탭');
+    await shot(n, 'kata-guruma');
+    await n.close();
+
+    await narrow('#/tech/seoi-nage', async () => { await sleep(800); }, 'seoi');
+    await narrow('#/tech/o-soto-gari', async () => { await sleep(800); }, 'osoto');
   }
 } finally {
   await browser.close();

@@ -170,7 +170,7 @@ export default function Tech({
   const results = useMemo(() => {
     if (needle === '') return null;
     const terms = TERMS.filter((t) =>
-      [t.term, t.japanese ?? '', t.romaji ?? ''].some((name) => normalizeForSearch(name).includes(needle)),
+      [t.term, t.japanese ?? '', t.romaji ?? '', ...(t.aliases ?? [])].some((name) => normalizeForSearch(name).includes(needle)),
     );
     const basics = FUNDAMENTALS.filter((f) =>
       [f.koreanName, f.japaneseName ?? '', f.romaji, ...f.segments.flatMap((s) => [s.koreanName, s.romaji])].some(

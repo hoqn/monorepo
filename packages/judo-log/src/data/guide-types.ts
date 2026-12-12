@@ -99,6 +99,8 @@ export interface GuideDrill extends Sourced {
 export interface TechniqueGuide {
   techniqueId: string;
   summary: string;
+  /** 한눈에 한 줄(스펙 7-2). summary 첫 문장에서 어절만 뺀 것. 형식은 .md 0장 */
+  glance: string;
   safety: GuideSafety;
   entry: GuideEntry;
   cue: GuideCue | null;

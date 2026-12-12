@@ -33,6 +33,11 @@ export interface Technique {
   category: TechniqueCategory;
   /** judo 사전 앱의 한 단락 설명. 출처가 같은 앱에서 이미 공개된 문장이다. */
   description?: string;
+  /**
+   * 한눈에 한 줄(스펙 7-2, 가이드 없는 기술만, 선택). 없으면 `description` 첫 문장을 그대로(끝 어미만 해요체) 쓴다.
+   * 첫 문장 끝을 규칙으로 해요체로 못 바꿀 때만 둔다. 첫 문장의 어절을 빼기만 한다(`glance.test.ts`).
+   */
+  glance?: string;
   /** 강도관 × IJF 「100 Techniques」 재생목록의 영상 ID */
   videoId?: string;
   /** 누르기에서 빠져나오는 법 영상 */

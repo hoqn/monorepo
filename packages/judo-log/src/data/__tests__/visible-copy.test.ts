@@ -25,6 +25,7 @@ function techniqueGuideLines(): Line[] {
       if (typeof text === 'string') out.push([`technique-guides ${g.techniqueId}.${key}`, text]);
     };
     add('summary', g.summary);
+    add('glance', g.glance);
     g.safety.forUke.forEach((s, i) => add(`safety.forUke[${i}]`, s));
     g.safety.forTori.forEach((s, i) => add(`safety.forTori[${i}]`, s));
     add('entry.kuzushi', g.entry.kuzushi);

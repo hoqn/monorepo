@@ -93,6 +93,8 @@ export const matbakTheme = defineTheme({
         transitionProperty: 'opacity',
         transitionDuration: 'var(--duration-fast-min)',
         transitionTimingFunction: 'var(--ease-standard)',
+        // 누르는 높이 44px(스펙 7 완료 확인 10). 「출처 전체」처럼 글 한 줄짜리 머리도 줄 전체가 단추다
+        minBlockSize: 'var(--size-element-lg)',
       },
       ':active': { opacity: '0.6' },
     },

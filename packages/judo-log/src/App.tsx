@@ -616,6 +616,7 @@ function Shell() {
             notes={state.notes[tech.id] ?? []}
             autoplayVideo={state.settings.autoplayVideo}
             onOpenTechnique={openTechnique}
+            onOpenGlossary={() => navigate(routeToPath({ name: 'glossary' }))}
             isQueued={(techniqueId, text) => isQueued(state.questions, techniqueId, text)}
             onToggleQuestion={toggleQuestion}
           />

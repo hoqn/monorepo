@@ -26,6 +26,8 @@ import {
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { glossGuide } from '../lib/term-gloss';
+import { hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import GlanceCard from './GlanceCard';
 import { Reveal } from '../components/Motion';
 import SourceLinks from './SourceLinks';
 
@@ -34,8 +36,8 @@ import SourceLinks from './SourceLinks';
  * 이 모듈과 같은 덩어리에 묶여 첫 화면 번들에서 빠진다.
  *
  * 위계(입문자가 압도되지 않게)
- * - 안전 high 기술은 영상보다 위에 받는 쪽 단계(`GuideSafetyTop`). 안 접는다. 그 질문(「몇 단계까지 해도 돼요?」)은
- *   맨 위 카드를 길게 만들지 않도록 가이드 탭의 「안전」 칸에 둔다.
+ * - 안전 high 기술은 한눈에 카드 바로 아래, 「자세히」 탭(하는 법)보다 위에 받는 쪽 단계(`GuideSafetyTop`, 스펙 7-2).
+ *   그 질문(「몇 단계까지 해도 돼요?」)은 노란 카드를 길게 만들지 않도록 자세히 탭의 「안전」 칸에 둔다.
  * - 가이드 탭: 「들어가는 법」만 펼치고(핵심 감각 → 무너뜨리기 방향 → 단계 → 핵심 포인트), 나머지 칸은 접어서
  *   제목 옆에 몇 가지인지(또는 「비어 있어요」)만 보인다. 칸 순서는 안전 → 들어가는 법 → 실전 상황·신호 → 연결 →
  *   되치기 → 흔한 실수 → 혼자 하는 연습.
@@ -64,9 +66,58 @@ const displayed = new Map<string, TechniqueGuide | undefined>();
 function displayGuide(techniqueId: string): TechniqueGuide | undefined {
   if (!displayed.has(techniqueId)) {
     const raw = guideFor(techniqueId);
-    displayed.set(techniqueId, raw === undefined ? undefined : glossGuide(raw));
+    displayed.set(techniqueId, raw === undefined ? undefined : glossGuide(withoutHanja(raw)));
   }
   return displayed.get(techniqueId);
+}
+
+/**
+ * 괄호 속 한자·가나를 숨긴 표시용 사본(스펙 7-2). 한자는 이름 줄에 이미 있다. 질문(`askInstructor`)은
+ * 「사범님께 물을 것」 비교에 원문을 쓰므로 그대로 둔다(질문에는 한자가 없다, 테스트가 본다).
+ */
+function withoutHanja(guide: TechniqueGuide): TechniqueGuide {
+  const h = hideHanjaInParens;
+  const list = (items: string[]) => items.map(h);
+  return {
+    ...guide,
+    summary: h(guide.summary),
+    glance: h(guide.glance),
+    safety: { ...guide.safety, forUke: list(guide.safety.forUke), forTori: list(guide.safety.forTori) },
+    cue: guide.cue === null ? null : { ...guide.cue, phrase: h(guide.cue.phrase), detail: h(guide.cue.detail) },
+    entry: {
+      ...guide.entry,
+      kuzushi: guide.entry.kuzushi === null ? null : h(guide.entry.kuzushi),
+      steps: list(guide.entry.steps),
+      keyPoints: list(guide.entry.keyPoints),
+    },
+    triggers: guide.triggers.map((t) => ({ ...t, phrase: h(t.phrase), detail: h(t.detail) })),
+    situations: guide.situations.map((x) => ({ ...x, when: h(x.when), why: h(x.why) })),
+    combinations: guide.combinations.map((c) => ({ ...c, name: h(c.name), how: h(c.how) })),
+    counters: guide.counters.map((c) => ({ ...c, name: h(c.name), howToAvoid: h(c.howToAvoid) })),
+    mistakes: guide.mistakes.map((m) => ({ ...m, mistake: h(m.mistake), fix: h(m.fix) })),
+    soloDrills: guide.soloDrills.map((d) => ({ ...d, name: h(d.name), how: h(d.how), safety: h(d.safety) })),
+    gaps: list(guide.gaps),
+  };
+}
+
+/**
+ * 낱말 풀이 칩에 쓸 용어: 이 기술의 한 줄·핵심 감각·요약·단계 순으로 처음 나온 것(원본 글에서 찾는다).
+ * 비교 시트도 한 줄을 쓰므로 함께 내보낸다.
+ */
+export function guideTerms(techniqueId: string): TermHit[] {
+  const raw = guideFor(techniqueId);
+  if (raw === undefined) return [];
+  return termsIn([raw.glance, raw.cue?.phrase ?? '', raw.summary, ...raw.entry.steps]);
+}
+
+/**
+ * 한눈에 카드(스펙 7-2): 한 줄 + 핵심 감각 + 낱말 풀이 칩. 영상 바로 아래, 안전 줄보다 위.
+ * 낱말을 누르면 상세의 풀이 시트가 뜬다(`onOpenTerm`).
+ */
+export function GuideGlance({ tech, onOpenTerm }: { tech: Technique; onOpenTerm: (hit: TermHit) => void }) {
+  const guide = displayGuide(tech.id);
+  if (guide === undefined) return null;
+  return <GlanceCard line={guide.glance} cue={guide.cue?.phrase} terms={guideTerms(tech.id)} onOpenTerm={onOpenTerm} />;
 }
 
 /* ───────────── 작은 조각 ───────────── */
@@ -219,10 +270,10 @@ function Empty() {
   return <Text color="secondary">아직 확인된 자료가 없어요</Text>;
 }
 
-/* ───────────── 맨 위 안전 카드 (high) ───────────── */
+/* ───────────── 안전 한 줄 카드 (high) ───────────── */
 
 /**
- * 안전 high 기술의 맨 위 카드. normal이면 아무것도 그리지 않는다.
+ * 안전 high 기술의 노란 카드(한눈에 카드 바로 아래). normal이면 아무것도 그리지 않는다.
  *
  * 5라운드: 맨 위에서 눈에 띄되 첫 화면을 다 먹지 않게, 노란 머리 아래 「무엇이 몇 개 있는지」 한 줄만 보인다.
  * 그 줄을 누르면 받는 쪽 단계가 바로 나오고 나머지 주의는 그 아래 다시 접혀 있다(4라운드 위계 그대로).
@@ -278,7 +329,7 @@ export function GuideSafetyTop({ tech }: { tech: Technique }) {
   );
 }
 
-/** 영상 아래 한 단락. 가이드의 요약(출처 있는 문장). */
+/** 「자세히」 탭의 첫 문단. 가이드의 요약(출처 있는 문장). */
 export function GuideSummary({ tech }: { tech: Technique }) {
   const guide = displayGuide(tech.id);
   if (guide === undefined) return null;
@@ -537,15 +588,15 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
               trigger={
                 <SectionTrigger
                   label={GUIDE_SECTION_LABEL[key]}
-                  meta={key === 'safety' && isHigh ? '맨 위 노란 카드' : sectionMeta(guide, key, asks[key].length)}
+                  meta={key === 'safety' && isHigh ? '위 노란 카드' : sectionMeta(guide, key, asks[key].length)}
                 />
               }
             >
               <Reveal preset="drop" when="show">
                 <VStack gap={4}>
                   {key === 'safety' && isHigh ? (
-                    // 안전 high는 받는 쪽 단계가 화면 맨 위 카드에 있다. 여기엔 질문만 둔다.
-                    <Text color="secondary">받는 쪽 단계와 주의는 맨 위 노란 카드에 접혀 있어요.</Text>
+                    // 안전 high는 받는 쪽 단계가 한눈에 카드 아래 노란 카드에 있다. 여기엔 질문만 둔다.
+                    <Text color="secondary">받는 쪽 단계와 주의는 위 노란 카드에 접혀 있어요.</Text>
                   ) : empty && key !== 'entry' ? (
                     <Empty />
                   ) : (
@@ -575,13 +626,16 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
                   <Text>{s.note}</Text>
                 </VStack>
               ) : (
+                // 줄 제목은 짧은 이름(발행처), 긴 원 제목은 아래 작은 글씨 한 줄 말줄임(스펙 7-2, S씨)
                 <VStack key={s.id} gap={1}>
                   <Link href={s.url} target="_blank" isExternalLink>
-                    {s.title}
+                    {sourceShortName(s)}
                   </Link>
-                  <Text type="supporting">
-                    {s.publisher} · {s.accessed} 확인
+                  {/* 원 제목은 출처를 찾아갈 근거라 그대로(괄호 속 한자도). 한 줄로 줄인다 */}
+                  <Text type="supporting" maxLines={1}>
+                    {s.title}
                   </Text>
+                  <Text type="supporting">{s.accessed} 확인</Text>
                 </VStack>
               ),
             )}

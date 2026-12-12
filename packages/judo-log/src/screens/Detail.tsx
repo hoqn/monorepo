@@ -12,8 +12,11 @@ import type { Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
 import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import { formatKoreanDate } from '../lib/date';
+import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
+import GlanceCard from './GlanceCard';
+import TermSheet from './TermSheet';
 import type { AskProps } from './Guide';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
@@ -21,6 +24,7 @@ const loadGuide = () => import('./Guide');
 const GuideSafetyTop = lazy(() => loadGuide().then((m) => ({ default: m.GuideSafetyTop })));
 const GuideSummary = lazy(() => loadGuide().then((m) => ({ default: m.GuideSummary })));
 const GuideBody = lazy(() => loadGuide().then((m) => ({ default: m.GuideBody })));
+const GuideGlance = lazy(() => loadGuide().then((m) => ({ default: m.GuideGlance })));
 
 /** 기술 목록이 떠 있을 때 미리 불러 두면 상세를 열 때 기다리지 않는다. */
 export function preloadGuide(): void {
@@ -33,16 +37,18 @@ interface DetailProps extends AskProps {
   notes: TechniqueNote[];
   autoplayVideo: boolean;
   onOpenTechnique: (id: string) => void;
+  onOpenGlossary: () => void;
 }
 
 /**
- * 기술 상세.
+ * 기술 상세(스펙 7-2, `7-1`·`7-2`·`7-4` 그림).
  *
- * 가이드가 있는 기술(16개): 이름 → [안전 high면 받는 쪽 단계] → 영상(자동 재생) → 요약 → [가이드 | 내 메모 | 이력].
- * 가이드가 없는 기술(33개): 이름 → 영상 → 설명 → [내 메모 | 표준 | 이력] (예전 그대로).
- *
- * 가이드가 있으면 「표준」 탭을 두지 않는다. `techniques.ts`의 짧은 표준 단계(9개 기술)와 출처가 달린 가이드 단계가
- * 같은 화면에 둘 다 있으면 무엇을 믿을지 헷갈린다. 표준 단계는 정리 화면과 「순서」 카드에서 그대로 쓴다.
+ * 이름 → 영상과 영상 도구 → 한눈에 카드(한 줄·핵심 감각·낱말 풀이) → [안전 high면 안전 한 줄] → [자세히 | 내 메모 | 이력].
+ * - 영상과 「무엇인지」 한 줄만 안전 줄보다 위다. 하는 법(단계)은 자세히 탭 안이라 여전히 안전 아래다
+ *   (2026-12-12 Z씨 결정 1, 기획서 「새 기능 5」의 「하는 법보다 안전이 먼저」).
+ * - 「가이드」와 「표준」 탭은 「자세히」 하나(결정 2). 가이드가 있으면 요약 → 가이드 본문, 없으면 설명 → 표준 단계.
+ *   가이드가 있으면 `techniques.ts`의 짧은 표준 단계는 보이지 않는다(출처 달린 단계와 겹쳐 헷갈림. 정리·「순서」 카드는 그대로).
+ * - 화면 글의 괄호 속 한자·가나는 숨긴다(`hideHanjaInParens`). 원본은 그대로.
  */
 export default function Detail({
   tech,
@@ -50,15 +56,20 @@ export default function Detail({
   notes,
   autoplayVideo,
   onOpenTechnique,
+  onOpenGlossary,
   isQueued,
   onToggleQuestion,
 }: DetailProps) {
   const level = GUIDE_SAFETY_LEVEL[tech.id];
   const hasGuide = level !== undefined;
-  const [tab, setTab] = useState(hasGuide ? '가이드' : '내 메모');
+  const [tab, setTab] = useState('자세히');
+  const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
   const isJointLock = tech.category === 'kansetsu-waza';
   const ask = { isQueued, onToggleQuestion };
+  // 가이드 없는 기술의 한 줄: description 첫 문장(끝 어미만 해요체). 설명이 없으면 카드가 없다
+  const plainGlance = hasGuide ? undefined : glanceFromTechnique(tech);
+  const description = tech.description === undefined ? undefined : hideHanjaInParens(tech.description);
 
   return (
     <VStack gap={5}>
@@ -95,14 +106,6 @@ export default function Detail({
         />
       ) : null}
 
-      {/* 안전 high: 영상보다 위에 노란 머리 + 한 줄 요약(기획서 「새 기능 5」 안전 우선 표시). 누르면 받는 쪽 단계.
-          자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤)와 맞춰, 가이드 덩어리가 늦게 와도 영상이 밀려 내려가지 않게 한다. */}
-      {level === 'high' ? (
-        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 2.5)" />}>
-          <GuideSafetyTop tech={tech} />
-        </Suspense>
-      ) : null}
-
       {tech.nameNote !== undefined ? (
         <Banner status="info" collapsible={false} title="이름 확인이 필요해요" description={tech.nameNote} />
       ) : null}
@@ -111,25 +114,69 @@ export default function Detail({
         <VideoPlayer videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} />
       ) : null}
 
+      {/* 한눈에 카드. 가이드가 있으면 가이드 덩어리에서(기술 목록에서 미리 받아 둔다). 자리표시는 카드 높이쯤 */}
       {hasGuide ? (
-        <Suspense fallback={tech.description !== undefined ? <Text>{tech.description}</Text> : null}>
-          <GuideSummary tech={tech} />
+        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
+          <GuideGlance tech={tech} onOpenTerm={setTerm} />
         </Suspense>
-      ) : tech.description !== undefined ? (
-        <Text>{tech.description}</Text>
+      ) : plainGlance !== undefined ? (
+        <GlanceCard
+          line={hideHanjaInParens(plainGlance)}
+          terms={termsIn([plainGlance, tech.description ?? ''])}
+          onOpenTerm={setTerm}
+        />
       ) : null}
 
-      <TabList value={tab} onChange={setTab} layout="fill">
-        {hasGuide ? <Tab value="가이드" label="가이드" /> : null}
+      {/* 안전 high: 한눈에 카드 바로 아래 노란 머리 + 한 줄 요약(스펙 7-2). 누르면 받는 쪽 단계.
+          하는 법(자세히 탭)보다는 위다. 자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤). */}
+      {level === 'high' ? (
+        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 2.5)" />}>
+          <GuideSafetyTop tech={tech} />
+        </Suspense>
+      ) : null}
+
+      <TabList value={tab} onChange={setTab} layout="fill" size="lg">
+        <Tab value="자세히" label="자세히" />
         <Tab value="내 메모" label="내 메모" />
-        {hasGuide ? null : <Tab value="표준" label="표준" />}
         <Tab value="이력" label="이력" />
       </TabList>
 
-      {tab === '가이드' && hasGuide ? (
+      {/* 자세히: 첫 문단이 요약(가이드) 또는 설명, 그 아래 가이드 본문(들어가는 법만 펼침) 또는 표준 단계 */}
+      {tab === '자세히' && hasGuide ? (
         <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
-          <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} {...ask} />
+          <VStack gap={4}>
+            <GuideSummary tech={tech} />
+            <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} {...ask} />
+          </VStack>
         </Suspense>
+      ) : null}
+
+      {tab === '자세히' && !hasGuide ? (
+        <VStack gap={4}>
+          {description !== undefined ? <Text>{description}</Text> : null}
+          {tech.steps.length > 0 ? (
+            <VStack gap={4}>
+              <List listStyle="decimal" density="compact">
+                {tech.steps.map((step) => (
+                  <ListItem key={step} label={step} />
+                ))}
+              </List>
+              <List hasDividers header={<Text type="label">자주 하는 실수</Text>}>
+                {tech.mistakes.map((mistake) => (
+                  <ListItem key={mistake} label={mistake} />
+                ))}
+              </List>
+            </VStack>
+          ) : (
+            // 표준 설명은 공신력 있는 출처 기반으로만 싣는다. 없으면 없다고 말한다.
+            <VStack gap={1}>
+              <Text color="secondary">아직 확인된 설명이 없어요.</Text>
+              <Text type="supporting">
+                출처를 확인한 기술부터 가이드를 채우고 있어요. 그동안 사범님께 배운 대로 내 메모에 적으면 그게 카드가 돼요.
+              </Text>
+            </VStack>
+          )}
+        </VStack>
       ) : null}
 
       {tab === '내 메모' ? (
@@ -139,31 +186,6 @@ export default function Detail({
           <VStack gap={1}>
             <Text>{latest.memo}</Text>
             <Text type="supporting">{formatKoreanDate(latest.date)}에 쓴 거예요</Text>
-          </VStack>
-        )
-      ) : null}
-
-      {tab === '표준' ? (
-        tech.steps.length > 0 ? (
-          <VStack gap={4}>
-            <List listStyle="decimal" density="compact">
-              {tech.steps.map((step) => (
-                <ListItem key={step} label={step} />
-              ))}
-            </List>
-            <List hasDividers header={<Text type="label">자주 하는 실수</Text>}>
-              {tech.mistakes.map((mistake) => (
-                <ListItem key={mistake} label={mistake} />
-              ))}
-            </List>
-          </VStack>
-        ) : (
-          // 표준 설명은 공신력 있는 출처 기반으로만 싣는다. 없으면 없다고 말한다.
-          <VStack gap={1}>
-            <Text color="secondary">아직 확인된 설명이 없어요.</Text>
-            <Text type="supporting">
-              출처를 확인한 기술부터 가이드를 채우고 있어요. 그동안 사범님께 배운 대로 내 메모에 적으면 그게 카드가 돼요.
-            </Text>
           </VStack>
         )
       ) : null}
@@ -188,6 +210,15 @@ export default function Detail({
           <VideoPlayer videoId={tech.escapeVideoId} title={`${tech.ko} 탈출법 영상`} autoplay={false} />
         </VStack>
       ) : null}
+
+      <TermSheet
+        hit={term}
+        onClose={() => setTerm(null)}
+        onOpenGlossary={() => {
+          setTerm(null);
+          onOpenGlossary();
+        }}
+      />
     </VStack>
   );
 }
