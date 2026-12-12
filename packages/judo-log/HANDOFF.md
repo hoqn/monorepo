@@ -37,6 +37,7 @@ node packages/judo-log/scripts/shoot-r9.mjs      # 9라운드 막는 법·계획
 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 실제 YouTube: 영상별 시연 시작 지점을 눈으로 볼 프레임(결과 docs/content/video-intro-check.md)
 node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   # 10라운드 기록 고치기·기술 없이·리듬 스크린샷(r10-*.png) + 375·320 넘침 + 저장값 확인(다르면 실패)
 node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # 저장 알림이 정리 화면에 남는지·업어치기 요약과 핵심 감각(toast-copy-*.png). after는 다르면 실패
+node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
@@ -122,13 +123,13 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/card-tone.ts` | 카드 유형별 Token 색 |
 | `src/lib/storage.ts` | localStorage 키·읽기·쓰기. v1 → v2 자동 이전, v1 원본은 남김 |
 | `src/lib/migrate.ts` | 순수 함수: 키 단위 복구(`reconcile`), v1 → v2(`migrateV1`), `upgrade` |
-| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`, 건너뛴 기술의 카드 규칙 포함). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`), 다음 기술 초안(`advanceDraft`), 「되돌리기」(`undoSkipState`), 저장된 초안 확인 |
+| `src/lib/organize.ts` | 정리 끝 → 카드 생성 순수 함수(`organizeState`, 건너뛴 기술의 카드 규칙 포함). 만든 카드 수 `made`도 여기서 센다. 초안에서 이어 쓸 자리 정하기(`resumeOrganize`), 다음 기술 초안(`advanceDraft`), 「되돌리기」(`undoSkipState`), 저장된 초안 확인, 정리 끝 문구(`organizedCopy`) |
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
 | `src/lib/persist.ts` | 앱을 열 때 영구 저장 요청(`navigator.storage.persist`). 실패해도 조용히 넘어간다 |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
 | `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
-| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한 |
+| `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한, 내 카드 판정(`isOwnCard`)과 기본 카드 몫(`SEED_FILL`) |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
 | `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
@@ -322,14 +323,26 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   줄 자체는 저장하지 않아 앱을 껐다 켜면 없다.
 - **이름을 끝내 모르면 넘어간다(2차 개선).** 「모르겠어요, 넘어갈게요」. 못 맞춘 글은 `unknownNotes`에 남긴 채 정리를 끝낸 것으로 친다.
   이름을 아는 기술이 하나도 없으면 기술 단계 없이 정리를 끝낸다.
-- **정리로 새로 생긴 카드의 첫 복습은 3일 뒤(2차 개선).** 전에는 문구만 3일 뒤이고 날짜는 오늘이라 쓰자마자 다시 물었다.
-  step 1의 간격(`INTERVALS`)이다. 이미 있던 카드의 날짜는 안 바꾼다.
+- **정리로 새로 생긴 카드의 첫 복습은 다음 날(2026-12-13, 스펙 6-1. 2차 개선의 「3일 뒤」를 뒤집음).** `FIRST_STEP = 0`, step 0의 간격 1일,
+  그다음은 3 → 7 → 14 → 30일 그대로. 「정리가 1회차 복습」이라는 3일 근거보다 입문자에게는 「내가 쓴 문장이 다음 날 돌아온다」는 확인이
+  복습을 이어 가게 한다(사용자 S씨). 건너뛴 기술도 내일이라 정리 결과가 모두 다음 날로 같다. 오늘 정리한 카드를 오늘 다시 묻지는 않는다.
+  **이미 있던 카드의 날짜는 옮기지 않는다**(예전에 3일 뒤로 잡힌 카드는 그대로 3일 뒤에 나온다, `my-cards-first.test.ts` 「기존 사용자」).
+- **내 카드가 기본 카드보다 먼저, 내 카드가 있는 날 기본 카드는 합쳐 10장까지(2026-12-13, 스펙 6-2·6-3).** 「내 카드」는 `isOwnCard`
+  (기본 카드도 계획 카드도 아닌 것). `buildQueue` 순서: 계획 카드 → 앞당긴 카드 → 복습일이 된 내 카드 → 복습일이 된 기본 카드, 묶음 안은 그대로.
+  오늘 큐에 내 카드가 있으면 복습일이 된 기본 카드는 `SEED_FILL`(10) − 앞 묶음 장수까지만. 앞당긴 카드(기술 있는 기본 카드 포함)와 계획 카드는
+  자르지 않고 장수에만 든다. 미룬 기본 카드는 복습일이 지난 채로 다음 날 나오고 「밀린 카드」(`deferredCount`)로 세지 않는다.
+  내 카드만으로 10장이 넘으면 하루 상한(20)·복귀 상한(5)까지 내 카드만. 간격은 건드리지 않는다. **기존 사용자에게도 바로 적용**(기획자 결정).
 - **방금 떠올린 카드는 그날 앞당기지 않는다(2차 개선).** 수련 1~2일 전 앞당김에서 그날 정리로 만들거나 당긴 카드(`Card.organizedAt`)와
   그날 이미 복습한 카드(`reviewLog`)를 뺀다. 다음 날부터는 원래 규칙대로다. 복습일이 된 카드는 상관없이 나온다.
   **수련 전날 정리한 카드가 그 수련 전에 다시 안 나오는 것은 의도한 동작이다.**
-- **정리 끝 화면의 「다음 복습은 내일이에요 / N일 뒤예요」는 실제 날이다(2차 개선).** 큐와 같은 조건(`boostRule`)으로 계산하므로
+- **정리 끝 화면의 「내일 복습에 먼저 나와요」는 실제 날이다(2차 개선, 문구는 2026-12-13 스펙 6-4).** 큐와 같은 조건(`boostRule`)으로 계산하므로
   (`nextReviewDate`) 앞당김 규칙을 바꾸면 문구도 따라간다. 메모를 쓴 카드 중 가장 이른 날, 건너뛴 카드와 하루 상한은 세지 않는다.
   복습 평가 버튼 아래 「N일 후」는 그대로 간격만 보인다.
+- **내 카드가 언제 나오는지 네 곳(2026-12-13, 스펙 6-4).** 문구는 순수 함수에서만 만든다.
+  정리 끝 계획 고르기 위 한 줄 「정리 끝 · 카드 N장은 내일 복습에 나와요」와 계획 고르기 없는 정리 끝 「내일 복습에 먼저 나와요」(`organizedCopy`),
+  이번 주 할 일 줄 「약 N분 · 내 카드 N장부터」(`reviewDescription`, 내 카드 없으면 「한 장씩 떠올려 봐요」, 계획 카드가 맨 앞이면 계획부터),
+  복습 끝 「내 카드는 N일 뒤에 다시 나와요」(`ownCardsBackInDays` → `reviewDoneCopy`, 오늘 평가한 내 카드 중 가장 이른 날, 없으면 「내일 또 몇 장 꺼내 둘게요」).
+  복습 카드에는 기본 카드에만 회색 작은 Token 「기본 카드」. Dock 버튼 문구는 그대로다(「할 일 · 시간」 꼴). 화면 확인 `scripts/shoot-my-cards.mjs`(my-cards-*.png).
 - **저장 키 `judo-log:state:v2`.** v1 키는 첫 실행 때 옮기고 남겨 둔다(되돌릴 원본). 「모든 데이터 지우기」만 지운다.
 - **영상은 소리 없이 자동 재생된다(4라운드, 기획서 「새 기능 5」 2026-12-06 결정으로 「눌러야 재생」을 뒤집음).**
   인트로 건너뛰기 지점부터 끝나면 그 지점으로 돌아가 반복, 영상을 누르면 소리. 톱니 시트 「영상 자동 재생」(기본 켬,

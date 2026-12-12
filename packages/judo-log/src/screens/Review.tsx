@@ -33,13 +33,15 @@ interface ReviewProps {
   index: number;
   /** 대련 계획 카드의 뒷면(힘 줄 곳·출처)은 계획에서 읽는다 */
   plans: SparringPlan[];
+  /** 다 봤을 때 설명(`reviewDoneCopy`). 오늘 본 내 카드가 있으면 「내 카드는 3일 뒤에 다시 나와요」 */
+  doneDescription: string;
   onGrade: (card: Card, grade: Grade) => void;
   /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
   onRehearsed: (card: Card) => void;
   onExit: () => void;
 }
 
-export default function Review({ cards, index, plans, onGrade, onRehearsed, onExit }: ReviewProps) {
+export default function Review({ cards, index, plans, doneDescription, onGrade, onRehearsed, onExit }: ReviewProps) {
   const [isRevealed, setIsRevealed] = useState(false);
   /** 흐름에 들어올 때 본 첫 카드. 그 카드는 FlowFrame이 아래에서 올려 주므로 옆 움직임을 겹치지 않는다 */
   const [firstIndex] = useState(index);
@@ -79,7 +81,7 @@ export default function Review({ cards, index, plans, onGrade, onRehearsed, onEx
         onExit={onExit}
         actions={<Button label="이번 주로" variant="primary" size="lg" width="100%" onClick={onExit} />}
       >
-        <EmptyState title="오늘 몫은 끝났어요" description="내일 또 몇 장 꺼내 둘게요" />
+        <EmptyState title="오늘 몫은 끝났어요" description={doneDescription} />
       </FlowFrame>
     );
   }
@@ -123,7 +125,11 @@ export default function Review({ cards, index, plans, onGrade, onRehearsed, onEx
       <Reveal key={index} preset="next" isEnabled={index !== firstIndex}>
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
-            <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 계획' : card.type} />
+            <HStack gap={1} vAlign="center">
+              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 계획' : card.type} />
+              {/* 기본 카드에만 표시한다. 내 카드가 기본이라 표시가 없다(스펙 6-4) */}
+              {card.isSeed === true ? <Token color="gray" size="sm" label="기본 카드" /> : null}
+            </HStack>
             {tech !== undefined ? (
               <Text size="sm" color="secondary">
                 {tech.kanji}

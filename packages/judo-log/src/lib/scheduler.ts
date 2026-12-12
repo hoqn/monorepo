@@ -7,6 +7,20 @@ export const INTERVALS = [1, 3, 7, 14, 30];
 /** 하루 상한. 밀린 카드가 50장이면 앱을 아예 안 열기 때문에 잘라준다. */
 export const DAILY_LIMIT = 20;
 
+/**
+ * 내 카드가 있는 날, 기본 카드는 내 카드와 합쳐 이 장수까지만 채운다(스펙 6-3). 매일 10장이 기본 카드로 차 있으면
+ * 내 카드가 앞에 있어도 「대부분 남의 카드」라서다. 못 본 기본 카드는 복습일이 지난 채로 다음 날로 넘어간다.
+ */
+export const SEED_FILL = 10;
+
+/**
+ * 「내 카드」: 정리로 만든 카드. 기본 카드(`isSeed`)와 계획 카드(`planId`)가 아닌 것(스펙 6).
+ * 계획 카드는 따로 센다.
+ */
+export function isOwnCard(card: Card): boolean {
+  return card.isSeed !== true && card.planId === undefined;
+}
+
 /** 다음 수련 며칠 전부터 카드를 앞당길지 (기획서 8장: 1~2일 전) */
 const BOOST_WINDOW_DAYS = 2;
 
@@ -132,7 +146,7 @@ function boostRule({ today, trainingWeekdays, recentTechniqueIds, reviewLog, res
 
 /**
  * 이 카드가 실제로 다음에 나오는 날. 복습 큐와 같은 조건으로 하루씩 넘겨 본다(하루 상한은 세지 않는다).
- * 정리 끝 화면의 「다음 복습은 N일 뒤예요」가 이 값을 쓴다.
+ * 정리 끝 화면의 「내일 복습에 먼저 나와요」(`organizedCopy`)와 복습 끝 「내 카드는 N일 뒤에」(`ownCardsBackInDays`)가 이 값을 쓴다.
  */
 export function nextReviewDate(card: Card, options: QueueOptions): DateString {
   let date = options.today;
@@ -144,7 +158,7 @@ export interface Queue {
   cards: Card[];
   /** 간격을 무시하고 앞당겨 넣은 카드 수 (화면에서 이유를 설명하기 위해) */
   boostedCount: number;
-  /** 상한에 걸려 오늘 큐에서 잘린 카드 수 */
+  /** 상한에 걸려 오늘 큐에서 잘린 카드 수. 기본 카드 몫(`SEED_FILL`)으로 미룬 기본 카드는 세지 않는다(「밀린 카드」 문장을 띄우지 않게) */
   deferredCount: number;
 }
 
@@ -153,8 +167,11 @@ export interface Queue {
  *
  * 0. 활성 계획 카드. 올릴 날이면 맨 앞(조건은 `planFirstRule`)
  * 1. 다음 수련이 1~2일 앞이면, 최근 배운 기술의 카드를 간격 무시하고 앞당겨 넣는다(조건은 `boostRule`)
- * 2. 이어서 dueDate가 오늘 이하인 카드 (연체가 오래된 것, 덜 익은 것 순)
- * 3. 20장에서 자름(복귀 중·복귀한 주는 `limit` 5장, 계획 카드 포함)
+ * 2. 이어서 dueDate가 오늘 이하인 카드. 기본 카드가 아닌 것(내 카드) 먼저, 기본 카드는 그 뒤(스펙 6-2).
+ *    각 묶음 안은 연체가 오래된 것, 덜 익은 것 순
+ * 3. 오늘 큐에 내 카드(`isOwnCard`)가 있으면 복습일이 된 기본 카드는 합쳐 `SEED_FILL`장까지만(스펙 6-3).
+ *    앞당긴 카드와 계획 카드는 자르지 않고 장수에만 든다. 간격은 건드리지 않는다
+ * 4. 20장에서 자름(복귀 중·복귀한 주는 `limit` 5장, 계획 카드 포함)
  *
  * 앞당긴 카드를 앞에 두는 이유: 목적이 시험 통과가 아니라 매트 위에서의 수행이라
  * 실전 직전 복습의 가치가 가장 높다(기획서 8장). 밀린 카드가 상한을 다 채워서
@@ -176,7 +193,12 @@ export function buildQueue(cards: Card[], options: QueueOptions): Queue {
 
   const boosted = notDue.filter(boostRule(options)).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
 
-  const combined = [...planFirst, ...boosted, ...due];
+  const isSeed = (c: Card) => c.isSeed === true;
+  const head = [...planFirst, ...boosted, ...due.filter((c) => !isSeed(c))];
+  const dueSeeds = due.filter(isSeed);
+  // 기본 카드 몫은 복습일이 된 기본 카드에만 건다. 앞당긴 기본 카드(기술이 있는 기본 카드)는 앞당김 규칙 그대로 남긴다
+  const seedRoom = head.some(isOwnCard) ? Math.max(0, SEED_FILL - head.length) : dueSeeds.length;
+  const combined = [...head, ...dueSeeds.slice(0, seedRoom)];
   const cut = combined.slice(0, Math.max(0, options.limit ?? DAILY_LIMIT));
 
   return {

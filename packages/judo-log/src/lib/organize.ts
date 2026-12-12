@@ -4,8 +4,13 @@ import { addDays, diffDays, type DateString } from './date';
 import { applyGrade, intervalDays, nextReviewDate, type QueueOptions } from './scheduler';
 import { hasStepCard } from './step-cards';
 
-/** 정리하며 짜낸 것 자체가 1회차 복습이라, 새 카드는 한 단계 앞선 데서 시작한다. */
-const FIRST_STEP = 1;
+/**
+ * 정리로 새로 만든 카드의 첫 단계. 0이라 첫 복습은 다음 날, 그다음은 3 → 7 → 14 → 30일(스펙 6-1).
+ * 전에는 「정리가 1회차 복습」이라 1(3일 뒤)이었지만, 입문자에게는 「내가 쓴 문장이 다음 날 돌아온다」는 확인이
+ * 복습을 이어 가게 한다(사용자 리서치 S씨). 오늘 정리한 카드를 오늘 다시 묻지는 않는다(`boostRule`).
+ * 이미 있던 카드의 날짜는 옮기지 않는다.
+ */
+export const FIRST_STEP = 0;
 
 /** 정리 화면이 지금 보여 줄 자리 */
 export interface OrganizeStep {
@@ -292,4 +297,22 @@ export function daysUntilFirstReview(
     )
     .map((c) => diffDays(options.today, nextReviewDate(c, options)));
   return days.length === 0 ? null : Math.min(...days);
+}
+
+/** 「내일」 / 「N일 뒤」 */
+export function dayWord(days: number): string {
+  return days <= 1 ? '내일' : `${days}일 뒤`;
+}
+
+/**
+ * 정리 끝 문구(스펙 6-4). `firstReviewDays`는 `daysUntilFirstReview` 값.
+ * 메모를 쓴 카드가 없으면(모두 건너뜀) 건너뛴 카드는 늘 내일이라 계획 고르기 위 한 줄도 「내일」이다.
+ * - `status`: 계획 고르기(`NextPlan`) 위 한 줄
+ * - `when`: 계획 고르기가 없는 정리 끝(`Handoff`)의 설명. 메모 카드가 없으면 null
+ */
+export function organizedCopy(made: number, firstReviewDays: number | null): { status: string; when: string | null } {
+  return {
+    status: made > 0 ? `정리 끝 · 카드 ${made}장은 ${dayWord(firstReviewDays ?? 1)} 복습에 나와요` : '정리 끝',
+    when: firstReviewDays === null ? null : `${dayWord(firstReviewDays)} 복습에 먼저 나와요`,
+  };
 }

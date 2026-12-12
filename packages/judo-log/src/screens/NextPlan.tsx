@@ -30,23 +30,23 @@ interface NextPlanProps {
   plan: SparringPlan;
   state: AppState;
   today: string;
-  /** 정리로 생긴 카드 수 */
-  made: number;
+  /** 제목 위 정리 끝 한 줄(`organizedCopy`의 status). 「정리 끝 · 카드 N장은 내일 복습에 나와요」 */
+  doneLine: string;
   /** 이어서 할 복습 카드 수 */
   due: number;
-  /** 다른 계획으로 바꾸면 볼 복습 카드 수. 지금 계획의 카드가 큐에 있었으면 하나 적다 */
+  /** 다른 계획으로 바꾸면 볼 복습 카드 수. 지금 계획의 카드가 빠진다. 내 카드가 있는 날은 그 자리를 기본 카드가 채울 수 있다(`SEED_FILL`) */
   dueAfterChange: number;
   onConfirm: (result: NextPlanResult, thenReview: boolean) => void;
   onExit: () => void;
 }
 
 /**
- * 정리 R4 「다음 계획」(설계 3-2, 11-4). 정리 끝 화면(카드 N장이 생겼어요)을 대신한다. 그 알림은 제목 위 한 줄로 남는다.
+ * 정리 R4 「다음 계획」(설계 3-2, 11-4). 정리 끝 화면(카드 N장이 생겼어요)을 대신한다. 그 알림은 제목 위 한 줄로 남는다(언제 복습에 나오는지까지).
  * 사다리 판정에 따라 선택지 2~3개, 위가 기본 선택이라 그대로 두면 푸터 1탭, 다른 것을 고르면 2탭이다.
  * 빈 칸 없이 조립된 후보는 여기서 바로 확정하고, 칸을 채워야 하면 계획 만들기로 간다.
  * 가이드 신호를 쓰는 후보(같은 기술의 다른 신호)가 있어 계획 만들기처럼 지연 로딩된다.
  */
-export default function NextPlan({ plan, state, today, made, due: dueNow, dueAfterChange, onConfirm, onExit }: NextPlanProps) {
+export default function NextPlan({ plan, state, today, doneLine, due: dueNow, dueAfterChange, onConfirm, onExit }: NextPlanProps) {
   const { line, choices, isSuggested } = useMemo(() => {
     const verdict = evaluatePlan(plan, state.planChecks, today);
     const visible = isSuggestionVisible(plan, verdict, state.planChecks);
@@ -104,7 +104,7 @@ export default function NextPlan({ plan, state, today, made, due: dueNow, dueAft
         <VStack gap={1}>
           <HStack gap={1} vAlign="center">
             <Icon icon="check" size="sm" color="secondary" />
-            <Text type="supporting">{made > 0 ? `정리 끝 · 카드 ${made}장이 생겼어요` : '정리 끝'}</Text>
+            <Text type="supporting">{doneLine}</Text>
           </HStack>
           <Heading level={2}>다음 대련에는 어떤 계획으로 갈까요?</Heading>
           {line !== null ? <Text color="secondary">{line}</Text> : null}

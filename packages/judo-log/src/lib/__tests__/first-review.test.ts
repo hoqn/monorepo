@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState, Card, ReviewLogEntry } from '../../types';
-import { daysUntilFirstReview, organizeState, undoSkipState } from '../organize';
+import { FIRST_STEP, daysUntilFirstReview, organizeState, undoSkipState } from '../organize';
 import { INTERVALS, applyGrade, buildQueue, nextReviewDate, type QueueOptions } from '../scheduler';
 import { addDays } from '../date';
 import { reconcile } from '../migrate';
@@ -39,11 +39,20 @@ const options = (today: string, trainingWeekdays: number[], reviewLog: ReviewLog
 const queueIds = (cards: Card[], o: QueueOptions) => buildQueue(cards, o).cards.map((c) => c.id);
 
 describe('정리로 생긴 카드의 첫 복습일', () => {
-  it('step 1 그대로, 그 단계의 간격(3일) 뒤다', () => {
+  // 스펙 6-1: 3일 뒤(step 1) → 다음 날(step 0). 그다음은 3 → 7 → 14 → 30일 그대로
+  it('step 0, 그 단계의 간격(1일) 뒤 = 다음 날이다', () => {
+    expect(FIRST_STEP).toBe(0);
     expect(organize(['seoi-nage'], FRI)).toMatchObject([
-      { type: '내 메모', step: 1, dueDate: addDays(FRI, INTERVALS[1]!) },
-      { type: '순서', step: 1, dueDate: MON },
+      { type: '내 메모', step: 0, dueDate: addDays(FRI, INTERVALS[0]!) },
+      { type: '순서', step: 0, dueDate: SAT },
     ]);
+  });
+
+  it('첫 복습에서 「기억나요」면 3일 → 7일 뒤로 지금 간격 그대로 넓어진다', () => {
+    const [memo] = organize(['seoi-nage'], FRI);
+    const first = applyGrade(memo!, 2, SAT);
+    expect(first).toMatchObject({ step: 1, dueDate: addDays(SAT, 3) });
+    expect(applyGrade(first, 2, first.dueDate)).toMatchObject({ step: 2, dueDate: addDays(first.dueDate, 7) });
   });
 
   it('이미 있던 카드의 날짜는 그대로다', () => {
@@ -53,10 +62,10 @@ describe('정리로 생긴 카드의 첫 복습일', () => {
     ];
     const cards = organize(['seoi-nage'], FRI, { cards: old });
     expect(cards.slice(0, 2)).toEqual(old);
-    expect(cards.slice(2)).toMatchObject([{ type: '내 메모', dueDate: MON }]);
+    expect(cards.slice(2)).toMatchObject([{ type: '내 메모', dueDate: SAT }]);
   });
 
-  it('건너뛴 기술은 3일이 아니라 내일이다', () => {
+  it('건너뛴 기술도 내일이다: 정리 결과가 모두 다음 날로 같다', () => {
     const cards = organize(['seoi-nage', 'uki-goshi'], FRI, { skipped: ['uki-goshi'] });
     expect(cards.filter((c) => c.techniqueId === 'uki-goshi')).toMatchObject([{ step: 0, dueDate: SAT }]);
   });
@@ -71,24 +80,24 @@ describe('정리 끝 화면의 「다음 복습은」', () => {
     );
 
   it.each([
-    ['수련 요일이 없으면 3일 뒤', FRI, [], 3],
-    ['화·목 수련, 금요일에 정리하면 2일 뒤', FRI, TUE_THU, 2],
+    ['수련 요일이 없으면 내일', FRI, [], 1],
+    ['화·목 수련, 금요일에 정리하면 내일', FRI, TUE_THU, 1],
     ['화·목 수련, 토요일에 정리하면 내일', SAT, TUE_THU, 1],
     ['화·목 수련, 일요일에 정리하면 내일', SUN, TUE_THU, 1],
-    ['화·목 수련, 월요일에 정리하면 화요일 수련은 건너뛰고 2일 뒤', MON, TUE_THU, 2],
+    ['화·목 수련, 월요일에 정리하면 내일(화요일 수련 날)', MON, TUE_THU, 1],
   ])('%s', (_name, date, weekdays, expected) => {
     expect(days(date, weekdays)).toBe(expected);
   });
 
   it('건너뛴 카드(내일)는 세지 않고, 모두 건너뛰었으면 비운다', () => {
-    expect(days(FRI, [], ['uki-goshi'])).toBe(3);
+    expect(days(FRI, [], ['uki-goshi'])).toBe(1);
     expect(days(FRI, [], ['seoi-nage', 'uki-goshi'])).toBeNull();
   });
 
-  it('날이 다르면 가장 이른 날이다: 최근 기술만 앞당겨진다', () => {
+  it('앞당김이 있어도 없어도 다음 날이다: 그날 정리한 카드는 그날 앞당기지 않는다', () => {
     const cards = organize(['seoi-nage', 'uki-goshi'], SAT);
     const o = { ...options(SAT, TUE_THU), recentTechniqueIds: ['uki-goshi'] };
-    expect(daysUntilFirstReview(cards, ['seoi-nage'], o)).toBe(3);
+    expect(daysUntilFirstReview(cards, ['seoi-nage'], o)).toBe(1);
     expect(daysUntilFirstReview(cards, ['seoi-nage', 'uki-goshi'], o)).toBe(1);
   });
 
@@ -110,10 +119,12 @@ describe('수련 전 앞당김', () => {
     expect(queueIds(cards, options(MON, TUE_THU))).toEqual(['new-1', 'new-2']);
   });
 
-  it('수련 전날 정리한 카드는 그 수련 전에 다시 안 나온다', () => {
+  // 스펙 6-1 전에는 첫 복습이 3일 뒤라 수련 날을 건너뛰었다. 지금은 앞당김이 아니라 복습일로 수련 날 나온다
+  it('수련 전날 정리한 카드는 그날은 안 나오고, 다음 날(수련 날) 복습일로 나온다', () => {
     const cards = organize(['seoi-nage'], MON);
     expect(queueIds(cards, options(MON, TUE_THU))).toEqual([]);
-    expect(queueIds(cards, options('2026-12-15', TUE_THU))).toEqual([]);
+    expect(buildQueue(cards, options('2026-12-15', TUE_THU))).toMatchObject({ boostedCount: 0 });
+    expect(queueIds(cards, options('2026-12-15', TUE_THU))).toEqual(['new-1', 'new-2']);
     expect(queueIds(cards, options(WED, TUE_THU))).toEqual(['new-1', 'new-2']);
   });
 

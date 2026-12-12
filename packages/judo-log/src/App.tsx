@@ -15,9 +15,16 @@ import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
 import type { OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
-import { daysUntilFirstReview } from './lib/organize';
+import { daysUntilFirstReview, organizedCopy } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
-import { dueAfterPlanChange, planSavedToast, queueOptionsOf, reviewNow } from './lib/review-state';
+import {
+  dueAfterPlanChange,
+  ownCardsBackInDays,
+  planSavedToast,
+  queueOptionsOf,
+  reviewDoneCopy,
+  reviewNow,
+} from './lib/review-state';
 import { startOfWeek, todayISO } from './lib/date';
 import {
   isFirstBack,
@@ -291,6 +298,7 @@ function Shell() {
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
         dueCards: dueCount,
         planCard: review.planCard,
+        ownCards: review.ownCount,
         resume: isResumable ? { flow: 'review', done: review.index, total: review.cards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
@@ -436,6 +444,7 @@ function Shell() {
           cards={review.cards}
           index={review.index}
           plans={state.plans}
+          doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
           onRehearsed={(card) => app.rehearseCard(card.id)}
           onExit={exitFlow}
@@ -465,6 +474,11 @@ function Shell() {
           />
         );
       }
+      // 새 카드가 언제 나오는지. 큐와 같은 판정(`queueOptionsOf` → `nextReviewDate`)이다(스펙 6-4)
+      const organizedText = organizedCopy(
+        organized.made,
+        daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
+      );
       if (!organized.isLater && pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
         return (
           <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
@@ -473,7 +487,7 @@ function Shell() {
               plan={activePlan}
               state={state}
               today={today}
-              made={organized.made}
+              doneLine={organizedText.status}
               due={dueCount}
               dueAfterChange={dueAfterPlanChange(state, today)}
               onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
@@ -485,7 +499,7 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
-          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today))}
+          firstReview={organizedText.when}
           due={dueCount}
           hasMore={!organized.isLater && pendingSessions.length > 0}
           onNext={() => {
