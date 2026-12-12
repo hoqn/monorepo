@@ -1,0 +1,148 @@
+/**
+ * 화면에 보이는 자료 문장의 두 규칙(2026-12-12).
+ * 1. 기술 ID(`ippon-seoi-nage` 꼴)가 그대로 나오지 않는다. 기술은 한국어 이름으로 쓴다.
+ * 2. 가이드·막는 법의 설명 문장은 평서체(-다, -었다, -한다)로 끝나지 않는다. 해요체로 쓴다.
+ *
+ * 고치는 곳은 원본 JSON(`docs/content/*.json`)이다. 화면은 문장을 바꾸지 않는다(HANDOFF 4장).
+ * 따옴표 안('…', 「…」, "…")은 출처를 옮긴 인용이라 말투를 보지 않는다.
+ */
+import { describe, expect, it } from 'vitest';
+import { GUIDE_FILE } from '../technique-guides';
+import { DEFENSE_FILE } from '../defense-guides';
+import { TECHNIQUES } from '../techniques';
+import { TERMS } from '../terms';
+import { FUNDAMENTALS } from '../fundamentals';
+import { createSeedCards } from '../seed-cards';
+
+type Line = [where: string, text: string];
+
+/** 상세 화면 가이드(`Guide.tsx`)가 보여 주는 칸. 질문(askInstructor)·gaps·status는 화면 문장이 아니거나 따로 검사한다 */
+function techniqueGuideLines(): Line[] {
+  const out: Line[] = [];
+  for (const g of GUIDE_FILE.guides) {
+    const add = (key: string, text: string | null | undefined) => {
+      if (typeof text === 'string') out.push([`technique-guides ${g.techniqueId}.${key}`, text]);
+    };
+    add('summary', g.summary);
+    g.safety.forUke.forEach((s, i) => add(`safety.forUke[${i}]`, s));
+    g.safety.forTori.forEach((s, i) => add(`safety.forTori[${i}]`, s));
+    add('entry.kuzushi', g.entry.kuzushi);
+    g.entry.steps.forEach((s, i) => add(`entry.steps[${i}]`, s));
+    g.entry.keyPoints.forEach((s, i) => add(`entry.keyPoints[${i}]`, s));
+    add('cue.phrase', g.cue?.phrase);
+    add('cue.detail', g.cue?.detail);
+    g.triggers.forEach((t, i) => (add(`triggers[${i}].phrase`, t.phrase), add(`triggers[${i}].detail`, t.detail)));
+    g.situations.forEach((t, i) => (add(`situations[${i}].when`, t.when), add(`situations[${i}].why`, t.why)));
+    g.combinations.forEach((t, i) => (add(`combinations[${i}].name`, t.name), add(`combinations[${i}].how`, t.how)));
+    g.counters.forEach((t, i) => (add(`counters[${i}].name`, t.name), add(`counters[${i}].howToAvoid`, t.howToAvoid)));
+    g.mistakes.forEach((t, i) => (add(`mistakes[${i}].mistake`, t.mistake), add(`mistakes[${i}].fix`, t.fix)));
+    g.soloDrills.forEach(
+      (t, i) => (add(`soloDrills[${i}].name`, t.name), add(`soloDrills[${i}].how`, t.how), add(`soloDrills[${i}].safety`, t.safety)),
+    );
+  }
+  return out;
+}
+
+/** 막는 법(`DefenseNotes.tsx`)과 계획 만들기(`PlanBuilder.tsx`)가 보여 주는 칸 */
+function defenseGuideLines(): Line[] {
+  const out: Line[] = [];
+  for (const g of DEFENSE_FILE.guides) {
+    const add = (key: string, text: string | null | undefined) => {
+      if (typeof text === 'string') out.push([`defense-guides ${g.techniqueId}.${key}`, text]);
+    };
+    g.signals.forEach((s, i) => (add(`signals[${i}].signal`, s.signal), add(`signals[${i}].detail`, s.detail)));
+    g.defenses.forEach((d, i) => (add(`defenses[${i}].how`, d.how), add(`defenses[${i}].caution`, d.caution)));
+    g.followUpsAgainstMe.forEach((f, i) => (add(`followUpsAgainstMe[${i}].name`, f.name), add(`followUpsAgainstMe[${i}].note`, f.note)));
+    g.counters.forEach((c, i) => (add(`counters[${i}].name`, c.name), add(`counters[${i}].how`, c.how)));
+    for (const key of ['injuryPatterns', 'ukemiWhen', 'beginnerLimits'] as const) {
+      g.safety[key].forEach((s, i) => add(`safety.${key}[${i}]`, s));
+    }
+    g.defenseTriggers.forEach((t, i) => (add(`defenseTriggers[${i}].phrase`, t.phrase), add(`defenseTriggers[${i}].detail`, t.detail)));
+    add('defenseCue.phrase', g.defenseCue?.phrase);
+    add('defenseCue.detail', g.defenseCue?.detail);
+  }
+  DEFENSE_FILE.common.forEach((c) => {
+    out.push([`defense-guides common.${c.id}.topic`, c.topic], [`defense-guides common.${c.id}.rule`, c.rule]);
+    if (c.phrase !== null) out.push([`defense-guides common.${c.id}.phrase`, c.phrase]);
+  });
+  return out;
+}
+
+/** 기술 DB·용어·기본기·기본 카드에서 화면에 보이는 글(로마자 표기 칸은 이름이라 뺀다) */
+function otherLines(): Line[] {
+  const out: Line[] = [];
+  for (const t of TECHNIQUES) {
+    out.push([`techniques ${t.id}.ko`, t.ko]);
+    if (t.description !== undefined) out.push([`techniques ${t.id}.description`, t.description]);
+    if (t.nameNote !== undefined) out.push([`techniques ${t.id}.nameNote`, t.nameNote]);
+    t.steps.forEach((s, i) => out.push([`techniques ${t.id}.steps[${i}]`, s]));
+    t.mistakes.forEach((s, i) => out.push([`techniques ${t.id}.mistakes[${i}]`, s]));
+  }
+  for (const t of TERMS) out.push([`terms ${t.id}.short`, t.shortDefinition], [`terms ${t.id}.long`, t.longDefinition]);
+  for (const f of FUNDAMENTALS) {
+    out.push([`fundamentals ${f.id}.description`, f.description]);
+    (f.tips ?? []).forEach((s, i) => out.push([`fundamentals ${f.id}.tips[${i}]`, s]));
+  }
+  for (const c of createSeedCards('2026-01-01', (d) => d)) {
+    out.push([`seed-cards ${c.id}.front`, c.front]);
+    if (c.back !== undefined) out.push([`seed-cards ${c.id}.back`, c.back]);
+  }
+  return out;
+}
+
+const guideLines = [...techniqueGuideLines(), ...defenseGuideLines()];
+
+/** 소문자-하이픈 낱말(기술 ID 꼴). 앞뒤가 영문자·하이픈이면 이름 표기(Seoi-nage 등)의 일부라 세지 않는다 */
+const ID_FORM = /(?<![A-Za-z-])[a-z]+(?:-[a-z]+)+(?![A-Za-z-])/g;
+
+/**
+ * 문장 끝 평서체. 「…다」 뒤에 (괄호 근거)가 붙을 수 있고, 그 뒤가 문장 끝(마침표·콜론·쌍점·글 끝)이나
+ * 다음 항목 표시(① …, / …)다. 「보다」·「마다」는 조사라 뺀다.
+ */
+const PLAIN_END = /[가-힣]*다(?=\s*(?:\([^()]*\))?\s*(?:[.:;]|\s\/|\s*[①-⑩]|$))/g;
+const PARTICLE = /(보|마)다$/;
+const QUOTED = /'[^']*'|「[^」]*」|"[^"]*"|‘[^’]*’|“[^”]*”/g;
+
+/** 일부러 남겨 두는 것. `어디: 낱말` 꼴. 지금은 없다. 더할 때는 이유를 주석으로 단다 */
+const ID_FORM_ALLOWED: string[] = [];
+const PLAIN_END_ALLOWED: string[] = [];
+
+function plainEndings(text: string): string[] {
+  return [...text.replace(QUOTED, '“”').matchAll(PLAIN_END)].map((m) => m[0]).filter((w) => w !== '다' && !PARTICLE.test(w));
+}
+
+describe('화면에 보이는 자료 문장', () => {
+  it('가이드·막는 법 문장을 빠짐없이 모은다(칸이 빠지면 숫자가 줄어든다)', () => {
+    expect(techniqueGuideLines().length).toBeGreaterThan(450);
+    expect(defenseGuideLines().length).toBeGreaterThan(100);
+  });
+
+  it('기술 ID 꼴이 그대로 나오지 않는다(기술은 한국어 이름으로)', () => {
+    const found = guideLines.flatMap(([where, text]) => (text.match(ID_FORM) ?? []).map((id) => `${where}: ${id}`));
+    expect(found.filter((f) => !ID_FORM_ALLOWED.includes(f))).toEqual([]);
+  });
+
+  it('기술 DB·용어·기본기·기본 카드 글에도 기술 ID가 없다', () => {
+    const ids = new Set(TECHNIQUES.map((t) => t.id));
+    const found = otherLines().flatMap(([where, text]) =>
+      (text.match(ID_FORM) ?? []).filter((w) => ids.has(w)).map((id) => `${where}: ${id}`),
+    );
+    expect(found.filter((f) => !ID_FORM_ALLOWED.includes(f))).toEqual([]);
+  });
+
+  it('가이드·막는 법 문장은 평서체로 끝나지 않는다(따옴표 안 인용은 그대로)', () => {
+    const found = guideLines.flatMap(([where, text]) => plainEndings(text).map((w) => `${where}: ${w}`));
+    expect(found.filter((f) => !PLAIN_END_ALLOWED.includes(f))).toEqual([]);
+  });
+
+  it('검사 자체가 잡아야 할 것을 잡는다', () => {
+    expect(plainEndings('숙련자와 미숙련자를 가른 차이로 연구가 꼽았다(숙련자 2명·미숙련자 2명).')).toEqual(['꼽았다']);
+    expect(plainEndings('① 스스로 낙법으로 들어간다 ② 걸어 봐요.')).toEqual(['들어간다']);
+    expect(plainEndings('오른 맞잡기 그대로 오른발로 건다(반대쪽 무릎대돌리기)')).toEqual(['건다']);
+    expect(plainEndings("강도관 정의는 '그 다리로 되받아 후린다'까지만 말해요.")).toEqual([]);
+    expect(plainEndings('방향보다 순간이 핵심이에요. 자료마다 달라요.')).toEqual([]);
+    expect(plainEndings('허리 낮췄다 올리며 두 손으로')).toEqual([]);
+    expect('별도 기술(ippon-seoi-nage)이에요.'.match(ID_FORM)).toEqual(['ippon-seoi-nage']);
+    expect('Ippon-seoi-nage · 一本背負投'.match(ID_FORM)).toBeNull();
+  });
+});
