@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/**
+ * 10라운드(기록 고치기 · 기술 없이 기록 · 리듬) 스크린샷과 확인. 375×812, 그리고 320×568 가로 넘침.
+ *
+ *   node scripts/shoot-r10.mjs [기준 주소] [records|empty|rhythm ...]   # docs/design-pass/r10-*.png
+ *
+ * 수련 요일은 오늘을 피해서 정한다(순위 1 「도장 다녀왔어요」가 Dock을 차지하지 않게). 기대와 다르면 실패로 끝난다.
+ */
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, sleep } from './cdp.mjs';
+import { seed } from './fixture-state.mjs';
+
+const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
+const PARTS = process.argv.slice(3);
+const wants = (part) => PARTS.length === 0 || PARTS.includes(part);
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'design-pass');
+mkdirSync(OUT, { recursive: true });
+
+const iso = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const day = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d;
+};
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+const korean = (n) => {
+  const d = day(n);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAY[d.getDay()]})`;
+};
+
+const PLAN = {
+  id: 'plan-grip',
+  kind: 'moment',
+  moment: 'grip',
+  shape: 'full',
+  techniqueId: 'o-soto-gari',
+  trigger: { text: '기본 잡기를 잡으면', origin: { kind: 'custom' } },
+  sentence: '기본 잡기를 잡으면 밭다리후리기를 한 번 걸어 보기',
+  isEdited: false,
+  createdAt: day(-30).toISOString(),
+  origin: 'builder',
+  status: 'active',
+  windowStart: iso(day(-30)),
+  questionIds: [],
+};
+
+/** 기록 셋: 정리한 기록(메모·건너뛴 기술), 정리 전 기록, 오늘 기록 */
+function recordsState({ withToday = false } = {}) {
+  const organized = iso(day(-7));
+  const sessions = [
+    {
+      id: 's1',
+      date: iso(day(-8)),
+      techniqueIds: ['o-soto-gari', 'kesa-gatame'],
+      unknownNotes: [],
+      organizedAt: organized,
+      skippedTechniqueIds: ['kesa-gatame'],
+    },
+    { id: 's2', date: iso(day(-3)), techniqueIds: ['seoi-nage', 'o-uchi-gari'], unknownNotes: ['발로 걸었음'] },
+  ];
+  if (withToday) sessions.push({ id: 's3', date: iso(day(0)), techniqueIds: ['uki-goshi'], unknownNotes: [], organizedAt: iso(day(0)) });
+  const card = (id, techniqueId, type, extra = {}) => ({ id, techniqueId, type, front: `${techniqueId} ${type}`, step: 1, dueDate: iso(day(3)), organizedAt: organized, ...extra });
+  return {
+    schemaVersion: 2,
+    sessions,
+    cards: [
+      card('c-memo', 'o-soto-gari', '내 메모', { back: '오금으로 오금을', memoDate: organized, sessionId: 's1' }),
+      card('c-step', 'o-soto-gari', '순서'),
+      card('c-name', 'kesa-gatame', '명칭', { back: '곁누르기', step: 0, dueDate: iso(day(-6)) }),
+    ],
+    notes: { 'o-soto-gari': [{ memo: '오금으로 오금을', date: organized, sessionId: 's1' }] },
+    reps: { 'o-soto-gari': 1, 'kesa-gatame': 1, 'seoi-nage': 1, 'o-uchi-gari': 1, ...(withToday ? { 'uki-goshi': 1 } : {}) },
+    reviewLog: [],
+    // 오늘·어제가 아닌 요일 하나(순위 1·2가 Dock을 차지하지 않게)
+    settings: { trainingWeekdays: [day(2).getDay()], autoplayVideo: false },
+    reviewProgress: null,
+    checkins: [{ date: iso(day(-5)), answer: 'missed' }],
+    questions: [],
+    plans: [PLAN],
+    planChecks: [
+      { id: 'pc1', planId: PLAN.id, sessionId: 's1', date: iso(day(-8)), reach: 'tried', blankMoments: [], editedIn: 'quick-log', updatedAt: day(-8).toISOString() },
+    ],
+    planOffWeeks: [],
+    organizeDraft: null,
+  };
+}
+
+const browser = await launch();
+let failed = 0;
+const expect = (ok, what) => {
+  console.log(`${ok ? '  ok  ' : '실패  '}${what}`);
+  if (!ok) failed += 1;
+};
+
+async function run(width, height, withShots) {
+  const p = await browser.newPage({ width, height });
+  const shot = async (name) => {
+    if (withShots) await p.screenshot(join(OUT, `r10-${name}.png`));
+    const o = await p.overflow();
+    expect(o.ok && o.offenders.length === 0, `${width}px ${name} 가로 넘침 없음 ${o.offenders.join(' ')}`);
+  };
+  const body = () => p.eval('document.body.innerText');
+  const has = async (text, what = text) => expect((await body()).includes(text), `${width}px ${what}`);
+  const hasNot = async (text, what) => expect(!(await body()).includes(text), `${width}px ${what}`);
+  const saved = () => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2'))`);
+  const disabled = (label) =>
+    p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((n) => n.textContent.trim() === ${JSON.stringify(label)} && n.getBoundingClientRect().height > 0); return b ? (b.disabled || b.getAttribute('aria-disabled') === 'true') : null; })()`);
+  /** 「저장」이 화면 안(아래 버튼 자리)에 보이는가 */
+  const saveVisible = () =>
+    p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((n) => n.textContent.trim() === '저장' && n.getBoundingClientRect().height > 0); if (!b) return false; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 0.5 && r.top >= 0; })()`);
+
+  if (wants('records')) {
+    // ── 지난 기록 줄 → 고치기 시트 ──
+    await seed(p, BASE, recordsState());
+    await p.goto(`${BASE}/`, 1500);
+    await p.scrollTo('지난 기록');
+    await shot('records-rows');
+    await p.click('이전 기록');
+    await p.click(korean(-8));
+    await has(`${korean(-8)} 기록`, '고치기 제목');
+    expect((await disabled('저장')) === true, `${width}px 처음엔 저장 비활성`);
+    expect(await saveVisible(), `${width}px 저장이 보인다`);
+    await shot('edit-top');
+    await p.click('업어치기');
+    expect((await disabled('저장')) === false, `${width}px 바꾸면 저장 활성`);
+    await p.click('업어치기');
+    expect((await disabled('저장')) === true, `${width}px 원래대로 하면 다시 비활성`);
+    await p.scrollTo('이 기록 지우기');
+    await has('건너뛴 기술 적기');
+    await shot('edit-bottom');
+
+    // 지우기 → 확인 → 토스트 → 되돌리기
+    const before = await saved();
+    await p.click('이 기록 지우기');
+    await has('이 기록을 지울까요?');
+    await has('여기서 쓴 메모 1개와 카드 3장도 함께 사라져요.', '잃는 것 숫자(내 메모·순서·명칭)');
+    await shot('delete-confirm');
+    await p.click('지우기', 900);
+    await has('기록을 지웠어요');
+    const deleted = await saved();
+    expect(!deleted.sessions.some((s) => s.id === 's1'), `${width}px 기록이 지워졌다`);
+    expect(deleted.cards.some((c) => c.id === 'c-name') === false && deleted.cards.some((c) => c.id === 'c-step') === false, `${width}px 그 기록만 가진 기술 카드도`);
+    await shot('undo-toast');
+    await p.click('되돌리기', 900);
+    const restored = await saved();
+    const keys = ['sessions', 'cards', 'notes', 'reps', 'planChecks', 'reviewProgress', 'organizeDraft'];
+    expect(keys.every((k) => JSON.stringify(restored[k]) === JSON.stringify(before[k])), `${width}px 되돌리면 지우기 전과 같다`);
+    // 지운 기록 주소로 뒤로 가기 → #/
+    await p.hash('#/log/s-none', 900);
+    expect((await p.eval('location.hash')) === '#/', `${width}px 없는 기록 주소는 #/로`);
+
+    // 메모가 있는 기술 빼기 → 확인
+    await p.goto(`${BASE}/#/log/s1`, 1500);
+    await p.click('밭다리후리기');
+    await p.click('저장');
+    await has('뺀 기술의 메모도 지울까요?');
+    await has('여기서 쓴 메모 1개와 카드 2장도 함께 사라져요.', '빼기 확인 숫자');
+    await shot('remove-confirm');
+    await p.click('그대로 둘게요');
+
+    // 건너뛴 기술 적기 → 정리 1 / 1
+    await p.goto(`${BASE}/#/log/s1`, 1500);
+    await p.click('건너뛴 기술 적기', 1200);
+    await has('정리 1 / 1', '건너뛴 기술만 묻는다');
+    await has('곁누르기');
+    await shot('write-skipped');
+    await p.goto(`${BASE}/`, 1200);
+
+    // 정리 전 기록(이름 없이 담은 것, 계획 칩)
+    await p.goto(`${BASE}/#/log/s2`, 1500);
+    await has('이름 없이 담은 것');
+    await shot('edit-pending');
+
+    // 오늘 기록이 있으면 「오늘 기록 고치기」
+    await seed(p, BASE, recordsState({ withToday: true }));
+    await p.goto(`${BASE}/`, 1500);
+    await has('오늘 기록 고치기');
+    await hasNot('오늘 도장 다녀왔어요', '「다녀왔어요」는 안 보인다');
+    await shot('today-edit');
+
+    // 새 기록: 날짜 바꾸기 → 주소, 같은 날 안내
+    await p.goto(`${BASE}/#/log?date=${iso(day(-3))}`, 1500);
+    await has('이날 남긴 기록이 이미 있어요. 저장하면 하나 더 생겨요.');
+    await shot('log-same-day');
+  }
+  await p.close();
+  await sleep(100);
+}
+
+try {
+  await run(375, 812, true);
+  await run(320, 568, false);
+} finally {
+  await browser.close();
+}
+if (failed > 0) {
+  console.error(`기대와 다른 것 ${failed}개`);
+  process.exit(1);
+}

@@ -41,6 +41,8 @@ interface ThisWeekProps {
   saveFailed: boolean;
   onAction: (action: PrimaryAction) => void;
   onLogToday: () => void;
+  /** 저장한 기록 고치기(스펙 2). 지난 기록 줄과 「오늘 기록 고치기」 */
+  onEditRecord: (sessionId: string) => void;
   onOpenSettings: () => void;
   onDownloadBackup: () => void;
   /** 「사범님께 물을 것」 중 답을 아직 못 들은 것 */
@@ -102,6 +104,8 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
       return { label: action.label, description: '다녀왔으면 기록하고, 아니면 넘어가요' };
     case 'log':
       return { label: action.label, description: '배운 기술을 30초 만에 남겨요' };
+    case 'edit':
+      return { label: action.label, description: '' };
     case 'plan':
       return { label: '대련 계획 세우기', description: '약 1분 · 다음 대련에서 잡을 순간 하나' };
   }
@@ -121,6 +125,7 @@ export default function ThisWeek({
   saveFailed,
   onAction,
   onLogToday,
+  onEditRecord,
   onOpenSettings,
   onDownloadBackup,
   questions,
@@ -146,7 +151,9 @@ export default function ThisWeek({
    * - 주간 카드의 「오늘 도장 다녀왔어요」는 Dock 주 버튼이 기록이 아닐 때만(비수련일 출석) 둔다. 순위 5의 보조 버튼도 기록이다.
    * 그래서 「다녀왔어요」는 어느 순위에서든 한 곳에만 보인다.
    */
-  const isDockLog = plan.primary.kind === 'log';
+  const isDockLog = plan.primary.kind === 'log' || plan.primary.kind === 'edit';
+  /** 오늘 남긴 기록. 둘이면 나중에 저장한 것(스펙 2) */
+  const todaySession = sessions.filter((s) => s.date === today).at(-1);
   const todos: PrimaryAction[] = plan.isAllDone
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
@@ -353,8 +360,16 @@ export default function ThisWeek({
                 onClick={onOpenSettings}
               />
             )}
-            {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). */}
-            {isDockLog ? null : (
+            {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). 오늘 기록이 있으면 고치기로 연다(스펙 2). */}
+            {isDockLog ? null : todaySession !== undefined ? (
+              <ListItem
+                startContent={<Icon icon="check" color="secondary" />}
+                label="오늘 기록 고치기"
+                description={techniqueNames(todaySession)}
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={() => onEditRecord(todaySession.id)}
+              />
+            ) : (
               <ListItem
                 startContent={<Icon icon="check" color="secondary" />}
                 label="오늘 도장 다녀왔어요"
@@ -388,7 +403,7 @@ export default function ThisWeek({
         ) : (
           <VStack gap={4}>
             {weeks.slice(0, VISIBLE_WEEKS).map((group) => (
-              <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+              <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} onOpen={onEditRecord} />
             ))}
             {weeks.length > VISIBLE_WEEKS ? (
               <Collapsible
@@ -398,7 +413,7 @@ export default function ThisWeek({
                 <Reveal preset="drop" when="show">
                   <VStack gap={4}>
                     {weeks.slice(VISIBLE_WEEKS).map((group) => (
-                      <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+                      <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} onOpen={onEditRecord} />
                     ))}
                   </VStack>
                 </Reveal>
@@ -416,11 +431,13 @@ function WeekGroup({
   sessions,
   monday,
   pendingIds,
+  onOpen,
 }: {
   weekStart: string;
   sessions: Session[];
   monday: string;
   pendingIds: Set<string>;
+  onOpen: (sessionId: string) => void;
 }) {
   return (
     <VStack gap={1}>
@@ -434,7 +451,14 @@ function WeekGroup({
               key={s.id}
               label={formatKoreanDate(s.date)}
               description={techniqueNames(s)}
-              endContent={pendingIds.has(s.id) ? <Token label="정리 전" size="sm" /> : undefined}
+              // 줄 전체가 기록 고치기(스펙 2). 「정리 전」은 화살표 왼쪽에 그대로
+              endContent={
+                <HStack gap={2} vAlign="center">
+                  {pendingIds.has(s.id) ? <Token label="정리 전" size="sm" /> : null}
+                  <Icon icon="chevronRight" color="secondary" />
+                </HStack>
+              }
+              onClick={() => onOpen(s.id)}
             />
           ))}
         </List>

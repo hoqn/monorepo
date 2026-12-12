@@ -87,6 +87,8 @@ export interface Card {
   memoDate?: string;
   /** 콜드 스타트용 기본 제공 카드인지. 서랍 통계에서 내 기록과 구분한다. */
   isSeed?: boolean;
+  /** 「내 메모」 카드를 쓴 기록. 기록을 지우면 함께 지운다. 「순서」·「명칭」 카드는 기술당 한 장이라 넣지 않는다 */
+  sessionId?: string;
 }
 
 export interface Session {
@@ -106,6 +108,8 @@ export interface Session {
   organizedAt?: string;
   /** 정리에서 「기억 안 나요」로 넘긴 기술. 하나라도 있을 때만 쓴다 */
   skippedTechniqueIds?: string[];
+  /** 정리한 기록에 기술을 더해 「정리 전」으로 돌아갔을 때, 이미 정리한 기술. 정리에서 더한 기술만 묻는다 */
+  organizedTechniqueIds?: string[];
 }
 
 export interface ReviewLogEntry {
@@ -120,6 +124,8 @@ export interface TechniqueNote {
   memo: string;
   /** 'YYYY-MM-DD' */
   date: string;
+  /** 이 메모를 쓴 기록. 기록을 지우면 함께 지운다. 예전 메모는 하나로 정해질 때만 불러올 때 잇는다(`linkMemos`) */
+  sessionId?: string;
 }
 
 export interface Settings {
@@ -322,7 +328,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와
- * 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `Session.skippedTechniqueIds`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.

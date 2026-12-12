@@ -9,6 +9,16 @@ import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
+import {
+  deleteRecord,
+  editRecord,
+  matchUnknownNoteState,
+  restoreRecords,
+  snapshotRecords,
+  type PlanCheckEdit,
+  type RecordEdit,
+  type RecordSnapshot,
+} from './records';
 
 export function useAppState() {
   const [initial] = useState(() => loadState());
@@ -93,25 +103,55 @@ export function useAppState() {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays } }));
   }, []);
 
-  /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. */
+  /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. 규칙은 `lib/records.ts`. */
   const matchUnknownNote = useCallback((sessionId: string, noteIndex: number, techniqueId: string) => {
-    setState((prev) => {
-      const reps = { ...prev.reps };
-      reps[techniqueId] = (reps[techniqueId] ?? 0) + 1;
-      return {
-        ...prev,
-        reps,
-        sessions: prev.sessions.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                techniqueIds: s.techniqueIds.includes(techniqueId) ? s.techniqueIds : [...s.techniqueIds, techniqueId],
-                unknownNotes: s.unknownNotes.filter((_, i) => i !== noteIndex),
-              }
-            : s,
-        ),
-      };
-    });
+    setState((prev) => matchUnknownNoteState(prev, sessionId, noteIndex, techniqueId));
+  }, []);
+
+  /**
+   * 기록 고치기(스펙 2). 고치기 전 값을 돌려준다. 「되돌리기」가 이것으로 정한 키만 되돌린다.
+   * 계획 답: `shownPlanId`는 시트에 보인 계획(그날 계획). 보였으면 답대로 쓰거나 지우고, 안 보였으면 날짜를 옮기거나
+   * (계획이 달라졌으면) 지운다.
+   */
+  const editSession = useCallback(
+    (
+      sessionId: string,
+      edit: RecordEdit,
+      answer: { shownPlanId: string | undefined; answer: plan.PlanAnswer | null; isPlanSame: boolean },
+    ): RecordSnapshot => {
+      const checkId = createId('check');
+      const today = todayISO();
+      const before = snapshotRecords(state);
+      setState((prev) => {
+        let change: PlanCheckEdit;
+        if (answer.shownPlanId !== undefined) {
+          const mine = prev.planChecks.filter((c) => c.sessionId === sessionId);
+          const input = { id: checkId, planId: answer.shownPlanId, sessionId, date: edit.date, editedIn: 'quick-log' } as const;
+          const check = plan.upsertPlanCheck(mine, input, answer.answer).find((c) => c.planId === answer.shownPlanId);
+          change = check === undefined ? { kind: 'clear' } : { kind: 'set', check };
+        } else {
+          change = answer.isPlanSame ? { kind: 'keep' } : { kind: 'clear' };
+        }
+        return editRecord(prev, sessionId, edit, change, today);
+      });
+      return before;
+    },
+    [state],
+  );
+
+  /** 기록 지우기. 지우기 전 값을 돌려준다 */
+  const deleteSession = useCallback(
+    (sessionId: string): RecordSnapshot => {
+      const before = snapshotRecords(state);
+      setState((prev) => deleteRecord(prev, sessionId));
+      return before;
+    },
+    [state],
+  );
+
+  /** 「되돌리기」. 기록에 딸린 키만 그때 값으로 */
+  const restoreSnapshot = useCallback((snapshot: RecordSnapshot) => {
+    setState((prev) => restoreRecords(prev, snapshot));
   }, []);
 
   /** 「다녀왔어요?」에 답한다. 같은 수련일은 다시 묻지 않는다. */
@@ -238,6 +278,9 @@ export function useAppState() {
     setTrainingWeekdays,
     setAutoplayVideo,
     matchUnknownNote,
+    editSession,
+    deleteSession,
+    restoreSnapshot,
     addQuestion,
     removeQuestion,
     answerQuestion,

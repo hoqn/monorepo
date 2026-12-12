@@ -35,6 +35,7 @@ node packages/judo-log/scripts/shoot-r8.mjs motion   # 흐름 들어가기·다�
 node packages/judo-log/scripts/shoot-r7-video.mjs   # 실제 YouTube: 덮개 걷히는 시점·첫 재생/반복 시점·건너뛰기 끄기/켜기·멈춤(r7-video-*.png)
 node packages/judo-log/scripts/shoot-r9.mjs      # 9라운드 막는 법·계획 심상 카드 스크린샷(r9-*.png) + 375·320 넘침 + 「다음」 뒤 다시 안 나오는지(다르면 실패)
 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 실제 YouTube: 영상별 시연 시작 지점을 눈으로 볼 프레임(결과 docs/content/video-intro-check.md)
+node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   # 10라운드 기록 고치기·기술 없이·리듬 스크린샷(r10-*.png) + 375·320 넘침 + 저장값 확인(다르면 실패)
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
@@ -251,7 +252,7 @@ A/B 칩(1단계 미구현이라 설계 6-4의 순간 꼬리표는 R2를 만들 �
 R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열리는 것(지금 데이터에서는 생기지 않음).
 
 **1단계(MVP) 기능 전부**: 대련 기록(S2~S4), 회고 칩 → 상황 카드, 다음 수련 목표, 사범님께 물을 것(가이드 질문 담기만 됨, 회고에서 생기는 질문·답 적기는 아직),
-최근 8주 리듬 + 휴식 주, 복귀 모드, 기록 수정·삭제·날짜 바꾸기, 기술 상세의 대련 횟수.
+최근 8주 리듬 + 휴식 주, 복귀 모드, 기술 상세의 대련 횟수.
 끼울 자리는 만들어 두었다.
 - 주 버튼: `lib/primary-action.ts` 머리 주석의 「1단계에서 끼울 자리」. `isRestWeek`는 지금 늘 false
 - 「못 갔어요」 답은 `AppState.checkins`에 남는다. 8주 리듬·복귀 모드의 재료다
@@ -452,6 +453,18 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   seoi-nage 4.5→첫 재생 0.08·걷힐 때 4.60, uki-goshi 4.5→0.05·4.60(반복 4.72), hiza-guruma 4.75→0.31·4.79,
   ura-nage 5→0.55·5.02(반복 5.25), o-soto-gari 5.5→1.08·5.53, kesa-gatame 5.5→1.04·5.53(반복 5.72), 기본기 ukemi 21.5→17.06·21.54,
   건너뛰기 끔→0.04~0.09(세 번 중 세 번. 네 번째 실행은 헤드리스에서 값을 못 읽음). 사진 `docs/design-pass/r10-video-*.png`. 시작 지점이 4.5초보다 짧은 영상은 없어 0에서 잘리는 영상은 없다.
+- **기록 고치기·지우기·날짜 바꾸기(10라운드, 스펙 2).** 새 화면 없이 빠른 기록 시트를 그대로 쓴다(`QuickLog`에 `record`, 주소 `#/log/:id`).
+  지난 기록 줄 전체와 「오늘 기록 고치기」(이번 주 줄·Dock 순위 6, 오늘 기록이 있을 때)가 입구다. 규칙은 모두 `lib/records.ts`의 순수 함수:
+  그 기록에서 나온 것(메모·「내 메모」 카드, `sessionId`)은 함께 가고, 여러 기록이 쓰는 「순서」·건너뛰며 만든 「명칭」 카드는
+  그 기술을 가진 기록이 하나도 없을 때만 간다. 기본 카드·계획 카드·복습 기록·물어볼 것·계획·checkins는 지우지 않는다.
+  하던 복습은 사라진 카드만 빼고 자리를 당기며 다 빠지면 null, 정리 초안은 그 기술만 빼거나 기록과 함께 null.
+  정리한 기록에 기술을 더하면 「정리 전」 + `organizedTechniqueIds`(더한 기술만 묻는다), 묻을 것이 없어지면 다시 정리한 것.
+  메모 날짜·`organizedAt`은 날짜를 바꿔도 옮기지 않는다. 계획 답은 그날 계획이 같으면 날짜만 옮기고 다르면 지운다.
+  확인은 잃을 메모(초안 글 포함)가 있을 때만(`ConfirmSheet`, `BottomSheet purpose="required"`). 되돌리기는 기록에 딸린 7개 키만
+  바로 전 값으로(`snapshotRecords`/`restoreRecords`), 토스트는 8초·하나(`LayerProvider toast` = `TOAST_LAYER`, Dock 위 64),
+  정리·복습·계획에 들어가면 닫는다. 「건너뛴 기술 적기」는 `#/organize/:id`로 건너뛴 기술만 묻고, 끝나면 계획 돌아보기 없이 정리 끝.
+  또 「기억 안 나요」면 목록에 남고 카드는 그대로. 예전 메모는 불러올 때 `linkMemos`로 한 번 잇는다(날짜·기술이 맞는 기록이 하나뿐일 때만).
+  `matchUnknownNote`는 그 기록에 새로 더해질 때만 연습 횟수를 올린다. 화면 확인 `scripts/shoot-r10.mjs records`(r10-*.png).
 ---
 
 ## 10. 사람에게 물어야 할 것

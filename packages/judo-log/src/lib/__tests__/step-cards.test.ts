@@ -42,7 +42,7 @@ describe('정리할 때 카드 만들기', () => {
     expect(state.cards.map((c) => c.type)).toEqual(['내 메모', '순서']);
     expect(made).toBe(2);
     expect(state.sessions[0]?.organizedAt).toBe(TODAY);
-    expect(state.notes['kesa-gatame']).toEqual([{ memo: '다리 크게', date: TODAY }]);
+    expect(state.notes['kesa-gatame']).toEqual([{ memo: '다리 크게', date: TODAY, sessionId: 's1' }]);
   });
 
   it('이미 순서 카드가 있으면 내 메모만 만들고, 있던 카드의 간격은 그대로다', () => {

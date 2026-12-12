@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { DateInput } from '@astryxdesign/core/DateInput';
+import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
@@ -11,22 +13,46 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Divider } from '@astryxdesign/core/Divider';
-import type { SparringPlan, Technique } from '../types';
+import type { Session, SparringPlan, Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
 import type { PlanAnswer } from '../lib/plan';
-import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, type PlanChipState } from './PlanChips';
+import type { Loss } from '../lib/records';
+import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, chipsFromAnswer, type PlanChipState } from './PlanChips';
+import ConfirmSheet from './ConfirmSheet';
 
 interface QuickLogProps {
   isOpen: boolean;
-  /** 기록할 날짜. 「어제 다녀왔어요?」에서 오면 그 수련일이다. */
+  /** 기록할 날짜. 「어제 다녀왔어요?」에서 오면 그 수련일이다. 고치기면 그 기록의 날짜 */
   date: string;
   today: string;
   /** 최근에 태그한 기술 — 칩 맨 앞에 둔다 */
   recentTechniqueIds: string[];
-  /** 그 수련의 대련 계획(그날 활성이던 것). 있으면 계획 칩 하나를 같은 시트에서 받는다(설계 11-3, U4) */
-  plan?: SparringPlan;
-  onSave: (techniqueIds: string[], unknownNotes: string[], date: string, answer: PlanAnswer | null) => void;
+  /**
+   * 그날의 대련 계획(그날 활성이던 것). 있으면 계획 칩 하나를 같은 시트에서 받는다(설계 11-3, U4).
+   * 날짜를 바꾸면 그날 계획으로 다시 정한다(스펙 2)
+   */
+  planFor: (date: string) => SparringPlan | undefined;
+  /** 저장한 기록이면 고치기(스펙 2). 기록마다 `key`를 달리해 처음 값을 다시 읽는다 */
+  record?: Session;
+  /** 고치기: 그 기록의 그날 계획 답 */
+  initialAnswer?: PlanAnswer | null;
+  /** 고치기: 기술을 `next`만 남기면 잃는 메모·카드 */
+  lossOf?: (next: string[]) => Loss;
+  /** 새 기록: 그날 이미 남긴 기록이 있는가 */
+  hasRecordOn: (date: string) => boolean;
+  /** 새 기록에서 날짜를 바꾸면 주소(`?date=`)도 바꾼다 */
+  onChangeDate: (date: string) => void;
+  onSave: (
+    techniqueIds: string[],
+    unknownNotes: string[],
+    date: string,
+    answer: PlanAnswer | null,
+    plan: SparringPlan | undefined,
+  ) => void;
+  onDelete?: () => void;
+  /** 「건너뛴 기술 적기」 */
+  onWriteSkipped?: () => void;
   onClose: () => void;
 }
 
@@ -38,13 +64,43 @@ const MAX_CHIPS = 8;
  * 대련 계획이 있으면 같은 시트 아래에 「어디까지 갔어요?」 칩 하나(관찰 계획이면 「어디서 하얘졌어요?」)를 받는다(U4).
  * 화면·단계를 늘리지 않는다: 고르지 않아도 저장되고, 고르면 그 한 탭으로 그 수련의 루프가 닫힌다.
  */
-export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan, onSave, onClose }: QuickLogProps) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [extra, setExtra] = useState<Technique[]>([]);
+export default function QuickLog({
+  isOpen,
+  date: dateProp,
+  today,
+  recentTechniqueIds,
+  planFor,
+  record,
+  initialAnswer = null,
+  lossOf,
+  hasRecordOn,
+  onChangeDate,
+  onSave,
+  onDelete,
+  onWriteSkipped,
+  onClose,
+}: QuickLogProps) {
+  const isEdit = record !== undefined;
+  const [picked, setPicked] = useState<string[]>(record?.techniqueIds ?? []);
+  // 고치기: 그 기록의 기술을 칩 맨 앞에 눌린 채로
+  const [extra, setExtra] = useState<Technique[]>(() =>
+    (record?.techniqueIds ?? []).map(byId).filter((t): t is Technique => t !== undefined),
+  );
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [unknownNotes, setUnknownNotes] = useState<string[]>([]);
-  const [planChips, setPlanChips] = useState<PlanChipState>(EMPTY_CHIPS);
+  const [unknownNotes, setUnknownNotes] = useState<string[]>(record?.unknownNotes ?? []);
+  const [editDate, setEditDate] = useState(record?.date ?? dateProp);
+  const date = isEdit ? editDate : dateProp;
+  const plan = planFor(date);
+  const initialPlanId = record !== undefined ? planFor(record.date)?.id : undefined;
+  /** 칩은 어느 계획의 답인지와 함께 쥔다. 날짜를 바꿔 계획이 달라지면 빈 칩이 된다(스펙 2) */
+  const [chipState, setChipState] = useState<{ planId: string | undefined; chips: PlanChipState }>(() => ({
+    planId: initialPlanId,
+    chips: chipsFromAnswer(initialAnswer),
+  }));
+  const planChips = plan !== undefined && chipState.planId === plan.id ? chipState.chips : EMPTY_CHIPS;
+  const setPlanChips = (chips: PlanChipState) => setChipState({ planId: plan?.id, chips });
+  const [confirm, setConfirm] = useState<{ kind: 'delete' | 'save'; loss: Loss } | null>(null);
 
   const chips = useMemo(() => {
     const recent = recentTechniqueIds.map(byId).filter((t): t is Technique => t !== undefined);
@@ -62,12 +118,14 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
   const hits = useMemo(() => searchTechniques(query).slice(0, 6), [query]);
 
   const reset = () => {
+    // 고치기 시트는 기록마다 새로 그려지므로(key) 비우지 않는다
+    if (isEdit) return;
     setPicked([]);
     setExtra([]);
     setIsSearchOpen(false);
     setQuery('');
     setUnknownNotes([]);
-    setPlanChips(EMPTY_CHIPS);
+    setChipState({ planId: undefined, chips: EMPTY_CHIPS });
   };
 
   const close = () => {
@@ -93,11 +151,37 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
 
   const isToday = date === today;
   const hasSomething = picked.length > 0 || unknownNotes.length > 0;
+  const answer = plan !== undefined ? answerFromChips(plan, planChips) : null;
+  /** 고치기: 처음 값과 다른가. 원래대로 되돌려 놓으면 다시 false */
+  const isChanged =
+    record !== undefined &&
+    (date !== record.date ||
+      !sameSet(picked, record.techniqueIds) ||
+      unknownNotes.join('\n') !== record.unknownNotes.join('\n') ||
+      JSON.stringify(answer) !== JSON.stringify(plan?.id === initialPlanId ? initialAnswer : null));
   /**
    * 고른 것이 하나라도 있으면 손가락 실수(아래로 끌기·바깥 누르기)로 닫히지 않게 `form`, 아무것도 없으면 `info`로
    * 끌어 닫을 수 있게 둔다(디자인 라운드 6, 3-5). 손잡이가 보이는데 안 끌리던 문제. 끌기·속도·고무줄은 Astryx 시트가 한다.
+   * 고치기는 바꾼 것이 있을 때만 `form`.
    */
-  const isDirty = hasSomething || planChips !== EMPTY_CHIPS || query.trim() !== '';
+  const isDirty = isEdit ? isChanged || query.trim() !== '' : hasSomething || planChips !== EMPTY_CHIPS || query.trim() !== '';
+  const skipped = (record?.skippedTechniqueIds ?? []).filter((id) => picked.includes(id));
+  const isSameDayWarning = !isEdit && hasRecordOn(date);
+
+  const save = () => {
+    onSave(picked, unknownNotes, date, answer, plan);
+    reset();
+  };
+  const trySave = () => {
+    const loss = lossOf?.(picked);
+    if (loss !== undefined && loss.memos > 0) setConfirm({ kind: 'save', loss });
+    else save();
+  };
+  const tryDelete = () => {
+    const loss = lossOf?.([]);
+    if (loss !== undefined && loss.memos > 0) setConfirm({ kind: 'delete', loss });
+    else onDelete?.();
+  };
 
   return (
     <BottomSheet
@@ -105,7 +189,7 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      label="빠른 기록"
+      label={isEdit ? '기록 고치기' : '빠른 기록'}
       height="tall"
       purpose={isDirty ? 'form' : 'info'}
     >
@@ -116,15 +200,38 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
         content={
           <LayoutContent padding={4}>
             <VStack gap={4}>
-              <HStack hAlign="between" vAlign="center">
-                <Button label="나중에" variant="ghost" size="lg" onClick={close} />
-                <Text type="supporting">{formatKoreanDate(date)}</Text>
+              {/* 날짜 칸은 휴대폰에서 기기 선택기가 열린다. 그때 칸 글자에 요일이 없어 제목에 요일을 둔다(스펙 2).
+                  감싼 줄에 위아래 여백이 없으면 칸의 위 테두리가 시트 손잡이에 잘린다. */}
+              <HStack hAlign="between" vAlign="center" gap={2} paddingBlock={1}>
+                <Button label={isEdit ? '닫기' : '나중에'} variant="ghost" size="lg" onClick={close} />
+                <DateInput
+                  label="수련한 날"
+                  isLabelHidden
+                  size="lg"
+                  width="11rem"
+                  max={today as ISODateString}
+                  weekStartsOn="mon"
+                  format={formatKoreanDate}
+                  value={date as ISODateString}
+                  onChange={(value) => {
+                    if (value === undefined || value > today) return;
+                    if (isEdit) setEditDate(value);
+                    else onChangeDate(value);
+                  }}
+                />
               </HStack>
 
-              <VStack gap={1}>
-                <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
-                <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
-              </VStack>
+              {isEdit ? (
+                <Heading level={2}>{`${formatKoreanDate(date)} 기록`}</Heading>
+              ) : (
+                <VStack gap={1}>
+                  <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
+                  <Text color="secondary">배운 기술을 모두 눌러요. 정리는 나중에 해요.</Text>
+                  {isSameDayWarning ? (
+                    <Text type="supporting">이날 남긴 기록이 이미 있어요. 저장하면 하나 더 생겨요.</Text>
+                  ) : null}
+                </VStack>
+              )}
 
               <HStack gap={2} wrap="wrap">
                 {chips.map((tech) => (
@@ -218,25 +325,71 @@ export default function QuickLog({ isOpen, date, today, recentTechniqueIds, plan
                   </VStack>
                 </>
               ) : null}
+
+              {isEdit && skipped.length > 0 ? (
+                <List>
+                  <ListItem
+                    label="건너뛴 기술 적기"
+                    description={skipped.map((id) => byId(id)?.ko ?? id).join(', ')}
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                    onClick={onWriteSkipped}
+                  />
+                </List>
+              ) : null}
+
+              {/* 아래에 붙은 「저장」과 헷갈리지 않게 본문 맨 끝에, 전체 폭이 아닌 크기로 둔다 */}
+              {isEdit ? (
+                <HStack>
+                  <Button label="이 기록 지우기" variant="destructive" size="lg" onClick={tryDelete} />
+                </HStack>
+              ) : null}
             </VStack>
           </LayoutContent>
         }
         footer={
           <LayoutFooter label="기록 저장" hasDivider>
-            <Button
-              label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
-              variant="primary"
-              size="lg"
-              width="100%"
-              isDisabled={!hasSomething}
-              onClick={() => {
-                onSave(picked, unknownNotes, date, plan !== undefined ? answerFromChips(plan, planChips) : null);
-                reset();
-              }}
-            />
+            {isEdit ? (
+              // 기술을 모두 빼도 저장할 수 있다: 다녀온 것만 남은 기록(스펙 3)
+              <Button label="저장" variant="primary" size="lg" width="100%" isDisabled={!isChanged} onClick={trySave} />
+            ) : (
+              <Button
+                label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : '기술을 하나 이상 골라요'}
+                variant="primary"
+                size="lg"
+                width="100%"
+                isDisabled={!hasSomething}
+                onClick={save}
+              />
+            )}
           </LayoutFooter>
         }
       />
+      <ConfirmSheet
+        isOpen={confirm !== null}
+        title={confirm?.kind === 'save' ? '뺀 기술의 메모도 지울까요?' : '이 기록을 지울까요?'}
+        body={confirm !== null ? lossLine(confirm.loss) : ''}
+        confirmLabel={confirm?.kind === 'save' ? '지우고 저장' : '지우기'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          const kind = confirm?.kind;
+          setConfirm(null);
+          if (kind === 'save') save();
+          else onDelete?.();
+        }}
+      />
     </BottomSheet>
   );
+}
+
+function sameSet(a: string[], b: string[]): boolean {
+  const x = new Set(a);
+  const y = new Set(b);
+  return x.size === y.size && [...x].every((id) => y.has(id));
+}
+
+/** 확인 시트 문장. 카드가 0장이면 카드를 말하지 않는다 */
+export function lossLine(loss: Loss): string {
+  return loss.cards > 0
+    ? `여기서 쓴 메모 ${loss.memos}개와 카드 ${loss.cards}장도 함께 사라져요.`
+    : `여기서 쓴 메모 ${loss.memos}개도 함께 사라져요.`;
 }

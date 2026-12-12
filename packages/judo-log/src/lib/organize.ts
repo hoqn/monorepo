@@ -22,11 +22,26 @@ export interface OrganizeStep {
 }
 
 /**
+ * 이 기록에서 지금 정리할 기술. 이미 정리한 기록이면 「기억 안 나요」로 넘긴 기술만, 정리 전이면 아직 정리하지 않은 기술
+ * (정리한 뒤 기술을 더해 「정리 전」으로 돌아간 기록은 더한 기술만).
+ */
+export function techniquesToOrganize(session: Session): string[] {
+  if (session.organizedAt !== undefined) return [...new Set(session.skippedTechniqueIds ?? [])];
+  const done = session.organizedTechniqueIds ?? [];
+  return [...new Set(session.techniqueIds)].filter((id) => !done.includes(id));
+}
+
+/** 정리할 것이 남은 기록인가. 정리 전이거나, 정리했어도 건너뛴 기술이 남았다 */
+export function hasLeftToOrganize(session: Session): boolean {
+  return session.organizedAt === undefined || (session.skippedTechniqueIds ?? []).length > 0;
+}
+
+/**
  * 기록과 초안에서 지금 쓸 기술을 정한다. 다른 기록의 초안은 무시하고, 초안이 가리키는 기술이 기록에서 빠졌으면
  * 아직 안 쓴 첫 기술부터 시작한다.
  */
 export function resumeOrganize(session: Session, draft: OrganizeDraft | null): OrganizeStep {
-  const ids = [...new Set(session.techniqueIds)];
+  const ids = techniquesToOrganize(session);
   const mine = draft !== null && draft.sessionId === session.id ? draft : null;
   const memos = new Map((mine?.done ?? []).map((e) => [e.techniqueId, e.memo]));
   let done = ids.flatMap((id): OrganizeEntry[] => {
@@ -111,7 +126,7 @@ export function undoSkipState(prev: AppState, draft: OrganizeDraft, before: Orga
 export function sanitizeOrganizeDraft(value: unknown, sessions: Session[]): OrganizeDraft | null {
   if (!isRecord(value) || typeof value.sessionId !== 'string') return null;
   const { sessionId } = value;
-  if (!sessions.some((s) => isRecord(s) && s.id === sessionId && s.organizedAt === undefined)) return null;
+  if (!sessions.some((s) => isRecord(s) && s.id === sessionId && hasLeftToOrganize(s))) return null;
   const draft: OrganizeDraft = {
     sessionId,
     techniqueId: typeof value.techniqueId === 'string' ? value.techniqueId : '',
@@ -183,6 +198,7 @@ export function organizeState(
   const cards: Card[] = [...prev.cards];
   const notes = { ...prev.notes };
   const skippedTechniqueIds: string[] = [];
+  const alreadySkipped = new Set(prev.sessions.find((s) => s.id === sessionId)?.skippedTechniqueIds ?? []);
   const firstReviewDate = addDays(today, intervalDays(FIRST_STEP));
 
   entries.forEach((entry) => {
@@ -191,6 +207,8 @@ export function organizeState(
 
     if (entry.memo === null) {
       skippedTechniqueIds.push(tech.id);
+      // 나중에 적으려다 또 「기억 안 나요」: 이미 한 번 당겼으니 카드는 그대로 둔다(스펙 2)
+      if (alreadySkipped.has(tech.id)) return;
       const existing = cardToPull(cards, tech);
       // 「다시 볼래요」와 같은 자리(step 0, 내일). 방금 모른다고 한 것을 바로 다시 묻지 않는다.
       if (existing !== undefined) {
@@ -212,6 +230,7 @@ export function organizeState(
       step: FIRST_STEP,
       dueDate: firstReviewDate,
       organizedAt: today,
+      sessionId,
     });
 
     if (tech.steps.length > 0 && !hasStepCard(cards, tech.id)) {
@@ -226,7 +245,7 @@ export function organizeState(
       });
     }
 
-    notes[tech.id] = [{ memo: entry.memo, date: today }, ...(notes[tech.id] ?? [])];
+    notes[tech.id] = [{ memo: entry.memo, date: today, sessionId }, ...(notes[tech.id] ?? [])];
   });
 
   return {
@@ -234,15 +253,24 @@ export function organizeState(
       ...prev,
       cards,
       notes,
-      sessions: prev.sessions.map((s) =>
-        s.id === sessionId
-          ? { ...s, organizedAt: today, ...(skippedTechniqueIds.length > 0 ? { skippedTechniqueIds } : {}) }
-          : s,
-      ),
+      sessions: prev.sessions.map((s) => (s.id === sessionId ? organizedSession(s, entries, skippedTechniqueIds, today) : s)),
       organizeDraft: prev.organizeDraft?.sessionId === sessionId ? null : prev.organizeDraft,
     },
     made: cards.length - prev.cards.length,
   };
+}
+
+/**
+ * 정리를 끝낸 기록. 처음 정리한 날(`organizedAt`)은 그대로 두고(건너뛴 기술을 나중에 적어도 그날 정리한 것은 사실이다),
+ * 건너뛴 목록은 이번에 답한 기술을 빼고 이번에 건너뛴 것을 더한다. 「정리 전」으로 돌아갔던 표시는 지운다.
+ */
+function organizedSession(session: Session, entries: OrganizeEntry[], skipped: string[], today: DateString): Session {
+  const { organizedTechniqueIds: _done, skippedTechniqueIds: before = [], ...rest } = session;
+  const answered = new Set(entries.map((e) => e.techniqueId));
+  const left = [...new Set([...before.filter((id) => !answered.has(id)), ...skipped])].filter((id) =>
+    session.techniqueIds.includes(id),
+  );
+  return { ...rest, organizedAt: session.organizedAt ?? today, ...(left.length > 0 ? { skippedTechniqueIds: left } : {}) };
 }
 
 /**

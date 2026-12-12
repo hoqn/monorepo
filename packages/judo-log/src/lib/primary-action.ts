@@ -16,6 +16,7 @@ import { estimateMinutes } from './scheduler';
  * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
  * |      | (계획 심상 카드 한 장뿐이면)                   | 계획 떠올리기 · 30초            |
  * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
+ * |      | (오늘 기록이 있으면)                           | 오늘 기록 고치기 (secondary)   |
  *
  * 순위 4(6라운드, 설계 4-2): 활성 계획 없음 · 휴식 주 아님 · 복귀 모드 아님 · 이번 주 「계획 없이」 안 고름.
  * 정리 뒤인 이유: 정리 흐름의 끝이 곧 다음 계획이다. 복습 앞인 이유: 계획은 1분이고 대련 전에만 쓸모가 있다.
@@ -43,6 +44,8 @@ export interface PrimaryActionInput {
   isRestWeek: boolean;
   /** 빠른 기록을 남긴 날짜들 */
   sessionDates: DateString[];
+  /** 오늘 남긴 기록(둘이면 나중에 저장한 것). 있으면 순위 6이 「오늘 기록 고치기」다(스펙 2) */
+  todaySessionId?: string | null;
   /** 「다녀왔어요?」를 이미 물어본 수련일 */
   checkedDates: DateString[];
   /** 정리 안 된 기록 수와 그 기록들에 붙은 기술 수(시간 어림용) */
@@ -61,6 +64,8 @@ export interface PrimaryActionInput {
   isReturnMode: boolean;
 }
 
+/** 오늘 기록이 이미 있을 때 같은 날 기록이 둘 생기지 않게 고치기로 연다(스펙 2) */
+export const EDIT_TODAY_LABEL = '오늘 기록 고치기';
 export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
 /** 볼 카드가 계획 심상 카드 한 장뿐일 때(설계 4-2) */
 export const PLAN_REVIEW_LABEL = '계획 떠올리기 · 30초';
@@ -68,6 +73,7 @@ export const PLAN_REVIEW_LABEL = '계획 떠올리기 · 30초';
 export type PrimaryAction =
   | { kind: 'resume'; flow: 'review'; label: string }
   | { kind: 'log'; date: DateString; label: string }
+  | { kind: 'edit'; sessionId: string; label: string }
   | { kind: 'checkin'; date: DateString; label: string }
   | { kind: 'organize'; label: string; minutes: number }
   | { kind: 'review'; label: string; count: number; minutes: number; planCard: 'only' | 'first' | null }
@@ -185,7 +191,10 @@ export function planDock(input: PrimaryActionInput): DockPlan {
   // 순위 6: 할 일 없음
   return {
     rank: 6,
-    primary: { kind: 'log', date: today, label: '도장 다녀왔어요' },
+    primary:
+      input.todaySessionId != null
+        ? { kind: 'edit', sessionId: input.todaySessionId, label: EDIT_TODAY_LABEL }
+        : { kind: 'log', date: today, label: '도장 다녀왔어요' },
     variant: 'secondary',
     others: [],
     isAllDone: true,
