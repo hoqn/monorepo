@@ -36,6 +36,7 @@ node packages/judo-log/scripts/shoot-r7-video.mjs   # 실제 YouTube: 덮개 걷
 node packages/judo-log/scripts/shoot-r9.mjs      # 9라운드 막는 법·계획 심상 카드 스크린샷(r9-*.png) + 375·320 넘침 + 「다음」 뒤 다시 안 나오는지(다르면 실패)
 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 실제 YouTube: 영상별 시연 시작 지점을 눈으로 볼 프레임(결과 docs/content/video-intro-check.md)
 node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   # 10라운드 기록 고치기·기술 없이·리듬 스크린샷(r10-*.png) + 375·320 넘침 + 저장값 확인(다르면 실패)
+node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # 저장 알림이 정리 화면에 남는지·업어치기 요약과 핵심 감각(toast-copy-*.png). after는 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
@@ -83,6 +84,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/plan.ts` | **대련 계획 순수 함수**(가이드 JSON 안 씀): 문장 조립·길이, 회고 판정(사다리 상수는 파일 맨 위 한 곳), 제안, 계획 바꾸기, 회고 연결(U4·U5용 `planForSession`·`isLoopClosed` 포함) |
 | `src/lib/plan-materials.ts` | 칸 재료(가이드 신호·힘 줄 곳·이어 갈 기술 허용 3쌍·출처 줄)와 계획에 담는 질문, 칸 맞추기(`settlePlan`), 막기 칸 기록순. 가이드 JSON을 쓰므로 빌더·R4와 함께 지연 로딩 |
 | `src/lib/plan-cards.ts` | 대련 계획 심상 카드(U5): 활성 계획마다 한 장 맞추기(`syncPlanCards`, 불러올 때와 바꿀 때 같은 함수), 계획 바꾸기는 모두 `applyPlans`로, 잊었을 때 이틀 전(`rehearsalOf`) |
+| `src/lib/toast-rule.ts` | **토스트를 화면 이동에 맞춰 닫는 규칙**(순수 함수). 토스트 종류(알림·기록 되돌리기·물을 것 되돌리기)별로 흐름에 들어갈 때 닫을지, 흐름으로 가며 알림을 띄울지. 토스트는 모두 `App`의 `notify`로 띄운다 |
 | `src/lib/review-state.ts` | 복습 큐와 진행 상태 순수 함수. 이번 주의 장수·복습 화면·하던 자리·「이어서 복습 N장」·계획 저장 알림이 모두 여기 하나로 계산 |
 | `src/lib/origin-line.ts` `src/screens/SourceLinks.tsx` | 출처 한 줄, 출처 링크 목록(가이드와 막는 법이 같이 씀) |
 | `src/screens/DefenseNotes.tsx` | 계획 만들기 「상대가 공격해 올 때」의 막는 법 근거(접힌 5칸). 확인 전 표시 포함 |
@@ -168,6 +170,10 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 「(걸지 말아야 할 때)」를 표시로 옮기거나 「1단계:」를 번호로 바꾸는 것만 한다. 빈 칸은 숨기지 않고
 「아직 확인된 자료가 없어요」 + 사범님께 물을 질문을 둔다. 원본에 질문이 없는 빈 칸에만 앱이 같은 말투의 질문 틀을 쓴다
 (`Guide.tsx` `fallbackQuestion`. 질문이라 기술 설명이 아니다).
+**말투와 이름도 원본 JSON에서 고친다(2026-12-12).** 화면에 보이는 가이드·막는 법 문장은 해요체, 기술은 한국어 이름(기술 ID 금지),
+내부 필드 이름(camelCase) 금지. 화면에서 바꾸지 않은 이유: 표시 단계에서 어미를 바꾸면 괄호 근거·① 목록·인용 때문에 규칙이 깨지기 쉽고,
+`.md` 사본·계획 문장 재료·「사범님께 물을 것」 비교가 원문을 그대로 쓰므로 원본이 곧 화면 글이어야 어긋나지 않는다.
+`src/data/__tests__/visible-copy.test.ts`가 막는다(따옴표 안 인용은 말투를 보지 않는다, 예외 목록은 테스트 안에 비어 있음).
 
 ---
 
@@ -200,7 +206,8 @@ plugin-react를 권하는 안내가 뜨지만 무시해도 된다.)
 **`Icon`의 이름 아이콘에 settings가 없다.** 톱니는 `components/GearIcon.tsx`를 `Icon icon={GearIcon}`으로 넘긴다.
 
 **`useToast`는 `LayerProvider` 안쪽 컴포넌트에서 부를 것.** 없으면 콘솔에 fallback 경고가 뜬다.
-`App` → `Theme` → `LayerProvider` → `Shell`(여기서 `useToast`) 구조다.
+`App` → `Theme` → `LayerProvider` → `Shell`(여기서 `useToast`) 구조다. **`useToast`는 `App.tsx`에서만 부르고** 다른 화면은 `notify`를 받는다
+(흐름에 들어갈 때 닫히게, `toast-rule.test.ts`가 확인). 토스트 하나하나는 `toast()`가 돌려주는 닫기 함수로 닫는다.
 
 **`Layout padding`은 본문(content)에 여백을 주지 않는다.** 본문 여백은 `LayoutContent padding={4}`로 준다.
 
@@ -482,6 +489,17 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   앞당기지 않는 규칙과 관찰·복귀 계획이 심상 카드를 만들지 않는 규칙은 그대로. Dock: 쉬는 주는 순위 1·2·4를 건너뛰고, 지난 쉬는 주의
   수련일은 묻지 않는다. 복귀 중은 수련일이면 「도장 다녀왔어요」, 아니면 「가볍게 N장」이 정리보다 앞(정리는 카드 줄로), 2·4는 건너뛴다.
   쉬기 전 계획은 `paused`로 바꾸지 않는다(복귀 카드 「다시 왔네요」에 한 줄로만). 화면 확인 `scripts/shoot-r10.mjs rhythm`.
+- **흐름에 들어가면 알림 토스트를 닫는다(2026-12-12).** 빠른 기록 저장 뒤 바로 「정리하기」면 「저장했어요…」가 정리 화면 「다음 기술」 위에 남던 것.
+  규칙은 `lib/toast-rule.ts` 하나: 흐름 밖(목적지·시트) → 정리·복습·계획 이동에서 알림(오류 포함)과 기록 「되돌리기」는 닫고,
+  「사범님께 물을 것」 「되돌리기」(5초)는 닫지 않는다(질문 하나만 되돌려 흐름과 상관없음, 원래 동작). 흐름끼리 옮기는 것은 닫지 않으므로
+  흐름으로 가는 이동에서는 알림을 아예 띄우지 않는다(`showsNoticeGoingTo`): 정리 끝 「다음 계획」 확정 → 바로 복습이면 계획 알림 없음(기획자 결정,
+  계획 카드가 언제 나오는지는 나중에 화면 문구로). 토스트별 확인: 저장했어요·다녀온 날로 남겼어요·복귀 첫 수련(빠른 기록), 계획 저장·관찰 계획·
+  문장 고침·계획 없이(계획), 물을 것에 담았어요(상세), v1 가져옴, 백업 내려받음·가져옴·지움·백업 아님 오류(톱니) → 닫음. 기록 되돌리기 → 닫음(전과 같음).
+  물을 것 되돌리기 → 그대로. 화면 확인 `scripts/shoot-toast-copy.mjs`(toast-copy-*.png).
+- **가이드 문장 손질(2026-12-12).** `technique-guides.json` 14문장: 해요체 12, 업어치기 요약 「별도 기술(ippon-seoi-nage)」 → 「(한팔업어치기)」,
+  나오는발차기 요약 한 문장(「모두걸기(okuri-ashi-harai)와는」 → 「모두걸기와는」, 같은 문장의 「갈려 DB에 nameNote가 있고」 → 「갈리고」).
+  `.md` 사본 11문장(해요체 3문장은 이미 바뀌어 있었다). `defense-guides.json`은 0.
+  이름만 쓰고 링크는 만들지 않았다(기획자 결정). 그 전 말투 검사는 괄호 근거 앞 「~다(…)」와 ① 목록 안을 놓쳤다.
 ---
 
 ## 10. 사람에게 물어야 할 것
