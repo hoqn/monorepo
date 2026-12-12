@@ -17,6 +17,7 @@ import type { AppState } from '../types';
 import { parseBackup } from '../lib/backup';
 import { createInitialState } from '../lib/storage';
 import { summarize } from '../lib/migrate';
+import { introSkipPreference } from '../lib/youtube';
 import { weekdayLabel } from '../lib/date';
 
 interface SettingsSheetProps {
@@ -64,6 +65,7 @@ export default function SettingsSheet({
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
   const [isResetOpen, setIsResetOpen] = useState(false);
+  const [introSkip, setIntroSkip] = useState(() => introSkipPreference.get());
   // Collapsible 기본값은 열림이라 직접 쥔다. 검증 데이터는 사용자 화면이 아니라 접어 둔다(설계 8장).
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
 
@@ -131,6 +133,19 @@ export default function SettingsSheet({
             description="기술을 열면 소리 없이 핵심 구간을 반복해요. 끄면 눌러야 재생돼요."
             value={autoplayVideo}
             onChange={onChangeAutoplayVideo}
+            labelPosition="start"
+            labelSpacing="spread"
+            width="100%"
+          />
+          {/* 늘 켜 두는 설정이라 영상 아래가 아니라 여기(스펙 7-3). 기기 설정(localStorage, judo 사전 앱과 같은 키) */}
+          <Switch
+            label="인트로 건너뛰기"
+            description="제목 화면을 건너뛰고 시연부터 봐요. 끄면 처음부터 나와요."
+            value={introSkip}
+            onChange={(next) => {
+              setIntroSkip(next);
+              introSkipPreference.set(next);
+            }}
             labelPosition="start"
             labelSpacing="spread"
             width="100%"

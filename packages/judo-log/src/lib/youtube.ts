@@ -173,3 +173,20 @@ export const mutePreference = createBooleanPreference('judo:video-muted', true);
 
 // 준비 동작 구간을 건너뛸지. 기본값은 켜짐.
 export const introSkipPreference = createBooleanPreference('judo:intro-skip-enabled', true);
+
+/**
+ * 「0.5배」(스펙 7-3). 기술을 옮겨 가도 유지되는 기기 설정이라 소리처럼 localStorage에 둔다(앱 상태·백업 아님).
+ * judo 사전 앱에는 없는 설정이라 이 앱 키를 쓴다.
+ */
+export const halfSpeedPreference = createBooleanPreference('judo-log:video-half-speed', false);
+
+/** 0.5배일 때 재생 속도. 0.25배는 넣지 않는다(멈춘 뒤 0.2초씩이 그 역할) */
+export const HALF_SPEED_RATE = 0.5;
+
+/** 멈춘 뒤 ‹ ›가 한 번에 움직이는 초(스펙 7-3). iOS Safari에서 이 간격의 프레임을 안 그리면 0.5로(실기기 확인 전) */
+export const FRAME_STEP_SECONDS = 0.2;
+
+/** 멈춘 채 한 칸 옮긴 위치. 0 밑으로는 가지 않는다 */
+export function stepFrom(current: number, delta: number): number {
+  return Math.max(0, Math.round((current + delta) * 1000) / 1000);
+}

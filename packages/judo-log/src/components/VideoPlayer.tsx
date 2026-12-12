@@ -6,19 +6,24 @@ import { Center } from '@astryxdesign/core/Center';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { Text } from '@astryxdesign/core/Text';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
+  FRAME_STEP_SECONDS,
+  HALF_SPEED_RATE,
   REVEAL_AFTER_PLAYING_MS,
   YOUTUBE_NOCOOKIE_HOST,
   firstPlayStart,
+  halfSpeedPreference,
   introSkipFor,
   introSkipPreference,
   loadYouTubeIframeApi,
   mutePreference,
   playerVarsFor,
+  stepFrom,
   youtubeThumbnailUrl,
 } from '../lib/youtube';
 import { PauseIcon, PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
@@ -122,6 +127,10 @@ function isOnline(): boolean {
  *   덮개 시간만큼 앞에서 틀고(`firstPlayStart`), 끝나면 건너뛰기 지점으로 돌아가 핵심 구간을 반복한다. 영상을 누르면 소리가 켜진다. 화면 밖으로 나가면 멈추고 돌아오면 이어 간다.
  * - 재생 전과 불러오는 동안에는 YouTube 정지 화면(`mqdefault`)을 깐다. 오프라인이면 깨진 그림 대신 차분한 자리 표시.
  * - iOS 저전력 모드처럼 무음 자동 재생까지 막히면 정지 화면 위 「재생」 버튼으로 돌아간다.
+ * - 영상 도구(스펙 7-3): 「0.5배」(기기 설정, 기술을 옮겨도 유지) · 「멈춤」↔「재생」 · 멈췄을 때만 ‹ ›(0.2초씩) · 「소리」.
+ *   「인트로 건너뛰기」는 톱니 시트 「영상」 묶음으로 옮겼다(늘 켜 두는 설정).
+ *   0.5배는 덮개가 걷힌 뒤에 건다. 덮개 동안은 1배라야 걷히는 순간 첫 시연이 나온다(`firstPlayStart`).
+ *   ‹ ›를 누르면 멈춘 프레임이 보이게 덮개를 걷는다(멈춤만 누르면 덮개가 YouTube 일시정지 화면을 가린다, 7라운드).
  *
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
@@ -140,7 +149,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
   const [online, setOnline] = useState(isOnline);
   const [attempt, setAttempt] = useState(0);
   const [muted, setMuted] = useState(true);
-  const [introSkip, setIntroSkip] = useState(() => introSkipPreference.get());
+  const [isHalfSpeed, setIsHalfSpeed] = useState(() => halfSpeedPreference.get());
+  /** 멈춘 뒤 ‹ ›로 한 칸씩 보는 중. 덮개를 걷어 프레임을 보인다. 「재생」이면 끝난다 */
+  const [isStepping, setIsStepping] = useState(false);
+  /** 마지막으로 옮긴 자리. 멈춘 채 seekTo한 직후 getCurrentTime이 옛 값을 줄 수 있어 이어 누를 때 이 값을 쓴다 */
+  const stepCursor = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YT.Player | null>(null);
   const revealTimer = useRef<number | null>(null);
@@ -152,6 +165,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
     setIsPlaying(false);
     setIsRevealed(false);
     setIsUserPaused(false);
+    setIsStepping(false);
+    stepCursor.current = null;
     setHasError(false);
     setPosterFailed(false);
     // autoplay는 기술을 열 때의 값만 따른다. 보는 도중 설정을 바꿔도 지금 영상은 그대로 둔다.
@@ -241,7 +256,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
               if (event.data === YT_PLAYING) {
                 setIsPlaying(true);
                 if (revealTimer.current === null) {
-                  revealTimer.current = window.setTimeout(() => setIsRevealed(true), REVEAL_AFTER_PLAYING_MS);
+                  revealTimer.current = window.setTimeout(() => {
+                    setIsRevealed(true);
+                    // 0.5배는 덮개가 걷힌 뒤에(덮개 동안 1배라야 걷히는 순간 첫 시연)
+                    if (halfSpeedPreference.get()) event.target.setPlaybackRate(HALF_SPEED_RATE);
+                  }, REVEAL_AFTER_PLAYING_MS);
                 }
               }
               if (event.data === YT_PAUSED) {
@@ -305,20 +324,36 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
     }
   };
 
-  const toggleIntroSkip = (next: boolean) => {
-    setIntroSkip(next);
-    introSkipPreference.set(next);
-    playerRef.current?.seekTo(next ? introSkipFor(videoId) : 0, true);
+  const toggleHalfSpeed = () => {
+    const next = !isHalfSpeed;
+    setIsHalfSpeed(next);
+    halfSpeedPreference.set(next);
+    // 덮개 동안이면 걷힐 때 건다. 걷힌 뒤·멈춘 뒤면 바로
+    if (isRevealed || isUserPaused) playerRef.current?.setPlaybackRate(next ? HALF_SPEED_RATE : 1);
   };
 
   const pause = () => {
     setIsUserPaused(true);
+    stepCursor.current = null;
     playerRef.current?.pauseVideo();
   };
 
   const resume = () => {
     setIsUserPaused(false);
+    setIsStepping(false);
+    stepCursor.current = null;
     playerRef.current?.playVideo();
+  };
+
+  /** 멈춘 채 한 칸(0.2초). 멈춘 상태로 옮기고 프레임이 보이게 덮개를 걷는다 */
+  const step = (delta: number) => {
+    const player = playerRef.current;
+    if (player === null) return;
+    const from = stepCursor.current ?? player.getCurrentTime();
+    const to = stepFrom(from, delta);
+    stepCursor.current = to;
+    player.seekTo(to, true);
+    setIsStepping(true);
   };
 
   const play = () => {
@@ -333,7 +368,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
     setAttempt((n) => n + 1);
   };
 
-  const showPoster = !isRevealed;
+  const showPoster = !isRevealed && !isStepping;
   const canPlay = online || isRequested;
   const showPlayButton = (!isRequested && canPlay) || isUserPaused;
   const isLoading = isRequested && !isRevealed && !isUserPaused && online && !posterFailed;
@@ -415,19 +450,36 @@ export default function VideoPlayer({ videoId, title, autoplay = true }: VideoPl
       </AspectRatio>
       <HStack gap={2} hAlign="end" wrap="wrap">
         {/*
-          늘 켜 두는 설정이라 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드).
-          옆의 「소리」도 같은 꼴로 맞췄다(상태는 아이콘이 말한다).
-          채움이면 상세에서 가장 진한 덩어리가 된다. 상태는 aria-pressed로 읽힌다.
+          켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
+          「인트로 건너뛰기」는 톱니 시트로 옮겼다(스펙 7-3).
         */}
         <Button
-          label="인트로 건너뛰기"
+          label="0.5배"
           variant="secondary"
           size="lg"
-          aria-pressed={introSkip}
-          icon={introSkip ? <Icon icon="check" /> : undefined}
-          onClick={() => toggleIntroSkip(!introSkip)}
+          aria-pressed={isHalfSpeed}
+          icon={isHalfSpeed ? <Icon icon="check" /> : undefined}
+          onClick={toggleHalfSpeed}
         />
-        {isPlaying && !isUserPaused ? (
+        {isUserPaused ? (
+          <>
+            <IconButton
+              label="0.2초 뒤로"
+              variant="secondary"
+              size="lg"
+              icon={<Icon icon="chevronLeft" />}
+              onClick={() => step(-FRAME_STEP_SECONDS)}
+            />
+            <IconButton
+              label="0.2초 앞으로"
+              variant="secondary"
+              size="lg"
+              icon={<Icon icon="chevronRight" />}
+              onClick={() => step(FRAME_STEP_SECONDS)}
+            />
+            <Button label="재생" variant="secondary" size="lg" icon={<Icon icon={PlayIcon} />} onClick={resume} />
+          </>
+        ) : isPlaying ? (
           <Button label="멈춤" variant="secondary" size="lg" icon={<Icon icon={PauseIcon} />} onClick={pause} />
         ) : null}
         <Button

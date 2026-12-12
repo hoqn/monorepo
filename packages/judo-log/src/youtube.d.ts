@@ -42,6 +42,10 @@ declare namespace YT {
     unMute(): void;
     seekTo(seconds: number, allowSeekAhead: boolean): void;
     getPlayerState(): number;
+    /** 지금 재생 위치(초). 멈춘 채 seekTo한 직후에는 옛 값일 수 있다 */
+    getCurrentTime(): number;
+    /** 재생 속도. 0.25·0.5·1·1.5·2 등 영상이 지원하는 값 */
+    setPlaybackRate(rate: number): void;
     getIframe(): HTMLIFrameElement;
     destroy(): void;
   }

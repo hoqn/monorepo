@@ -194,6 +194,72 @@ try {
     await narrow('#/tech/seoi-nage', async () => { await sleep(800); }, 'seoi');
     await narrow('#/tech/o-soto-gari', async () => { await sleep(800); }, 'osoto');
   }
+
+  // ── 3. 영상 도구(실제 YouTube) ──
+  if (want('video')) {
+    const PROBE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id); return { t: x.getCurrentTime(), state: x.getPlayerState(), rate: x.getPlaybackRate() }; } catch { return null; } })()`;
+    const until = async (p, ok, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        const v = await p.eval(PROBE);
+        if (v !== null && ok(v)) return v;
+        await sleep(100);
+      }
+      return null;
+    };
+    const p = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    let text = await body(p);
+    expect(!text.includes('인트로 건너뛰기'), '영상 아래에 「인트로 건너뛰기」가 없다');
+    const playing = await until(p, (v) => v.state === 1, 30000);
+    expect(playing !== null, '자동 재생 시작');
+    await sleep(5000); // 덮개가 걷힌 뒤
+    await p.click('0.5배', 800);
+    let v = await p.eval(PROBE);
+    expect(v?.rate === 0.5, `0.5배를 누르면 재생 속도 0.5 (${v?.rate})`);
+    const pressed = await p.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '0.5배')?.getAttribute('aria-pressed')`);
+    expect(pressed === 'true', '0.5배 aria-pressed');
+    await shot(p, 'video-half');
+    // 다른 기술에서도 유지
+    await p.hash('#/tech/o-uchi-gari', 1000);
+    const other = await until(p, (x) => x.state === 1, 30000);
+    await sleep(5200);
+    v = await p.eval(PROBE);
+    expect(other !== null && v?.rate === 0.5, `다른 기술(안다리후리기)에서도 0.5배 유지 (${v?.rate})`);
+    // 멈춤 → ‹ › → 0.2초씩
+    await p.click('멈춤', 1500);
+    text = await body(p);
+    const hasStep = await p.eval(`['0.2초 뒤로', '0.2초 앞으로'].every((l) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === l))`);
+    expect(hasStep && text.includes('재생'), '멈추면 ‹ ›와 「재생」');
+    const before = (await p.eval(PROBE))?.t ?? 0;
+    await p.click('0.2초 앞으로', 700);
+    await p.click('0.2초 앞으로', 700);
+    const after = (await p.eval(PROBE))?.t ?? 0;
+    const paused = (await p.eval(PROBE))?.state;
+    expect(Math.abs(after - before - 0.4) < 0.12 && paused !== 1, `‹ › 두 번 앞으로 = 0.4초, 멈춘 채 (${before.toFixed(2)} → ${after.toFixed(2)}, 상태 ${paused})`);
+    await p.click('0.2초 뒤로', 700);
+    const back = (await p.eval(PROBE))?.t ?? 0;
+    expect(Math.abs(after - back - 0.2) < 0.12, `0.2초 뒤로 (${after.toFixed(2)} → ${back.toFixed(2)})`);
+    const coverOpacity = await p.eval(`Number(getComputedStyle(document.querySelector('[data-video-stage] img').parentElement).opacity)`);
+    expect(coverOpacity < 0.5, `한 칸씩 볼 때 덮개가 걷혀 프레임이 보인다 (opacity ${coverOpacity})`);
+    await sleep(400);
+    await shot(p, 'video-step');
+    const small = await smallTargets(p);
+    expect(small.length === 0, `영상 도구 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
+    await p.click('재생', 1200);
+    v = await until(p, (x) => x.state === 1, 5000);
+    expect(v !== null, '「재생」으로 이어서 튼다');
+    // 톱니 시트에 인트로 건너뛰기
+    await p.hash('#/settings', 900);
+    text = await body(p);
+    expect(text.includes('인트로 건너뛰기') && text.includes('영상 자동 재생'), '톱니 시트 「영상」에 인트로 건너뛰기');
+    await p.scrollTo('영상', 400);
+    await shot(p, 'settings-video');
+    await p.close();
+    await narrow('#/tech/seoi-nage', async (q) => {
+      await sleep(9000);
+      await q.click('멈춤', 1200);
+    }, 'video-paused', fixtureState({ autoplayVideo: true }));
+  }
 } finally {
   await browser.close();
 }
