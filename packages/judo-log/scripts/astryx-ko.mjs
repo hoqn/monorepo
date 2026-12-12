@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const USED = [
-  'alertDialog', 'appShell', 'banner', 'button', 'dialog', 'field', 'fileInput', 'input', 'link',
+  'alertDialog', 'appShell', 'banner', 'button', 'calendar', 'dateInput', 'dialog', 'field', 'fileInput', 'input', 'link',
   'tabList', 'textArea', 'textInput', 'toast', 'token', 'topNav',
 ];
 

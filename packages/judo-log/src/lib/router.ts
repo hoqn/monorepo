@@ -15,9 +15,12 @@ export type PlanEntry = 'next' | 'easier' | 'redo';
  *   #/tech/basics     기본기 (낙법·예법)
  *   #/tech/glossary   용어
  *   #/log[?date=]     빠른 기록 시트 (날짜를 주면 그날로 기록)
+ *   #/log/:id         저장한 기록 고치기(같은 시트). 그 기록이 없으면 화면이 `#/`로 바꾼다
  *   #/checkin         「어제 다녀왔어요?」 시트
  *   #/settings        톱니 시트
+ *   #/rhythm          최근 8주 리듬과 쉬는 주 시트(복귀 중에는 「쉬는 주 정하기」)
  *   #/organize        정리 (전체 화면 흐름)
+ *   #/organize/:id    그 기록 정리. 정리한 기록이면 「기억 안 나요」로 넘긴 기술만
  *   #/review          복습 (전체 화면 흐름)
  *   #/plan[?moment=&from=]  대련 계획 만들기 (전체 화면 흐름). from=next|easier면 제안 후보로 미리 채운다
  *   #/plan/change     계획 바꾸기 시트(다음 순간으로·한 단계 쉽게·처음부터·문장만 고치기·이번 주는 계획 없이)
@@ -35,15 +38,17 @@ export type Route =
   | { name: 'basics' }
   | { name: 'glossary' }
   | { name: 'log'; date?: string }
+  | { name: 'log-edit'; id: string }
   | { name: 'checkin' }
   | { name: 'settings' }
-  | { name: 'organize' }
+  | { name: 'rhythm' }
+  | { name: 'organize'; id?: string }
   | { name: 'review' }
   | { name: 'plan'; moment?: Moment; from?: PlanEntry }
   | { name: 'plan-change' };
 
 /** 시트로 열리는 주소. 뒤에는 직전 목적지 화면이 그대로 깔린다. */
-export const SHEET_ROUTES = new Set<Route['name']>(['log', 'checkin', 'settings', 'plan-change']);
+export const SHEET_ROUTES = new Set<Route['name']>(['log', 'log-edit', 'checkin', 'settings', 'rhythm', 'plan-change']);
 /** Dock 없이 전체 화면을 쓰는 흐름 */
 export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review', 'plan']);
 
@@ -69,12 +74,16 @@ export function routeToPath(route: Route): string {
       return '/tech/glossary';
     case 'log':
       return route.date === undefined ? '/log' : `/log?date=${route.date}`;
+    case 'log-edit':
+      return `/log/${encodeURIComponent(route.id)}`;
     case 'checkin':
       return '/checkin';
     case 'settings':
       return '/settings';
+    case 'rhythm':
+      return '/rhythm';
     case 'organize':
-      return '/organize';
+      return route.id === undefined ? '/organize' : `/organize/${encodeURIComponent(route.id)}`;
     case 'review':
       return '/review';
     case 'plan': {
@@ -117,7 +126,7 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
       return id === decodeURIComponent(second) ? at({ name: 'tech-detail', id }) : to({ name: 'tech-detail', id });
     }
     case 'log': {
-      if (second !== undefined) return to({ name: 'log' });
+      if (second !== undefined) return at({ name: 'log-edit', id: decodeURIComponent(second) });
       const date = params.get('date');
       return at(date !== null && DATE_PATTERN.test(date) ? { name: 'log', date } : { name: 'log' });
     }
@@ -131,9 +140,11 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
       if (from === 'next' || from === 'easier' || from === 'redo') route.from = from;
       return at(route);
     }
+    case 'organize':
+      return at(second === undefined ? { name: 'organize' } : { name: 'organize', id: decodeURIComponent(second) });
     case 'checkin':
     case 'settings':
-    case 'organize':
+    case 'rhythm':
     case 'review':
       return second === undefined ? at({ name: first }) : to({ name: first });
 

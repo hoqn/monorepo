@@ -29,6 +29,7 @@ describe('정리 이어 쓰기', () => {
       position: 1,
       total: 3,
       isLast: false,
+      isMatchSkipped: false,
     });
   });
 
@@ -40,6 +41,7 @@ describe('정리 이어 쓰기', () => {
       position: 2,
       total: 3,
       isLast: false,
+      isMatchSkipped: false,
     });
   });
 

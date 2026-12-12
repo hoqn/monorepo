@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TERMS } from '../../data/terms';
 import { GUIDE_FILE } from '../../data/technique-guides';
-import { TERM_GLOSSES, createGlosser, glossGuide, glossesOf, romajiToHangul } from '../term-gloss';
+import { TERM_GLOSSES, createGlosser, glossGuide, romajiToHangul } from '../term-gloss';
 
 describe('로마자 → 한글 표기', () => {
   it('국립국어원 표기(어두 예사소리, つ=쓰)와 거센소리 표기(つ=츠) 두 갈래', () => {
@@ -35,15 +35,12 @@ describe('풀이 목록은 용어 데이터에서만 온다', () => {
     ['시도', '가타', '레이', '마테', '오비'].forEach((r) => expect(readings).not.toContain(r));
   });
 
-  it('용어 데이터에 없는 말은 풀지 않는다(쓰리테·자연본체는 목록에 없다)', () => {
-    const readings = TERM_GLOSSES.map((e) => e.reading);
-    expect(readings).not.toContain('쓰리테');
-    expect(readings).not.toContain('자연본체');
-    // 용어 데이터에 한 줄 더하면 풀린다(뜻은 그 데이터의 이름)
-    expect(glossesOf({ id: 'x', term: '깃 잡은 손', romaji: 'tsurite', category: 'stance-grip', shortDefinition: '', longDefinition: '' })[0]).toMatchObject({
-      reading: '쓰리테',
-      gloss: '깃 잡은 손',
-    });
+  it('쓰리테·히키테는 풀고, 용어 데이터에 없는 말(자연본체)은 풀지 않는다', () => {
+    const glossOf = (reading: string) => TERM_GLOSSES.find((e) => e.reading === reading)?.gloss;
+    expect(glossOf('쓰리테')).toBe('깃 잡은 손');
+    expect(glossOf('히키테')).toBe('끌어당기는 손');
+    expect(glossOf('자연본체')).toBeUndefined();
+    expect(createGlosser()('쓰리테 위팔은 어깨 높이')).toBe('쓰리테(깃 잡은 손) 위팔은 어깨 높이');
   });
 });
 
@@ -83,12 +80,12 @@ describe('가이드 표시용 사본', () => {
     });
   });
 
-  it('지금 용어 데이터로 가이드 16개에서 풀 곳: 0(원문이 이미 「무너뜨리기(구즈시)」처럼 함께 적었다)', () => {
+  it('가이드 16개에서 푸는 말은 쓰리테뿐이고, 기술마다 한 번이다(나머지는 원문이 이미 「무너뜨리기(구즈시)」처럼 적었다)', () => {
     const applied = GUIDE_FILE.guides.flatMap((guide) => {
       const g = createGlosser();
       glossGuide(guide, g);
       return g.applied.map((a) => `${guide.techniqueId}:${a.reading}`);
     });
-    expect(applied).toEqual([]);
+    expect(applied).toEqual(['seoi-nage:쓰리테', 'hiza-guruma:쓰리테', 'tai-otoshi:쓰리테', 'tsurikomi-goshi:쓰리테']);
   });
 });

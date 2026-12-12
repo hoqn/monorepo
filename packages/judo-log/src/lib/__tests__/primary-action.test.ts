@@ -107,6 +107,12 @@ describe('Dock 주 버튼 규칙', () => {
     expect(plan.primary).toEqual({ kind: 'log', date: WED, label: '도장 다녀왔어요' });
   });
 
+  it('순위 6: 오늘 기록이 이미 있으면 「오늘 기록 고치기」(같은 날 기록이 둘 생기지 않게)', () => {
+    const plan = planDock(input({ sessionDates: [WED], todaySessionId: 's-today' }));
+    expect(plan).toMatchObject({ rank: 6, variant: 'secondary', isAllDone: true });
+    expect(plan.primary).toEqual({ kind: 'edit', sessionId: 's-today', label: '오늘 기록 고치기' });
+  });
+
   it('수련 요일이 없으면(매번 달라요) 순위 1·2가 꺼진다', () => {
     expect(planDock(input({ today: THU, trainingWeekdays: [], sessionDates: [] })).rank).toBe(6);
     expect(planDock(input({ today: THU, trainingWeekdays: [], sessionDates: [], dueCards: 2 })).rank).toBe(5);

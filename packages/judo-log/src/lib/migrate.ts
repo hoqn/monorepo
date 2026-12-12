@@ -15,6 +15,8 @@ import {
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { currentSeedContent } from '../data/seed-cards';
 import { sanitizeOrganizeDraft } from './organize';
+import { syncPlanCards } from './plan-cards';
+import { linkMemos } from './records';
 import { dedupeStepCards } from './step-cards';
 
 /**
@@ -147,13 +149,14 @@ function sanitizePlanChecks(value: unknown): PlanCheck[] {
   });
 }
 
-/** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. 예전에 겹쳐 만든 「순서」 카드도 여기서 한 장으로 모은다. */
+/** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. 예전에 겹쳐 만든 「순서」 카드를 한 장으로 모으고,
+ * 활성 계획에 심상 카드가 없으면(U5 전 데이터) 여기서 만든다. 어느 기록에서 썼는지 모르는 예전 메모는 여기서 잇는다(`linkMemos`). */
 export function reconcile(raw: unknown, fallback: AppState): AppState {
   if (!isRecord(raw)) return fallback;
   const settings = isRecord(raw.settings) ? raw.settings : {};
   const sessions = Array.isArray(raw.sessions) ? (raw.sessions as Session[]) : fallback.sessions;
 
-  return dedupeStepCards({
+  const state = dedupeStepCards({
     schemaVersion: SCHEMA_VERSION,
     cards: Array.isArray(raw.cards) ? (raw.cards as Card[]) : fallback.cards,
     sessions,
@@ -173,8 +176,13 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     planOffWeeks: Array.isArray(raw.planOffWeeks)
       ? [...new Set(raw.planOffWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))]
       : [],
+    // 스펙 4. 없으면(그 전 데이터) 쉬는 주 없음
+    restWeeks: Array.isArray(raw.restWeeks)
+      ? [...new Set(raw.restWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))].sort()
+      : [],
     organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
   });
+  return syncPlanCards(linkMemos(state));
 }
 
 /** v1이 만든 「순서」 카드 앞면은 반말이다. 같은 틀이면 해요체로 바꾼다. 사용자가 쓴 문장은 건드리지 않는다. */
@@ -234,7 +242,8 @@ export interface MigrationSummary {
  */
 export function migrateV1(raw: unknown, fallback: AppState): AppState {
   const base = reconcile(raw, fallback);
-  return dedupeStepCards({
+  // 기술 ID를 옮긴 뒤 한 번 더 잇는다(옛 ID로는 기록과 맞지 않았다)
+  return linkMemos(dedupeStepCards({
     ...base,
     cards: base.cards.map((c) => (isRecord(c) ? migrateCard(c) : c)),
     sessions: base.sessions.map((s) => (isRecord(s) ? migrateSession(s) : s)),
@@ -242,7 +251,7 @@ export function migrateV1(raw: unknown, fallback: AppState): AppState {
       [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].sort((x, y) => (x.date < y.date ? 1 : -1)),
     ),
     reps: remapKeys<number>(base.reps, (a, b) => (Number(a) || 0) + (Number(b) || 0)),
-  });
+  }));
 }
 
 /** 저장된 값이 어느 버전이든 v2로 올린다. 버전 표시가 없으면 v1로 본다. */

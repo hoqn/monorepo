@@ -75,10 +75,20 @@ export interface Card {
   step: number;
   /** 다음 복습일 'YYYY-MM-DD'. 이 날짜가 오늘 이하일 때만 큐에 들어간다. */
   dueDate: string;
+  /** 정리로 새로 생기거나, 정리에서 건너뛰어 당겨진 날 'YYYY-MM-DD'. 그날은 수련 전 앞당김에서 뺀다 */
+  organizedAt?: string;
+  /** 대련 계획의 심상 카드면 그 계획. 그 계획이 활성인 동안은 step·dueDate를 쓰지 않는다(`plan-cards.ts`) */
+  planId?: string;
+  /** 활성 계획 카드를 마지막으로 떠올린 날 'YYYY-MM-DD'. 평가가 없어 reviewLog 대신 여기 남긴다 */
+  rehearsedAt?: string;
+  /** 큐에서 뺀 날 'YYYY-MM-DD'. 바뀐 계획의 카드. 지우지 않는다 */
+  archivedAt?: string;
   /** '내 메모' 카드에서, 그 메모를 쓴 날짜 표시용 */
   memoDate?: string;
   /** 콜드 스타트용 기본 제공 카드인지. 서랍 통계에서 내 기록과 구분한다. */
   isSeed?: boolean;
+  /** 「내 메모」 카드를 쓴 기록. 기록을 지우면 함께 지운다. 「순서」·「명칭」 카드는 기술당 한 장이라 넣지 않는다 */
+  sessionId?: string;
 }
 
 export interface Session {
@@ -96,6 +106,12 @@ export interface Session {
    * 기술 상세의 '이력' 탭이 이 기록들로 성장을 보여주기 때문이다.
    */
   organizedAt?: string;
+  /** 정리에서 「기억 안 나요」로 넘긴 기술. 하나라도 있을 때만 쓴다 */
+  skippedTechniqueIds?: string[];
+  /** 정리한 기록에 기술을 더해 「정리 전」으로 돌아갔을 때, 이미 정리한 기술. 정리에서 더한 기술만 묻는다 */
+  organizedTechniqueIds?: string[];
+  /** 복귀 첫 기록(스펙 4, `isFirstBack`). 정리에서 계획 돌아보기를 건너뛰고, 그 주 복습을 가볍게 한다 */
+  isReturn?: true;
 }
 
 export interface ReviewLogEntry {
@@ -110,6 +126,8 @@ export interface TechniqueNote {
   memo: string;
   /** 'YYYY-MM-DD' */
   date: string;
+  /** 이 메모를 쓴 기록. 기록을 지우면 함께 지운다. 예전 메모는 하나로 정해질 때만 불러올 때 잇는다(`linkMemos`) */
+  sessionId?: string;
 }
 
 export interface Settings {
@@ -165,6 +183,20 @@ export type GripPresetId = 'grip-sleeve' | 'grip-collar' | 'grip-both';
  */
 export type PartOrigin =
   | { kind: 'guide'; techniqueId: string; field: 'trigger' | 'combination' | 'cue'; index: number; sourceIds: string[] }
+  /**
+   * 방어 가이드(`docs/content/defense-guides.json`). `techniqueId`는 **상대가** 거는 기술이고, 공통 원칙이면 없다.
+   * - isMirrored: 거는 쪽 설명을 뒤집어 읽은 신호. 화면이 「사범님 확인 전」을 단다
+   * - isAvoid: 하라는 동작이 아니라 하지 말 것. 화면이 「하지 말 것」을 단다
+   */
+  | {
+      kind: 'defense';
+      field: 'cue' | 'trigger' | 'common';
+      techniqueId?: string;
+      index: number;
+      sourceIds: string[];
+      isMirrored?: boolean;
+      isAvoid?: boolean;
+    }
   | { kind: 'preset'; presetId: GripPresetId | 'grip-simple' }
   | { kind: 'record'; sessionIds: string[] }
   | { kind: 'card'; cardId: string }
@@ -193,7 +225,7 @@ export interface PlanContent {
   grip?: PlanPart;
   /** move: 잡기 머리를 붙였는지 */
   hasGripHead?: boolean;
-  /** move: 신호 */
+  /** move: 신호 · defend: 알아채는 신호(고르지 않으면 「{기술} 오면」) */
   trigger?: PlanPart;
   /** move: 걸 기술 · chain: 막히는 첫 기술 · defend: 상대가 거는 기술 */
   techniqueId?: string;
@@ -273,10 +305,10 @@ export interface ReviewProgress {
   date: string;
 }
 
-/** 정리에서 기술 하나에 쓴 메모 */
+/** 정리에서 기술 하나에 한 답. memo가 null이면 「기억 안 나요」로 건너뛴 것 */
 export interface OrganizeEntry {
   techniqueId: string;
-  memo: string;
+  memo: string | null;
 }
 
 /**
@@ -288,12 +320,17 @@ export interface OrganizeDraft {
   /** 지금 쓰던 기술과 쓰던 글 그대로 */
   techniqueId: string;
   memo: string;
-  /** 「다음 기술」로 넘긴 앞 기술의 메모 */
+  /** 「다음 기술」·「기억 안 나요」로 넘긴 앞 기술 */
   done: OrganizeEntry[];
+  /** 이름 맞추기를 「모르겠어요, 넘어갈게요」로 넘겼으면 true. 다시 열어도 또 묻지 않는다 */
+  isMatchSkipped?: boolean;
+  /** 건너뛴 다음 기술에 글을 쓰다가 「되돌리기」를 눌렀을 때 그 글. 그 기술로 다시 가면 이어진다 */
+  held?: { techniqueId: string; memo: string };
 }
 
 /**
- * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`는 v2에 **더한 키**라
+ * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
+ * 선택 키 `Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -316,6 +353,8 @@ export interface AppState {
   planChecks: PlanCheck[];
   /** 「이번 주는 계획 없이」를 고른 주의 월요일 'YYYY-MM-DD' */
   planOffWeeks: string[];
+  /** 쉬는 주의 월요일 'YYYY-MM-DD'(스펙 4). 리듬에서 빼고, 그 주에는 수련일 앞당김·다녀왔어요 질문·계획 권유를 하지 않는다 */
+  restWeeks: string[];
   /** 하던 정리. 끝내면 null */
   organizeDraft: OrganizeDraft | null;
 }

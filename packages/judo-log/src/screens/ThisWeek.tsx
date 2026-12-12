@@ -41,6 +41,8 @@ interface ThisWeekProps {
   saveFailed: boolean;
   onAction: (action: PrimaryAction) => void;
   onLogToday: () => void;
+  /** 저장한 기록 고치기(스펙 2). 지난 기록 줄과 「오늘 기록 고치기」 */
+  onEditRecord: (sessionId: string) => void;
   onOpenSettings: () => void;
   onDownloadBackup: () => void;
   /** 「사범님께 물을 것」 중 답을 아직 못 들은 것 */
@@ -48,6 +50,15 @@ interface ThisWeekProps {
   onAnswerQuestion: (id: string) => void;
   /** 맨 위 「대련 계획」 카드(`PlanCard`) */
   planCard: ReactNode;
+  /** 리듬 자리 문구(`rhythmLabel`). 기록이 없으면 null(스펙 4) */
+  rhythmLabel: string | null;
+  /** 지난주 하나만 비고 이번 주에 아직 안 갔다: 리듬 줄이 이번 주 카드로 올라온다 */
+  isLastWeekOpen: boolean;
+  /** 이번 주가 쉬는 주 */
+  isRestWeek: boolean;
+  /** 밀린 카드 문장을 감출 때(쉬는 주·복귀 중·복귀한 주) */
+  hideDeferred: boolean;
+  onOpenRhythm: () => void;
 }
 
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
@@ -91,13 +102,19 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
               `약 ${action.minutes}분 · ${formatShortDate(pending.date)} · ${techniqueNames(pending)}`,
       };
     case 'review':
-      return { label: `복습 ${action.count}장`, description: `약 ${action.minutes}분 · 한 장씩 떠올려 봐요` };
+      if (action.planCard === 'only') return { label: '계획 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
+      return {
+        label: `복습 ${action.count}장`,
+        description: `약 ${action.minutes}분 · ${action.planCard === 'first' ? '대련 계획부터 떠올려요' : '한 장씩 떠올려 봐요'}`,
+      };
     case 'resume':
       return { label: action.label, description: '하던 자리부터 이어서 봐요' };
     case 'checkin':
       return { label: action.label, description: '다녀왔으면 기록하고, 아니면 넘어가요' };
     case 'log':
       return { label: action.label, description: '배운 기술을 30초 만에 남겨요' };
+    case 'edit':
+      return { label: action.label, description: '' };
     case 'plan':
       return { label: '대련 계획 세우기', description: '약 1분 · 다음 대련에서 잡을 순간 하나' };
   }
@@ -117,11 +134,17 @@ export default function ThisWeek({
   saveFailed,
   onAction,
   onLogToday,
+  onEditRecord,
   onOpenSettings,
   onDownloadBackup,
   questions,
   onAnswerQuestion,
   planCard,
+  rhythmLabel,
+  isLastWeekOpen,
+  isRestWeek,
+  hideDeferred,
+  onOpenRhythm,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -142,7 +165,9 @@ export default function ThisWeek({
    * - 주간 카드의 「오늘 도장 다녀왔어요」는 Dock 주 버튼이 기록이 아닐 때만(비수련일 출석) 둔다. 순위 5의 보조 버튼도 기록이다.
    * 그래서 「다녀왔어요」는 어느 순위에서든 한 곳에만 보인다.
    */
-  const isDockLog = plan.primary.kind === 'log';
+  const isDockLog = plan.primary.kind === 'log' || plan.primary.kind === 'edit';
+  /** 오늘 남긴 기록. 둘이면 나중에 저장한 것(스펙 2) */
+  const todaySession = sessions.filter((s) => s.date === today).at(-1);
   const todos: PrimaryAction[] = plan.isAllDone
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
@@ -150,6 +175,12 @@ export default function ThisWeek({
   /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
   const isQuestionDay = isTrainingToday || trainingWeekdays.includes(weekdayOf(addDays(today, -1)));
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
+  /** 계획 카드는 다녀온 기록이 생기면 그날은 안 나온다. 그래서 「다녀와서」가 아니라 가기 전에 볼 것이다 */
+  const when = (action: PrimaryAction) => {
+    if (!isAfterDojo) return '';
+    if (action.kind === 'review' && action.planCard !== null) return plan.primary.kind === 'log' ? '가기 전에 · ' : '';
+    return '다녀와서 · ';
+  };
 
   const questionRow = (q: InstructorQuestion) => (
     <VStack key={q.id} gap={2}>
@@ -261,7 +292,7 @@ export default function ThisWeek({
                       label={`${formatShortDate(date)} 다녀왔어요`}
                       icon={<Icon icon="check" size="xsm" />}
                     />
-                  ) : isTraining ? (
+                  ) : isTraining && !isRestWeek ? (
                     <StatusDot
                       variant="neutral"
                       label={isPast ? `${formatShortDate(date)} 수련일, 기록 없음` : `${formatShortDate(date)} 수련일`}
@@ -302,7 +333,7 @@ export default function ThisWeek({
                     key={action.kind}
                     label={label}
                     // Dock 주 버튼이 기록·확인이면 여기 남는 일은 도장 다녀온 뒤의 일이다(전의 「다녀와서 할 일」 제목)
-                    description={isAfterDojo ? `다녀와서 · ${description}` : description}
+                    description={`${when(action)}${description}`}
                     startContent={
                       isNow ? (
                         <StatusDot variant="accent" label="지금 할 일" />
@@ -316,7 +347,25 @@ export default function ThisWeek({
                 );
               })
             )}
-            {trainingWeekdays.length === 0 ? (
+            {/* 지난주 하나만 비었을 때 리듬 줄이 여기로 올라온다. 쉬는 주로 둘지 정하기 가장 좋은 때다(스펙 4) */}
+            {isLastWeekOpen && rhythmLabel !== null ? (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label={rhythmLabel}
+                description="지난주를 쉬는 주로 둘 수 있어요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenRhythm}
+              />
+            ) : null}
+            {isRestWeek ? (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label="이번 주는 쉬는 주예요"
+                description="다녀오면 저절로 간 주가 돼요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenRhythm}
+              />
+            ) : trainingWeekdays.length === 0 ? (
               <ListItem
                 startContent={<Icon icon="calendar" color="secondary" />}
                 label="도장 가는 요일을 알려 주세요"
@@ -343,8 +392,16 @@ export default function ThisWeek({
                 onClick={onOpenSettings}
               />
             )}
-            {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). */}
-            {isDockLog ? null : (
+            {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). 오늘 기록이 있으면 고치기로 연다(스펙 2). */}
+            {isDockLog ? null : todaySession !== undefined ? (
+              <ListItem
+                startContent={<Icon icon="check" color="secondary" />}
+                label="오늘 기록 고치기"
+                description={techniqueNames(todaySession)}
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={() => onEditRecord(todaySession.id)}
+              />
+            ) : (
               <ListItem
                 startContent={<Icon icon="check" color="secondary" />}
                 label="오늘 도장 다녀왔어요"
@@ -354,7 +411,7 @@ export default function ThisWeek({
               />
             )}
           </List>
-          {queue.deferredCount > 0 && !plan.isAllDone ? (
+          {queue.deferredCount > 0 && !plan.isAllDone && !hideDeferred ? (
             <Text type="supporting">
               밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은
               내일 이어서 봐요.
@@ -366,7 +423,13 @@ export default function ThisWeek({
       {questions.length > 0 ? questionSection : null}
 
       <VStack gap={2}>
-        <Heading level={3}>지난 기록</Heading>
+        {/* 리듬은 지난 기록을 한 줄로 요약한 것이라 제목 오른쪽에 둔다. 올라와 있으면 여기서는 감춘다(스펙 4) */}
+        <HStack hAlign="between" vAlign="center">
+          <Heading level={3}>지난 기록</Heading>
+          {rhythmLabel !== null && !isLastWeekOpen ? (
+            <Button label={rhythmLabel} variant="ghost" size="lg" onClick={onOpenRhythm} />
+          ) : null}
+        </HStack>
         {weeks.length === 0 ? (
           <Card variant="muted" padding={4}>
             <EmptyState
@@ -378,7 +441,7 @@ export default function ThisWeek({
         ) : (
           <VStack gap={4}>
             {weeks.slice(0, VISIBLE_WEEKS).map((group) => (
-              <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+              <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} onOpen={onEditRecord} />
             ))}
             {weeks.length > VISIBLE_WEEKS ? (
               <Collapsible
@@ -388,7 +451,7 @@ export default function ThisWeek({
                 <Reveal preset="drop" when="show">
                   <VStack gap={4}>
                     {weeks.slice(VISIBLE_WEEKS).map((group) => (
-                      <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} />
+                      <WeekGroup key={group.weekStart} {...group} monday={monday} pendingIds={pendingIds} onOpen={onEditRecord} />
                     ))}
                   </VStack>
                 </Reveal>
@@ -406,11 +469,13 @@ function WeekGroup({
   sessions,
   monday,
   pendingIds,
+  onOpen,
 }: {
   weekStart: string;
   sessions: Session[];
   monday: string;
   pendingIds: Set<string>;
+  onOpen: (sessionId: string) => void;
 }) {
   return (
     <VStack gap={1}>
@@ -424,7 +489,14 @@ function WeekGroup({
               key={s.id}
               label={formatKoreanDate(s.date)}
               description={techniqueNames(s)}
-              endContent={pendingIds.has(s.id) ? <Token label="정리 전" size="sm" /> : undefined}
+              // 줄 전체가 기록 고치기(스펙 2). 「정리 전」은 화살표 왼쪽에 그대로
+              endContent={
+                <HStack gap={2} vAlign="center">
+                  {pendingIds.has(s.id) ? <Token label="정리 전" size="sm" /> : null}
+                  <Icon icon="chevronRight" color="secondary" />
+                </HStack>
+              }
+              onClick={() => onOpen(s.id)}
             />
           ))}
         </List>

@@ -1,4 +1,4 @@
-import { addDays, diffDays, weekdayLabel, weekdayOf, type DateString } from './date';
+import { addDays, diffDays, startOfWeek, weekdayLabel, weekdayOf, type DateString } from './date';
 import { estimateMinutes } from './scheduler';
 
 /**
@@ -14,17 +14,21 @@ import { estimateMinutes } from './scheduler';
  * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
  * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 계획 세우기 · 약 1분       |
  * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
+ * |      | (계획 심상 카드 한 장뿐이면)                   | 계획 떠올리기 · 30초            |
  * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
+ * |      | (오늘 기록이 있으면)                           | 오늘 기록 고치기 (secondary)   |
  *
  * 순위 4(6라운드, 설계 4-2): 활성 계획 없음 · 휴식 주 아님 · 복귀 모드 아님 · 이번 주 「계획 없이」 안 고름.
  * 정리 뒤인 이유: 정리 흐름의 끝이 곧 다음 계획이다. 복습 앞인 이유: 계획은 1분이고 대련 전에만 쓸모가 있다.
  * 관찰 계획이 첫 사용에서 자동으로 서므로 자주 뜨지 않는 게 정상이다.
  * 계획은 「다음 할 일」(others)에 넣지 않는다. 이번 주 맨 위 계획 카드가 이미 그 버튼을 갖고 있다.
  *
+ * 쉬는 주(스펙 4): 순위 1·2·4를 건너뛴다. 정리와 복습은 남는다(다친 사람도 할 수 있다). 지난 쉬는 주의 수련일은 묻지 않는다.
+ * 복귀 중(스펙 4): 수련일이면 순위 1이 먼저. 아니면 「가볍게 N장」이 정리보다 앞이고 정리는 이번 주 카드의 줄로만 보인다.
+ * 순위 2·4는 건너뛴다. 오늘 5장을 끝내 볼 카드가 없으면 정리, 그것도 없으면 순위 6.
+ *
  * 1단계에서 끼울 자리
  * - 순위 0에 「회고 2/3」 같은 다른 흐름: `ResumeState`에 flow를 더한다
- * - 휴식 주: `isRestWeek`를 실제 값으로 채운다 (지금은 늘 false)
- * - 복귀 모드: 순위 4의 문구와 장수를 바꾼다 → `reviewLabel` 하나만 고치면 된다
  */
 
 export interface ResumeState {
@@ -38,10 +42,14 @@ export interface PrimaryActionInput {
   today: DateString;
   /** 0=일 … 6=토. 비어 있으면 「요일이 매번 달라요」로 보고 순위 1·2를 끈다. */
   trainingWeekdays: number[];
-  /** 이번 주가 휴식 주인지. 1단계 기능이라 0단계에서는 늘 false다. */
+  /** 이번 주가 쉬는 주인지(`rhythm.isRestWeek`) */
   isRestWeek: boolean;
+  /** 쉬는 주의 월요일. 지난 쉬는 주의 수련일은 「다녀왔어요?」를 묻지 않는다 */
+  restWeeks?: DateString[];
   /** 빠른 기록을 남긴 날짜들 */
   sessionDates: DateString[];
+  /** 오늘 남긴 기록(둘이면 나중에 저장한 것). 있으면 순위 6이 「오늘 기록 고치기」다(스펙 2) */
+  todaySessionId?: string | null;
   /** 「다녀왔어요?」를 이미 물어본 수련일 */
   checkedDates: DateString[];
   /** 정리 안 된 기록 수와 그 기록들에 붙은 기술 수(시간 어림용) */
@@ -49,23 +57,30 @@ export interface PrimaryActionInput {
   pendingTechniques: number;
   /** 오늘 복습할 카드 수 */
   dueCards: number;
+  /** 그중 활성 계획 카드가 맨 앞이거나(first) 그것뿐인지(only) */
+  planCard?: 'only' | 'first' | null;
   resume: ResumeState | null;
   /** 활성 대련 계획이 있는가(관찰·복귀 계획 포함) */
   hasActivePlan: boolean;
   /** 이번 주에 「이번 주는 계획 없이」를 골랐는가 */
   isPlanOffThisWeek: boolean;
-  /** 복귀 모드인가(U6 전에는 늘 false) */
+  /** 복귀 중인가(`rhythm.isReturnMode`) */
   isReturnMode: boolean;
 }
 
+/** 오늘 기록이 이미 있을 때 같은 날 기록이 둘 생기지 않게 고치기로 연다(스펙 2) */
+export const EDIT_TODAY_LABEL = '오늘 기록 고치기';
 export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
+/** 볼 카드가 계획 심상 카드 한 장뿐일 때(설계 4-2) */
+export const PLAN_REVIEW_LABEL = '계획 떠올리기 · 30초';
 
 export type PrimaryAction =
   | { kind: 'resume'; flow: 'review'; label: string }
   | { kind: 'log'; date: DateString; label: string }
+  | { kind: 'edit'; sessionId: string; label: string }
   | { kind: 'checkin'; date: DateString; label: string }
   | { kind: 'organize'; label: string; minutes: number }
-  | { kind: 'review'; label: string; count: number; minutes: number }
+  | { kind: 'review'; label: string; count: number; minutes: number; planCard: 'only' | 'first' | null }
   | { kind: 'plan'; label: string; minutes: 1 };
 
 export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -88,8 +103,8 @@ export function estimateOrganizeMinutes(techniques: number): number {
   return Math.max(2, Math.round(techniques * 2.5));
 }
 
-export function reviewLabel(count: number): string {
-  return `복습 ${count}장 · 약 ${estimateMinutes(count)}분`;
+export function reviewLabel(count: number, isReturn = false): string {
+  return `${isReturn ? '가볍게' : '복습'} ${count}장 · 약 ${estimateMinutes(count)}분`;
 }
 
 /** 오늘보다 앞선 가장 가까운 수련일(최대 7일 전까지). 없으면 null. */
@@ -116,9 +131,10 @@ function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
   if (input.dueCards === 0) return null;
   return {
     kind: 'review',
-    label: reviewLabel(input.dueCards),
+    label: input.planCard === 'only' ? PLAN_REVIEW_LABEL : reviewLabel(input.dueCards, input.isReturnMode),
     count: input.dueCards,
     minutes: estimateMinutes(input.dueCards),
+    planCard: input.planCard ?? null,
   };
 }
 
@@ -161,8 +177,21 @@ export function planDock(input: PrimaryActionInput): DockPlan {
 
   // 순위 2: 지난 수련일에 기록이 없고 아직 안 물었다. 그날 이후 기록이 하나라도 있으면 묻지 않는다.
   const last = lastTrainingDayBefore(today, trainingWeekdays);
-  if (last !== null && !isRestWeek && !checkedDates.includes(last) && !sessionDates.some((date) => date >= last)) {
+  const isLastRest = last !== null && (input.restWeeks ?? []).includes(startOfWeek(last));
+  if (
+    last !== null &&
+    !isRestWeek &&
+    !input.isReturnMode &&
+    !isLastRest &&
+    !checkedDates.includes(last) &&
+    !sessionDates.some((date) => date >= last)
+  ) {
     return withOthers(2, { kind: 'checkin', date: last, label: checkinLabel(last, today) });
+  }
+
+  // 복귀 중: 가볍게 N장이 먼저, 정리는 이번 주 카드의 줄로
+  if (input.isReturnMode && review !== null) {
+    return { ...withOthers(5, review), others: organize !== null ? [organize] : [] };
   }
 
   // 순위 3: 정리
@@ -179,7 +208,10 @@ export function planDock(input: PrimaryActionInput): DockPlan {
   // 순위 6: 할 일 없음
   return {
     rank: 6,
-    primary: { kind: 'log', date: today, label: '도장 다녀왔어요' },
+    primary:
+      input.todaySessionId != null
+        ? { kind: 'edit', sessionId: input.todaySessionId, label: EDIT_TODAY_LABEL }
+        : { kind: 'log', date: today, label: '도장 다녀왔어요' },
     variant: 'secondary',
     others: [],
     isAllDone: true,

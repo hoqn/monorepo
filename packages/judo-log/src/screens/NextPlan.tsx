@@ -34,6 +34,8 @@ interface NextPlanProps {
   made: number;
   /** 이어서 할 복습 카드 수 */
   due: number;
+  /** 다른 계획으로 바꾸면 볼 복습 카드 수. 지금 계획의 카드가 큐에 있었으면 하나 적다 */
+  dueAfterChange: number;
   onConfirm: (result: NextPlanResult, thenReview: boolean) => void;
   onExit: () => void;
 }
@@ -44,7 +46,7 @@ interface NextPlanProps {
  * 빈 칸 없이 조립된 후보는 여기서 바로 확정하고, 칸을 채워야 하면 계획 만들기로 간다.
  * 가이드 신호를 쓰는 후보(같은 기술의 다른 신호)가 있어 계획 만들기처럼 지연 로딩된다.
  */
-export default function NextPlan({ plan, state, today, made, due, onConfirm, onExit }: NextPlanProps) {
+export default function NextPlan({ plan, state, today, made, due: dueNow, dueAfterChange, onConfirm, onExit }: NextPlanProps) {
   const { line, choices, isSuggested } = useMemo(() => {
     const verdict = evaluatePlan(plan, state.planChecks, today);
     const visible = isSuggestionVisible(plan, verdict, state.planChecks);
@@ -58,6 +60,7 @@ export default function NextPlan({ plan, state, today, made, due, onConfirm, onE
 
   const [selectedKey, setSelectedKey] = useState(choices[0]?.key ?? 'keep');
   const selected = choices.find((c) => c.key === selectedKey) ?? choices[0];
+  const due = selected?.content !== undefined ? dueAfterChange : dueNow;
   const isBuild = selected?.route !== undefined;
   const primaryLabel = isBuild ? '계획 고르러 가기' : due > 0 ? `이 계획으로 · 이어서 복습 ${due}장` : '이 계획으로';
 

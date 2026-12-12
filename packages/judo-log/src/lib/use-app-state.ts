@@ -2,12 +2,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppState, Checkin, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
-import { applyGrade } from './scheduler';
+import { applyPlans } from './plan-cards';
+import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, startReviewState } from './review-state';
 import * as questions from './questions';
-import { organizeState } from './organize';
+import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
+import { toggleRestWeek } from './rhythm';
+import {
+  deleteRecord,
+  editRecord,
+  matchUnknownNoteState,
+  restoreRecords,
+  snapshotRecords,
+  type PlanCheckEdit,
+  type RecordEdit,
+  type RecordSnapshot,
+} from './records';
 
 export function useAppState() {
   const [initial] = useState(() => loadState());
@@ -24,11 +36,7 @@ export function useAppState() {
 
   const pendingSessions = useMemo(() => state.sessions.filter((s) => s.organizedAt === undefined), [state.sessions]);
 
-  /** 최근 세션에서 태그한 기술 — 수련일 보정에서 "또 나올 가능성이 높은 기술"로 본다. */
-  const recentTechniqueIds = useMemo(() => {
-    const recent = [...state.sessions].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3);
-    return [...new Set(recent.flatMap((s) => s.techniqueIds))];
-  }, [state.sessions]);
+  const recentTechniqueIds = useMemo(() => recentTechniques(state.sessions), [state.sessions]);
 
   /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
   const logSession = useCallback(
@@ -40,7 +48,8 @@ export function useAppState() {
         unknownNotes,
       };
       const checkId = createId('check');
-      setState((prev) => logSessionState(prev, session, answer, checkId));
+      const today = todayISO();
+      setState((prev) => logSessionState(prev, session, answer, checkId, today));
     },
     [],
   );
@@ -70,52 +79,81 @@ export function useAppState() {
     [state],
   );
 
-  const gradeCard = useCallback((cardId: string, grade: Grade) => {
-    const today = todayISO();
-    setState((prev) => ({
-      ...prev,
-      cards: prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
-      reviewLog: [...prev.reviewLog, { cardId, date: today, grade }],
-      reviewProgress:
-        prev.reviewProgress === null ? null : { ...prev.reviewProgress, index: prev.reviewProgress.index + 1 },
-    }));
+  /** 건너뛰기 「되돌리기」. 정리가 이미 끝났으면 `before`(끝나기 전 카드·메모·기록)도 함께 준다. */
+  const undoSkip = useCallback((draft: OrganizeDraft, before: OrganizeSlice | null) => {
+    setState((prev) => undoSkipState(prev, draft, before));
   }, []);
 
-  /** 복습 큐를 고정해 둔다. 앱을 껐다 켜도 같은 순서로 그 자리부터 이어진다. */
-  const startReview = useCallback((queue: string[]) => {
+  const gradeCard = useCallback((cardId: string, grade: Grade) => {
     const today = todayISO();
-    setState((prev) => {
-      const existing = prev.reviewProgress;
-      if (existing !== null && existing.date === today && existing.index < existing.queue.length) {
-        return prev;
-      }
-      return { ...prev, reviewProgress: { queue, index: 0, date: today } };
-    });
+    setState((prev) => gradeState(prev, cardId, grade, today));
+  }, []);
+
+  /** 활성 계획 카드의 「다음」 */
+  const rehearseCard = useCallback((cardId: string) => {
+    const today = todayISO();
+    setState((prev) => rehearseState(prev, cardId, today));
+  }, []);
+
+  /** 복습 시작. 큐는 바뀐 뒤의 상태로 만든다(방금 계획을 정하고 이어서 복습하는 경우). */
+  const startReview = useCallback(() => {
+    const today = todayISO();
+    setState((prev) => startReviewState(prev, today));
   }, []);
 
   const setTrainingWeekdays = useCallback((weekdays: number[]) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays } }));
   }, []);
 
-  /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. */
+  /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. 규칙은 `lib/records.ts`. */
   const matchUnknownNote = useCallback((sessionId: string, noteIndex: number, techniqueId: string) => {
-    setState((prev) => {
-      const reps = { ...prev.reps };
-      reps[techniqueId] = (reps[techniqueId] ?? 0) + 1;
-      return {
-        ...prev,
-        reps,
-        sessions: prev.sessions.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                techniqueIds: s.techniqueIds.includes(techniqueId) ? s.techniqueIds : [...s.techniqueIds, techniqueId],
-                unknownNotes: s.unknownNotes.filter((_, i) => i !== noteIndex),
-              }
-            : s,
-        ),
-      };
-    });
+    setState((prev) => matchUnknownNoteState(prev, sessionId, noteIndex, techniqueId));
+  }, []);
+
+  /**
+   * 기록 고치기(스펙 2). 고치기 전 값을 돌려준다. 「되돌리기」가 이것으로 정한 키만 되돌린다.
+   * 계획 답: `shownPlanId`는 시트에 보인 계획(그날 계획). 보였으면 답대로 쓰거나 지우고, 안 보였으면 날짜를 옮기거나
+   * (계획이 달라졌으면) 지운다.
+   */
+  const editSession = useCallback(
+    (
+      sessionId: string,
+      edit: RecordEdit,
+      answer: { shownPlanId: string | undefined; answer: plan.PlanAnswer | null; isPlanSame: boolean },
+    ): RecordSnapshot => {
+      const checkId = createId('check');
+      const today = todayISO();
+      const before = snapshotRecords(state);
+      setState((prev) => {
+        let change: PlanCheckEdit;
+        if (answer.shownPlanId !== undefined) {
+          const mine = prev.planChecks.filter((c) => c.sessionId === sessionId);
+          const input = { id: checkId, planId: answer.shownPlanId, sessionId, date: edit.date, editedIn: 'quick-log' } as const;
+          const check = plan.upsertPlanCheck(mine, input, answer.answer).find((c) => c.planId === answer.shownPlanId);
+          change = check === undefined ? { kind: 'clear' } : { kind: 'set', check };
+        } else {
+          change = answer.isPlanSame ? { kind: 'keep' } : { kind: 'clear' };
+        }
+        return editRecord(prev, sessionId, edit, change, today);
+      });
+      return before;
+    },
+    [state],
+  );
+
+  /** 기록 지우기. 지우기 전 값을 돌려준다 */
+  const deleteSession = useCallback(
+    (sessionId: string): RecordSnapshot => {
+      const before = snapshotRecords(state);
+      setState((prev) => deleteRecord(prev, sessionId));
+      return before;
+    },
+    [state],
+  );
+
+  /** 「되돌리기」. 기록에 딸린 키만 그때 값으로 */
+  const restoreSnapshot = useCallback((snapshot: RecordSnapshot) => {
+    setState((prev) => restoreRecords(prev, snapshot));
   }, []);
 
   /** 「다녀왔어요?」에 답한다. 같은 수련일은 다시 묻지 않는다. */
@@ -153,7 +191,7 @@ export function useAppState() {
 
   /**
    * 대련 계획 확정(설계 5-5). 앞 활성 계획을 끝내고 새 계획을 활성으로, 질문을 담아 계획에 잇는다.
-   * 심상 카드 생성(9장)은 U5에서 더한다.
+   * 심상 카드는 `applyPlans`가 계획에 맞춘다(9장).
    */
   const savePlan = useCallback(
     (
@@ -171,11 +209,11 @@ export function useAppState() {
           editedSentence: options.editedSentence,
         });
         const added = questions.addPlanQuestions(prev.questions, options.questions, id, todayISO(), () => createId('question'));
-        return {
-          ...prev,
-          questions: added.list,
-          plans: plans.map((p) => (p.id === made.id ? { ...p, questionIds: added.ids } : p)),
-        };
+        return applyPlans(
+          { ...prev, questions: added.list },
+          plans.map((p) => (p.id === made.id ? { ...p, questionIds: added.ids } : p)),
+          todayISO(),
+        );
       });
       return committed.plan;
     },
@@ -188,20 +226,33 @@ export function useAppState() {
   }, []);
 
   const editPlanSentence = useCallback((planId: string, sentence: string) => {
-    setState((prev) => ({ ...prev, plans: plan.editSentence(prev.plans, planId, sentence) }));
+    setState((prev) => applyPlans(prev, plan.editSentence(prev.plans, planId, sentence), todayISO()));
+  }, []);
+
+  /** 쉬는 주 켜고 끄기(스펙 4). 바로 반영하고 묻지 않는다. 규칙은 `lib/rhythm.ts` */
+  const setRestWeek = useCallback((monday: string, isOn: boolean) => {
+    const today = todayISO();
+    setState((prev) => ({
+      ...prev,
+      restWeeks: toggleRestWeek(prev.restWeeks, monday, isOn, prev.sessions.map((s) => s.date), today),
+    }));
   }, []);
 
   /** 「이번 주는 계획 없이」 */
   const setPlanOffThisWeek = useCallback(() => {
-    setState((prev) => ({ ...prev, ...plan.setPlanOffThisWeek(prev.plans, prev.planOffWeeks, todayISO()) }));
+    const today = todayISO();
+    setState((prev) => {
+      const { plans, planOffWeeks } = plan.setPlanOffThisWeek(prev.plans, prev.planOffWeeks, today);
+      return applyPlans({ ...prev, planOffWeeks }, plans, today);
+    });
   }, []);
 
   /** 「아직 모르겠어요 · 하얘지는 곳만 봐 두기」 */
   const startObservePlan = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      plans: plan.commitPlan(prev.plans, { kind: 'observe' }, { id: createId('plan'), now: new Date().toISOString(), origin: 'builder' }).plans,
-    }));
+    const options = { id: createId('plan'), now: new Date().toISOString(), origin: 'builder' } as const;
+    setState((prev) =>
+      applyPlans(prev, plan.commitPlan(prev.plans, { kind: 'observe' }, options).plans, todayISO()),
+    );
   }, []);
 
   /** 백업에서 가져온 상태로 통째로 바꾼다. */
@@ -231,11 +282,16 @@ export function useAppState() {
     reflectPlan,
     saveOrganizeDraft,
     organizeSession,
+    undoSkip,
     gradeCard,
+    rehearseCard,
     startReview,
     setTrainingWeekdays,
     setAutoplayVideo,
     matchUnknownNote,
+    editSession,
+    deleteSession,
+    restoreSnapshot,
     addQuestion,
     removeQuestion,
     answerQuestion,
@@ -244,6 +300,7 @@ export function useAppState() {
     dismissPlanSuggestion,
     editPlanSentence,
     setPlanOffThisWeek,
+    setRestWeek,
     startObservePlan,
   };
 }

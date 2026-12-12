@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign/core/Layout';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -6,6 +6,14 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { FLOW_ENTRY_WINDOW_MS, FlowEntryContext, Reveal, type RevealPreset } from '../components/Motion';
+
+/** 방금 건너뛴 것 + 「되돌리기」. 흐름이 다음 화면으로 넘어가도 같은 자리(행동 버튼 바로 위)에 한 번 남는다. */
+export interface FlowNotice {
+  text: string;
+  onUndo: () => void;
+}
+
+export const FlowNoticeContext = createContext<FlowNotice | null>(null);
 
 interface FlowFrameProps {
   /** 좌상단 「나중에」. 흐름에서 나가는 유일한 길이다(설계 3-2). */
@@ -29,6 +37,7 @@ export default function FlowFrame({ onExit, status, progress, actions, children 
    * 그려지면 오른쪽에서(next). 처음 그려질 때 한 번 정하고 바꾸지 않는다. 머리와 행동 버튼은 제자리.
    */
   const enteredAt = useContext(FlowEntryContext);
+  const notice = useContext(FlowNoticeContext);
   const [preset] = useState<RevealPreset>(() =>
     performance.now() - enteredAt < FLOW_ENTRY_WINDOW_MS ? 'rise' : 'next',
   );
@@ -61,7 +70,18 @@ export default function FlowFrame({ onExit, status, progress, actions, children 
       footer={
         actions === undefined ? undefined : (
           <LayoutFooter label="흐름 행동" hasDivider>
-            {actions}
+            <VStack gap={notice === null ? 0 : 2}>
+              {/* 화면 낭독기가 줄이 생기는 순간을 읽도록 자리는 늘 그려 둔다 */}
+              <VStack role="status">
+                {notice === null ? null : (
+                  <HStack hAlign="between" vAlign="center" gap={2}>
+                    <Text type="supporting">{notice.text}</Text>
+                    <Button label="되돌리기" variant="ghost" size="lg" onClick={notice.onUndo} />
+                  </HStack>
+                )}
+              </VStack>
+              {actions}
+            </VStack>
           </LayoutFooter>
         )
       }

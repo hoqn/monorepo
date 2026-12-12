@@ -13,11 +13,24 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { Card, Session } from './types';
+import type { OrganizeDraft, OrganizeEntry, Session } from './types';
 import { useAppState } from './lib/use-app-state';
-import { buildQueue } from './lib/scheduler';
-import { todayISO } from './lib/date';
+import { daysUntilFirstReview } from './lib/organize';
+import { lossOf, type RecordSnapshot } from './lib/records';
+import { dueAfterPlanChange, planSavedToast, queueOptionsOf, reviewNow } from './lib/review-state';
+import { startOfWeek, todayISO } from './lib/date';
+import {
+  isFirstBack,
+  isLastWeekOpen,
+  isRestWeek,
+  isReturnMode,
+  isReturnWeek,
+  restCandidates,
+  rhythmLabel,
+  rhythmOf,
+} from './lib/rhythm';
 import { downloadBackup } from './lib/backup';
+import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
 import { byId } from './data/techniques';
@@ -36,8 +49,9 @@ import Organize from './screens/Organize';
 import Handoff from './screens/Handoff';
 import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
+import RhythmSheet from './screens/RhythmSheet';
 import SettingsSheet from './screens/SettingsSheet';
-import FlowFrame from './screens/FlowFrame';
+import FlowFrame, { FlowNoticeContext, type FlowNotice } from './screens/FlowFrame';
 import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
 import PlanReflect from './screens/PlanReflect';
@@ -77,6 +91,11 @@ function completeSentence(content: PlanContent | undefined): string | null {
 
 const isTechnique = (id: string) => byId(id) !== undefined;
 
+/** 토스트는 Dock 위에 하나만(스펙 2). 새 토스트가 뜨면 앞의 것을 바꾼다 */
+const TOAST_LAYER = { maxVisible: 1, inset: { bottom: 64 } } as const;
+/** 기록 지우기·고치기 「되돌리기」 토스트. 같은 ID라 늘 하나 */
+const RECORD_UNDO_TOAST = 'record-undo';
+
 /**
  * 화면 위 제목. 현재 위치를 알려 주는 유일한 표시다(Dock에는 「반대편으로 가는 버튼」만 있다).
  * 기술 안쪽 화면(상세·기본기·용어)은 제목 자리에 「‹ 기술」 뒤로 가기를 둔다. 본문 첫 줄이 그 화면의 제목이라
@@ -109,7 +128,7 @@ export default function App() {
     <InternationalizationProvider locale="ko-KR" overrides={{ 'ko-KR': ASTRYX_KO }}>
       <Theme theme={matbakTheme}>
         {/* useToast는 이 Provider 안쪽(Shell)에서 부른다. 같은 컴포넌트에서 부르면 안 된다. */}
-        <LayerProvider>
+        <LayerProvider toast={TOAST_LAYER}>
           <Shell />
         </LayerProvider>
       </Theme>
@@ -129,9 +148,20 @@ function Shell() {
    * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (그 수련에 계획이 있으면) RP 계획 돌아보기 →
    * (남은 기록이 없고 활성 계획이 있으면) R4 다음 계획, 아니면 정리 끝(Handoff).
    */
-  const [organized, setOrganized] = useState<{ session: Session; made: number; step: 'reflect' | 'after' } | null>(
-    null,
-  );
+  const [organized, setOrganized] = useState<{
+    session: Session;
+    made: number;
+    /** 메모를 쓴 기술(건너뛴 것은 빼고) */
+    memoTechniqueIds: string[];
+    step: 'reflect' | 'after';
+    /** 「건너뛴 기술 적기」(#/organize/:id)로 들어왔는가. 끝나면 계획 돌아보기·다음 계획 없이 정리 끝으로(스펙 2) */
+    isLater?: boolean;
+  } | null>(null);
+  /** 방금 건너뛴 것의 「되돌리기」. 정리 흐름의 다음 행동에서 사라진다. 저장하지 않는다. */
+  const [skipNotice, setSkipNotice] = useState<FlowNotice | null>(null);
+  useEffect(() => {
+    if (route.name !== 'organize') setSkipNotice(null);
+  }, [route.name]);
 
   // 빠른 기록을 연 시각. 같은 날 그 뒤에 만든 계획은 그 수련의 계획이 아니다(설계 8장).
   const logOpenedAt = useRef<string | null>(null);
@@ -139,6 +169,46 @@ function Shell() {
   const wasFlow = useRef(false);
   if (route.name === 'log' && logOpenedAt.current === null) logOpenedAt.current = new Date().toISOString();
   if (route.name !== 'log') logOpenedAt.current = null;
+
+  // 고치는 기록(#/log/:id)과 따로 정리할 기록(#/organize/:id). 없으면(지운 뒤 뒤로 가기) `#/`로 바꾼다(스펙 2).
+  const editing = route.name === 'log-edit' ? state.sessions.find((s) => s.id === route.id) : undefined;
+  const organizeTarget =
+    route.name === 'organize' && route.id !== undefined ? state.sessions.find((s) => s.id === route.id) : undefined;
+  const isMissingRecord =
+    (route.name === 'log-edit' && editing === undefined) ||
+    (route.name === 'organize' && route.id !== undefined && organizeTarget === undefined && organized === null);
+  useEffect(() => {
+    if (isMissingRecord) navigate(routeToPath({ name: 'week' }), { replace: true });
+  }, [isMissingRecord]);
+
+  /** 「되돌리기」 토스트를 닫는 함수. 정리·복습·계획에 들어가면 닫는다: 그사이 바뀐 카드를 옛 값으로 덮지 않는다 */
+  const undoToast = useRef<(() => void) | null>(null);
+  const isFlowRoute = FLOW_ROUTES.has(route.name);
+  useEffect(() => {
+    if (!isFlowRoute) return;
+    undoToast.current?.();
+    undoToast.current = null;
+  }, [isFlowRoute]);
+  const showUndo = (body: string, before: RecordSnapshot) => {
+    const dismiss = toast({
+      body,
+      uniqueID: RECORD_UNDO_TOAST,
+      autoHideDuration: 8000,
+      endContent: (
+        <Button
+          label="되돌리기"
+          variant="secondary"
+          size="lg"
+          onClick={() => {
+            app.restoreSnapshot(before);
+            undoToast.current?.();
+            undoToast.current = null;
+          }}
+        />
+      ),
+    });
+    undoToast.current = typeof dismiss === 'function' ? dismiss : null;
+  };
 
   // 시트 주소(#/settings 등)일 때 뒤에 깔 목적지. 주소로 바로 들어오면 「이번 주」.
   const baseRef = useRef<Route>({ name: 'week' });
@@ -155,28 +225,19 @@ function Shell() {
     clearMigrated();
   }, [migrated, clearMigrated, toast]);
 
-  const queue = useMemo(
-    () =>
-      buildQueue(state.cards, {
-        today,
-        trainingWeekdays: state.settings.trainingWeekdays,
-        recentTechniqueIds,
-      }),
-    [state.cards, state.settings.trainingWeekdays, recentTechniqueIds, today],
-  );
+  /** 오늘 큐와 하던 복습 ("내릴 때 끄면 그 자리부터"). 날짜가 바뀌었으면 오늘 큐로 새로 만든다. */
+  const review = useMemo(() => reviewNow(state, today), [state, today]);
+  const { queue, isResumable } = review;
+  /** 지금 복습을 누르면 볼 장수 */
+  const dueCount = review.next.length;
 
-  /**
-   * 복습 중이던 큐가 남아 있으면 그 순서를 그대로 이어간다 ("내릴 때 끄면 그 자리부터").
-   * 날짜가 바뀌었으면 오늘 큐로 새로 만든다.
-   */
-  const progress = state.reviewProgress;
-  const isResumable = progress !== null && progress.date === today && progress.index < progress.queue.length;
-  const reviewCards: Card[] = useMemo(() => {
-    if (progress === null || progress.date !== today) return queue.cards;
-    const byCardId = new Map(state.cards.map((c) => [c.id, c]));
-    return progress.queue.map((id) => byCardId.get(id)).filter((c): c is Card => c !== undefined);
-  }, [progress, today, queue.cards, state.cards]);
-  const reviewIndex = progress !== null && progress.date === today ? progress.index : 0;
+  // ── 리듬·쉬는 주·복귀(스펙 4). 저장하지 않고 볼 때마다 계산한다. 복습 쪽 판정은 `queueOptionsOf`가 같은 함수로 한다 ──
+  const sessionDates = useMemo(() => state.sessions.map((s) => s.date), [state.sessions]);
+  const isRest = isRestWeek(sessionDates, state.restWeeks, today);
+  const isReturn = isReturnMode(sessionDates, state.restWeeks, today);
+  const isLightWeek = isReturn || isReturnWeek(state.sessions, today);
+  const rhythm = useMemo(() => rhythmOf(sessionDates, state.restWeeks, today), [sessionDates, state.restWeeks, today]);
+  const rhythmText = rhythmLabel(rhythm, isReturn);
 
   // ── 대련 계획(6라운드) ──
   const activePlan = selectActivePlan(state.plans);
@@ -196,18 +257,25 @@ function Shell() {
       planDock({
         today,
         trainingWeekdays: state.settings.trainingWeekdays,
-        isRestWeek: false,
-        sessionDates: state.sessions.map((s) => s.date),
+        isRestWeek: isRest,
+        restWeeks: state.restWeeks,
+        sessionDates,
+        todaySessionId: state.sessions.filter((s) => s.date === today).at(-1)?.id ?? null,
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
         pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
-        dueCards: isResumable ? reviewCards.length - reviewIndex : queue.cards.length,
-        resume: isResumable ? { flow: 'review', done: reviewIndex, total: reviewCards.length } : null,
+        dueCards: dueCount,
+        planCard: review.planCard,
+        resume: isResumable ? { flow: 'review', done: review.index, total: review.cards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
-        isReturnMode: false,
+        isReturnMode: isReturn,
       }),
     [
+      isRest,
+      isReturn,
+      sessionDates,
+      state.restWeeks,
       activePlan,
       isPlanOff,
       today,
@@ -216,24 +284,22 @@ function Shell() {
       state.checkins,
       pendingSessions,
       isResumable,
-      reviewCards.length,
-      reviewIndex,
-      queue.cards.length,
+      review,
+      dueCount,
     ],
   );
 
   const { startReview } = app;
+  const progress = state.reviewProgress;
   const enterReview = (options: { replace?: boolean } = {}) => {
-    startReview(queue.cards.map((c) => c.id));
+    startReview();
     navigate(routeToPath({ name: 'review' }), options);
   };
 
   // #/review로 바로 들어왔는데 오늘 큐가 아직 없으면 만든다.
   useEffect(() => {
-    if (route.name === 'review' && (progress === null || progress.date !== today)) {
-      startReview(queue.cards.map((c) => c.id));
-    }
-  }, [route.name, progress, today, queue.cards, startReview]);
+    if (route.name === 'review' && (progress === null || progress.date !== today)) startReview();
+  }, [route.name, progress, today, startReview]);
 
   const runAction = (action: PrimaryAction) => {
     switch (action.kind) {
@@ -250,6 +316,9 @@ function Shell() {
         return;
       case 'log':
         navigate(routeToPath(action.date === today ? { name: 'log' } : { name: 'log', date: action.date }));
+        return;
+      case 'edit':
+        navigate(routeToPath({ name: 'log-edit', id: action.sessionId }));
         return;
       case 'plan':
         navigate(routeToPath({ name: 'plan' }));
@@ -281,7 +350,7 @@ function Shell() {
     }
     if (result.kind === 'commit') {
       app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+      toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
     } else if (result.dismiss && activePlan !== undefined) {
       app.dismissPlanSuggestion(activePlan.id);
     }
@@ -328,7 +397,7 @@ function Shell() {
             onSave={(content, options) => {
               app.savePlan(content, options);
               goBack(routeToPath({ name: 'week' }));
-              toast({ body: '계획을 정했어요 · 수련 전날 다시 보여 드릴게요' });
+              toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
             }}
           />
         </Suspense>
@@ -337,9 +406,11 @@ function Shell() {
     if (route.name === 'review') {
       return (
         <Review
-          cards={reviewCards}
-          index={reviewIndex}
+          cards={review.cards}
+          index={review.index}
+          plans={state.plans}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
+          onRehearsed={(card) => app.rehearseCard(card.id)}
           onExit={exitFlow}
         />
       );
@@ -347,7 +418,8 @@ function Shell() {
     // 정리
     if (organized !== null) {
       const sessionPlan = planForSession(organized.session.date, state.plans);
-      if (organized.step === 'reflect' && asksPlanAnswer(sessionPlan)) {
+      // 복귀 첫 기록은 계획 돌아보기를 건너뛴다(쉬기 전 계획을 묻지 않았다, 스펙 4)
+      if (organized.step === 'reflect' && organized.session.isReturn !== true && asksPlanAnswer(sessionPlan)) {
         return (
           <PlanReflect
             key={organized.session.id}
@@ -359,13 +431,14 @@ function Shell() {
                 { planId: sessionPlan.id, sessionId: organized.session.id, date: organized.session.date },
                 answer,
               );
+              setSkipNotice(null);
               setOrganized({ ...organized, step: 'after' });
             }}
             onExit={exitFlow}
           />
         );
       }
-      if (pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
+      if (!organized.isLater && pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
         return (
           <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
             <NextPlan
@@ -374,7 +447,8 @@ function Shell() {
               state={state}
               today={today}
               made={organized.made}
-              due={queue.cards.length}
+              due={dueCount}
+              dueAfterChange={dueAfterPlanChange(state, today)}
               onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
               onExit={exitFlow}
             />
@@ -384,15 +458,21 @@ function Shell() {
       return (
         <Handoff
           made={organized.made}
-          due={queue.cards.length}
-          hasMore={pendingSessions.length > 0}
-          onNext={() => setOrganized(null)}
+          firstReviewDays={daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today))}
+          due={dueCount}
+          hasMore={!organized.isLater && pendingSessions.length > 0}
+          onNext={() => {
+            setSkipNotice(null);
+            setOrganized(null);
+          }}
           onReview={() => enterReview({ replace: true })}
           onExit={exitFlow}
         />
       );
     }
-    const pending = pendingSessions[0];
+    const laterId = route.name === 'organize' ? route.id : undefined;
+    const pending = laterId !== undefined ? organizeTarget : pendingSessions[0];
+    const isLater = laterId !== undefined;
     if (pending === undefined) {
       return (
         <FlowFrame
@@ -403,16 +483,44 @@ function Shell() {
         </FlowFrame>
       );
     }
+    const finishOrganize = (entries: OrganizeEntry[]) => {
+      const made = app.organizeSession(pending.id, entries);
+      const memoTechniqueIds = entries.filter((e) => e.memo !== null).map((e) => e.techniqueId);
+      setOrganized({ session: pending, made, memoTechniqueIds, step: isLater ? 'after' : 'reflect', isLater });
+    };
+    /** 건너뛰기. `next`가 초안이면 다음 기술로, 답 목록이면 마지막이라 정리를 끝낸다. */
+    const skip = (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => {
+      const isFinished = Array.isArray(next);
+      const before = isFinished ? { cards: state.cards, notes: state.notes, sessions: state.sessions } : null;
+      if (isFinished) finishOrganize(next);
+      else app.saveOrganizeDraft(next);
+      const name =
+        techniqueIds.length === 1 ? (byId(techniqueIds[0] ?? '')?.ko ?? '') : `기술 ${techniqueIds.length}개`;
+      setSkipNotice({
+        text: `${withJosa(name, '는')} 카드로 다시 볼게요`,
+        onUndo: () => {
+          app.undoSkip(undo, before);
+          setOrganized(null);
+          setSkipNotice(null);
+        },
+      });
+    };
     return (
       <Organize
         key={pending.id}
         session={pending}
+        today={today}
         draft={state.organizeDraft}
         onChangeDraft={app.saveOrganizeDraft}
+        onNext={(draft) => {
+          setSkipNotice(null);
+          app.saveOrganizeDraft(draft);
+        }}
+        onSkip={skip}
         onMatchUnknown={(noteIndex, techniqueId) => app.matchUnknownNote(pending.id, noteIndex, techniqueId)}
         onDone={(entries) => {
-          const made = app.organizeSession(pending.id, entries);
-          setOrganized({ session: pending, made, step: 'reflect' });
+          setSkipNotice(null);
+          finishOrganize(entries);
         }}
         onExit={exitFlow}
       />
@@ -463,10 +571,19 @@ function Shell() {
             saveFailed={app.saveFailed}
             onAction={runAction}
             onLogToday={() => runAction({ kind: 'log', date: today, label: '' })}
+            onEditRecord={(id) => navigate(routeToPath({ name: 'log-edit', id }))}
             onOpenSettings={() => navigate(routeToPath({ name: 'settings' }))}
             onDownloadBackup={() => downloadBackup(state, today)}
+            rhythmLabel={rhythmText}
+            isLastWeekOpen={isLastWeekOpen(sessionDates, state.restWeeks, today)}
+            isRestWeek={isRest}
+            hideDeferred={isRest || isLightWeek}
+            onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
             planCard={
               <PlanCard
+                isReturn={isReturn}
+                onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
+                onRestThisWeek={() => app.setRestWeek(startOfWeek(today), true)}
                 plan={activePlan}
                 isPlanOff={isPlanOff}
                 lastLine={activePlan !== undefined ? lastCheckLine(activePlan, state.planChecks) : null}
@@ -536,8 +653,12 @@ function Shell() {
   );
 
   const logDate = route.name === 'log' ? (route.date ?? today) : today;
-  const logCandidate = planForSession(logDate, state.plans, logOpenedAt.current ?? undefined);
-  const logPlan = asksPlanAnswer(logCandidate) ? logCandidate : undefined;
+  /** 그날 계획 칩을 받을 계획. 새 기록은 시트를 연 뒤 만든 계획을 빼고(설계 8장), 고치기는 그날 계획 그대로 */
+  const askedPlanOn = (date: string, openedAt?: string) => {
+    const candidate = planForSession(date, state.plans, openedAt);
+    return asksPlanAnswer(candidate) ? candidate : undefined;
+  };
+  const editingPlan = editing !== undefined ? askedPlanOn(editing.date) : undefined;
   const checkinDate = plan.primary.kind === 'checkin' ? plan.primary.date : null;
 
   const topNav = isFlow ? undefined : (
@@ -567,7 +688,11 @@ function Shell() {
     <AppShell height="fill" contentPadding={0} mobileNav={false} variant="section" topNav={topNav}>
       {/* 흐름(정리·복습)은 FlowFrame이 위(「나중에」)와 아래(행동 버튼)를 직접 맡는다. */}
       {isFlow ? (
-        <FlowEntryContext.Provider value={flowEnteredAt.current}>{renderFlow()}</FlowEntryContext.Provider>
+        <FlowEntryContext.Provider value={flowEnteredAt.current}>
+          <FlowNoticeContext.Provider value={route.name === 'organize' ? skipNotice : null}>
+            {renderFlow()}
+          </FlowNoticeContext.Provider>
+        </FlowEntryContext.Provider>
       ) : (
         <Layout
           height="fill"
@@ -593,14 +718,62 @@ function Shell() {
         date={logDate}
         today={today}
         recentTechniqueIds={recentTechniqueIds}
-        plan={logPlan}
+        // 복귀 첫 수련이면 쉬기 전 계획을 묻지 않는다(스펙 4)
+        planFor={(date) => (isFirstBack(sessionDates, date) ? undefined : askedPlanOn(date, logOpenedAt.current ?? undefined))}
+        hasRecordOn={(date) => state.sessions.some((s) => s.date === date)}
+        onChangeDate={(date) =>
+          navigate(routeToPath(date === today ? { name: 'log' } : { name: 'log', date }), { replace: true })
+        }
         onClose={closeOverlay}
-        onSave={(ids, notes, date, answer) => {
+        onSave={(ids, notes, date, answer, logPlan) => {
           app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
           closeOverlay();
-          toast({ body: savedToast(logPlan, answer) });
+          toast({
+            body: isFirstBack(sessionDates, date)
+              ? '저장했어요 · 복귀 첫 수련이에요'
+              : savedToast(logPlan, answer, ids.length + notes.length > 0),
+          });
         }}
       />
+
+      {editing !== undefined ? (
+        <QuickLog
+          key={editing.id}
+          isOpen={route.name === 'log-edit'}
+          date={editing.date}
+          today={today}
+          recentTechniqueIds={recentTechniqueIds}
+          record={editing}
+          planFor={(date) => askedPlanOn(date)}
+          initialAnswer={editingPlan !== undefined ? answerFor(state.planChecks, editingPlan.id, editing.id) : null}
+          lossOf={(next) => lossOf(state, editing, next)}
+          hasRecordOn={() => false}
+          onChangeDate={() => undefined}
+          onClose={closeOverlay}
+          onSave={(ids, notes, date, answer, shownPlan) => {
+            const before = app.editSession(
+              editing.id,
+              { date, techniqueIds: ids, unknownNotes: notes },
+              {
+                shownPlanId: shownPlan?.id,
+                answer,
+                isPlanSame: planForSession(editing.date, state.plans)?.id === planForSession(date, state.plans)?.id,
+              },
+            );
+            closeOverlay();
+            showUndo('기록을 고쳤어요', before);
+          }}
+          onDelete={() => {
+            const before = app.deleteSession(editing.id);
+            closeOverlay();
+            showUndo('기록을 지웠어요', before);
+          }}
+          onWriteSkipped={() => {
+            setOrganized(null);
+            navigate(routeToPath({ name: 'organize', id: editing.id }), { replace: true });
+          }}
+        />
+      ) : null}
 
       <CheckinSheet
         isOpen={route.name === 'checkin'}
@@ -658,7 +831,21 @@ function Shell() {
         }}
       />
 
+      <RhythmSheet
+        isOpen={route.name === 'rhythm'}
+        today={today}
+        rhythm={rhythm}
+        title={rhythmText ?? '쉬는 주 정하기'}
+        isReturn={isReturn}
+        candidates={restCandidates(sessionDates, state.restWeeks, today)}
+        restWeeks={state.restWeeks}
+        onToggle={app.setRestWeek}
+        onClose={closeOverlay}
+      />
+
       <SettingsSheet
+        isRestWeek={isRest}
+        onOpenRestWeeks={() => navigate(routeToPath({ name: 'rhythm' }), { replace: true })}
         isOpen={route.name === 'settings'}
         onClose={closeOverlay}
         trainingWeekdays={state.settings.trainingWeekdays}

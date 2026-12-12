@@ -8,10 +8,13 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Token } from '@astryxdesign/core/Token';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import type { Card, Grade } from '../types';
+import type { Card, Grade, SparringPlan } from '../types';
 import { byId } from '../data/techniques';
 import { nextIntervalDays } from '../lib/scheduler';
 import { CARD_TONE } from '../data/card-tone';
+import { planCaveats } from '../lib/plan';
+import { originLine } from '../lib/origin-line';
+import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
 
@@ -28,11 +31,15 @@ const GRADES: Array<{ label: string; variant: 'secondary' | 'primary'; value: Gr
 interface ReviewProps {
   cards: Card[];
   index: number;
+  /** 대련 계획 카드의 뒷면(힘 줄 곳·출처)은 계획에서 읽는다 */
+  plans: SparringPlan[];
   onGrade: (card: Card, grade: Grade) => void;
+  /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
+  onRehearsed: (card: Card) => void;
   onExit: () => void;
 }
 
-export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
+export default function Review({ cards, index, plans, onGrade, onRehearsed, onExit }: ReviewProps) {
   const [isRevealed, setIsRevealed] = useState(false);
   /** 흐름에 들어올 때 본 첫 카드. 그 카드는 FlowFrame이 아래에서 올려 주므로 옆 움직임을 겹치지 않는다 */
   const [firstIndex] = useState(index);
@@ -42,6 +49,12 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
   const card = cards[index];
   const tech = useMemo(() => (card?.techniqueId === undefined ? undefined : byId(card.techniqueId)), [card]);
   const isMental = card?.type === '심상';
+  const plan = card?.planId === undefined ? undefined : plans.find((p) => p.id === card.planId);
+  /**
+   * 활성 계획 카드는 간격 반복을 따르지 않아 세 평가와 「N일 후」가 실제와 다르다. 그래서 「다음」 하나만 둔다.
+   * 졸업한 계획의 카드는 보통 심상 카드처럼 평가한다.
+   */
+  const isRehearsal = plan?.status === 'active';
 
   useEffect(() => {
     setIsRevealed(false);
@@ -75,7 +88,9 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
     onGrade(card, value);
   };
 
-  const actions = isRevealed ? (
+  const actions = isRevealed && isRehearsal ? (
+    <Button label="다음" variant="primary" size="lg" width="100%" onClick={() => onRehearsed(card)} />
+  ) : isRevealed ? (
     <HStack gap={2}>
       {GRADES.map((option) => (
         <VStack key={option.value} gap={1} hAlign="center" width="100%">
@@ -108,7 +123,7 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
       <Reveal key={index} preset="next" isEnabled={index !== firstIndex}>
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
-            <Token color={CARD_TONE[card.type]} label={card.type} />
+            <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 계획' : card.type} />
             {tech !== undefined ? (
               <Text size="sm" color="secondary">
                 {tech.kanji}
@@ -119,9 +134,18 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
           {isMental && !isRevealed ? (
             // 눈 감으라고 시켰으니 볼 게 없어야 한다 — 남은 시간만 크게 띄운다.
             <VStack gap={6} hAlign="center" paddingBlock={8}>
-              <Heading level={2} justify="center">
-                {card.front}
-              </Heading>
+              {plan !== undefined ? (
+                <VStack gap={2} hAlign="center">
+                  <Heading level={2} type="display-3" justify="center" textWrap="balance">
+                    {card.front}
+                  </Heading>
+                  <Text justify="center">판이 시작되는 장면부터 세 번 그려 보세요</Text>
+                </VStack>
+              ) : (
+                <Heading level={2} justify="center">
+                  {card.front}
+                </Heading>
+              )}
               <Heading level={1} type="display-2">
                 {seconds}
               </Heading>
@@ -140,6 +164,8 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
                           <ListItem key={step} label={step} />
                         ))}
                       </List>
+                    ) : plan !== undefined ? (
+                      <PlanBack plan={plan} isRehearsal={isRehearsal} />
                     ) : card.type === '심상' ? (
                       <Text type="large">얼마나 선명했어요?</Text>
                     ) : (
@@ -163,5 +189,24 @@ export default function Review({ cards, index, onGrade, onExit }: ReviewProps) {
         </VStack>
       </Reveal>
     </FlowFrame>
+  );
+}
+
+/** 대련 계획 카드의 뒷면: 힘 줄 곳(있으면)과 출처 줄(설계 9장). 문장이 하지 말 것이거나 확인 전 신호면 그 말도 함께 */
+function PlanBack({ plan, isRehearsal }: { plan: SparringPlan; isRehearsal: boolean }) {
+  const gloss = createGlosser();
+  const part = plan.cue ?? plan.response ?? plan.trigger ?? plan.grip;
+  const source = originLine(part?.origin ?? plan.followOrigin);
+  return (
+    <VStack gap={2}>
+      {plan.cue !== undefined ? <Text type="large">힘은 · {gloss(plan.cue.text)}</Text> : null}
+      {planCaveats(plan).map((c) => (
+        <Text key={c}>{c}</Text>
+      ))}
+      <Text type={isRehearsal ? 'body' : 'large'}>
+        {isRehearsal ? '나머지 순간은 버티기만 해도 돼요' : '얼마나 선명했어요?'}
+      </Text>
+      {source !== null ? <Text type="supporting">{source}</Text> : null}
+    </VStack>
   );
 }

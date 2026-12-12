@@ -7,6 +7,7 @@
  * 그래서 다른 화면(이번 주 등)이 필요한 작은 정보는 이 모듈이 아니라 `guide-index.ts`에 둔다.
  */
 import raw from '../../docs/content/technique-guides.json';
+import { shortNameOfSourceId } from './source-names';
 import type { GuideFile, GuideSectionKey, GuideSource, TechniqueGuide } from './guide-types';
 
 export const GUIDE_FILE = raw as GuideFile;
@@ -31,30 +32,10 @@ export function collectSources(ids: string[]): GuideSource[] {
   return [...list.filter((s) => s.kind === 'instructor'), ...list.filter((s) => s.kind !== 'instructor')];
 }
 
-/**
- * 출처를 항목 옆에 짧게 붙일 때 쓰는 이름. 출처 ID 앞머리로 고른다.
- * 앞머리가 표에 없으면 발행처 원문을 그대로 쓴다(지어내지 않는다).
- */
-const SHORT_BY_PREFIX: Array<[string, string]> = [
-  ['kodokan-', '강도관'],
-  ['ijf-', '국제유도연맹'],
-  ['ajjf-', '전일본유도연맹'],
-  ['mext-', '일본 문부과학성'],
-  ['jsa-', '일본 스포츠청'],
-  ['iwate-', '이와테현 연수 자료'],
-  ['tokyo-boe-', '도쿄도 교육위원회'],
-  ['bja-', '영국유도협회'],
-  ['mju-', '명지대 강의계획서'],
-  ['deguchi-2013', '데구치 외 2013'],
-  ['deguchi-2014', '데구치 외 2014'],
-  ['imamura-2006', '이마무라 외 2006'],
-  ['lee-2008', '이영철 외 2008'],
-];
-
+/** 출처를 항목 옆에 짧게 붙일 때 쓰는 이름(`source-names.ts`). 표에 없으면 발행처 원문 그대로. */
 export function sourceShortName(source: GuideSource): string {
   if (source.kind === 'instructor') return source.instructor;
-  const hit = SHORT_BY_PREFIX.find(([prefix]) => source.id.startsWith(prefix));
-  return hit !== undefined ? hit[1] : source.publisher;
+  return shortNameOfSourceId(source.id) ?? source.publisher;
 }
 
 /**

@@ -6,17 +6,61 @@
  * 확실히 알 수 있어 음소거·탐색(seekTo)·반복재생 같은 제어가 안정적으로 먹힌다.
  */
 
-// 인사·그립 등 준비 동작 구간을 대략적으로 건너뛰기 위한 공통 시작 지점(초). judo 사전 앱과 같은 값.
-// 7라운드 실측: 강도관×IJF 영상은 앞 약 4초가 시리즈 제목 화면이라 2초로는 다 못 건너뛴다(HANDOFF 10장 질문).
-export const INTRO_SKIP_SECONDS = 2;
+/**
+ * 제목 화면을 건너뛰는 공통 시작 지점(초). 앱의 영상 55개를 실제로 재생해 쟀다: 모두 4.25초까지는 제목 화면이거나 밝아지는 중이라
+ * 4.5초로 시작해도 시연이 잘리지 않는다. 측정 방법과 영상별 근거는 `docs/content/video-intro-check.md`.
+ */
+export const INTRO_SKIP_SECONDS = 4.5;
 
 /**
- * 영상별 인트로 끝 시점(초). 사람이 영상을 확인해 채운다. 비어 있으면 공통값(`INTRO_SKIP_SECONDS`).
- * 영상을 보고 짐작해 채우지 않는다. 지금은 하나도 없다.
+ * 공통값보다 늦게 시연이 시작되는 영상의 시작 지점(초). **재생해서 본 값만** 넣는다. 짐작해 채우지 않는다.
+ * 값을 바꾸면 측정 문서의 표도 함께 바꾼다(테스트가 둘을 맞춰 본다).
  */
-export const INTRO_END_BY_VIDEO: Readonly<Record<string, number>> = {};
+export const INTRO_END_BY_VIDEO: Readonly<Record<string, number>> = {
+  '4BUUvqxi_Kk': 5.5, // de-ashi-harai
+  'JPJx9-oAVns': 4.75, // hiza-guruma
+  '699i--pvYmE': 5.5, // sasae-tsurikomi-ashi
+  'c-A_nP7mKAc': 5.5, // o-soto-gari
+  '0itJFhV9pDQ': 5.5, // o-uchi-gari
+  jeQ541ScLB4: 5.5, // ko-soto-gari
+  '3Jb3tZvr9Ng': 5.5, // ko-uchi-gari
+  nw1ZdRjrdRI: 5.5, // okuri-ashi-harai
+  '880WbHvHv6A': 5.5, // tomoe-nage
+  Fgi9b8DJ5sQ: 5, // ura-nage
+  '5VhduA5xkbA': 5.5, // sumi-gaeshi
+  MnNG67pF_a0: 5.5, // yoko-otoshi
+  '3b9Me3Fohpk': 5.5, // tani-otoshi
+  NDaQuJOFBYk: 5.5, // kesa-gatame
+  '5_TS0YHdxcQ': 5.5, // kesa-gatame 탈출
+  Q2fb9jaoUFQ: 5.5, // kuzure-kesa-gatame
+  '-zFQ6h4yKT4': 5.5, // kuzure-kesa-gatame 탈출
+  zQR3IOXxO_Q: 5.5, // kata-gatame
+  '7hP1-W2yovk': 5.5, // kata-gatame 탈출
+  HFuMjOv0WN8: 5.5, // kami-shiho-gatame
+  seGsXy9I4G8: 5.5, // kami-shiho-gatame 탈출
+  TT7XJVSEQxA: 5.5, // yoko-shiho-gatame
+  yK_GSamSPko: 5.5, // yoko-shiho-gatame 탈출
+  '55-rFmBx53g': 5.5, // tate-shiho-gatame
+  JMJBjnst_DA: 5.5, // tate-shiho-gatame 탈출
+  k2cHry9HByQ: 5.5, // nami-juji-jime
+  '9f0n8jez7iA': 5.5, // hadaka-jime
+  EiqyoVcIAi8: 5.5, // okuri-eri-jime
+  AIlTvZb4RlE: 5.5, // ude-garami
+  OWgSOlCuMXw: 5.5, // ude-hishigi-juji-gatame
+  SBf0aTma1VI: 5.5, // ude-hishigi-ude-gatame
+  H2HtAJdiJcE: 5.5, // ude-hishigi-hiza-gatame
+  '8F5p1zuJRG0': 5.5, // ude-hishigi-waki-gatame
+  ZzEycg8R_9M: 5.5, // ude-hishigi-hara-gatame
+  'ClY7g_pX-4s': 5.5, // ude-hishigi-ashi-gatame
+  '6DnvhY0tQVM': 5.5, // ude-hishigi-te-gatame
+  WefAmW4azhk: 5.5, // ude-hishigi-sankaku-gatame
+  BWWb0GoAtZw: 5.5, // ashi-garami
+  VoktcQAxEPg: 21.5, // 낙법
+  BBZG9N4cW0U: 21.5, // 인사·자세
+  zbBtzBd9Eg4: 21.5, // 걷기·이동
+};
 
-/** 인트로 건너뛰기를 켰을 때 시작·반복 지점 */
+/** 인트로 건너뛰기를 켰을 때 시연이 시작되는 지점. 반복할 때 여기로 돌아간다(첫 재생은 `firstPlayStart`) */
 export function introSkipFor(videoId: string): number {
   return INTRO_END_BY_VIDEO[videoId] ?? INTRO_SKIP_SECONDS;
 }
@@ -27,6 +71,14 @@ export function introSkipFor(videoId: string): number {
  * 남아 있고 4.0초에는 사라졌다. 여유를 둬 4.5초.
  */
 export const REVEAL_AFTER_PLAYING_MS = 4500;
+
+/**
+ * 첫 재생을 트는 지점(초). 덮개가 덮여 있는 동안 제목 화면이 지나가고, 걷히는 순간 첫 시연이 시작하도록 덮개 시간만큼 앞당긴다.
+ * `skipTo`는 `introSkipFor`의 값이다. 반복할 때는 덮개가 없으니 이 값이 아니라 `skipTo`로 돌아간다. 건너뛰기를 껐으면 처음부터 튼다.
+ */
+export function firstPlayStart(skipTo: number, isSkipOn: boolean): number {
+  return isSkipOn ? Math.max(0, skipTo - REVEAL_AFTER_PLAYING_MS / 1000) : 0;
+}
 
 export const YOUTUBE_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 
@@ -52,7 +104,8 @@ export function playerVarsFor(options: { auto: boolean; muted: boolean; start: n
     fs: 0,
     rel: 0,
     iv_load_policy: 3,
-    start: options.start,
+    // `start`는 정수만 받는다. 정확한 지점은 준비된 뒤 seekTo로 맞춘다(`VideoPlayer.tsx`).
+    start: Math.floor(options.start),
     origin: options.origin,
   };
 }

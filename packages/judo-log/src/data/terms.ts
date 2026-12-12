@@ -1,4 +1,4 @@
-// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개. 내용은 그대로다.
+// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(내용은 그대로)와 가이드 원문에서 온 용어 2개(쓰리테·히키테).
 import type { Term } from './glossary-types';
 
 export const TERMS: Term[] = [
@@ -103,6 +103,28 @@ export const TERMS: Term[] = [
     shortDefinition: '도복에서 가장 많이 잡는 두 부위',
     longDefinition:
       '소매(소데)는 팔 부분, 깃(에리)은 목 주변 옷깃 부분입니다. 대부분의 기술 이름과 설명에서 기준점으로 등장합니다.',
+  },
+  // 아래 둘은 기술 가이드 원문에 출처와 함께 있는 말만 옮겼다(`docs/content/technique-guides.md` 「용어」, 업어치기 요령 2번
+  // 「쓰리테(깃 잡은 오른손)」, 발목받치기 「끌어당기는 손(왼손)」, 빗당겨치기 힘 줄 곳, 밭다리후리기 마무리).
+  // 「자연본체」는 원문에 낱말만 있고 설명이 없어 넣지 않았다.
+  {
+    id: 'tsurite',
+    term: '깃 잡은 손',
+    japanese: '釣り手',
+    romaji: 'tsurite',
+    category: 'stance-grip',
+    shortDefinition: '맞잡았을 때 상대의 깃을 잡은 손',
+    longDefinition:
+      '오른쪽으로 맞잡으면 오른손입니다. 빗당겨치기에서는 깃 잡은 손을 들어 올리고 끌어당기는 손을 끌어내려, 두 손으로 상대를 넘깁니다.',
+  },
+  {
+    id: 'hikite',
+    term: '끌어당기는 손',
+    japanese: '引き手',
+    romaji: 'hikite',
+    category: 'stance-grip',
+    shortDefinition: '맞잡았을 때 상대의 소매를 잡은 손',
+    longDefinition: '오른쪽으로 맞잡으면 왼손입니다. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않습니다.',
   },
   {
     id: 'kuzushi',

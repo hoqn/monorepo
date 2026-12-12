@@ -23,30 +23,41 @@ import {
   MOMENT_LABEL,
   ONE_BREATH,
   assembleSentence,
+  defendPlan,
+  defenseResponse,
   easierSuggestion,
   evaluatePlan,
   gripHead,
   hasReached,
+  isAvoid,
+  isMirrored,
   missingSlot,
   momentReasonText,
   nextSuggestion,
+  planCaveats,
   recommendMoment,
   selectActivePlan,
   sentenceLength,
   suggestContext,
+  techniqueName,
 } from '../lib/plan';
 import {
   defendTechniqueOrder,
+  defenseTriggerParts,
   followChoices,
   hasStandingGuide,
+  isHighDefenseSafety,
   isHighSafety,
   moveTechniqueOrder,
-  originLine,
   questionsForPlan,
+  responseDetail,
+  responseParts,
   settlePlan,
   triggerParts,
 } from '../lib/plan-materials';
+import { originLine } from '../lib/origin-line';
 import { createGlosser } from '../lib/term-gloss';
+import DefenseNotes, { UnconfirmedToken } from './DefenseNotes';
 import FlowFrame from './FlowFrame';
 
 interface PlanBuilderProps {
@@ -97,7 +108,7 @@ function freshContent(moment: Moment, state: AppState, lastGrip: PlanPart | unde
       return chainWith(lastMove?.techniqueId);
     }
     case 'defend':
-      // 대응 재료(내 상황 카드 뒷면·사범님 답)가 아직 없으면 「사범님께 묻기」가 기본(설계 3-3)
+      // 기술을 고르면 출처 있는 대응이 기본이 되고, 없는 기술은 「사범님께 묻기」로 남는다(설계 3-3)
       return { kind: 'moment', moment, shape: 'ask' };
   }
 }
@@ -212,9 +223,11 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const length = sentenceLength(sentence);
   const missing = missingSlot(content);
   const questions = questionsForPlan(content);
-  const highIds = [content.techniqueId, m === 'chain' ? content.followTechniqueId : undefined].filter(
-    (id): id is string => m !== 'defend' && isHighSafety(id),
-  );
+  // 안전 등급은 내가 서는 쪽 것을 본다: 내가 거는 기술이면 거는 쪽 가이드, 상대가 거는 기술이면 방어 가이드(받는 쪽).
+  // 업어치기처럼 둘이 다를 수 있다.
+  const isHigh = (id: string | undefined) => (m === 'defend' ? isHighDefenseSafety(id) : isHighSafety(id));
+  const isWarned = isHigh(content.techniqueId) || (m === 'chain' && isHigh(content.followTechniqueId));
+  const caveats = planCaveats(content);
 
   const chips = (children: ReactNode) => (
     <HStack wrap="wrap" gap={2}>
@@ -240,9 +253,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
       {note}
     </VStack>
   );
-  // 안전 표시는 내가 거는 기술에만. 상대가 거는 기술(공격받을 때)에 붙이면 뜻이 바뀐다.
   const safetyToken = (id: string) =>
-    m !== 'defend' && isHighSafety(id) ? <Token label="안전 먼저" color="orange" size="sm" /> : undefined;
+    isHigh(id) ? <Token label="안전 먼저" color="orange" size="sm" /> : undefined;
 
   /** 기술 칩. 고른 기술이 목록 밖(검색)이면 맨 앞에 붙인다. */
   const techniqueChips = (
@@ -272,6 +284,12 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   };
 
   const moveOrder = moveTechniqueOrder(state.sessions, today);
+
+  /** 상대가 거는 기술 고르기. 내 말로 쓴 대응은 그대로 두고, 아니면 그 기술의 기본 대응으로 바꾼다 */
+  const pickAttack = (id: string) => {
+    const next = defendPlan(id, { kind: 'mine' });
+    setContent(content.response?.origin.kind === 'mine' ? { ...next, shape: 'full', response: content.response } : next);
+  };
 
   const slots: ReactNode = (() => {
     switch (m) {
@@ -425,14 +443,17 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
       }
       case 'defend': {
         // 기록순: 회고에서 나를 넘긴 기술이 앞에(설계 2-5), 그다음 입문 메치기
-        const core = defendTechniqueOrder(state.plans, state.planChecks, today);
+        const order = defendTechniqueOrder(state.plans, state.planChecks, today);
+        const triggers = defenseTriggerParts(content.techniqueId);
+        const detail = responseDetail(content.response);
+        const triggerChip = (t: PlanPart) =>
+          chip(`d${t.text}`, t.text, content.trigger?.text === t.text, () => setContent({ ...content, trigger: t }));
+        const mirrored = triggers.filter(isMirrored);
         return (
           <>
             {slot(
               '어떤 기술이 올 때?',
-              techniqueChips(core, content.techniqueId, (id) =>
-                setContent({ ...content, techniqueId: id, techniqueOrigin: { kind: 'mine' } }),
-              ),
+              techniqueChips(order, content.techniqueId, pickAttack),
               <Text type="supporting">넘어간 기록이 쌓이면 그 기술이 앞에 와요</Text>,
             )}
             {content.techniqueId !== undefined
@@ -440,20 +461,69 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
                   '그때 나는?',
                   chips(
                     <>
+                      {responseParts(content.techniqueId).map((part) =>
+                        chip(
+                          part.text,
+                          part.text,
+                          content.shape === 'full' && content.response?.text === part.text,
+                          () => setContent({ ...content, shape: 'full', response: part }),
+                          isAvoid(part) ? <Token label="하지 말 것" color="orange" size="sm" /> : undefined,
+                        ),
+                      )}
                       {chip('ask', '사범님께 묻기', content.shape === 'ask', () =>
-                        setContent({ ...content, shape: 'ask', response: undefined }),
+                        setContent({ ...content, shape: 'ask', response: undefined, trigger: undefined }),
                       )}
                       {chip(
                         'mine',
                         '내 말로',
                         content.shape === 'full' && content.response?.origin.kind === 'mine',
-                        () => setMine({ target: 'response', text: content.response?.text ?? '' }),
+                        () =>
+                          setMine({
+                            target: 'response',
+                            text: content.response?.origin.kind === 'mine' ? content.response.text : '',
+                          }),
                       )}
                     </>,
                   ),
-                  <Text type="supporting">막는 법은 가이드에 아직 없어요. 사범님 답을 들으면 내 말로 적어요</Text>,
+                  <VStack gap={1}>
+                    {detail !== null ? <Text type="supporting">{detail}</Text> : null}
+                    {content.response !== undefined ? (
+                      <Text type="supporting">{originLine(content.response.origin)}</Text>
+                    ) : null}
+                    {defenseResponse(content.techniqueId) === undefined ? (
+                      <Text type="supporting">이 기술을 막는 법은 아직 확인된 자료가 없어요</Text>
+                    ) : null}
+                  </VStack>,
                 )
               : null}
+            {content.shape === 'full' && triggers.length > 0
+              ? slot(
+                  '언제 알아채요? (선택)',
+                  <VStack gap={2}>
+                    {chips(
+                      <>
+                        {chip('any', `${techniqueName(content.techniqueId)} 오면`, content.trigger === undefined, () =>
+                          setContent({ ...content, trigger: undefined }),
+                        )}
+                        {triggers.filter((t) => !isMirrored(t)).map(triggerChip)}
+                      </>,
+                    )}
+                    {mirrored.length > 0 ? (
+                      <>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <UnconfirmedToken />
+                          <Text type="supporting">거는 쪽 설명을 받는 쪽으로 뒤집어 읽은 신호예요</Text>
+                        </HStack>
+                        {chips(mirrored.map(triggerChip))}
+                      </>
+                    ) : null}
+                  </VStack>,
+                  <Text type="supporting">신호는 오른쪽 잡기 기준이에요</Text>,
+                )
+              : null}
+            {content.techniqueId !== undefined ? (
+              <DefenseNotes key={content.techniqueId} techniqueId={content.techniqueId} />
+            ) : null}
           </>
         );
       }
@@ -479,7 +549,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
     } else if (m === 'chain') {
       setContent({ ...chainWith(id) });
     } else if (m === 'defend') {
-      setContent({ ...content, techniqueId: id, techniqueOrigin: { kind: 'mine' } });
+      pickAttack(id);
     } else {
       setContent({ ...content, techniqueId: id, techniqueOrigin: { kind: 'mine' }, shape: 'full', trigger: undefined });
     }
@@ -531,15 +601,24 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
             <Text type="supporting" hasTabularNumbers>
               {missing ?? (length <= ONE_BREATH ? `${length}자 · 한 호흡이에요` : '조금 길어요. 한 호흡에 말해 보세요')}
             </Text>
+            {caveats.map((c) => (
+              <Text key={c} type="supporting">
+                {c}
+              </Text>
+            ))}
             {edited !== null ? <Text type="supporting">내 말로 고침</Text> : null}
           </VStack>
         </Card>
 
-        {highIds.length > 0 ? (
+        {isWarned ? (
           <Banner
             status="warning"
             title="받는 쪽 낙법이 먼저인 기술이에요"
-            description="대련에서 써도 되는지 사범님께 먼저 물어볼게요"
+            description={
+              m === 'defend'
+                ? '대련에서 받아도 되는지 사범님께 먼저 물어볼게요'
+                : '대련에서 써도 되는지 사범님께 먼저 물어볼게요'
+            }
             collapsible={false}
           />
         ) : null}
