@@ -12,7 +12,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { useToast } from '@astryxdesign/core/Toast';
+import type { ToastOptions } from '@astryxdesign/core/Toast';
 import type { AppState } from '../types';
 import { parseBackup } from '../lib/backup';
 import { createInitialState } from '../lib/storage';
@@ -35,6 +35,8 @@ interface SettingsSheetProps {
   isRestWeek: boolean;
   /** 「쉬는 주」 줄. 리듬 시트로 바꿔 연다 */
   onOpenRestWeeks: () => void;
+  /** 알림 토스트. `App`의 `notify`라 정리·복습에 들어가면 닫힌다(`lib/toast-rule.ts`) */
+  notify: (options: ToastOptions) => void;
 }
 
 /** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
@@ -57,8 +59,8 @@ export default function SettingsSheet({
   loopClosedSessions,
   isRestWeek,
   onOpenRestWeeks,
+  notify,
 }: SettingsSheetProps) {
-  const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
   const [isResetOpen, setIsResetOpen] = useState(false);
@@ -71,7 +73,7 @@ export default function SettingsSheet({
     if (one === null) return;
     const result = parseBackup(await one.text(), createInitialState());
     if (!result.ok) {
-      toast({ body: '이 파일은 매트밖 백업이 아니에요', type: 'error' });
+      notify({ body: '이 파일은 매트밖 백업이 아니에요', type: 'error' });
       setFile(null);
       return;
     }
@@ -145,7 +147,7 @@ export default function SettingsSheet({
               endContent={<Icon icon="arrowDown" />}
               onClick={() => {
                 onDownloadBackup();
-                toast({ body: '백업 파일을 내려받았어요' });
+                notify({ body: '백업 파일을 내려받았어요' });
               }}
             />
           </List>
@@ -203,7 +205,7 @@ export default function SettingsSheet({
         onAction={() => {
           if (pending !== null && pendingSummary !== null) {
             onImport(pending);
-            toast({ body: `기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장을 가져왔어요` });
+            notify({ body: `기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장을 가져왔어요` });
           }
           setPending(null);
           setFile(null);
@@ -220,7 +222,7 @@ export default function SettingsSheet({
         onAction={() => {
           onReset();
           setIsResetOpen(false);
-          toast({ body: '모든 데이터를 지웠어요' });
+          notify({ body: '모든 데이터를 지웠어요' });
         }}
       />
     </BottomSheet>
