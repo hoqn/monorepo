@@ -17,6 +17,7 @@ describe('새 주소', () => {
     ['#/log?date=2026-12-10', { name: 'log', date: '2026-12-10' }],
     ['#/checkin', { name: 'checkin' }],
     ['#/settings', { name: 'settings' }],
+    ['#/rhythm', { name: 'rhythm' }],
     ['#/organize', { name: 'organize' }],
     ['#/log/session-1', { name: 'log-edit', id: 'session-1' }],
     ['#/organize/session-1', { name: 'organize', id: 'session-1' }],

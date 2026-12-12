@@ -50,6 +50,15 @@ interface ThisWeekProps {
   onAnswerQuestion: (id: string) => void;
   /** 맨 위 「대련 계획」 카드(`PlanCard`) */
   planCard: ReactNode;
+  /** 리듬 자리 문구(`rhythmLabel`). 기록이 없으면 null(스펙 4) */
+  rhythmLabel: string | null;
+  /** 지난주 하나만 비고 이번 주에 아직 안 갔다: 리듬 줄이 이번 주 카드로 올라온다 */
+  isLastWeekOpen: boolean;
+  /** 이번 주가 쉬는 주 */
+  isRestWeek: boolean;
+  /** 밀린 카드 문장을 감출 때(쉬는 주·복귀 중·복귀한 주) */
+  hideDeferred: boolean;
+  onOpenRhythm: () => void;
 }
 
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
@@ -131,6 +140,11 @@ export default function ThisWeek({
   questions,
   onAnswerQuestion,
   planCard,
+  rhythmLabel,
+  isLastWeekOpen,
+  isRestWeek,
+  hideDeferred,
+  onOpenRhythm,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -278,7 +292,7 @@ export default function ThisWeek({
                       label={`${formatShortDate(date)} 다녀왔어요`}
                       icon={<Icon icon="check" size="xsm" />}
                     />
-                  ) : isTraining ? (
+                  ) : isTraining && !isRestWeek ? (
                     <StatusDot
                       variant="neutral"
                       label={isPast ? `${formatShortDate(date)} 수련일, 기록 없음` : `${formatShortDate(date)} 수련일`}
@@ -333,7 +347,25 @@ export default function ThisWeek({
                 );
               })
             )}
-            {trainingWeekdays.length === 0 ? (
+            {/* 지난주 하나만 비었을 때 리듬 줄이 여기로 올라온다. 쉬는 주로 둘지 정하기 가장 좋은 때다(스펙 4) */}
+            {isLastWeekOpen && rhythmLabel !== null ? (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label={rhythmLabel}
+                description="지난주를 쉬는 주로 둘 수 있어요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenRhythm}
+              />
+            ) : null}
+            {isRestWeek ? (
+              <ListItem
+                startContent={<Icon icon="calendar" color="secondary" />}
+                label="이번 주는 쉬는 주예요"
+                description="다녀오면 저절로 간 주가 돼요"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenRhythm}
+              />
+            ) : trainingWeekdays.length === 0 ? (
               <ListItem
                 startContent={<Icon icon="calendar" color="secondary" />}
                 label="도장 가는 요일을 알려 주세요"
@@ -379,7 +411,7 @@ export default function ThisWeek({
               />
             )}
           </List>
-          {queue.deferredCount > 0 && !plan.isAllDone ? (
+          {queue.deferredCount > 0 && !plan.isAllDone && !hideDeferred ? (
             <Text type="supporting">
               밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은
               내일 이어서 봐요.
@@ -391,7 +423,13 @@ export default function ThisWeek({
       {questions.length > 0 ? questionSection : null}
 
       <VStack gap={2}>
-        <Heading level={3}>지난 기록</Heading>
+        {/* 리듬은 지난 기록을 한 줄로 요약한 것이라 제목 오른쪽에 둔다. 올라와 있으면 여기서는 감춘다(스펙 4) */}
+        <HStack hAlign="between" vAlign="center">
+          <Heading level={3}>지난 기록</Heading>
+          {rhythmLabel !== null && !isLastWeekOpen ? (
+            <Button label={rhythmLabel} variant="ghost" size="lg" onClick={onOpenRhythm} />
+          ) : null}
+        </HStack>
         {weeks.length === 0 ? (
           <Card variant="muted" padding={4}>
             <EmptyState

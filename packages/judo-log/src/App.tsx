@@ -18,7 +18,17 @@ import { useAppState } from './lib/use-app-state';
 import { daysUntilFirstReview } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import { dueAfterPlanChange, planSavedToast, queueOptionsOf, reviewNow } from './lib/review-state';
-import { todayISO } from './lib/date';
+import { startOfWeek, todayISO } from './lib/date';
+import {
+  isFirstBack,
+  isLastWeekOpen,
+  isRestWeek,
+  isReturnMode,
+  isReturnWeek,
+  restCandidates,
+  rhythmLabel,
+  rhythmOf,
+} from './lib/rhythm';
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
@@ -39,6 +49,7 @@ import Organize from './screens/Organize';
 import Handoff from './screens/Handoff';
 import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
+import RhythmSheet from './screens/RhythmSheet';
 import SettingsSheet from './screens/SettingsSheet';
 import FlowFrame, { FlowNoticeContext, type FlowNotice } from './screens/FlowFrame';
 import PlanCard from './screens/PlanCard';
@@ -220,6 +231,14 @@ function Shell() {
   /** 지금 복습을 누르면 볼 장수 */
   const dueCount = review.next.length;
 
+  // ── 리듬·쉬는 주·복귀(스펙 4). 저장하지 않고 볼 때마다 계산한다. 복습 쪽 판정은 `queueOptionsOf`가 같은 함수로 한다 ──
+  const sessionDates = useMemo(() => state.sessions.map((s) => s.date), [state.sessions]);
+  const isRest = isRestWeek(sessionDates, state.restWeeks, today);
+  const isReturn = isReturnMode(sessionDates, state.restWeeks, today);
+  const isLightWeek = isReturn || isReturnWeek(state.sessions, today);
+  const rhythm = useMemo(() => rhythmOf(sessionDates, state.restWeeks, today), [sessionDates, state.restWeeks, today]);
+  const rhythmText = rhythmLabel(rhythm, isReturn);
+
   // ── 대련 계획(6라운드) ──
   const activePlan = selectActivePlan(state.plans);
   const isPlanOff = isPlanOffWeek(state.planOffWeeks, today);
@@ -238,8 +257,9 @@ function Shell() {
       planDock({
         today,
         trainingWeekdays: state.settings.trainingWeekdays,
-        isRestWeek: false,
-        sessionDates: state.sessions.map((s) => s.date),
+        isRestWeek: isRest,
+        restWeeks: state.restWeeks,
+        sessionDates,
         todaySessionId: state.sessions.filter((s) => s.date === today).at(-1)?.id ?? null,
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
@@ -249,9 +269,13 @@ function Shell() {
         resume: isResumable ? { flow: 'review', done: review.index, total: review.cards.length } : null,
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
-        isReturnMode: false,
+        isReturnMode: isReturn,
       }),
     [
+      isRest,
+      isReturn,
+      sessionDates,
+      state.restWeeks,
       activePlan,
       isPlanOff,
       today,
@@ -326,7 +350,7 @@ function Shell() {
     }
     if (result.kind === 'commit') {
       app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      toast({ body: planSavedToast(state.settings.trainingWeekdays, today) });
+      toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
     } else if (result.dismiss && activePlan !== undefined) {
       app.dismissPlanSuggestion(activePlan.id);
     }
@@ -373,7 +397,7 @@ function Shell() {
             onSave={(content, options) => {
               app.savePlan(content, options);
               goBack(routeToPath({ name: 'week' }));
-              toast({ body: planSavedToast(state.settings.trainingWeekdays, today) });
+              toast({ body: planSavedToast(queueOptionsOf(state, today), today) });
             }}
           />
         </Suspense>
@@ -394,7 +418,8 @@ function Shell() {
     // 정리
     if (organized !== null) {
       const sessionPlan = planForSession(organized.session.date, state.plans);
-      if (organized.step === 'reflect' && asksPlanAnswer(sessionPlan)) {
+      // 복귀 첫 기록은 계획 돌아보기를 건너뛴다(쉬기 전 계획을 묻지 않았다, 스펙 4)
+      if (organized.step === 'reflect' && organized.session.isReturn !== true && asksPlanAnswer(sessionPlan)) {
         return (
           <PlanReflect
             key={organized.session.id}
@@ -549,8 +574,16 @@ function Shell() {
             onEditRecord={(id) => navigate(routeToPath({ name: 'log-edit', id }))}
             onOpenSettings={() => navigate(routeToPath({ name: 'settings' }))}
             onDownloadBackup={() => downloadBackup(state, today)}
+            rhythmLabel={rhythmText}
+            isLastWeekOpen={isLastWeekOpen(sessionDates, state.restWeeks, today)}
+            isRestWeek={isRest}
+            hideDeferred={isRest || isLightWeek}
+            onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
             planCard={
               <PlanCard
+                isReturn={isReturn}
+                onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
+                onRestThisWeek={() => app.setRestWeek(startOfWeek(today), true)}
                 plan={activePlan}
                 isPlanOff={isPlanOff}
                 lastLine={activePlan !== undefined ? lastCheckLine(activePlan, state.planChecks) : null}
@@ -685,7 +718,8 @@ function Shell() {
         date={logDate}
         today={today}
         recentTechniqueIds={recentTechniqueIds}
-        planFor={(date) => askedPlanOn(date, logOpenedAt.current ?? undefined)}
+        // 복귀 첫 수련이면 쉬기 전 계획을 묻지 않는다(스펙 4)
+        planFor={(date) => (isFirstBack(sessionDates, date) ? undefined : askedPlanOn(date, logOpenedAt.current ?? undefined))}
         hasRecordOn={(date) => state.sessions.some((s) => s.date === date)}
         onChangeDate={(date) =>
           navigate(routeToPath(date === today ? { name: 'log' } : { name: 'log', date }), { replace: true })
@@ -694,7 +728,11 @@ function Shell() {
         onSave={(ids, notes, date, answer, logPlan) => {
           app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
           closeOverlay();
-          toast({ body: savedToast(logPlan, answer, ids.length + notes.length > 0) });
+          toast({
+            body: isFirstBack(sessionDates, date)
+              ? '저장했어요 · 복귀 첫 수련이에요'
+              : savedToast(logPlan, answer, ids.length + notes.length > 0),
+          });
         }}
       />
 
@@ -793,7 +831,21 @@ function Shell() {
         }}
       />
 
+      <RhythmSheet
+        isOpen={route.name === 'rhythm'}
+        today={today}
+        rhythm={rhythm}
+        title={rhythmText ?? '쉬는 주 정하기'}
+        isReturn={isReturn}
+        candidates={restCandidates(sessionDates, state.restWeeks, today)}
+        restWeeks={state.restWeeks}
+        onToggle={app.setRestWeek}
+        onClose={closeOverlay}
+      />
+
       <SettingsSheet
+        isRestWeek={isRest}
+        onOpenRestWeeks={() => navigate(routeToPath({ name: 'rhythm' }), { replace: true })}
         isOpen={route.name === 'settings'}
         onClose={closeOverlay}
         trainingWeekdays={state.settings.trainingWeekdays}

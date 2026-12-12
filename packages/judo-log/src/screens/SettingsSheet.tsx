@@ -31,14 +31,18 @@ interface SettingsSheetProps {
   onReset: () => void;
   /** 검증 데이터: 루프가 닫힌 수련 수(설계 8장). 숫자로만, 비율은 쓰지 않는다 */
   loopClosedSessions: number;
+  /** 이번 주가 쉬는 주인가(스펙 4) */
+  isRestWeek: boolean;
+  /** 「쉬는 주」 줄. 리듬 시트로 바꿔 연다 */
+  onOpenRestWeeks: () => void;
 }
 
 /** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
- * 톱니 시트 (설계 9-6). 수련 요일, 영상 자동 재생, 백업, 데이터 지우기.
- * 검증 데이터는 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·휴식 주·알림은 1단계 이후.
+ * 톱니 시트 (설계 9-6). 수련 요일·쉬는 주(리듬 시트로), 영상 자동 재생, 백업, 데이터 지우기.
+ * 검증 데이터는 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·알림은 1단계 이후.
  */
 export default function SettingsSheet({
   isOpen,
@@ -51,6 +55,8 @@ export default function SettingsSheet({
   onImport,
   onReset,
   loopClosedSessions,
+  isRestWeek,
+  onOpenRestWeeks,
 }: SettingsSheetProps) {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -106,6 +112,14 @@ export default function SettingsSheet({
           <Text type="supporting">
             수련 1~2일 전에 그날 나올 만한 기술 카드를 앞당겨 드려요. 요일이 매번 다르면 비워 두세요.
           </Text>
+          <List>
+            <ListItem
+              label="쉬는 주"
+              description={isRestWeek ? '이번 주는 쉬는 주예요' : '부상이나 출장이 있는 주를 정해요'}
+              endContent={<Icon icon="chevronRight" color="secondary" />}
+              onClick={onOpenRestWeeks}
+            />
+          </List>
         </VStack>
 
         <VStack gap={2}>

@@ -33,6 +33,10 @@ interface PlanCardProps {
   onChange: () => void;
   onAcceptSuggestion: () => void;
   onDismissSuggestion: () => void;
+  /** 복귀 중(스펙 4). 계획 대신 「다시 왔네요」 카드 */
+  isReturn?: boolean;
+  onOpenBasics?: () => void;
+  onRestThisWeek?: () => void;
 }
 
 /**
@@ -50,7 +54,31 @@ export default function PlanCard({
   onChange,
   onAcceptSuggestion,
   onDismissSuggestion,
+  isReturn = false,
+  onOpenBasics,
+  onRestThisWeek,
 }: PlanCardProps) {
+  // 복귀 중: 환영은 Token 한 번. 할 일(낙법, 가볍게)이 바로 보이게 한다. 쉬기 전 계획은 바꾸지 않고 한 줄로만 보인다
+  if (isReturn) {
+    return (
+      <Card padding={4}>
+        <VStack gap={3}>
+          <HStack>
+            <Token label="다시 왔네요" color="blue" size="sm" />
+          </HStack>
+          <Text type="display-3" textWrap="balance">
+            낙법과 기본 연결만
+          </Text>
+          {plan?.kind === 'moment' ? <Text type="supporting">쉬기 전 계획 · {plan.sentence}</Text> : null}
+          <HStack gap={2} wrap="wrap">
+            <Button label="기본기 보기" variant="secondary" size="lg" onClick={onOpenBasics} />
+            <Button label="이번 주는 쉬어요" variant="ghost" size="lg" onClick={onRestThisWeek} />
+          </HStack>
+        </VStack>
+      </Card>
+    );
+  }
+
   const buildButton = isDockPlan ? null : (
     <Button label={PLAN_ACTION_LABEL} variant="secondary" size="lg" width="100%" onClick={onBuild} />
   );

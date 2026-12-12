@@ -312,9 +312,9 @@ describe('문구', () => {
   });
 
   it('계획을 정한 뒤 알림은 카드가 실제로 나오는 날이다', () => {
-    expect(planSavedToast(TUE_THU, FRI)).toContain('수련 전날');
-    expect(planSavedToast(TUE_THU, SUN)).toContain('내일');
-    expect(planSavedToast(TUE_THU, MON)).toContain('내일');
-    expect(planSavedToast([], FRI)).toContain('내일');
+    expect(planSavedToast({ trainingWeekdays: TUE_THU }, FRI)).toContain('수련 전날');
+    expect(planSavedToast({ trainingWeekdays: TUE_THU }, SUN)).toContain('내일');
+    expect(planSavedToast({ trainingWeekdays: TUE_THU }, MON)).toContain('내일');
+    expect(planSavedToast({ trainingWeekdays: [] }, FRI)).toContain('내일');
   });
 });

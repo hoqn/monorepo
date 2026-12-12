@@ -216,6 +216,99 @@ async function run(width, height, withShots) {
     const chipsAfter = await p.eval(`[...document.querySelectorAll('[aria-pressed]')].map((n) => n.textContent.trim()).join(',')`);
     expect(chipsAfter === chipsBefore, `${width}px 최근 기술 칩이 그대로`);
   }
+  if (wants('rhythm')) {
+    const weekly = (weeks) =>
+      weeks.map((n) => ({ id: `w${n}`, date: iso(day(-7 * n)), techniqueIds: ['seoi-nage'], unknownNotes: [], organizedAt: iso(day(-7 * n)) }));
+    const dueCards = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, type: '명칭', front: `카드 ${i}`, step: 1, dueDate: iso(day(-2)) }));
+    const rhythmState = (sessions, extra = {}) => ({ ...recordsState(), sessions, planChecks: [], cards: dueCards, restWeeks: [], ...extra });
+    const restWeeks = async () => (await saved()).restWeeks;
+    const monday = (n = 0) => {
+      const d = day(-7 * n);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      return iso(d);
+    };
+
+    // 4-a 리듬 자리 · 4-b 시트(9주째 매주 다녀옴, 이번 주는 아직)
+    await seed(p, BASE, rhythmState(weekly([1, 2, 3, 4, 5, 6, 7, 8, 9])));
+    await p.goto(`${BASE}/`, 1500);
+    await p.scrollTo('지난 기록');
+    await has('최근 8주 중 8주 갔어요', '8주 리듬');
+    await shot('rhythm-row');
+    await p.click('최근 8주 중 8주 갔어요', 900);
+    await has('이번 주는 쉬어요', '8주를 다 가면 「이번 주는 쉬어요」만');
+    await hasNot('지난주는 쉬었어요', '간 주는 정할 수 없다');
+    await shot('rhythm-sheet');
+
+    // 4-c 지난주만 빔 → 올라온 줄 → 지난주를 쉬는 주로(완료 2)
+    await seed(p, BASE, rhythmState(weekly([2, 3, 4, 5, 6, 7, 8, 9, 10])));
+    await p.goto(`${BASE}/`, 1500);
+    await has('지난주를 쉬는 주로 둘 수 있어요', '지난주만 비면 줄이 올라온다');
+    await has('최근 8주 중 7주 갔어요');
+    await shot('rhythm-raised');
+    await p.click('최근 8주 중 7주 갔어요', 900);
+    await shot('rest-choose');
+    await p.click('지난주는 쉬었어요', 600);
+    expect(JSON.stringify(await restWeeks()) === JSON.stringify([monday(1)]), `${width}px 지난주가 쉬는 주로 저장`);
+    await p.goto(`${BASE}/`, 1500);
+    await hasNot('지난주를 쉬는 주로 둘 수 있어요', '쉬는 주로 두면 올라온 줄이 사라진다');
+    await has('최근 8주 중 8주 갔어요', '쉬는 주는 빼고 센다');
+
+    // 4-e 이번 주가 쉬는 주(톱니 → 쉬는 주)
+    await p.click('설정', 900);
+    await has('부상이나 출장이 있는 주를 정해요');
+    await shot('settings-rest');
+    await p.click('쉬는 주', 900);
+    await p.click('이번 주는 쉬어요', 600);
+    await p.goto(`${BASE}/`, 1500);
+    await has('이번 주는 쉬는 주예요');
+    await has('다녀오면 저절로 간 주가 돼요');
+    await shot('rest-week');
+    // 쉬는 주에 기록 → restWeeks에서 빠진다(완료 3)
+    await p.goto(`${BASE}/#/log`, 1500);
+    await p.click('다녀온 것만 남기기', 900);
+    expect(!(await restWeeks()).includes(monday(0)), `${width}px 쉬는 주에 기록하면 restWeeks에서 빠진다`);
+    await hasNot('이번 주는 쉬는 주예요', '쉬는 주 화면이 풀린다');
+
+    // 4-f 복귀(마지막 기록이 3주 전)
+    await seed(p, BASE, rhythmState(weekly([3, 4, 5, 6])));
+    await p.goto(`${BASE}/`, 1500);
+    await has('다시 왔네요');
+    await has('낙법과 기본 연결만');
+    await has('쉬기 전 계획 · ');
+    await has('가볍게 5장', 'Dock 가볍게 5장');
+    await shot('return');
+    await p.scrollTo('지난 기록');
+    await has('쉬는 주 정하기', '리듬 자리는 쉬는 주 정하기');
+    await p.click('쉬는 주 정하기', 900);
+    await has('쉰 주는 빼고 셀게요. 숫자는 다녀온 뒤에 보여요.');
+    await shot('return-sheet');
+    await p.goto(`${BASE}/#/log`, 1500);
+    await hasNot('어디까지 갔어요?', '복귀 첫 기록 시트에는 계획 질문이 없다');
+    await shot('return-log');
+    await p.click('업어치기');
+    await p.click('저장 · 1개', 900);
+    await has('저장했어요 · 복귀 첫 수련이에요');
+    const back = (await saved()).sessions.at(-1);
+    expect(back.isReturn === true, `${width}px 복귀 첫 기록 표시`);
+    await hasNot('다시 왔네요', '계획 카드가 쉬기 전 계획으로 돌아온다');
+    await shot('return-after');
+    // 그 기록을 정리하면 계획 돌아보기(RP) 없이 다음으로(완료 5)
+    await p.goto(`${BASE}/#/organize`, 1500);
+    await p.eval(`(() => { const t = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, '깃 잡고 돌기'); t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(300);
+    await p.click('정리 끝내기', 1200);
+    await hasNot('· 계획', '복귀 첫 기록은 계획 돌아보기를 건너뛴다');
+    await shot('return-organized');
+
+    // 이번 주를 쉬는 주로 둔 채 다녀와도 복귀 첫 수련(완료 4)
+    await seed(p, BASE, rhythmState(weekly([3, 4]), { restWeeks: [monday(0)] }));
+    await p.goto(`${BASE}/`, 1500);
+    await has('이번 주는 쉬는 주예요', '이번 주를 쉬는 주로 두면 쉬는 주 화면');
+    await hasNot('다시 왔네요', '복귀 카드 대신');
+    await p.goto(`${BASE}/#/log`, 1500);
+    await p.click('다녀온 것만 남기기', 900);
+    await has('저장했어요 · 복귀 첫 수련이에요', '쉬는 주로 둔 채 다녀와도 복귀 첫 수련');
+  }
   await p.close();
   await sleep(100);
 }

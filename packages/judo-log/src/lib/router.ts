@@ -18,6 +18,7 @@ export type PlanEntry = 'next' | 'easier' | 'redo';
  *   #/log/:id         저장한 기록 고치기(같은 시트). 그 기록이 없으면 화면이 `#/`로 바꾼다
  *   #/checkin         「어제 다녀왔어요?」 시트
  *   #/settings        톱니 시트
+ *   #/rhythm          최근 8주 리듬과 쉬는 주 시트(복귀 중에는 「쉬는 주 정하기」)
  *   #/organize        정리 (전체 화면 흐름)
  *   #/organize/:id    그 기록 정리. 정리한 기록이면 「기억 안 나요」로 넘긴 기술만
  *   #/review          복습 (전체 화면 흐름)
@@ -40,13 +41,14 @@ export type Route =
   | { name: 'log-edit'; id: string }
   | { name: 'checkin' }
   | { name: 'settings' }
+  | { name: 'rhythm' }
   | { name: 'organize'; id?: string }
   | { name: 'review' }
   | { name: 'plan'; moment?: Moment; from?: PlanEntry }
   | { name: 'plan-change' };
 
 /** 시트로 열리는 주소. 뒤에는 직전 목적지 화면이 그대로 깔린다. */
-export const SHEET_ROUTES = new Set<Route['name']>(['log', 'log-edit', 'checkin', 'settings', 'plan-change']);
+export const SHEET_ROUTES = new Set<Route['name']>(['log', 'log-edit', 'checkin', 'settings', 'rhythm', 'plan-change']);
 /** Dock 없이 전체 화면을 쓰는 흐름 */
 export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review', 'plan']);
 
@@ -78,6 +80,8 @@ export function routeToPath(route: Route): string {
       return '/checkin';
     case 'settings':
       return '/settings';
+    case 'rhythm':
+      return '/rhythm';
     case 'organize':
       return route.id === undefined ? '/organize' : `/organize/${encodeURIComponent(route.id)}`;
     case 'review':
@@ -140,6 +144,7 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
       return at(second === undefined ? { name: 'organize' } : { name: 'organize', id: decodeURIComponent(second) });
     case 'checkin':
     case 'settings':
+    case 'rhythm':
     case 'review':
       return second === undefined ? at({ name: first }) : to({ name: first });
 

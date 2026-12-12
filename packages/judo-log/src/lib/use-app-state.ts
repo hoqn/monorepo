@@ -9,6 +9,7 @@ import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
+import { toggleRestWeek } from './rhythm';
 import {
   deleteRecord,
   editRecord,
@@ -228,6 +229,15 @@ export function useAppState() {
     setState((prev) => applyPlans(prev, plan.editSentence(prev.plans, planId, sentence), todayISO()));
   }, []);
 
+  /** 쉬는 주 켜고 끄기(스펙 4). 바로 반영하고 묻지 않는다. 규칙은 `lib/rhythm.ts` */
+  const setRestWeek = useCallback((monday: string, isOn: boolean) => {
+    const today = todayISO();
+    setState((prev) => ({
+      ...prev,
+      restWeeks: toggleRestWeek(prev.restWeeks, monday, isOn, prev.sessions.map((s) => s.date), today),
+    }));
+  }, []);
+
   /** 「이번 주는 계획 없이」 */
   const setPlanOffThisWeek = useCallback(() => {
     const today = todayISO();
@@ -290,6 +300,7 @@ export function useAppState() {
     dismissPlanSuggestion,
     editPlanSentence,
     setPlanOffThisWeek,
+    setRestWeek,
     startObservePlan,
   };
 }

@@ -176,6 +176,10 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     planOffWeeks: Array.isArray(raw.planOffWeeks)
       ? [...new Set(raw.planOffWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))]
       : [],
+    // 스펙 4. 없으면(그 전 데이터) 쉬는 주 없음
+    restWeeks: Array.isArray(raw.restWeeks)
+      ? [...new Set(raw.restWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))].sort()
+      : [],
     organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
   });
   return syncPlanCards(linkMemos(state));

@@ -110,6 +110,8 @@ export interface Session {
   skippedTechniqueIds?: string[];
   /** 정리한 기록에 기술을 더해 「정리 전」으로 돌아갔을 때, 이미 정리한 기술. 정리에서 더한 기술만 묻는다 */
   organizedTechniqueIds?: string[];
+  /** 복귀 첫 기록(스펙 4, `isFirstBack`). 정리에서 계획 돌아보기를 건너뛰고, 그 주 복습을 가볍게 한다 */
+  isReturn?: true;
 }
 
 export interface ReviewLogEntry {
@@ -327,8 +329,8 @@ export interface OrganizeDraft {
 }
 
 /**
- * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와
- * 선택 키 `Session.skippedTechniqueIds`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
+ * 선택 키 `Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -351,6 +353,8 @@ export interface AppState {
   planChecks: PlanCheck[];
   /** 「이번 주는 계획 없이」를 고른 주의 월요일 'YYYY-MM-DD' */
   planOffWeeks: string[];
+  /** 쉬는 주의 월요일 'YYYY-MM-DD'(스펙 4). 리듬에서 빼고, 그 주에는 수련일 앞당김·다녀왔어요 질문·계획 권유를 하지 않는다 */
+  restWeeks: string[];
   /** 하던 정리. 끝내면 null */
   organizeDraft: OrganizeDraft | null;
 }

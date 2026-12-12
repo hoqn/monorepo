@@ -1,5 +1,6 @@
 import type { AppState, Card, Grade, Session } from '../types';
-import { addDays, type DateString } from './date';
+import { addDays, startOfWeek, type DateString } from './date';
+import { RETURN_LIMIT, isReturnMode, isReturnWeek } from './rhythm';
 import { applyPlans, rehearsalOf } from './plan-cards';
 import { applyGrade, buildQueue, planFirstRule, type Queue, type QueueOptions } from './scheduler';
 
@@ -15,15 +16,35 @@ export function recentTechniqueIds(sessions: Session[]): string[] {
   return [...new Set(recent.flatMap((s) => s.techniqueIds))];
 }
 
+/**
+ * 큐 조건. 쉬는 주·복귀 판정은 여기서 한 번 정해 `planFirstRule`·`boostRule`·상한으로 넘긴다(스펙 4).
+ * 화면마다 따로 판정하지 않는다: 큐, 정리 끝 문구, 「이어서 복습 N장」, Dock 숫자가 모두 이 값을 쓴다.
+ */
 export function queueOptionsOf(state: AppState, today: DateString): QueueOptions {
+  const sessionDates = state.sessions.map((s) => s.date);
+  const went = new Set(sessionDates.map(startOfWeek));
+  const isReturn = isReturnMode(sessionDates, state.restWeeks, today);
   return {
     today,
     trainingWeekdays: state.settings.trainingWeekdays,
     recentTechniqueIds: recentTechniqueIds(state.sessions),
     reviewLog: state.reviewLog,
-    sessionDates: state.sessions.map((s) => s.date),
+    sessionDates,
     rehearsal: rehearsalOf(state, today),
+    // 다녀온 주는 쉬는 주로 표시돼 있어도 쉬는 주가 아니다
+    restWeeks: state.restWeeks.filter((w) => !went.has(w)),
+    isReturn,
+    ...(isReturn || isReturnWeek(state.sessions, today) ? { limit: Math.max(0, RETURN_LIMIT - seenToday(state, today)) } : {}),
   };
+}
+
+/** 오늘 이미 본 장수(평가한 카드와 떠올린 계획 카드). 복귀 때 5장을 끝냈으면 그날은 더 권하지 않는다 */
+function seenToday(state: AppState, today: DateString): number {
+  const graded = new Set(state.reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
+  state.cards.forEach((c) => {
+    if (c.rehearsedAt === today) graded.add(c.id);
+  });
+  return graded.size;
 }
 
 interface Progress {
@@ -133,14 +154,22 @@ export function dueAfterPlanChange(state: AppState, today: DateString): number {
   return reviewNow(applyPlans(state, plans, today), today).next.length;
 }
 
-/** 계획을 정한 뒤의 알림. 카드가 실제로 다음에 나오는 날로 쓴다(`planFirstRule`과 같은 조건). */
-export function planSavedToast(trainingWeekdays: number[], today: DateString): string {
+/**
+ * 계획을 정한 뒤의 알림. 카드가 실제로 다음에 나오는 날로 쓴다(`planFirstRule`과 같은 조건: 쉬는 주·복귀 포함).
+ * `options`는 `queueOptionsOf`의 값이다.
+ */
+export function planSavedToast(
+  options: Pick<QueueOptions, 'trainingWeekdays' | 'restWeeks' | 'isReturn'>,
+  today: DateString,
+): string {
   const isDueOn = planFirstRule({
     today: addDays(today, 1),
-    trainingWeekdays,
+    trainingWeekdays: options.trainingWeekdays,
     recentTechniqueIds: [],
     reviewLog: [],
     rehearsal: { planId: 'new', madeOn: today, leadDays: 1 },
+    restWeeks: options.restWeeks,
+    isReturn: options.isReturn,
   });
   const isTomorrow = isDueOn({ id: 'new', planId: 'new', type: '심상', front: '', step: 0, dueDate: today });
   return `계획을 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
