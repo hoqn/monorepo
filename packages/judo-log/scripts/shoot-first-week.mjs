@@ -85,7 +85,7 @@ try {
     expect((await small(p)).length === 0, `10 44px 미만 없음 ${JSON.stringify(await small(p))}`);
     await shot(p, '1-first');
     await p.click('배운 기술 찾아보기', 900);
-    expect((await p.eval('location.hash')) === '#/tech' && (await body(p)).includes('입문'), '처음이에요 「배운 기술 찾아보기」 → 기술 「입문 먼저」');
+    expect((await p.eval('location.hash')) === '#/tech' && (await body(p)).includes('입문'), '처음이에요 「배운 기술 찾아보기」 → 기술 「입문」');
     await p.eval('history.back(); true');
     await sleep(800);
 

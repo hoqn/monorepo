@@ -46,7 +46,7 @@ interface TechProps {
 /**
  * 탐색 축(3라운드). 49개를 한 줄로 늘어놓던 것을 입문자가 찾는 순서로 나눈다.
  * - 내 기술: 기록한 적 있는 것. 가장 자주 다시 찾는다.
- * - 입문 먼저: `isCore`. 처음 몇 달 도장에서 배우는 15개.
+ * - 입문: `isCore`. 처음 몇 달 도장에서 배우는 15개.
  * - 메치기 / 굳히기: 서서 / 바닥. 그 안은 분류 8종으로 묶고, 시합 금지 기술은 맨 아래에 따로 둔다.
  */
 type View = 'mine' | 'core' | '메치기' | '굳히기';
@@ -54,7 +54,7 @@ type View = 'mine' | 'core' | '메치기' | '굳히기';
 /** 상세에 다녀와도 고른 축이 남도록 모듈에 기억해 둔다(화면 상태일 뿐, 저장하지 않는다). */
 let lastView: View | null = null;
 
-/** 다음에 기술 화면을 열 때 「입문 먼저」 축으로(「처음이에요」 카드의 「배운 기술 찾아보기」, 스펙 8-4) */
+/** 다음에 기술 화면을 열 때 「입문」 축으로(「처음이에요」 카드의 「배운 기술 찾아보기」, 스펙 8-4) */
 export function openCoreViewNext(): void {
   lastView = 'core';
 }
@@ -150,7 +150,7 @@ function byCategory(list: Technique[]): { sections: Array<[TechniqueCategory, Te
 }
 
 /**
- * 「기술」 목적지. 검색, 기본기·용어 바로 가기, 탐색 축(내 기술 · 입문 먼저 · 메치기 · 굳히기).
+ * 「기술」 목적지. 검색, 기본기·용어 바로 가기, 탐색 축(내 기술 · 입문 · 메치기 · 굳히기).
  * 검색창은 Dock에 있다(이 목적지의 주 행동이 검색이라서, 설계 3-3).
  */
 export default function Tech({
@@ -289,7 +289,7 @@ export default function Tech({
       <VStack gap={4}>
         <SegmentedControl label="기술 보기" value={view} onChange={(v) => setView(v as View)} layout="fill" size="lg">
           <SegmentedControlItem value="mine" label="내 기술" />
-          <SegmentedControlItem value="core" label="입문 먼저" />
+          <SegmentedControlItem value="core" label="입문" />
           <SegmentedControlItem value="메치기" label="메치기" />
           <SegmentedControlItem value="굳히기" label="굳히기" />
         </SegmentedControl>
@@ -314,7 +314,7 @@ export default function Tech({
               <EmptyState
                 isCompact
                 title="아직 기록한 기술이 없어요"
-                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문 먼저」부터 봐요."
+                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문」부터 봐요."
               />
             </Card>
           )

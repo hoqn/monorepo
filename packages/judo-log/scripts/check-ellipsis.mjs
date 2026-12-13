@@ -96,6 +96,24 @@ async function rowFit(width, height) {
   return out;
 }
 
+/** 기술 목록 위 고르기 칸(내 기술 · 입문 · 메치기 · 굳히기) 글자가 다 보이는지(Z씨 결정: 「입문 먼저」→「입문」). 단추와 그 안 모든 글 요소 */
+async function segmentFit(width, height) {
+  const p = await browser.newPage({ width, height });
+  await seed(p, BASE, fixtureState({ autoplayVideo: false }));
+  await p.goto(`${BASE}/#/tech`, 1500);
+  const items = JSON.parse(await p.eval(`JSON.stringify([...document.querySelectorAll('[role="radiogroup"] [role="radio"], .astryx-segmented-control-item')].filter((e, i, a) => a.indexOf(e) === i).map((b) => {
+    const els = [b, ...b.querySelectorAll('*')];
+    const worst = els.reduce((m, e) => Math.max(m, e.scrollWidth - e.clientWidth), -Infinity);
+    const inner = els.filter((e) => e.children.length === 0 && e.textContent.trim() !== '').map((e) => [e.scrollWidth, e.clientWidth]);
+    return { t: b.textContent.trim(), sw: b.scrollWidth, cw: b.clientWidth, inner, over: worst };
+  }))`));
+  await p.eval(`document.querySelector('.astryx-segmented-control-item')?.scrollIntoView({ block: 'center' })`);
+  await sleep(400);
+  await p.screenshot(join(OUT, `segment-tech-${width}.png`));
+  await p.close();
+  return items;
+}
+
 async function run(width, height) {
   const found = [];
   for (const [name, hash, act] of SCREENS) {
@@ -143,6 +161,11 @@ try {
     const cut = rows.filter((r) => r.sw > r.cw + 0.5);
     console.log(`${cut.length === 0 ? '  ok  ' : '실패  '}${w}×${h} 목록 줄 글 scrollWidth <= clientWidth (${rows.length}줄) ${cut.length ? JSON.stringify(cut.slice(0, 5)) : ''}`);
     if (cut.length > 0) failed += 1;
+    const seg = await segmentFit(w, h);
+    const segCut = seg.filter((x) => x.over > 0.5 || x.inner.some(([sw, cw]) => sw > cw + 0.5));
+    const segOk = seg.length === 4 && segCut.length === 0 && seg.some((x) => x.t === '입문');
+    console.log(`${segOk ? '  ok  ' : '실패  '}${w}×${h} 기술 고르기 칸 scrollWidth <= clientWidth ${seg.map((x) => `${x.t} ${x.sw}/${x.cw}${x.inner.map(([a, b]) => ` (글 ${a}/${b})`).join('')}`).join(' · ')}`);
+    if (!segOk) failed += 1;
     const exempt = found.filter((f) => f.exempt !== null && f.exempt !== 'control' && f.cut);
     if (exempt.length > 0) console.log(`  정보 ${w} 한 줄로 둔 곳 중 잘리는 것: ${[...new Set(exempt.map((f) => `${f.exempt}:${f.text.slice(0, 20)}`))].join(', ')}`);
     const chips = found.filter((f) => f.exempt === 'control' && f.cut);

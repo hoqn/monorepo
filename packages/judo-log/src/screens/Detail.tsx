@@ -114,7 +114,7 @@ export default function Detail({
       <HStack gap={2} wrap="wrap">
         <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
         {tech.aliases.length > 0 ? <Token label={`도장에선 「${tech.aliases[0]}」`} /> : null}
-        {tech.isCore === true ? <Token label="입문 먼저" color="blue" /> : null}
+        {tech.isCore === true ? <Token label="입문" color="blue" /> : null}
         {reps > 0 ? <Token label={`내 기록 ${reps}번`} color="green" /> : null}
       </HStack>
 

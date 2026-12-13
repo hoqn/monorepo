@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Token } from '@astryxdesign/core/Token';
 
 interface FirstTimeCardProps {
-  /** 「배운 기술 찾아보기」. 기술 화면 「입문 먼저」 축으로 연다 */
+  /** 「배운 기술 찾아보기」. 기술 화면 「입문」 축으로 연다 */
   onBrowse: () => void;
 }
 
