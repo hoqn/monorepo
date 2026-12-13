@@ -3,7 +3,7 @@ import { createSeedCards } from '../../data/seed-cards';
 import { addDays } from '../date';
 import { TECHNIQUES, byId, searchTechniques } from '../../data/techniques';
 import { FUNDAMENTALS } from '../../data/fundamentals';
-import { fundamentalNames, hideKanji, otherNamesLine, readingLine, segmentLine } from '../name-display';
+import { fundamentalNames, hideKanji, otherNamesLine, readingLine, recordCountLabel, segmentLine } from '../name-display';
 
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
@@ -81,5 +81,20 @@ describe('기초 「영상에 나오는 순서」 줄(Z씨 결정)', () => {
   it('지금 데이터는 모든 줄에 한글 설명이 있어 로마자가 남는 줄이 없다', () => {
     const left = FUNDAMENTALS.flatMap((f) => f.segments).filter((seg) => segmentLine(seg) === seg.romaji);
     expect(left).toEqual([]);
+  });
+});
+
+describe('기록 수 표시(Z씨 결정: 0번이면 감추기)', () => {
+  it('0번·없음이면 목록 줄과 상세 꼬리표 모두 없다', () => {
+    for (const n of [0, undefined, -1, Number.NaN]) {
+      expect(recordCountLabel(n, 'row')).toBeNull();
+      expect(recordCountLabel(n, 'tag')).toBeNull();
+    }
+  });
+  it('1번 이상이면 목록 줄은 「기록 N번」, 상세 꼬리표는 「내 기록 N번」', () => {
+    expect(recordCountLabel(1, 'row')).toBe('기록 1번');
+    expect(recordCountLabel(12, 'row')).toBe('기록 12번');
+    expect(recordCountLabel(1, 'tag')).toBe('내 기록 1번');
+    expect(recordCountLabel(12, 'tag')).toBe('내 기록 12번');
   });
 });

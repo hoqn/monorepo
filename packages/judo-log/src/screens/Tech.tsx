@@ -28,6 +28,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { RECENT_VIEWS_SHOWN } from '../lib/recent-views';
 import TechniqueMark, { type MarkKind } from './TechniqueMark';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
+import { recordCountLabel } from '../lib/name-display';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
@@ -308,7 +309,7 @@ export default function Tech({
                     key={t.id}
                     tech={t}
                     onOpen={onOpenTechnique}
-                    end={`기록 ${reps[t.id] ?? 0}번`}
+                    end={recordCountLabel(reps[t.id], 'row') ?? undefined}
                     markKind={markKind}
                   />
                 ))}

@@ -20,7 +20,7 @@ import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { formatKoreanDate } from '../lib/date';
 import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
-import { otherNamesLine, readingLine } from '../lib/name-display';
+import { otherNamesLine, readingLine, recordCountLabel } from '../lib/name-display';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
 import GlanceCard from './GlanceCard';
@@ -90,6 +90,7 @@ export default function Detail({
   const [tab, setTab] = useState('자세히');
   const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
+  const recordTag = recordCountLabel(reps, 'tag');
   /** 메모 고치기 시트. 열 때마다 새로 그린다 */
   const [memoEdit, setMemoEdit] = useState<{ key: number; isOpen: boolean }>({ key: 0, isOpen: false });
   const isJointLock = tech.category === 'kansetsu-waza';
@@ -115,7 +116,7 @@ export default function Detail({
         <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
         {tech.aliases.length > 0 ? <Token label={`도장에선 「${tech.aliases[0]}」`} /> : null}
         {tech.isCore === true ? <Token label="입문" color="blue" /> : null}
-        {reps > 0 ? <Token label={`내 기록 ${reps}번`} color="green" /> : null}
+        {recordTag !== null ? <Token label={recordTag} color="green" /> : null}
       </HStack>
 
       {tech.isForbidden === true ? (

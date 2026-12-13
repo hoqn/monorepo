@@ -329,6 +329,34 @@ try {
     }, 'terms-body');
   }
 
+  // ── 기록 수(Z씨 결정): 0번이면 목록 줄 「기록 0번」과 상세 「내 기록 0번」을 감춘다. 1번 이상이면 보인다 ──
+  if (want('counts')) {
+    const state = fixtureState({ autoplayVideo: false });
+    // 기록을 지우고 메모만 남은 기술: 내 기술 목록에는 남고 기록 수는 0
+    state.notes['uchi-mata'] = [{ memo: '끌어올리며 다리 높이', date: state.sessions[0].date }];
+    for (const width of [375, 320]) {
+      const p = await open('#/tech', { state, width, height: width === 375 ? 812 : 568 });
+      const rows = JSON.parse(await p.eval(`JSON.stringify(Object.fromEntries(['허벅다리걸기', '밭다리후리기'].map((name) => {
+        const label = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent.trim() === name);
+        return [name, label?.closest('li')?.innerText.replace(/\\s+/g, ' ').trim() ?? null];
+      })))`));
+      expect(rows['허벅다리걸기'] !== null && !/기록/.test(rows['허벅다리걸기']), `${width} 기록 0번(메모만) 목록 줄에 기록 수 없음 (${rows['허벅다리걸기']})`);
+      expect(/기록 2번/.test(rows['밭다리후리기'] ?? ''), `${width} 기록 2번 목록 줄에 「기록 2번」 (${rows['밭다리후리기']})`);
+      if (width === 375) await shot(p, 'counts-list');
+      await p.close();
+    }
+    const zero = await open('#/tech/uchi-mata', { state });
+    await sleep(800);
+    const zeroText = await body(zero);
+    expect(!/내 기록 \d+번/.test(zeroText), `기록 0번 상세에 「내 기록 N번」 없음`);
+    await shot(zero, 'counts-detail-zero');
+    await zero.close();
+    const two = await open('#/tech/o-soto-gari', { state });
+    await sleep(800);
+    expect(/내 기록 2번/.test(await body(two)), '기록 2번 상세에 「내 기록 2번」');
+    await two.close();
+  }
+
   // ── 2차 4. 이름: 머리 줄은 일본어 읽기만, 한자·로마자는 자세히 맨 아래 「다른 이름」, 복습 카드에 한자 없음 ──
   if (want('names')) {
     const HAN = /[぀-ヿ㐀-䶿一-鿿]/;

@@ -52,3 +52,13 @@ export function hideKanji(text: string): string {
     .replace(/ +([,.)])/g, '$1')
     .trim();
 }
+
+/**
+ * 기록 수 표시(Z씨 결정). 목록 줄은 좁아 「기록 N번」, 상세 꼬리표는 「내 기록 N번」. **0번이면 둘 다 없다**:
+ * 기록을 지우고 메모만 남은 기술도 내 기술 목록에 남는데, 그때 「기록 0번」은 읽을 것이 없다.
+ */
+export function recordCountLabel(count: number | undefined, place: 'row' | 'tag'): string | null {
+  const n = count ?? 0;
+  if (!Number.isFinite(n) || n < 1) return null;
+  return place === 'row' ? `기록 ${n}번` : `내 기록 ${n}번`;
+}
