@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -167,6 +168,9 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const recommended = recommendMoment(state.plans, state.planChecks, today);
   // 「앞 순간이 되면 더 잘 붙어요」는 아직 안 된 첫 순간의 바로 뒤 카드에만 한 번(셋 다 붙으면 잔소리가 된다)
   const firstUnreached = MOMENTS.findIndex((x) => !hasReached(state.plans, state.planChecks, x));
+
+  // P1 → P2는 주소가 그대로라 여기서 맨 위로 올린다
+  useScrollTopOn(content === null ? 'p1' : 'p2');
 
   // ── P1 ──
   if (content === null) {
