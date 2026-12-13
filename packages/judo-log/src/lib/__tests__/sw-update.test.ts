@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { hasUnsavedInput, setUnsavedInput } from '../unsaved-input';
 import { QUIET_WINDOW_MS, RELOAD_AT_KEY, RELOAD_GUARD_MS, createUpdateController, isUntouched, mayReload } from '../sw-update';
 
 /** 새 버전으로 언제 바꾸는가(서비스 워커 갱신) */
 
 function setup(sinceLoad = 1_000) {
-  const clock = { sinceLoad, now: 1_000_000 };
+  const clock = { sinceLoad, now: 1_000_000, unsaved: false };
   const calls: string[] = [];
   const store = new Map<string, string>();
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
@@ -14,6 +15,7 @@ function setup(sinceLoad = 1_000) {
     activateWaiting: () => calls.push('activate'),
     reload: () => calls.push('reload'),
     storage,
+    hasUnsavedInput: () => clock.unsaved,
   });
   return { c, calls, clock, store };
 }
@@ -102,6 +104,7 @@ describe('새로고침은 되풀이하지 않는다', () => {
       now: () => 1,
       activateWaiting: () => calls.push('activate'),
       reload: () => calls.push('reload'),
+      hasUnsavedInput: () => false,
       storage: {
         getItem: () => {
           throw new Error('막힘');
@@ -114,5 +117,53 @@ describe('새로고침은 되풀이하지 않는다', () => {
     c.onWaiting();
     c.onControllerChanged();
     expect(calls).toEqual(['activate', 'reload']);
+  });
+});
+
+describe('저장하지 않은 입력이 있으면 뒤로 가도 기다린다', () => {
+  it('빠른 기록 시트를 연 채 새 버전이 오면 hidden에도 그대로, 닫은 뒤의 hidden에 바꾼다', () => {
+    const { c, calls, clock } = setup();
+    c.onUserInput();
+    clock.unsaved = true;
+    c.onWaiting();
+    c.onHidden();
+    expect(calls).toEqual([]);
+    expect(c.state().pending).toBe('waiting');
+    clock.unsaved = false;
+    c.onHidden();
+    expect(calls).toEqual(['activate']);
+    c.onControllerChanged();
+    expect(calls).toEqual(['activate', 'reload']);
+  });
+
+  it('다른 탭이 워커를 바꿨어도 입력이 있는 동안은 새로고침하지 않는다', () => {
+    const { c, calls, clock } = setup();
+    c.onUserInput();
+    clock.unsaved = true;
+    c.onControllerChanged();
+    c.onHidden();
+    expect(calls).toEqual([]);
+    clock.unsaved = false;
+    c.onHidden();
+    expect(calls).toEqual(['reload']);
+  });
+
+  it('새로 열고 손대기 전이면 표시가 켜져 있어도 바로 바꾼다(표시가 안 꺼져 영영 못 바꾸는 일이 없게)', () => {
+    const { c, calls, clock } = setup();
+    clock.unsaved = true;
+    c.onWaiting();
+    expect(calls).toEqual(['activate']);
+  });
+});
+
+describe('등록처(unsaved-input)', () => {
+  it('켜고 끈다. 여러 화면이 켜면 모두 꺼야 꺼진다', () => {
+    expect(hasUnsavedInput()).toBe(false);
+    setUnsavedInput('a', true);
+    setUnsavedInput('b', true);
+    setUnsavedInput('a', false);
+    expect(hasUnsavedInput()).toBe(true);
+    setUnsavedInput('b', false);
+    expect(hasUnsavedInput()).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -93,6 +94,8 @@ export default function QuickLog({
   onClose,
 }: QuickLogProps) {
   const isEdit = record !== undefined;
+  // 시트가 열린 동안은 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(고른 칩·적은 말이 저장 전이다, lib/unsaved-input.ts)
+  useUnsavedInput(isOpen);
   const [picked, setPicked] = useState<string[]>(record?.techniqueIds ?? []);
   // 고치기: 그 기록의 기술을 칩 맨 앞에 눌린 채로
   const [extra, setExtra] = useState<Technique[]>(() =>

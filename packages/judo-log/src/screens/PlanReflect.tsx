@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
@@ -27,6 +28,8 @@ interface PlanReflectProps {
 export default function PlanReflect({ plan, status, progress, onDone, onExit }: PlanReflectProps) {
   const [chips, setChips] = useState(() => chipsFromAnswer(null));
 
+  // 고른 칩은 저장 전이다. 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(lib/unsaved-input.ts)
+  useUnsavedInput(true);
   return (
     <FlowFrame
       onExit={onExit}

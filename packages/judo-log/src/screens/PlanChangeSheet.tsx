@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Button } from '@astryxdesign/core/Button';
@@ -41,6 +42,8 @@ export default function PlanChangeSheet({
 }: PlanChangeSheetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(plan?.sentence ?? '');
+  // 열린 동안은 새 버전으로 바꾸지 않는다(고치던 문장, lib/unsaved-input.ts)
+  useUnsavedInput(isOpen);
 
   useEffect(() => {
     if (isOpen) {

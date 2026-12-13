@@ -13,6 +13,9 @@
  *   A. 옛 버전으로 열린 적이 있는 상태에서 새 버전을 배포하고 다시 열면, 손대기 전에 새 버전이 되는가(새로고침은 한 번까지)
  *   B. 입력 중에 새 버전이 오면 바로 새로고침하지 않고(입력이 남는다), 뒤로 갔다 오면(hidden) 새 버전인가
  *   C. 서버가 꺼져도(오프라인) 열리는가
+ *   D. 빠른 기록 시트에서 칩을 고른 채 새 버전이 오면 hidden→visible이어도 새로고침하지 않고 칩이 남는가.
+ *      시트를 닫은 뒤의 hidden에는 새 버전이 되는가(저장하지 않은 입력, lib/unsaved-input.ts)
+ * B는 저장하지 않은 입력으로 치지 않는 칸(기술 찾기)이라 「입력이 없을 때는 hidden에 바뀐다」도 함께 본다.
  * 기대와 다르면 실패로 끝난다. `--report`면 실패해도 끝까지 돌고 결과만 적는다(고치기 전 코드 기록용).
  */
 import { createServer } from 'node:http';
@@ -213,6 +216,49 @@ try {
       console.log(`     hidden 뒤: ${label(vBack)} · 문서 ${await loads(p)}번`);
       expect(vBack === V_NEW, `B 뒤로 갔다 오면 새 버전 (${label(vBack)})`);
       expect((await loads(p)) <= before + 1, 'B 새로고침은 한 번까지');
+      await p.close();
+    } finally {
+      await browser.close();
+    }
+  }
+
+  // ── D. 저장하지 않은 입력(빠른 기록 시트) ──
+  {
+    console.log('D. 빠른 기록 시트에서 칩을 고른 채 새 버전이 온다');
+    const browser = await launch();
+    try {
+      deploy(OLD);
+      const p = await open(browser);
+      expect(await install(p), 'D 옛 버전 서비스 워커가 페이지를 맡았다');
+      await p.eval(`location.hash = '#/log'; true`);
+      await sleep(1200);
+      const chip = await p.eval(`(() => { const b = [...document.querySelectorAll('button[aria-pressed]')].find((x) => x.getAttribute('aria-label') === '업어치기'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      if (chip !== null) {
+        await p.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: chip.x, y: chip.y, button: 'left', clickCount: 1 });
+        await p.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: chip.x, y: chip.y, button: 'left', clickCount: 1 });
+      }
+      await sleep(400);
+      const pressed = () =>
+        p.eval(`[...document.querySelectorAll('button[aria-pressed]')].find((x) => x.getAttribute('aria-label') === '업어치기')?.getAttribute('aria-pressed') ?? null`).catch(() => null);
+      expect((await pressed()) === 'true', 'D 칩 「업어치기」를 골랐다');
+      const before = await loads(p);
+      deploy(NEW);
+      await setVisibility(p, 'visible');
+      await sleep(7000);
+      await setVisibility(p, 'hidden');
+      await sleep(3000);
+      await setVisibility(p, 'visible');
+      await sleep(1500);
+      const kept = await pressed();
+      console.log(`     시트를 연 채 새 버전 배포 → visible → hidden → visible: ${label(await version(p))} · 칩 ${kept} · 문서 ${await loads(p)}번`);
+      expect((await loads(p)) === before && kept === 'true', 'D 시트를 연 채면 hidden→visible에도 새로고침하지 않고 칩이 남는다');
+      // 닫는다(「나중에」) → 다음 hidden에 바뀐다
+      await p.click('나중에', 900);
+      await setVisibility(p, 'hidden');
+      await sleep(4000);
+      const vAfter = await version(p);
+      console.log(`     시트를 닫고 hidden: ${label(vAfter)} · 문서 ${await loads(p)}번`);
+      expect(vAfter === V_NEW && (await loads(p)) === before + 1, `D 시트를 닫은 뒤의 hidden에는 새 버전 (${label(vAfter)})`);
       await p.close();
     } finally {
       await browser.close();

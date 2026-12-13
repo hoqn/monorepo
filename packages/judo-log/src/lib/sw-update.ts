@@ -4,6 +4,8 @@
  *
  * - 앱을 열고 아직 아무것도 하지 않았으면 새 버전이 오자마자 바꾼다(한 번 깜빡여도 된다).
  * - 무언가를 하기 시작했으면 바로 바꾸지 않는다(적던 글·정리·복습 진행). 앱이 뒤로 갈 때(hidden) 바꾸거나 다음에 열 때 바뀐다.
+ * - 저장하지 않은 입력이 있는 동안(`lib/unsaved-input.ts`: 빠른 기록·고치기 시트 등)은 뒤로 가도 바꾸지 않고 기다린다.
+ *   입력이 없어진 뒤의 다음 hidden이나 다음 열기에 바뀐다. 새로 열 때(손대기 전)는 이 표시와 상관없이 바로 바뀐다.
  * - 안내 문구나 버튼은 없다.
  * - 새로고침은 되풀이하지 않는다: 이 탭에서 `RELOAD_GUARD_MS` 안에 한 번 새로고침했으면 다시 하지 않는다.
  *
@@ -26,6 +28,8 @@ export interface UpdateDeps {
   reload: () => void;
   /** sessionStorage 같은 것. 실패해도 된다 */
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** 저장하지 않은 입력이 있는가(`hasUnsavedInput`). 있으면 hidden에도 기다린다 */
+  hasUnsavedInput: () => boolean;
 }
 
 export interface UpdateController {
@@ -97,6 +101,8 @@ export function createUpdateController(deps: UpdateDeps): UpdateController {
       else pending = 'reload';
     },
     onHidden: () => {
+      // 적던 것이 있으면 기다린다. 입력이 없어진 뒤의 다음 hidden이나 다음 열기에 바뀐다
+      if (deps.hasUnsavedInput()) return;
       if (pending === 'reload') reload();
       else if (pending === 'waiting') apply();
     },

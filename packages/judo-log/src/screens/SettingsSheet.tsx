@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
@@ -67,6 +68,8 @@ export default function SettingsSheet({
 }: SettingsSheetProps) {
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
+  // 고른 백업을 아직 불러오지 않았다(lib/unsaved-input.ts)
+  useUnsavedInput(pending !== null);
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [introSkip, setIntroSkip] = useState(() => introSkipPreference.get());
   // Collapsible 기본값은 열림이라 직접 쥔다. 검증 데이터는 사용자 화면이 아니라 접어 둔다(설계 8장).

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -158,6 +159,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const [showAll, setShowAll] = useState(false);
   const [mine, setMine] = useState<{ target: MineTarget; text: string } | null>(null);
   const [search, setSearch] = useState<{ target: SearchTarget; query: string } | null>(null);
+  // 만드는 동안 고른 것·적은 말은 저장 전이다. 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(lib/unsaved-input.ts)
+  useUnsavedInput(true);
 
   const setContent = (next: PlanContent) => {
     if (next.moment !== content?.moment) setShowAll(false);

@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register';
 import { createUpdateController } from '../lib/sw-update';
+import { hasUnsavedInput } from '../lib/unsaved-input';
 
 /**
  * 서비스 워커 등록과 새 버전 바꾸기(판단은 `lib/sw-update.ts`). main.tsx가 한 번 부른다.
@@ -18,6 +19,7 @@ export function startServiceWorkerUpdates(): void {
     activateWaiting: () => void updateSW(),
     reload: () => window.location.reload(),
     storage: safeSessionStorage(),
+    hasUnsavedInput,
   });
 
   const markInput = () => {

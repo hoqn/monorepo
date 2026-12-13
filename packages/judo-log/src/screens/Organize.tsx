@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
@@ -47,6 +48,8 @@ interface OrganizeProps {
  */
 function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId: string) => void }) {
   const [query, setQuery] = useState('');
+  // 찾던 이름은 저장 전이다(정리 글은 초안으로 바로 저장된다, lib/unsaved-input.ts)
+  useUnsavedInput(query.trim() !== '');
   const hits = searchTechniques(query).slice(0, 5);
 
   return (
