@@ -5,6 +5,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FUNDAMENTALS } from '../data/fundamentals';
 import VideoPlayer from '../components/VideoPlayer';
+import { fundamentalNames } from '../lib/name-display';
 
 /**
  * 기본기 (낙법·예법·기본 움직임). judo 사전 앱의 BasicsPage를 옮겼다.
@@ -25,10 +26,8 @@ export default function Basics() {
           {index > 0 ? <Divider /> : null}
           <VStack gap={1}>
             <Heading level={2}>{item.koreanName}</Heading>
-            <Text type="supporting">
-              {item.japaneseName !== undefined ? `${item.japaneseName} · ` : ''}
-              {item.romaji}
-            </Text>
+            {/* 상세 머리 줄과 같은 규칙: 한글 읽기만. 기초 데이터에는 없어 줄을 뺀다. 한자·로마자는 맨 아래 「다른 이름」(Z씨 결정) */}
+            {fundamentalNames(item).reading !== null ? <Text type="supporting">{fundamentalNames(item).reading}</Text> : null}
           </VStack>
           <VideoPlayer videoId={item.videoId} title={`${item.koreanName} 시연 영상`} />
           <Text>{item.description}</Text>
@@ -46,6 +45,16 @@ export default function Basics() {
           ) : null}
         </VStack>
       ))}
+
+      <VStack gap={2}>
+        <Divider />
+        <Text type="label">다른 이름</Text>
+        <List density="compact">
+          {FUNDAMENTALS.map((item) => (
+            <ListItem key={item.id} label={item.koreanName} description={fundamentalNames(item).other} />
+          ))}
+        </List>
+      </VStack>
     </VStack>
   );
 }

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createSeedCards } from '../../data/seed-cards';
 import { addDays } from '../date';
 import { TECHNIQUES, byId, searchTechniques } from '../../data/techniques';
-import { hideKanji, otherNamesLine, readingLine } from '../name-display';
+import { FUNDAMENTALS } from '../../data/fundamentals';
+import { fundamentalNames, hideKanji, otherNamesLine, readingLine } from '../name-display';
 
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
@@ -44,5 +45,25 @@ describe('찾기는 한자·로마자로도 그대로(데이터는 그대로)', 
   it('로마자로 찾는다', () => {
     expect(searchTechniques('seoi').map((t) => t.id)).toContain('seoi-nage');
     expect(searchTechniques('Osoto').map((t) => t.id)).toContain('o-soto-gari');
+  });
+});
+
+describe('기초 화면(Z씨 결정: 상세 머리 줄과 같은 규칙)', () => {
+  it('기초 데이터에는 한글 읽기가 없어 제목 아래 줄을 뺀다(읽기를 만들어 내지 않는다)', () => {
+    for (const item of FUNDAMENTALS) expect(fundamentalNames(item).reading).toBeNull();
+  });
+
+  it('한자·로마자는 「다른 이름」으로', () => {
+    expect(FUNDAMENTALS.map((item) => [item.koreanName, fundamentalNames(item).other])).toEqual([
+      ['낙법', '受身 · Ukemi'],
+      ['예법과 기본자세', '礼法 · Reiho'],
+      ['기본 움직임', '基本動作 · Basic movements'],
+    ]);
+  });
+
+  it('한글 읽기가 있으면 그것만(상세와 같은 함수)', () => {
+    expect(readingLine({ jp: '세오이나게' })).toBe('세오이나게');
+    expect(readingLine({})).toBeNull();
+    expect(otherNamesLine({ romaji: 'Ukemi' })).toBe('Ukemi');
   });
 });

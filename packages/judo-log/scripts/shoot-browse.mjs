@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션) · basics(기초 이름 줄). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -432,6 +432,26 @@ try {
       await n.click('한팔업어치기', 900);
       await n.click('한팔업어치기 상세로 가기', 1500);
     }, 'back-from-technique');
+  }
+
+  // ── 기초 화면 이름 줄(Z씨 결정): 한글 읽기가 없어 제목 아래 줄 없음, 한자·로마자는 맨 아래 「다른 이름」 ──
+  if (want('basics')) {
+    const HAN = /[぀-ヿ㐀-䶿一-鿿]/;
+    const p = await open('#/tech/basics');
+    await sleep(1500);
+    const heads = await p.eval(`[...document.querySelectorAll('h2')].filter((h) => ['낙법', '예법과 기본자세', '기본 움직임'].includes(h.textContent.trim())).map((h) => ({ title: h.textContent.trim(), next: h.nextElementSibling?.textContent.trim() ?? null }))`);
+    expect(heads.length === 3 && heads.every((h) => h.next === null), `제목 아래 줄 없음 ${JSON.stringify(heads)}`);
+    const all = await body(p);
+    const at = all.lastIndexOf('다른 이름');
+    const above = all.slice(0, at);
+    const other = all.slice(at);
+    expect(at > 0 && !HAN.test(above) && !/Ukemi|Reiho/.test(above), '「다른 이름」 위 화면 글에 한자·로마자 없음');
+    expect(['受身 · Ukemi', '礼法 · Reiho', '基本動作 · Basic movements'].every((x) => other.includes(x)), `맨 아래 「다른 이름」 ${JSON.stringify(other.slice(0, 120))}`);
+    await shot(p, 'basics-head');
+    await p.scrollTo('다른 이름', 400);
+    await shot(p, 'basics-other');
+    await p.close();
+    await narrow('#/tech/basics', async (n) => { await sleep(1500); await n.scrollTo('다른 이름', 400); }, 'basics-other');
   }
 
   // ── 4. 헷갈리는 기술 ──

@@ -1,4 +1,3 @@
-import type { Technique } from '../types';
 import { hideHanjaInParens } from './glance';
 
 /**
@@ -7,14 +6,23 @@ import { hideHanjaInParens } from './glance';
  * 데이터(기술 목록·카드)는 그대로 두고 화면에서만 숨긴다. 찾기는 한자·로마자로도 된다(`searchNames`, 데이터 쪽).
  */
 
-/** 머리 줄·정리 화면 이름 아래 한 줄: 일본어 읽기만(「세오이나게」) */
-export function readingLine(tech: Pick<Technique, 'jp'>): string {
-  return tech.jp;
+/**
+ * 머리 줄·정리 화면·기초 화면 이름 아래 한 줄: 일본어 읽기(한글 표기)만(「세오이나게」).
+ * 한글 읽기가 데이터에 없으면 null이고, 화면은 그 줄을 뺀다(기초 화면, Z씨 결정). 읽기를 만들어 내지 않는다.
+ */
+export function readingLine(item: { jp?: string }): string | null {
+  const jp = item.jp?.trim();
+  return jp === undefined || jp === '' ? null : jp;
 }
 
-/** 「다른 이름」 줄: 한자 · 로마자(「背負投 · Seoi-nage」). 비었으면 뺀다 */
-export function otherNamesLine(tech: Pick<Technique, 'kanji' | 'romaji'>): string {
-  return [tech.kanji, tech.romaji].filter((v) => v.trim() !== '').join(' · ');
+/** 「다른 이름」 줄: 한자 · 로마자(「背負投 · Seoi-nage」). 둘 다 없으면 빈 글 */
+export function otherNamesLine(item: { kanji?: string; romaji?: string }): string {
+  return [item.kanji, item.romaji].filter((v): v is string => v !== undefined && v.trim() !== '').join(' · ');
+}
+
+/** 기초 항목(낙법·예법·기본 움직임)을 같은 규칙으로. 기초 데이터에는 한글 읽기가 없다 */
+export function fundamentalNames(item: { japaneseName?: string; romaji: string }): { reading: string | null; other: string } {
+  return { reading: readingLine({}), other: otherNamesLine({ kanji: item.japaneseName, romaji: item.romaji }) };
 }
 
 /** 한자·가나 */
