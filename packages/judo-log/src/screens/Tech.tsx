@@ -53,6 +53,11 @@ type View = 'mine' | 'core' | '메치기' | '굳히기';
 /** 상세에 다녀와도 고른 축이 남도록 모듈에 기억해 둔다(화면 상태일 뿐, 저장하지 않는다). */
 let lastView: View | null = null;
 
+/** 다음에 기술 화면을 열 때 「입문 먼저」 축으로(「처음이에요」 카드의 「배운 기술 찾아보기」, 스펙 8-4) */
+export function openCoreViewNext(): void {
+  lastView = 'core';
+}
+
 function TechniqueRow({
   tech,
   onOpen,

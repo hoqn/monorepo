@@ -188,6 +188,8 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
     // 스펙 7-1 선택 키. 없으면 키를 만들지 않는다(그 전 저장값과 같은 모양)
     ...withRecentViews(sanitizeRecentViews(raw.recentViews)),
+    // 스펙 8-4 선택 키. 없거나 깨졌으면 키를 만들지 않는다(기존 사용자 화면 그대로)
+    ...(typeof raw.firstLogDate === 'string' && ISO_DATE.test(raw.firstLogDate) ? { firstLogDate: raw.firstLogDate } : {}),
   });
   return syncPlanCards(linkMemos(state));
 }

@@ -335,7 +335,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `AppState.recentViews`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -367,4 +367,9 @@ export interface AppState {
    * 기록과 상관없이 쌓인다. 「모든 데이터 지우기」가 지운다.
    */
   recentViews?: string[];
+  /**
+   * 기록이 하나도 없을 때 처음 기록을 저장한 날 'YYYY-MM-DD'(스펙 8-4). **선택 키**: 없으면(그 전 저장값·백업) 첫 주 단계를 거치지 않은
+   * 기존 사용자로 읽는다. 기본 카드는 이 날 다음 날부터 복습에 나오고, 정리한 기록이 생기기 전까지 계획 카드를 감춘다(`lib/first-week.ts`).
+   */
+  firstLogDate?: string;
 }

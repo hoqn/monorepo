@@ -1,5 +1,6 @@
 import { addDays, diffDays, startOfWeek, weekdayLabel, weekdayOf, type DateString } from './date';
 import { estimateMinutes } from './scheduler';
+import { FIRST_LOG_LABEL } from './first-week';
 
 /**
  * Dock 주 버튼 규칙 (설계 3-4). 상태를 받아 주 버튼 하나와 「다음 할 일」을 돌려주는 순수 함수다.
@@ -26,6 +27,9 @@ import { estimateMinutes } from './scheduler';
  * 쉬는 주(스펙 4): 순위 1·2·4를 건너뛴다. 정리와 복습은 남는다(다친 사람도 할 수 있다). 지난 쉬는 주의 수련일은 묻지 않는다.
  * 복귀 중(스펙 4): 수련일이면 순위 1이 먼저. 아니면 「가볍게 N장」이 정리보다 앞이고 정리는 이번 주 카드의 줄로만 보인다.
  * 순위 2·4는 건너뛴다. 오늘 5장을 끝내 볼 카드가 없으면 정리, 그것도 없으면 순위 6.
+ *
+ * 처음 연 사람(기록 0개, 스펙 8-4): 순위와 상관없이 「첫 기록 남기기 · 30초」(primary) 하나. 기본 카드는 아직 큐에 없고,
+ * 요일을 골라 둔 수련일·「다녀왔어요?」도 첫 기록이 대신한다. 할 일 줄은 비운다(이번 주 카드에는 요일 줄만).
  *
  * 1단계에서 끼울 자리
  * - 순위 0에 「회고 2/3」 같은 다른 흐름: `ResumeState`에 flow를 더한다
@@ -68,6 +72,8 @@ export interface PrimaryActionInput {
   isPlanOffThisWeek: boolean;
   /** 복귀 중인가(`rhythm.isReturnMode`) */
   isReturnMode: boolean;
+  /** 기록이 하나도 없다(`firstWeekStage` first, 스펙 8-4). 다른 순위를 모두 건너뛰고 「첫 기록 남기기 · 30초」 */
+  isFirstUse?: boolean;
 }
 
 /** 오늘 기록이 이미 있을 때 같은 날 기록이 둘 생기지 않게 고치기로 연다(스펙 2) */
@@ -181,6 +187,17 @@ export function planDock(input: PrimaryActionInput): DockPlan {
         : [],
     isAllDone: false,
   });
+
+  // 처음 연 사람: 첫 기록 하나만(스펙 8-4)
+  if (input.isFirstUse === true) {
+    return {
+      rank: 1,
+      primary: { kind: 'log', date: today, label: FIRST_LOG_LABEL },
+      variant: 'primary',
+      others: [],
+      isAllDone: false,
+    };
+  }
 
   // 순위 0: 하다 만 흐름
   const { resume } = input;

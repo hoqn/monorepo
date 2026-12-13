@@ -16,6 +16,7 @@ import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 import type { OrganizeDraft, OrganizeEntry, Session, SparringPlan } from './types';
 import { useAppState } from './lib/use-app-state';
 import { reflectPlanOf } from './lib/plan-loop';
+import { firstWeekStage } from './lib/first-week';
 import { daysUntilFirstReview, organizedCopy } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import {
@@ -49,7 +50,8 @@ import { useScreenScroll } from './components/ScrollMemory';
 import { matbakTheme } from './theme';
 import { ASTRYX_KO } from './data/astryx-ko';
 import ThisWeek from './screens/ThisWeek';
-import Tech from './screens/Tech';
+import Tech, { openCoreViewNext } from './screens/Tech';
+import FirstTimeCard from './screens/FirstTimeCard';
 import Detail, { preloadGuide } from './screens/Detail';
 import Basics from './screens/Basics';
 import Glossary from './screens/Glossary';
@@ -280,6 +282,9 @@ function Shell() {
   const rhythm = useMemo(() => rhythmOf(sessionDates, state.restWeeks, today), [sessionDates, state.restWeeks, today]);
   const rhythmText = rhythmLabel(rhythm, isReturn);
 
+  // ── 첫 주 흐름(스펙 8-4). 기록 0개면 「처음이에요」 카드와 「첫 기록 남기기」, 첫 정리 전에는 계획 카드를 감춘다 ──
+  const stage = firstWeekStage(state);
+
   // ── 대련 계획(6라운드) ──
   const activePlan = selectActivePlan(state.plans);
   const isPlanOff = isPlanOffWeek(state.planOffWeeks, today);
@@ -312,8 +317,10 @@ function Shell() {
         hasActivePlan: activePlan !== undefined,
         isPlanOffThisWeek: isPlanOff,
         isReturnMode: isReturn,
+        isFirstUse: stage === 'first',
       }),
     [
+      stage,
       isRest,
       isReturn,
       sessionDates,
@@ -631,25 +638,34 @@ function Shell() {
             hideDeferred={isRest || isLightWeek}
             onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
             planCard={
-              <PlanCard
-                isReturn={isReturn}
-                onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
-                onRestThisWeek={() => app.setRestWeek(startOfWeek(today), true)}
-                plan={activePlan}
-                isPlanOff={isPlanOff}
-                lastLine={activePlan !== undefined ? lastCheckLine(activePlan, state.planChecks) : null}
-                suggestion={planSuggestion}
-                askQuestion={
-                  activePlan?.shape === 'ask'
-                    ? openQuestions(state.questions).find((q) => activePlan.questionIds.includes(q.id))
-                    : undefined
-                }
-                isDockPlan={plan.primary.kind === 'plan'}
-                onBuild={() => navigate(routeToPath({ name: 'plan' }))}
-                onChange={() => navigate(routeToPath({ name: 'plan-change' }))}
-                onAcceptSuggestion={acceptSuggestion}
-                onDismissSuggestion={() => activePlan !== undefined && app.dismissPlanSuggestion(activePlan.id)}
-              />
+              stage === 'first' ? (
+                <FirstTimeCard
+                  onBrowse={() => {
+                    openCoreViewNext();
+                    navigate(routeToPath({ name: 'tech' }));
+                  }}
+                />
+              ) : stage === 'logged' ? null : (
+                <PlanCard
+                  isReturn={isReturn}
+                  onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
+                  onRestThisWeek={() => app.setRestWeek(startOfWeek(today), true)}
+                  plan={activePlan}
+                  isPlanOff={isPlanOff}
+                  lastLine={activePlan !== undefined ? lastCheckLine(activePlan, state.planChecks) : null}
+                  suggestion={planSuggestion}
+                  askQuestion={
+                    activePlan?.shape === 'ask'
+                      ? openQuestions(state.questions).find((q) => activePlan.questionIds.includes(q.id))
+                      : undefined
+                  }
+                  isDockPlan={plan.primary.kind === 'plan'}
+                  onBuild={() => navigate(routeToPath({ name: 'plan' }))}
+                  onChange={() => navigate(routeToPath({ name: 'plan-change' }))}
+                  onAcceptSuggestion={acceptSuggestion}
+                  onDismissSuggestion={() => activePlan !== undefined && app.dismissPlanSuggestion(activePlan.id)}
+                />
+              )
             }
             questions={openQuestions(state.questions)}
             onAnswerQuestion={(id) => {
@@ -781,8 +797,12 @@ function Shell() {
         date={logDate}
         today={today}
         recentTechniqueIds={recentTechniqueIds}
-        // 복귀 첫 수련이면 쉬기 전 계획을 묻지 않는다(스펙 4)
-        planFor={(date) => (isFirstBack(sessionDates, date) ? undefined : askedPlanOn(date, logOpenedAt.current ?? undefined))}
+        // 복귀 첫 수련이면 쉬기 전 계획을 묻지 않는다(스펙 4). 첫 기록도 묻지 않는다: 대련 목표를 아직 본 적이 없다(스펙 8-4)
+        planFor={(date) =>
+          stage === 'first' || isFirstBack(sessionDates, date)
+            ? undefined
+            : askedPlanOn(date, logOpenedAt.current ?? undefined)
+        }
         hasRecordOn={(date) => state.sessions.some((s) => s.date === date)}
         onChangeDate={(date) =>
           navigate(routeToPath(date === today ? { name: 'log' } : { name: 'log', date }), { replace: true })

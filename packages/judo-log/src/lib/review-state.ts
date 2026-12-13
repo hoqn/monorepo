@@ -2,6 +2,7 @@ import type { AppState, Card, Grade, Session } from '../types';
 import { addDays, diffDays, startOfWeek, type DateString } from './date';
 import { RETURN_LIMIT, isReturnMode, isReturnWeek } from './rhythm';
 import { applyPlans, rehearsalOf } from './plan-cards';
+import { seedsAllowed } from './first-week';
 import {
   applyGrade,
   buildQueue,
@@ -43,6 +44,7 @@ export function queueOptionsOf(state: AppState, today: DateString): QueueOptions
     restWeeks: state.restWeeks.filter((w) => !went.has(w)),
     isReturn,
     ...(isReturn || isReturnWeek(state.sessions, today) ? { limit: Math.max(0, RETURN_LIMIT - seenToday(state, today)) } : {}),
+    ...(seedsAllowed(state, today) ? {} : { seeds: false }),
   };
 }
 
@@ -71,6 +73,7 @@ function progressOf(state: AppState, options: QueueOptions): Progress | null {
   const cardsOf = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
   const isPlanFirst = planFirstRule(options);
   const isStillDue = (card: Card) => {
+    if (card.isSeed === true && options.seeds === false) return false;
     if (card.planId === undefined) return true;
     if (card.archivedAt !== undefined) return false;
     return card.planId === options.rehearsal?.planId ? isPlanFirst(card) : card.dueDate <= options.today;

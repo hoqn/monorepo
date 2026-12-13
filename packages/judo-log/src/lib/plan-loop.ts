@@ -16,6 +16,7 @@ export interface PlanAnswerInput extends PlanAnswer {
  * 빠른 기록 저장. 계획 칩을 골랐으면 그 수련의 회고도 함께 남긴다(탈의실 칩 하나로 루프가 닫힌다).
  * 기술도 이름 없는 메모도 없는 기록(다녀온 것만)은 정리할 것이 없어 오늘 정리한 것으로 둔다(스펙 3). Dock에 「정리하기」가 안 뜬다.
  * 복귀 첫 기록이면 `isReturn`을 붙이고(`isFirstBack`, 쉬는 주였어도), 그 주가 쉬는 주였으면 저절로 간 주가 된다(스펙 4).
+ * 기록이 하나도 없을 때의 기록이면 저장한 날을 `firstLogDate`로 남긴다(스펙 8-4).
  */
 export function logSessionState(
   prev: AppState,
@@ -46,7 +47,15 @@ export function logSessionState(
           { id: checkId, planId: answer.planId, sessionId: session.id, date: session.date, editedIn: 'quick-log' },
           { reach: answer.reach, blankMoments: answer.blankMoments },
         );
-  return { ...prev, sessions: [...prev.sessions, session], reps, planChecks, restWeeks: clearRestWeekOf(prev.restWeeks, session.date) };
+  return {
+    ...prev,
+    sessions: [...prev.sessions, session],
+    reps,
+    planChecks,
+    restWeeks: clearRestWeekOf(prev.restWeeks, session.date),
+    // 첫 기록을 저장한 날(스펙 8-4). 기본 카드는 다음 날부터 나온다. 기록을 다 지웠다가 다시 남기면 그날로 새로 둔다
+    ...(prev.sessions.length === 0 ? { firstLogDate: today } : {}),
+  };
 }
 
 /** 정리 RP 「계획 돌아보기」. 탈의실 답을 고치거나, 건너뛴 회고를 처음 받는다. null이면 그 수련의 회고를 지운다 */
