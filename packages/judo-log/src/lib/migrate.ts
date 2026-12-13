@@ -17,6 +17,7 @@ import { currentSeedContent } from '../data/seed-cards';
 import { sanitizeOrganizeDraft } from './organize';
 import { syncPlanCards } from './plan-cards';
 import { linkMemos } from './records';
+import { sanitizeRecentViews } from './recent-views';
 import { dedupeStepCards } from './step-cards';
 
 /**
@@ -149,6 +150,10 @@ function sanitizePlanChecks(value: unknown): PlanCheck[] {
   });
 }
 
+function withRecentViews(list: string[] | undefined): Pick<AppState, 'recentViews'> {
+  return list === undefined ? {} : { recentViews: list };
+}
+
 /** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. 예전에 겹쳐 만든 「순서」 카드를 한 장으로 모으고,
  * 활성 계획에 심상 카드가 없으면(U5 전 데이터) 여기서 만든다. 어느 기록에서 썼는지 모르는 예전 메모는 여기서 잇는다(`linkMemos`). */
 export function reconcile(raw: unknown, fallback: AppState): AppState {
@@ -181,6 +186,8 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
       ? [...new Set(raw.restWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))].sort()
       : [],
     organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
+    // 스펙 7-1 선택 키. 없으면 키를 만들지 않는다(그 전 저장값과 같은 모양)
+    ...withRecentViews(sanitizeRecentViews(raw.recentViews)),
   });
   return syncPlanCards(linkMemos(state));
 }

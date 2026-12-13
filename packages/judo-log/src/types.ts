@@ -33,6 +33,11 @@ export interface Technique {
   category: TechniqueCategory;
   /** judo 사전 앱의 한 단락 설명. 출처가 같은 앱에서 이미 공개된 문장이다. */
   description?: string;
+  /**
+   * 한눈에 한 줄(스펙 7-2, 가이드 없는 기술만, 선택). 없으면 `description` 첫 문장을 그대로(끝 어미만 해요체) 쓴다.
+   * 첫 문장 끝을 규칙으로 해요체로 못 바꿀 때만 둔다. 첫 문장의 어절을 빼기만 한다(`glance.test.ts`).
+   */
+  glance?: string;
   /** 강도관 × IJF 「100 Techniques」 재생목록의 영상 ID */
   videoId?: string;
   /** 누르기에서 빠져나오는 법 영상 */
@@ -330,7 +335,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -357,4 +362,9 @@ export interface AppState {
   restWeeks: string[];
   /** 하던 정리. 끝내면 null */
   organizeDraft: OrganizeDraft | null;
+  /**
+   * 상세를 연 기술 ID, 최근이 앞(스펙 7-1, 최대 6). **선택 키**: 이 키가 없던 저장값·백업은 「본 기술 없음」으로 읽는다.
+   * 기록과 상관없이 쌓인다. 「모든 데이터 지우기」가 지운다.
+   */
+  recentViews?: string[];
 }

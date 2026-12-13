@@ -1,4 +1,4 @@
-// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(내용은 그대로)와 가이드 원문에서 온 용어 2개(쓰리테·히키테).
+// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(뜻·낱말은 그대로, 2026-12-13 스펙 7-2로 문장 끝만 해요체)와 가이드 원문에서 온 용어 2개(쓰리테·히키테).
 import type { Term } from './glossary-types';
 
 export const TERMS: Term[] = [
@@ -11,7 +11,7 @@ export const TERMS: Term[] = [
     category: 'basic',
     shortDefinition: '유도 수련과 시합에서 입는 두꺼운 전용 의복',
     longDefinition:
-      '상의(우와기), 하의(즈본), 띠(오비)로 구성됩니다. 상대가 옷을 잡아당기고 매치는 종목 특성상 일반 운동복보다 훨씬 두껍고 튼튼하게 만들어집니다.',
+      '상의(우와기), 하의(즈본), 띠(오비)로 구성돼요. 상대가 옷을 잡아당기고 매치는 종목 특성상 일반 운동복보다 훨씬 두껍고 튼튼하게 만들어져요.',
   },
   {
     id: 'obi',
@@ -21,7 +21,7 @@ export const TERMS: Term[] = [
     category: 'basic',
     shortDefinition: '도복 위에 매는 띠로, 색깔로 급수·단수를 나타냄',
     longDefinition:
-      '흰띠부터 시작해 색띠를 거쳐 검은띠(단)로 올라갑니다. 색깔 체계는 단체마다 조금씩 다르지만, 국내 도장에서는 대체로 흰띠 → 노란띠 → 주황띠 → 초록띠 → 파란띠 → 보라띠 → 갈색띠 → 검은띠 순으로 사용합니다.',
+      '흰띠부터 시작해 색띠를 거쳐 검은띠(단)로 올라가요. 색깔 체계는 단체마다 조금씩 다르지만, 국내 도장에서는 대체로 흰띠 → 노란띠 → 주황띠 → 초록띠 → 파란띠 → 보라띠 → 갈색띠 → 검은띠 순으로 사용해요.',
   },
   {
     id: 'tatami',
@@ -31,7 +31,7 @@ export const TERMS: Term[] = [
     category: 'basic',
     shortDefinition: '유도 수련과 시합에 쓰이는 매트',
     longDefinition:
-      '넘어지거나 던져질 때의 충격을 흡수하도록 만들어진 바닥재입니다. 국제 시합에서는 보통 파란색과 흰색 매트로 시합 구역과 안전 구역을 구분합니다.',
+      '넘어지거나 던져질 때의 충격을 흡수하도록 만들어진 바닥재예요. 국제 시합에서는 보통 파란색과 흰색 매트로 시합 구역과 안전 구역을 구분해요.',
   },
   {
     id: 'dojang',
@@ -41,7 +41,7 @@ export const TERMS: Term[] = [
     category: 'basic',
     shortDefinition: '유도를 수련하는 공간',
     longDefinition:
-      '단순한 체육관이 아니라 "도(道)를 닦는 장소"라는 의미가 담겨 있습니다. 입장·퇴장 시 예를 갖추는 것이 관습입니다.',
+      '단순한 체육관이 아니라 "도(道)를 닦는 장소"라는 의미가 담겨 있어요. 입장·퇴장 시 예를 갖추는 것이 관습이에요.',
   },
   // 예의범절
   {
@@ -52,7 +52,7 @@ export const TERMS: Term[] = [
     category: 'etiquette',
     shortDefinition: '수련 시작과 끝, 상대와 마주할 때 하는 인사',
     longDefinition:
-      '유도는 "예로 시작해 예로 끝난다(礼に始まり礼に終わる)"는 말이 있을 만큼 인사를 중요하게 여깁니다. 도장에 들어서거나 매트에 오를 때, 상대와 겨루기 전후에 서서 인사(리츠레이)하는 것이 기본 예절입니다.',
+      '유도는 "예로 시작해 예로 끝난다(礼に始まり礼に終わる)"는 말이 있을 만큼 인사를 중요하게 여겨요. 도장에 들어서거나 매트에 오를 때, 상대와 겨루기 전후에 서서 인사(리츠레이)하는 것이 기본 예절이에요.',
   },
   {
     id: 'seiza',
@@ -61,7 +61,7 @@ export const TERMS: Term[] = [
     romaji: 'seiza',
     category: 'etiquette',
     shortDefinition: '무릎을 꿇고 바르게 앉는 전통 좌법',
-    longDefinition: '수련 시작 전후 정좌한 상태로 인사하는 경우가 많습니다. 등을 곧게 펴고 무릎을 모아 앉습니다.',
+    longDefinition: '수련 시작 전후 정좌한 상태로 인사하는 경우가 많아요. 등을 곧게 펴고 무릎을 모아 앉아요.',
   },
   // 자세·잡기
   {
@@ -70,9 +70,11 @@ export const TERMS: Term[] = [
     japanese: '自然体',
     romaji: 'shizentai',
     category: 'stance-grip',
+    // 업어치기 가이드의 「자연본체」(2026-12-12 Z씨 결정, 스펙 7-2)
+    aliases: ['자연본체'],
     shortDefinition: '몸에 힘을 빼고 자연스럽게 선 기본 자세',
     longDefinition:
-      '발을 어깨너비로 벌리고 무릎을 살짝 굽힌, 어느 방향으로든 움직이기 편한 균형 잡힌 자세입니다. 유도의 모든 동작이 시작되는 기본자세입니다.',
+      '발을 어깨너비로 벌리고 무릎을 살짝 굽힌, 어느 방향으로든 움직이기 편한 균형 잡힌 자세예요. 유도의 모든 동작이 시작되는 기본자세예요.',
   },
   {
     id: 'jigotai',
@@ -82,7 +84,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '무게중심을 낮춰 방어에 치중한 자세',
     longDefinition:
-      '다리를 넓게 벌리고 무릎을 많이 굽혀 안정성을 높인 방어적 자세입니다. 던지기가 어려워지는 대신 공격 전환은 느려집니다.',
+      '다리를 넓게 벌리고 무릎을 많이 굽혀 안정성을 높인 방어적 자세예요. 던지기가 어려워지는 대신 공격 전환은 느려져요.',
   },
   {
     id: 'kumikata',
@@ -92,7 +94,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '기술을 걸기 위해 상대의 도복을 잡는 방식',
     longDefinition:
-      '보통 한 손은 상대의 소매(소데)를, 다른 손은 옷깃(에리)을 잡는 "소매-깃 잡기"가 기본형입니다. 어떻게 잡느냐에 따라 걸 수 있는 기술이 크게 달라집니다.',
+      '보통 한 손은 상대의 소매(소데)를, 다른 손은 옷깃(에리)을 잡는 "소매-깃 잡기"가 기본형이에요. 어떻게 잡느냐에 따라 걸 수 있는 기술이 크게 달라져요.',
   },
   {
     id: 'sode-eri',
@@ -102,11 +104,11 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '도복에서 가장 많이 잡는 두 부위',
     longDefinition:
-      '소매(소데)는 팔 부분, 깃(에리)은 목 주변 옷깃 부분입니다. 대부분의 기술 이름과 설명에서 기준점으로 등장합니다.',
+      '소매(소데)는 팔 부분, 깃(에리)은 목 주변 옷깃 부분이에요. 대부분의 기술 이름과 설명에서 기준점으로 등장해요.',
   },
   // 아래 둘은 기술 가이드 원문에 출처와 함께 있는 말만 옮겼다(`docs/content/technique-guides.md` 「용어」, 업어치기 요령 2번
   // 「쓰리테(깃 잡은 오른손)」, 발목받치기 「끌어당기는 손(왼손)」, 빗당겨치기 힘 줄 곳, 밭다리후리기 마무리).
-  // 「자연본체」는 원문에 낱말만 있고 설명이 없어 넣지 않았다.
+  // 「자연본체」는 따로 넣지 않고 「자연체」의 다른 이름(aliases)으로 잇는다(스펙 7-2).
   {
     id: 'tsurite',
     term: '깃 잡은 손',
@@ -115,7 +117,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '맞잡았을 때 상대의 깃을 잡은 손',
     longDefinition:
-      '오른쪽으로 맞잡으면 오른손입니다. 빗당겨치기에서는 깃 잡은 손을 들어 올리고 끌어당기는 손을 끌어내려, 두 손으로 상대를 넘깁니다.',
+      '오른쪽으로 맞잡으면 오른손이에요. 빗당겨치기에서는 깃 잡은 손을 들어 올리고 끌어당기는 손을 끌어내려, 두 손으로 상대를 넘겨요.',
   },
   {
     id: 'hikite',
@@ -124,7 +126,7 @@ export const TERMS: Term[] = [
     romaji: 'hikite',
     category: 'stance-grip',
     shortDefinition: '맞잡았을 때 상대의 소매를 잡은 손',
-    longDefinition: '오른쪽으로 맞잡으면 왼손입니다. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않습니다.',
+    longDefinition: '오른쪽으로 맞잡으면 왼손이에요. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않아요.',
   },
   {
     id: 'kuzushi',
@@ -134,7 +136,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '기술을 걸기 전, 상대의 균형을 무너뜨리는 동작',
     longDefinition:
-      '"쿠즈시 → 츠쿠리(들어가기) → 카케(실행)"는 던지기 기술의 3단계로 불립니다. 힘으로 미는 것이 아니라 상대가 스스로 중심을 잃도록 방향을 조절하는 것이 핵심입니다.',
+      '"쿠즈시 → 츠쿠리(들어가기) → 카케(실행)"는 던지기 기술의 3단계로 불려요. 힘으로 미는 것이 아니라 상대가 스스로 중심을 잃도록 방향을 조절하는 것이 핵심이에요.',
   },
   {
     id: 'tsukuri-kake',
@@ -144,7 +146,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '무너뜨린 상대에게 몸을 넣고(츠쿠리) 기술을 완성하는(카케) 단계',
     longDefinition:
-      '무너뜨리기로 상대의 균형이 흐트러진 순간, 자신의 몸과 다리를 상대의 몸 아래·옆으로 재빠르게 밀어 넣는 과정이 츠쿠리, 그 상태에서 실제로 던지는 마무리 동작이 카케입니다.',
+      '무너뜨리기로 상대의 균형이 흐트러진 순간, 자신의 몸과 다리를 상대의 몸 아래·옆으로 재빠르게 밀어 넣는 과정이 츠쿠리, 그 상태에서 실제로 던지는 마무리 동작이 카케예요.',
   },
   {
     id: 'tori-uke',
@@ -154,7 +156,7 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '기술을 거는 사람(토리)과 받는 사람(우케)',
     longDefinition:
-      '기술 시범 영상이나 교본에서 두 사람의 역할을 구분할 때 쓰는 용어입니다. 실전 겨루기에서는 두 사람 모두 토리이자 우케가 될 수 있습니다.',
+      '기술 시범 영상이나 교본에서 두 사람의 역할을 구분할 때 쓰는 용어예요. 실전 겨루기에서는 두 사람 모두 토리이자 우케가 될 수 있어요.',
   },
   // 낙법
   {
@@ -165,7 +167,7 @@ export const TERMS: Term[] = [
     category: 'ukemi',
     shortDefinition: '넘어질 때 부상을 막기 위해 안전하게 낙하하는 기술',
     longDefinition:
-      '유도에서 던지기 기술보다 먼저, 가장 오래 배우는 기초 기술입니다. 손과 팔로 바닥을 쳐서 충격을 분산시키고, 머리가 바닥에 부딪히지 않도록 턱을 당기는 것이 공통 원칙입니다.',
+      '유도에서 던지기 기술보다 먼저, 가장 오래 배우는 기초 기술이에요. 손과 팔로 바닥을 쳐서 충격을 분산시키고, 머리가 바닥에 부딪히지 않도록 턱을 당기는 것이 공통 원칙이에요.',
   },
   {
     id: 'koho-ukemi',
@@ -175,7 +177,7 @@ export const TERMS: Term[] = [
     category: 'ukemi',
     shortDefinition: '뒤로 넘어질 때 사용하는 낙법',
     longDefinition:
-      '등이 바닥에 닿는 순간 양팔로 크게 바닥을 쳐서 충격을 분산시키고, 뒤통수가 부딪히지 않도록 턱을 가슴 쪽으로 당깁니다.',
+      '등이 바닥에 닿는 순간 양팔로 크게 바닥을 쳐서 충격을 분산시키고, 뒤통수가 부딪히지 않도록 턱을 가슴 쪽으로 당겨요.',
   },
   {
     id: 'zenpo-ukemi',
@@ -184,7 +186,7 @@ export const TERMS: Term[] = [
     romaji: 'zenpo ukemi',
     category: 'ukemi',
     shortDefinition: '앞으로 넘어질 때 양 팔뚝과 손으로 몸을 지지하는 낙법',
-    longDefinition: '엎드리듯 넘어지며 양 팔뚝을 바닥에 대고 몸통과 얼굴이 직접 바닥에 닿지 않도록 버팁니다.',
+    longDefinition: '엎드리듯 넘어지며 양 팔뚝을 바닥에 대고 몸통과 얼굴이 직접 바닥에 닿지 않도록 버텨요.',
   },
   {
     id: 'yoko-ukemi',
@@ -193,7 +195,7 @@ export const TERMS: Term[] = [
     romaji: 'yoko ukemi',
     category: 'ukemi',
     shortDefinition: '옆으로 넘어질 때 사용하는 낙법',
-    longDefinition: '넘어지는 쪽 팔을 몸통과 조금 떨어뜨려 바닥을 치면서, 등과 옆구리로 충격을 분산시킵니다.',
+    longDefinition: '넘어지는 쪽 팔을 몸통과 조금 떨어뜨려 바닥을 치면서, 등과 옆구리로 충격을 분산시켜요.',
   },
   {
     id: 'zenpo-kaiten-ukemi',
@@ -203,7 +205,7 @@ export const TERMS: Term[] = [
     category: 'ukemi',
     shortDefinition: '앞으로 구르며 충격을 흘려보내는 낙법',
     longDefinition:
-      '한쪽 팔을 둥글게 만들어 대각선 방향으로 구르며 어깨-등-엉덩이 순서로 자연스럽게 바닥에 닿습니다. 업어치기 등 앞으로 크게 던져지는 기술을 받을 때 주로 사용합니다.',
+      '한쪽 팔을 둥글게 만들어 대각선 방향으로 구르며 어깨-등-엉덩이 순서로 자연스럽게 바닥에 닿아요. 업어치기 등 앞으로 크게 던져지는 기술을 받을 때 주로 사용해요.',
   },
   // 기술 분류
   {
@@ -214,7 +216,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '서 있는 상태에서 상대를 던지는 기술의 총칭',
     longDefinition:
-      '잡는 부위와 던지는 방향에 따라 손기술(테와자), 허리기술(코시와자), 발기술(아시와자), 누워메치기(스테미와자)로 나뉩니다.',
+      '잡는 부위와 던지는 방향에 따라 손기술(테와자), 허리기술(코시와자), 발기술(아시와자), 누워메치기(스테미와자)로 나뉘어요.',
   },
   {
     id: 'katame-waza',
@@ -224,7 +226,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '바닥에서 상대를 제압하는 기술의 총칭',
     longDefinition:
-      '누르기(오사에코미와자), 조르기(시메와자), 꺾기(칸세츠와자) 세 가지로 나뉩니다. 던지기 이후 이어지는 연계 동작으로 자주 등장합니다.',
+      '누르기(오사에코미와자), 조르기(시메와자), 꺾기(칸세츠와자) 세 가지로 나뉘어요. 던지기 이후 이어지는 연계 동작으로 자주 등장해요.',
   },
   {
     id: 'osaekomi-waza',
@@ -234,7 +236,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '상대의 등을 바닥에 붙여 움직이지 못하게 하는 기술',
     longDefinition:
-      '심판이 "오사에코미"를 선언한 뒤 정해진 시간(현재 국제 규정 기준 10초) 동안 자세가 유지되면 한판승이 선언됩니다.',
+      '심판이 "오사에코미"를 선언한 뒤 정해진 시간(현재 국제 규정 기준 10초) 동안 자세가 유지되면 한판승이 선언돼요.',
   },
   {
     id: 'shime-waza',
@@ -244,7 +246,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '옷깃이나 팔로 목을 압박해 항복을 받아내는 기술',
     longDefinition:
-      '경동맥이나 기도를 압박하는 기술로, 상대가 손이나 발로 매트를 두드려 항복(참) 의사를 표하면 경기가 종료됩니다.',
+      '경동맥이나 기도를 압박하는 기술로, 상대가 손이나 발로 매트를 두드려 항복(참) 의사를 표하면 경기가 종료돼요.',
   },
   {
     id: 'kansetsu-waza',
@@ -254,7 +256,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '관절을 본래 움직이지 않는 방향으로 꺾어 항복을 받아내는 기술',
     longDefinition:
-      '현재 성인 국제 시합에서는 팔꿈치 관절기만 허용됩니다. 부상 위험이 커서 초보자에게는 보통 나중에 가르칩니다.',
+      '현재 성인 국제 시합에서는 팔꿈치 관절기만 허용돼요. 부상 위험이 커서 초보자에게는 보통 나중에 가르쳐요.',
   },
   // 점수·경기 결과
   {
@@ -265,7 +267,7 @@ export const TERMS: Term[] = [
     category: 'scoring',
     shortDefinition: '경기를 즉시 끝내는 최고점',
     longDefinition:
-      '상대를 상당한 힘과 속도로, 주로 등이 바닥에 닿도록 던지거나 굳히기로 일정 시간 제압하거나 조르기·꺾기로 항복을 받아내면 선언됩니다. 한판이 나오면 경기는 그 즉시 종료됩니다.',
+      '상대를 상당한 힘과 속도로, 주로 등이 바닥에 닿도록 던지거나 굳히기로 일정 시간 제압하거나 조르기·꺾기로 항복을 받아내면 선언돼요. 한판이 나오면 경기는 그 즉시 종료돼요.',
   },
   {
     id: 'wazaari',
@@ -274,7 +276,7 @@ export const TERMS: Term[] = [
     romaji: 'waza-ari',
     category: 'scoring',
     shortDefinition: '한판에는 못 미치지만 그 다음으로 높은 기술 점수',
-    longDefinition: '현재 국제 규정에서는 절반 2회가 나오면 한판승과 동일하게 처리됩니다(절반-와자아리 규정).',
+    longDefinition: '현재 국제 규정에서는 절반 2회가 나오면 한판승과 동일하게 처리돼요(절반-와자아리 규정).',
   },
   {
     id: 'shido',
@@ -283,7 +285,7 @@ export const TERMS: Term[] = [
     romaji: 'shido',
     category: 'scoring',
     shortDefinition: '소극적인 경기 운영이나 반칙에 주는 경고',
-    longDefinition: '지도가 누적되면 상대에게 유리하게 작용하며, 4번째 지도(반칙패)를 받으면 그 즉시 패배합니다.',
+    longDefinition: '지도가 누적되면 상대에게 유리하게 작용하며, 4번째 지도(반칙패)를 받으면 그 즉시 패배해요.',
   },
   {
     id: 'hansoku-make',
@@ -292,7 +294,7 @@ export const TERMS: Term[] = [
     romaji: 'hansoku-make',
     category: 'scoring',
     shortDefinition: '심각한 반칙이나 지도 누적으로 인한 즉시 패배',
-    longDefinition: '위험한 기술 사용, 스포츠맨십 위반 등 중대한 반칙 시 곧바로 선언되기도 합니다.',
+    longDefinition: '위험한 기술 사용, 스포츠맨십 위반 등 중대한 반칙 시 곧바로 선언되기도 해요.',
   },
   {
     id: 'golden-score',
@@ -300,7 +302,7 @@ export const TERMS: Term[] = [
     romaji: 'golden score',
     category: 'scoring',
     shortDefinition: '정규 시간 내 승부가 갈리지 않았을 때 진행하는 연장전',
-    longDefinition: '먼저 점수를 얻거나 상대의 반칙패를 이끌어내는 선수가 즉시 승리하는 서든데스 방식입니다.',
+    longDefinition: '먼저 점수를 얻거나 상대의 반칙패를 이끌어내는 선수가 즉시 승리하는 서든데스 방식이에요.',
   },
   // 심판 구호
   {
@@ -310,7 +312,7 @@ export const TERMS: Term[] = [
     romaji: 'hajime',
     category: 'referee-call',
     shortDefinition: '경기 시작을 알리는 주심의 구호',
-    longDefinition: '경기 시작 또는 정지 후 재개 시 외칩니다.',
+    longDefinition: '경기 시작 또는 정지 후 재개 시 외쳐요.',
   },
   {
     id: 'matte',
@@ -319,7 +321,7 @@ export const TERMS: Term[] = [
     romaji: 'matte',
     category: 'referee-call',
     shortDefinition: '경기를 일시 정지시키는 구호',
-    longDefinition: '두 선수는 즉시 동작을 멈추고 심판의 다음 지시를 기다려야 합니다.',
+    longDefinition: '두 선수는 즉시 동작을 멈추고 심판의 다음 지시를 기다려야 해요.',
   },
   {
     id: 'sonomama',
@@ -329,7 +331,7 @@ export const TERMS: Term[] = [
     category: 'referee-call',
     shortDefinition: '자세를 그대로 유지시키는 구호',
     longDefinition:
-      '주로 위험 상황을 점검하거나 판정을 확인할 때 사용하며, 이어서 "요시(계속)" 구호로 경기를 재개합니다.',
+      '주로 위험 상황을 점검하거나 판정을 확인할 때 사용하며, 이어서 "요시(계속)" 구호로 경기를 재개해요.',
   },
   {
     id: 'sore-made',
@@ -338,7 +340,7 @@ export const TERMS: Term[] = [
     romaji: 'sore-made',
     category: 'referee-call',
     shortDefinition: '경기 종료를 알리는 구호',
-    longDefinition: '한판, 반칙패, 시간 종료 등으로 승부가 결정되었을 때 외칩니다.',
+    longDefinition: '한판, 반칙패, 시간 종료 등으로 승부가 결정되었을 때 외쳐요.',
   },
   // 급수·단수
   {
@@ -349,7 +351,7 @@ export const TERMS: Term[] = [
     category: 'rank',
     shortDefinition: '유도의 실력 등급 체계',
     longDefinition:
-      '초보자는 급수(보통 숫자가 클수록 초보, 1급이 유단자 직전)부터 시작해 색띠를 매다가, 일정 실력에 도달하면 검은띠와 함께 단수(초단부터 시작해 숫자가 커질수록 고단자)를 받습니다.',
+      '초보자는 급수(보통 숫자가 클수록 초보, 1급이 유단자 직전)부터 시작해 색띠를 매다가, 일정 실력에 도달하면 검은띠와 함께 단수(초단부터 시작해 숫자가 커질수록 고단자)를 받아요.',
   },
   {
     id: 'randori',
@@ -359,7 +361,7 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '정해진 시나리오 없이 자유롭게 기술을 겨루는 연습',
     longDefinition:
-      '약속된 순서로 기술을 연습하는 "가타(형)"와 달리, 실전처럼 서로 공방을 주고받으며 배운 기술을 실제로 적용해보는 연습 방식입니다.',
+      '약속된 순서로 기술을 연습하는 "가타(형)"와 달리, 실전처럼 서로 공방을 주고받으며 배운 기술을 실제로 적용해보는 연습 방식이에요.',
   },
   {
     id: 'kata',
@@ -369,6 +371,6 @@ export const TERMS: Term[] = [
     category: 'technique-family',
     shortDefinition: '정해진 순서와 동작으로 기술의 원리를 익히는 수련법',
     longDefinition:
-      '실전 겨루기(자유연습)와 달리 두 사람이 미리 정해진 역할과 순서에 따라 기술을 시연하며, 기본 원리와 형태를 정확히 익히는 데 초점을 둡니다.',
+      '실전 겨루기(자유연습)와 달리 두 사람이 미리 정해진 역할과 순서에 따라 기술을 시연하며, 기본 원리와 형태를 정확히 익히는 데 초점을 둬요.',
   },
 ];

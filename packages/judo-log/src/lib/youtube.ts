@@ -173,3 +173,47 @@ export const mutePreference = createBooleanPreference('judo:video-muted', true);
 
 // 준비 동작 구간을 건너뛸지. 기본값은 켜짐.
 export const introSkipPreference = createBooleanPreference('judo:intro-skip-enabled', true);
+
+/**
+ * 「0.5배」(스펙 7-3). 기술을 옮겨 가도 유지되는 기기 설정이라 소리처럼 localStorage에 둔다(앱 상태·백업 아님).
+ * judo 사전 앱에는 없는 설정이라 이 앱 키를 쓴다.
+ */
+export const halfSpeedPreference = createBooleanPreference('judo-log:video-half-speed', false);
+
+/** 0.5배일 때 재생 속도. 0.25배는 넣지 않는다(멈춘 뒤 0.2초씩이 그 역할) */
+export const HALF_SPEED_RATE = 0.5;
+
+/** 멈춘 뒤 ‹ ›가 한 번에 움직이는 초(스펙 7-3). iOS Safari에서 이 간격의 프레임을 안 그리면 0.5로(실기기 확인 전) */
+export const FRAME_STEP_SECONDS = 0.2;
+
+/** 멈춘 채 한 칸 옮긴 위치. 0 밑으로는 가지 않는다 */
+export function stepFrom(current: number, delta: number): number {
+  return Math.max(0, Math.round((current + delta) * 1000) / 1000);
+}
+
+/**
+ * 영상 안 장면·단계 자리(스펙 7-3 「장면·단계 바로 가기」).
+ * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 이어서 튼다.
+ * - `step`: 느린 화면 구간에서 그 기술 가이드 단계 문장이 처음 보이는 프레임. 라벨은 단계 머리말(무너뜨리기·짓기·걸기)만.
+ *   그 자리로 가서 멈춘다(뜯어보는 자리). 가이드가 없는 기술은 `scene`만.
+ */
+export interface VideoMark {
+  at: number;
+  label: string;
+  kind: 'scene' | 'step';
+}
+
+/**
+ * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). 표의 줄은 모두 「사람 확인 전」이고,
+ * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다. 그래서 지금은 비어 있고, 비어 있으면 화면에 단계·장면 줄이 없다.
+ */
+export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {};
+
+/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 그 줄을 숨긴다) */
+export function marksFor(
+  videoId: string,
+  scenes: Readonly<Record<string, readonly VideoMark[]>> = VIDEO_SCENES,
+): { steps: VideoMark[]; scenes: VideoMark[] } {
+  const list = [...(scenes[videoId] ?? [])].sort((a, b) => a.at - b.at);
+  return { steps: list.filter((m) => m.kind === 'step'), scenes: list.filter((m) => m.kind === 'scene') };
+}

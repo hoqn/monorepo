@@ -1,0 +1,405 @@
+#!/usr/bin/env node
+/**
+ * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
+ *
+ *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기). 비우면 전부
+ *
+ * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
+ */
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, sleep } from './cdp.mjs';
+import { seed, fixtureState } from './fixture-state.mjs';
+
+const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
+const PARTS = new Set(process.argv.slice(3));
+const want = (part) => PARTS.size === 0 || PARTS.has(part);
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'design-pass');
+mkdirSync(OUT, { recursive: true });
+
+const browser = await launch();
+let failed = 0;
+const expect = (ok, what) => {
+  console.log(`${ok ? '  ok  ' : '실패  '}${what}`);
+  if (!ok) failed += 1;
+};
+const body = (p) => p.eval('document.body.innerText');
+const stored = (p) => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2'))`);
+const shot = (p, name) => p.screenshot(join(OUT, `browse-${name}.png`));
+
+async function type(p, selector, text) {
+  await p.eval(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
+    setter.call(el, ${JSON.stringify(text)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(400);
+}
+
+/** 375×812(또는 주어진 크기)로 상태를 넣고 연다. 영상은 자동 재생을 끈다(YouTube를 기다리지 않게) */
+async function open(hash, { state = fixtureState({ autoplayVideo: false }), width = 375, height = 812 } = {}) {
+  const p = await browser.newPage({ width, height });
+  await seed(p, BASE, state);
+  await p.goto(`${BASE}/${hash}`, 1500);
+  return p;
+}
+
+/** 누르는 것(버튼·탭) 중 높이 44px 미만. 글 속 출처 링크는 예전부터 글자 높이라 뺀다(스펙 7-2 「버린 안」의 이유와 같다) */
+const smallTargets = (p) =>
+  p.eval(`(() => [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="radio"]')]
+    .filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; })
+    .filter((n) => n.getBoundingClientRect().height < 43.5)
+    .map((n) => (n.getAttribute('aria-label') || n.textContent.trim()).slice(0, 20) + ' ' + Math.round(n.getBoundingClientRect().height)))()`);
+
+async function narrow(hash, act, label, state) {
+  const p = await open(hash, { width: 320, height: 568, state });
+  await act(p);
+  const o = await p.overflow();
+  expect(o.ok, `320×568 ${label} 넘침 없음 ${o.ok ? '' : JSON.stringify(o.offenders)}`);
+  await p.screenshot(join(OUT, `browse-320-${label}.png`));
+  await p.close();
+}
+
+try {
+  // ── 1. 가는 길 ──
+  if (want('way')) {
+    const p = await open('#/tech');
+    let text = await body(p);
+    expect(!text.includes('최근 본 기술'), '처음에는 「최근 본 기술」 줄이 없다');
+    const placeholder = await p.eval(`document.querySelector('input[aria-label="기술 검색"], input[placeholder]')?.placeholder`);
+    expect(placeholder === '기술 이름으로 찾기', `검색 입력칸 문구 「${placeholder}」`);
+    const hasIcon = await p.eval(`!!document.querySelector('input[placeholder="기술 이름으로 찾기"]')?.parentElement?.querySelector('svg')`);
+    expect(hasIcon, '검색 입력칸에 돋보기');
+    for (const id of ['seoi-nage', 'o-soto-gari', 'o-uchi-gari', 'kesa-gatame', 'uchi-mata']) await p.hash(`#/tech/${id}`, 500);
+    await p.hash('#/tech', 600);
+    text = await body(p);
+    const chips = await p.eval(`(() => { const h = [...document.querySelectorAll('h4')].find((n) => n.textContent === '최근 본 기술'); return h ? [...h.parentElement.querySelectorAll('button')].map((b) => b.textContent.trim()) : []; })()`);
+    expect(JSON.stringify(chips) === JSON.stringify(['허벅다리걸기', '곁누르기', '안다리후리기', '밭다리후리기']), `최근 본 기술 최근 순 4개 (${chips.join(', ')})`);
+    expect(JSON.stringify((await stored(p)).recentViews) === JSON.stringify(['uchi-mata', 'kesa-gatame', 'o-uchi-gari', 'o-soto-gari', 'seoi-nage']), '저장값 recentViews 최근이 앞');
+    await shot(p, 'recent');
+    await p.click('밭다리후리기', 900);
+    expect((await p.eval('location.hash')) === '#/tech/o-soto-gari', '칩을 누르면 상세(탭 2)');
+    await p.close();
+
+    // 복습 카드에서
+    const reviewState = {
+      ...fixtureState({ autoplayVideo: false }),
+      cards: [
+        { id: 'c-osoto', techniqueId: 'o-soto-gari', type: '내 메모', front: '밭다리후리기에서 뭐가 중요했어요?', back: '오금으로 오금을', step: 1, dueDate: '2000-01-01', memoDate: '2000-01-01' },
+        { id: 'c-seoi', techniqueId: 'seoi-nage', type: '내 메모', front: '업어치기에서 뭐가 중요했어요?', back: '등을 붙여요', step: 1, dueDate: '2000-01-01', memoDate: '2000-01-01' },
+      ],
+      plans: [],
+    };
+    const r = await open('#/review', { state: reviewState });
+    expect(!(await body(r)).includes('영상과 설명 보기'), '답을 열기 전에는 「영상과 설명 보기」가 없다');
+    await r.click('답 확인', 600);
+    expect((await body(r)).includes('밭다리후리기 영상과 설명 보기'), '답을 연 뒤 「밭다리후리기 영상과 설명 보기」');
+    await shot(r, 'review-link');
+    await r.click('밭다리후리기 영상과 설명 보기', 900);
+    expect((await r.eval('location.hash')) === '#/tech/o-soto-gari', '복습 카드에서 상세로(탭 1)');
+    expect((await body(r)).includes('복습'), '상세 위 뒤로 가기 이름 「복습」');
+    await shot(r, 'review-detail');
+    await r.click('복습', 900);
+    const back = await body(r);
+    expect((await r.eval('location.hash')) === '#/review', '뒤로 가면 복습');
+    expect(back.includes('밭다리후리기에서 뭐가 중요했어요?') && back.includes('오금으로 오금을') && back.includes('기억나요'), '같은 카드, 답이 열린 채');
+    await r.close();
+    await narrow('#/review', async (q) => { await q.click('답 확인', 500); }, 'review-link', reviewState);
+
+    // 정리에서
+    const organizeState = {
+      ...fixtureState({ autoplayVideo: false }),
+      sessions: [{ id: 's-o', date: '2026-12-01', techniqueIds: ['seoi-nage'], unknownNotes: [] }],
+    };
+    const o = await open('#/organize', { state: organizeState });
+    await type(o, 'textarea', '등을 붙여요');
+    await o.click('다 적었으면 표준 설명과 맞춰 보기', 600);
+    expect((await body(o)).includes('영상과 설명 보기'), '정리의 표준 설명 자리에 「영상과 설명 보기」');
+    await shot(o, 'organize-link');
+    await o.click('영상과 설명 보기', 900);
+    expect((await o.eval('location.hash')).startsWith('#/tech/'), '정리에서 상세로');
+    await o.click('정리', 900);
+    const draft = await o.eval(`document.querySelector('textarea')?.value`);
+    expect(draft === '등을 붙여요', `돌아오면 쓰던 글이 남아 있다 (${draft})`);
+    await o.close();
+  }
+
+  // ── 2. 설명 ──
+  if (want('explain')) {
+    // 업어치기 첫 화면: 영상과 한 줄이 함께(7-2). 자동 재생을 켜 실제 플레이어 높이로
+    const p = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    await sleep(1500);
+    const glanceLine = '몸을 돌려 등을 붙이고, 업은 채 오른어깨 너머로 던지는 손기술';
+    const box = await p.eval(`(() => {
+      const t = [...document.querySelectorAll('span,p')].find((n) => n.textContent.trim() === ${JSON.stringify(glanceLine)});
+      const v = document.querySelector('iframe, [aria-label$="시연 영상"]');
+      return { glance: t ? t.getBoundingClientRect().bottom : null, video: v ? v.getBoundingClientRect().top : null, vh: innerHeight };
+    })()`);
+    expect(box.glance !== null && box.glance <= box.vh && box.video !== null && box.video >= 0, `375×812 첫 화면에 영상과 한 줄이 함께 (영상 위 ${Math.round(box.video)}, 한 줄 아래 ${Math.round(box.glance)} / ${box.vh})`);
+    await shot(p, 'seoi-first');
+    let text = await body(p);
+    expect(text.includes('핵심 감각') && text.includes('쓰리테 위팔은 어깨 높이'), '한눈에 카드에 핵심 감각');
+    const tabs = await p.eval(`[...document.querySelectorAll('nav button')].map((n) => n.innerText.trim()).filter((t) => ['자세히', '내 메모', '이력', '가이드', '표준'].includes(t))`);
+    expect(JSON.stringify(tabs) === JSON.stringify(['자세히', '내 메모', '이력']), `탭 「자세히 | 내 메모 | 이력」 (${tabs.join(' | ')})`);
+    const chips = await p.eval(`(() => { const l = [...document.querySelectorAll('span')].find((n) => n.textContent.trim() === '낱말 풀이'); return l ? [...l.parentElement.parentElement.querySelectorAll('button')].map((b) => b.textContent.trim()) : []; })()`);
+    expect(chips.includes('자연본체') && !chips.includes('시작') && chips.length <= 4, `낱말 풀이 칩 (${chips.join(', ')})`);
+    await p.click('자연본체', 900);
+    text = await body(p);
+    expect(text.includes('글에서는 「자연본체」') && text.includes('몸에 힘을 빼고 자연스럽게 선 기본 자세'), '「자연본체」 → 자연체 풀이 시트, 「글에서는 「자연본체」」');
+    expect(!text.includes('기본자세입니다'), '풀이 시트 뜻이 해요체');
+    await shot(p, 'term-sheet');
+    await p.eval(`(document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(600);
+    // 화면에 기술 ID·괄호 속 한자가 없다(자세히 탭의 모든 칸을 펼쳐서)
+    // 출처 전체(원 제목을 그대로 보이는 곳)는 빼고 펼친다
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체')).forEach((b) => b.click())`);
+    await sleep(800);
+    // 출처 전체 목록의 원 제목(작은 글씨 한 줄)은 원문 그대로라 빼고 본다
+    text = await body(p);
+    expect(!/ippon-seoi-nage|seoi-otoshi/.test(text), '화면에 기술 ID 없음');
+    expect(!/\([^)]*[\u3040-\u30ff\u4e00-\u9fff][^)]*\)/.test(text), '화면에 괄호 속 한자·가나 없음 ' + (text.match(/\([^)]*[\u3040-\u30ff\u4e00-\u9fff][^)]*\)/) ?? [''])[0]);
+    await shot(p, 'seoi-detail-open');
+    await p.click('출처 전체', 700);
+    const sourceRows = await p.eval(`[...document.querySelectorAll('a[target="_blank"]')].filter((a) => a.getBoundingClientRect().height > 0).map((a) => a.textContent.replace('(새 탭에서 열림)', '').trim())`);
+    const long = sourceRows.filter((t) => t.length > 20);
+    expect(long.length === 0 && sourceRows.some((t) => t.includes('강도관')), `출처 줄 제목은 짧은 이름 ${long.length ? JSON.stringify(long) : ''}`);
+    await p.scrollTo('출처 전체', 400);
+    await shot(p, 'seoi-sources');
+    const small = await smallTargets(p);
+    expect(small.length === 0, `업어치기 상세 누르는 것 44px 이상 ${small.length ? JSON.stringify(small.slice(0, 6)) : ''}`);
+    await p.close();
+
+    // 밭다리후리기: 안전 한 줄이 한눈에 카드 바로 아래
+    const o = await open('#/tech/o-soto-gari');
+    await sleep(800);
+    const order = await o.eval(`(() => {
+      const top = (txt) => { const n = [...document.querySelectorAll('body *')].filter((x) => x.children.length === 0 || x.innerText?.trim() === txt).find((x) => x.textContent.trim() === txt); return n ? n.getBoundingClientRect().top : null; };
+      return { glance: top('내 오른다리로 상대 오른다리를 바깥에서 후려 뒤로 넘기는 발기술'), safety: top('받는 쪽 안전부터 봐요'), tabs: [...document.querySelectorAll('nav button')].find((b) => b.innerText.trim() === '자세히')?.getBoundingClientRect().top ?? null };
+    })()`);
+    expect(order.glance !== null && order.safety !== null && order.glance < order.safety && order.safety < order.tabs, `밭다리후리기: 한 줄 → 안전 한 줄 → 탭 (${JSON.stringify(order)})`);
+    await shot(o, 'osoto-safety');
+    await o.close();
+
+    // 가이드 없는 기술: 설명 첫 문장이 한 줄, 자세히 탭에 설명
+    const n = await open('#/tech/kata-guruma');
+    text = await body(n);
+    expect(text.includes('그대로 돌려 앞으로 떨어뜨리는 기술이에요') && text.includes('자세히'), '가이드 없는 기술: 한 줄(설명 첫 문장, 해요체)과 자세히 탭');
+    await shot(n, 'kata-guruma');
+    await n.close();
+
+    await narrow('#/tech/seoi-nage', async () => { await sleep(800); }, 'seoi');
+    await narrow('#/tech/o-soto-gari', async () => { await sleep(800); }, 'osoto');
+  }
+
+  // ── 3. 영상 도구(실제 YouTube) ──
+  if (want('video')) {
+    const PROBE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id); return { t: x.getCurrentTime(), state: x.getPlayerState(), rate: x.getPlaybackRate() }; } catch { return null; } })()`;
+    const until = async (p, ok, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        const v = await p.eval(PROBE);
+        if (v !== null && ok(v)) return v;
+        await sleep(100);
+      }
+      return null;
+    };
+    const p = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    let text = await body(p);
+    expect(!text.includes('인트로 건너뛰기'), '영상 아래에 「인트로 건너뛰기」가 없다');
+    const playing = await until(p, (v) => v.state === 1, 30000);
+    expect(playing !== null, '자동 재생 시작');
+    await sleep(5000); // 덮개가 걷힌 뒤
+    await p.click('0.5배', 800);
+    let v = await p.eval(PROBE);
+    expect(v?.rate === 0.5, `0.5배를 누르면 재생 속도 0.5 (${v?.rate})`);
+    const pressed = await p.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '0.5배')?.getAttribute('aria-pressed')`);
+    expect(pressed === 'true', '0.5배 aria-pressed');
+    await shot(p, 'video-half');
+    // 다른 기술에서도 유지
+    await p.hash('#/tech/o-uchi-gari', 1000);
+    const other = await until(p, (x) => x.state === 1, 30000);
+    await sleep(5200);
+    v = await p.eval(PROBE);
+    expect(other !== null && v?.rate === 0.5, `다른 기술(안다리후리기)에서도 0.5배 유지 (${v?.rate})`);
+    // 멈춤 → ‹ › → 0.2초씩
+    await p.click('멈춤', 1500);
+    text = await body(p);
+    const hasStep = await p.eval(`['0.2초 뒤로', '0.2초 앞으로'].every((l) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === l))`);
+    expect(hasStep && text.includes('재생'), '멈추면 ‹ ›와 「재생」');
+    const before = (await p.eval(PROBE))?.t ?? 0;
+    await p.click('0.2초 앞으로', 700);
+    await p.click('0.2초 앞으로', 700);
+    const after = (await p.eval(PROBE))?.t ?? 0;
+    const paused = (await p.eval(PROBE))?.state;
+    expect(Math.abs(after - before - 0.4) < 0.12 && paused !== 1, `‹ › 두 번 앞으로 = 0.4초, 멈춘 채 (${before.toFixed(2)} → ${after.toFixed(2)}, 상태 ${paused})`);
+    await p.click('0.2초 뒤로', 700);
+    const back = (await p.eval(PROBE))?.t ?? 0;
+    expect(Math.abs(after - back - 0.2) < 0.12, `0.2초 뒤로 (${after.toFixed(2)} → ${back.toFixed(2)})`);
+    const coverOpacity = await p.eval(`Number(getComputedStyle(document.querySelector('[data-video-stage] img').parentElement).opacity)`);
+    expect(coverOpacity < 0.5, `한 칸씩 볼 때 덮개가 걷혀 프레임이 보인다 (opacity ${coverOpacity})`);
+    await sleep(400);
+    await shot(p, 'video-step');
+    const small = await smallTargets(p);
+    expect(small.length === 0, `영상 도구 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
+    await p.click('재생', 1200);
+    v = await until(p, (x) => x.state === 1, 5000);
+    expect(v !== null, '「재생」으로 이어서 튼다');
+    // 톱니 시트에 인트로 건너뛰기
+    await p.hash('#/settings', 900);
+    text = await body(p);
+    expect(text.includes('인트로 건너뛰기') && text.includes('영상 자동 재생'), '톱니 시트 「영상」에 인트로 건너뛰기');
+    await p.scrollTo('영상', 400);
+    await shot(p, 'settings-video');
+    await p.close();
+    await narrow('#/tech/seoi-nage', async (q) => {
+      await sleep(9000);
+      await q.click('멈춤', 1200);
+    }, 'video-paused', fixtureState({ autoplayVideo: true }));
+  }
+
+  // ── 4. 헷갈리는 기술 ──
+  if (want('compare')) {
+    const p = await open('#/tech/seoi-nage');
+    await sleep(800);
+    let text = await body(p);
+    expect(text.includes('한팔업어치기 · 업어떨어뜨리기와 나란히 보기'), '업어치기 상세에 「헷갈리는 기술 · 한팔업어치기 · 업어떨어뜨리기와 나란히 보기」');
+    const order = await p.eval(`(() => {
+      const top = (txt) => { const n = [...document.querySelectorAll('body *')].find((x) => x.children.length === 0 && x.textContent.trim() === txt); return n ? n.getBoundingClientRect().top : null; };
+      return { safety: top('받는 쪽 안전부터 봐요'), row: top('헷갈리는 기술'), tabs: [...document.querySelectorAll('nav button')].find((b) => b.innerText.trim() === '자세히')?.getBoundingClientRect().top ?? null };
+    })()`);
+    expect(order.row !== null && (order.safety === null || order.safety < order.row) && order.row < order.tabs, `헷갈리는 기술 줄은 안전 줄 아래·탭 위 (${JSON.stringify(order)})`);
+    await p.click('헷갈리는 기술', 1500);
+    expect((await p.eval('location.hash')) === '#/tech/seoi-nage/vs', '누르면 #/tech/seoi-nage/vs');
+    text = await body(p);
+    expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('업어치기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지');
+    expect(text.includes('무릎이 매트에 닿은 채 던지면 업어떨어뜨리기로 분류해요.'), '차이 문장의 괄호 속 한자는 숨긴다');
+    expect(text.includes('출처 있는 설명이 아직 없어요'), '가이드 없는 기술 칸은 「출처 있는 설명이 아직 없어요」');
+    const segs = await p.eval(`[...document.querySelectorAll('[aria-label="비교할 기술"] button')].map((n) => n.getAttribute('aria-label') ?? n.textContent.trim())`);
+    expect(JSON.stringify(segs) === JSON.stringify(['업어치기', '한팔업어치기', '업어떨어뜨리기']), `고르기: 연 기술 먼저 (${segs.join(' | ')})`);
+    await shot(p, 'compare-seoi');
+    const small = await smallTargets(p);
+    expect(small.length === 0, `비교 시트 누르는 것 44px 이상 ${small.length ? JSON.stringify(small.slice(0, 6)) : ''}`);
+    await p.click('물어볼 목록에 담기', 700);
+    const q = (await stored(p)).questions ?? [];
+    expect(q.some((x) => x.techniqueId === 'seoi-nage' && x.text.startsWith('업어치기, 한팔업어치기, 업어떨어뜨리기는')), '질문을 「사범님께 물을 것」에 담는다');
+    const poster = () => p.eval(`[...document.querySelectorAll('.astryx-bottom-sheet [data-video-stage] img')].map((i) => i.src).join(' ')`);
+    const before = await poster();
+    await p.click('한팔업어치기', 900);
+    const after = await poster();
+    expect(before.includes('zIq0xI0ogxk') && after.includes('FQnOlCxo4oI') && !after.includes('zIq0xI0ogxk'), '고르면 영상이 하나씩 바뀐다(업어치기 → 한팔업어치기)');
+    await p.click('업어떨어뜨리기', 900);
+    expect((await poster()).includes('vu1TMVNnq34'), '업어떨어뜨리기 영상으로');
+    await p.click('한팔업어치기', 900);
+    text = await body(p);
+    expect(text.includes('한팔업어치기 상세로 가기'), '다른 기술을 고르면 「한팔업어치기 상세로 가기」');
+    await p.click('한팔업어치기 상세로 가기', 1200);
+    expect((await p.eval('location.hash')) === '#/tech/ippon-seoi-nage', '상세로 가기 → #/tech/ippon-seoi-nage');
+    text = await body(p);
+    expect(text.includes('업어치기 · 업어떨어뜨리기와 나란히 보기'), '한팔업어치기 상세에도 같은 묶음 줄');
+    await p.close();
+
+    // 안다리·안뒤축: 무너뜨리기 방향·거는 곳이 나란히, 차이 문장은 없다
+    const u = await open('#/tech/ko-uchi-gari/vs');
+    await sleep(1500);
+    text = await body(u);
+    expect(text.includes('오른쪽 뒤 모서리') && text.includes('왼쪽 뒤 모서리'), '안뒤축·안다리 무너뜨리기 방향이 나란히');
+    expect(text.includes('걸기(가케): 오른발 장심을') && text.includes('걸기(가케): 오른다리로 상대 왼다리를'), '거는 곳이 나란히');
+    expect(text.includes('출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.'), '차이 문장이 없으면 사범님께');
+    const bold = await u.eval(`[...document.querySelectorAll('.astryx-bottom-sheet *')].filter((n) => n.children.length === 0 && n.textContent.startsWith('오른쪽 뒤 모서리')).map((n) => Number(getComputedStyle(n).fontWeight))`);
+    expect(bold.length > 0 && bold.every((w) => w >= 600), `고른 기술(안뒤축후리기) 칸이 굵다 (${bold})`);
+    await shot(u, 'compare-kouchi');
+    await u.eval(`(document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(900);
+    expect((await u.eval('location.hash')) === '#/tech/ko-uchi-gari', '주소로 바로 연 시트를 닫으면 그 기술 상세');
+    await u.close();
+
+    // 밭다리걸기: 영상·설명이 없다
+    const s = await open('#/tech/o-soto-gari/vs');
+    await sleep(1500);
+    await s.click('밭다리걸기', 900);
+    text = await body(s);
+    expect(text.includes('밭다리걸기는 아직 영상이 없어요'), '영상 없는 기술은 「밭다리걸기는 아직 영상이 없어요」');
+    expect(text.includes('출처에서 확인한 차이가 아직 없어요') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 「출처에서 확인한 차이가 아직 없어요」와 「물어볼 목록에 담기」');
+    await shot(s, 'compare-osoto');
+    await s.close();
+
+    // 묶음 밖 기술에는 줄이 없다
+    const m = await open('#/tech/uchi-mata');
+    expect(!(await body(m)).includes('헷갈리는 기술'), '묶음 밖(허벅다리걸기)은 헷갈리는 기술 줄이 없다');
+    await m.close();
+
+    // 상세 영상은 시트가 떠 있는 동안 쉰다
+    const v = await open('#/tech/o-uchi-gari', { state: fixtureState({ autoplayVideo: true }) });
+    const STATE = `(() => { try { const f = document.querySelector('[data-video-stage] iframe'); return YT.get(f.id).getPlayerState(); } catch { return null; } })()`;
+    const waitState = async (want, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { if ((await v.eval(STATE)) === want) return true; await sleep(150); }
+      return false;
+    };
+    expect(await waitState(1, 30000), '상세 영상 자동 재생');
+    await v.click('헷갈리는 기술', 1500);
+    expect(await waitState(2, 5000), '시트가 뜨면 상세 영상이 멈춘다');
+    await v.eval(`(document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    expect(await waitState(1, 8000), '시트를 닫으면 상세 영상이 이어서 돈다');
+    await v.close();
+
+    await narrow('#/tech/seoi-nage/vs', async () => { await sleep(1500); }, 'compare-seoi');
+  }
+
+  // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──
+  if (want('scenes')) {
+    const STATE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id); return { t: x.getCurrentTime(), state: x.getPlayerState() }; } catch { return null; } })()`;
+    const until = async (p, ok, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { const v = await p.eval(STATE); if (v !== null && ok(v)) return v; await sleep(150); }
+      return null;
+    };
+    // 데이터가 없으면 줄이 없다(VIDEO_SCENES는 비어 있다)
+    const n = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    expect((await until(n, (v) => v.state === 1, 30000)) !== null, '자동 재생');
+    await sleep(800);
+    let text = await body(n);
+    expect(!text.includes('단계로') && !text.includes('장면'), 'VIDEO_SCENES가 비어 있으면 단계·장면 줄이 없다');
+    await n.close();
+
+    const p = await browser.newPage({ width: 375, height: 812 });
+    await p.cdp('Page.addScriptToEvaluateOnNewDocument', {
+      source: `window.__JUDO_TEST_SCENES__ = { zIq0xI0ogxk: [
+        { at: 5.5, label: '처음', kind: 'scene' }, { at: 20, label: '느린 화면', kind: 'scene' }, { at: 40, label: '옆에서', kind: 'scene' },
+        { at: 22, label: '무너뜨리기', kind: 'step' }, { at: 24, label: '짓기', kind: 'step' }, { at: 26, label: '걸기', kind: 'step' } ] };`,
+    });
+    await seed(p, BASE, fixtureState({ autoplayVideo: true }));
+    await p.goto(`${BASE}/#/tech/seoi-nage`, 1500);
+    expect((await until(p, (v) => v.state === 1, 30000)) !== null, '시험 데이터: 자동 재생');
+    const early = await p.eval(`!!document.querySelector('[aria-label="단계로"]')`);
+    expect(!early, '덮개가 걷히기 전에는 단계·장면 줄이 없다(YouTube 시작 표시 위에서 멈추지 않게)');
+    await sleep(5000);
+    const rows = await p.eval(`['단계로', '장면'].map((l) => [...(document.querySelector('[aria-label="' + l + '"]')?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim()).join('·'))`);
+    expect(rows[0] === '무너뜨리기·짓기·걸기' && rows[1] === '처음·느린 화면·옆에서', `시험 데이터: 단계로 ${rows[0]} / 장면 ${rows[1]}`);
+    await p.click('걸기', 1500);
+    let v = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 26) < 0.3, 5000);
+    expect(v !== null, `단계 「걸기」 → 26초로 가서 멈춘다 (${JSON.stringify(await p.eval(STATE))})`);
+    const opacity = await p.eval(`Number(getComputedStyle(document.querySelector('[data-video-stage] img').parentElement).opacity)`);
+    expect(opacity < 0.5, `단계로 가면 덮개를 걷어 프레임이 보인다 (opacity ${opacity})`);
+    await sleep(1500);
+    await shot(p, 'scenes-step');
+    await p.click('느린 화면', 1500);
+    v = await until(p, (x) => x.state === 1 && x.t >= 20 && x.t < 23, 6000);
+    expect(v !== null, `장면 「느린 화면」 → 20초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
+    const small = await smallTargets(p);
+    expect(small.length === 0, `단계·장면 단추 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
+    const o = await p.overflow();
+    expect(o.ok, '375 넘침 없음');
+    await p.close();
+  }
+} finally {
+  await browser.close();
+}
+if (failed > 0) {
+  console.error(`실패 ${failed}개`);
+  process.exit(1);
+}

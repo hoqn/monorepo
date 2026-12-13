@@ -177,7 +177,8 @@ const HANGUL = /[가-힣]/;
 /** 용어 뒤에 붙어도 되는 조사(이 밖의 한글이 이어지면 다른 낱말의 일부로 본다) */
 const PARTICLES = ['으로', '에서', '에게', '처럼', '까지', '부터', '보다', '이나', '이랑', '은', '는', '이', '가', '을', '를', '와', '과', '의', '에', '도', '만', '로', '나', '랑'];
 
-function endsWord(text: string, at: number): boolean {
+/** `at` 자리에서 낱말이 끝나는가(뒤가 한글이 아니거나 조사 하나). 낱말 풀이 칩(`lib/glance.ts`)도 쓴다 */
+export function endsWord(text: string, at: number): boolean {
   const next = text[at];
   if (next === undefined || !HANGUL.test(next)) return true;
   return PARTICLES.some((p) => text.startsWith(p, at) && !HANGUL.test(text[at + p.length] ?? ''));

@@ -16,18 +16,23 @@ import {
   CATEGORY_LABEL,
   CATEGORY_ORDER,
   TECHNIQUES,
+  byId,
   groupOf,
   normalizeForSearch,
   searchTechniques,
 } from '../data/techniques';
 import { TERMS } from '../data/terms';
 import { FUNDAMENTALS } from '../data/fundamentals';
+import { Button } from '@astryxdesign/core/Button';
+import { RECENT_VIEWS_SHOWN } from '../lib/recent-views';
 import TechniqueMark, { type MarkKind } from './TechniqueMark';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
   query: string;
+  /** 상세를 연 기술 ID, 최근이 앞(스펙 7-1). 앞의 4개만 보인다 */
+  recentViews: string[];
   reps: Record<string, number>;
   notes: Record<string, TechniqueNote[]>;
   onOpenTechnique: (id: string) => void;
@@ -144,6 +149,7 @@ function byCategory(list: Technique[]): { sections: Array<[TechniqueCategory, Te
  */
 export default function Tech({
   query,
+  recentViews,
   reps,
   notes,
   onOpenTechnique,
@@ -164,7 +170,7 @@ export default function Tech({
   const results = useMemo(() => {
     if (needle === '') return null;
     const terms = TERMS.filter((t) =>
-      [t.term, t.japanese ?? '', t.romaji ?? ''].some((name) => normalizeForSearch(name).includes(needle)),
+      [t.term, t.japanese ?? '', t.romaji ?? '', ...(t.aliases ?? [])].some((name) => normalizeForSearch(name).includes(needle)),
     );
     const basics = FUNDAMENTALS.filter((f) =>
       [f.koreanName, f.japaneseName ?? '', f.romaji, ...f.segments.flatMap((s) => [s.koreanName, s.romaji])].some(
@@ -241,9 +247,24 @@ export default function Tech({
   const core = TECHNIQUES.filter((t) => t.isCore === true);
   const scoped = view === 'core' ? core : view === 'mine' ? mine : TECHNIQUES.filter((t) => groupOf(t.category) === view);
   const { sections, forbidden } = byCategory(scoped);
+  const viewed = recentViews
+    .map(byId)
+    .filter((t): t is Technique => t !== undefined)
+    .slice(0, RECENT_VIEWS_SHOWN);
 
   return (
     <VStack gap={6}>
+      {/* 최근 본 기술(스펙 7-1). 하나도 없으면 줄 자체가 없다 */}
+      {viewed.length > 0 ? (
+        <VStack gap={2}>
+          <Heading level={4}>최근 본 기술</Heading>
+          <HStack gap={2} wrap="wrap">
+            {viewed.map((t) => (
+              <Button key={t.id} label={t.ko} variant="secondary" size="lg" onClick={() => onOpenTechnique(t.id)} />
+            ))}
+          </HStack>
+        </VStack>
+      ) : null}
       <Grid columns={2} gap={3}>
         <ClickableCard label="기본기 보기" padding={4} onClick={onOpenBasics}>
           <VStack gap={1}>

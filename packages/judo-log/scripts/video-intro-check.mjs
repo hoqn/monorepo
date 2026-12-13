@@ -5,6 +5,9 @@
  *
  *   node scripts/video-intro-check.mjs [기준 주소] [영상ID ...]   # /tmp/judo-intro/<id>-<초>s.png + contact sheet
  *   INTRO_TIMES=2,4,4.5,8 INTRO_OUT=<폴더> node scripts/…         # 볼 시점과 저장할 곳 바꾸기
+ *   INTRO_EVERY=0.5 node scripts/…                                 # 영상 전체를 0.5초 간격으로(장면 찾기, 스펙 7-3)
+ *   INTRO_EVERY=0.25 INTRO_FROM=30 INTRO_TO=40 node scripts/…      # 느린 화면 구간만 0.25초 간격으로(단계 찾기)
+ * 간격 모드는 낱장 이름이 `<id>-<초 소수 둘째 자리>.png`이고, 접촉 시트는 10열 격자(`grid-<id>.png`)다.
  *
  * 영상마다 플레이어를 새로 만들고(무음·controls=0, 앱과 같은 playerVars), 재생을 한 번 시작한 뒤 멈춘 채 각 시점으로
  * seekTo하고 프레임이 그려질 때까지 기다렸다 찍는다. 멈춤 화면에 YouTube 표시가 덮일 수 있지만 그 아래 영상 프레임은 보인다.
@@ -17,7 +20,18 @@ import { launch, sleep } from './cdp.mjs';
 
 const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
 const ids = process.argv.slice(3);
-const TIMES = (process.env.INTRO_TIMES ?? '2,3,4,4.5,5,5.5,6').split(',').map(Number);
+const EVERY = process.env.INTRO_EVERY === undefined ? null : Number(process.env.INTRO_EVERY);
+const FROM = Number(process.env.INTRO_FROM ?? 0);
+const TO = process.env.INTRO_TO === undefined ? null : Number(process.env.INTRO_TO);
+const FIXED_TIMES = (process.env.INTRO_TIMES ?? '2,3,4,4.5,5,5.5,6').split(',').map(Number);
+/** 간격 모드면 [FROM, TO 또는 영상 끝) 사이를 EVERY 간격으로(끝 0.3초 안은 빼서 마지막 프레임 검은 화면을 피한다) */
+function timesFor(duration) {
+  if (EVERY === null) return FIXED_TIMES;
+  const end = Math.min(TO ?? duration, duration - 0.3);
+  const out = [];
+  for (let t = FROM; t <= end + 1e-9; t += EVERY) out.push(Math.round(t * 100) / 100);
+  return out;
+}
 const OUT = process.env.INTRO_OUT ?? '/tmp/judo-intro';
 mkdirSync(OUT, { recursive: true });
 
@@ -39,7 +53,7 @@ try {
       window.__ready = new Promise((resolve) => {
         window.__pl = new YT.Player('pl', {
           videoId: ${JSON.stringify(id)}, width: '100%', height: '100%',
-          playerVars: { autoplay: 1, mute: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, start: 0, origin: location.origin },
+          playerVars: { autoplay: 1, mute: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, start: ${Math.floor(FROM)}, origin: location.origin },
           events: { onReady: (e) => { e.target.mute(); e.target.playVideo(); resolve(); } },
         });
       });
@@ -54,6 +68,7 @@ try {
     }
     const duration = await p.eval('window.__pl.getDuration()');
     const files = [];
+    const TIMES = timesFor(duration);
     for (const t of TIMES) {
       // 멈춘 채 seekTo하면 그 시점 프레임이 그려진다(재생 뒤 멈추면 0.2~0.3초 밀린다)
       await p.eval(`window.__pl.pauseVideo(); window.__pl.seekTo(${t}, true);`);
@@ -63,7 +78,7 @@ try {
       }
       await sleep(900);
       const at = await p.eval('window.__pl.getCurrentTime()');
-      const file = join(OUT, `${id}-${t}s.png`);
+      const file = join(OUT, EVERY === null ? `${id}-${t}s.png` : `${id}-${t.toFixed(2)}.png`);
       await p.screenshot(file);
       files.push({ file, at });
     }
@@ -74,7 +89,8 @@ try {
         execFileSync('magick', [f.file, '-resize', '320x', '-gravity', 'NorthWest', '-fill', 'yellow', '-undercolor', 'black', '-pointsize', '22', '-annotate', '+6+6', `${TIMES[i]}s (${f.at.toFixed(2)})`, out]);
         return out;
       });
-      execFileSync('magick', [...labeled, '+append', join(OUT, `sheet-${id}.png`)]);
+      if (EVERY === null) execFileSync('magick', [...labeled, '+append', join(OUT, `sheet-${id}.png`)]);
+      else execFileSync('magick', ['montage', ...labeled, '-tile', '10x', '-geometry', '+2+2', join(OUT, `grid-${id}${FROM > 0 ? `-${FROM}` : ''}.png`)]);
     } catch {
       // ImageMagick이 없으면 낱장만 남긴다
     }
