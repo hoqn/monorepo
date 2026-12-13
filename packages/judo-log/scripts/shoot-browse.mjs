@@ -427,11 +427,33 @@ try {
     expect((await backLabel(d)) === '기술', `주소로 바로 연 상세는 「‹ 기술」 (${await backLabel(d)})`);
     await d.close();
 
-    await narrow('#/tech/seoi-nage/vs', async (n) => {
-      await sleep(1500);
-      await n.click('한팔업어치기', 900);
-      await n.click('한팔업어치기 상세로 가기', 1500);
+    /** 320: 뒤로 단추 글자 말줄임 없음, 톱니와 겹치지 않음 */
+    const backFit = (n) => n.eval(`(() => {
+      const nav = document.querySelector('[aria-label="주 메뉴"]');
+      const b = nav.querySelector('button');
+      const gear = nav.querySelector('button[aria-label="설정"]');
+      const texts = [...b.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim() !== '');
+      const t = texts[0];
+      const cs = getComputedStyle(t);
+      return { label: b.textContent.trim(), sw: t.scrollWidth, cw: t.clientWidth, ellipsis: cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth, right: Math.round(b.getBoundingClientRect().right), gear: Math.round(gear.getBoundingClientRect().left), h: Math.round(b.getBoundingClientRect().height) };
+    })()`);
+    // 지금 갈 수 있는 가장 긴 이름: 업어떨어뜨리기(비교 시트 → 업어치기 상세로 가기)
+    await narrow('#/tech/seoi-otoshi', async (n) => {
+      await sleep(1200);
+      await n.click('헷갈리는 기술', 1500);
+      await n.click('업어치기', 900);
+      await n.click('업어치기 상세로 가기', 1500);
+      const f = await backFit(n);
+      expect(f.label === '업어떨어뜨리기' && f.sw <= f.cw && !f.ellipsis && f.right <= f.gear && f.h >= 44, `320 「‹ 업어떨어뜨리기」 말줄임 없음·톱니와 안 겹침 ${JSON.stringify(f)}`);
     }, 'back-from-technique');
+    // 데이터에서 가장 긴 이름(소매들어허리채기, 아직 이어 주는 곳 없음): 기록 칸을 그대로 흉내 내 본다
+    await narrow('#/tech/sode-tsurikomi-goshi', async (n) => {
+      await sleep(1000);
+      await n.eval(`(() => { history.pushState({ depth: 1, key: 'longest', prev: '/tech/sode-tsurikomi-goshi' }, '', '#/tech/seoi-nage'); window.dispatchEvent(new Event('matbak:route')); return true; })()`);
+      await sleep(1200);
+      const f = await backFit(n);
+      expect(f.label === '소매들어허리채기' && f.sw <= f.cw && !f.ellipsis && f.right <= f.gear, `320 가장 긴 이름 「‹ 소매들어허리채기」 말줄임 없음·톱니와 안 겹침 ${JSON.stringify(f)}`);
+    }, 'back-longest');
   }
 
   // ── 기초 화면 이름 줄(Z씨 결정): 한글 읽기가 없어 제목 아래 줄 없음, 한자·로마자는 맨 아래 「다른 이름」 ──
