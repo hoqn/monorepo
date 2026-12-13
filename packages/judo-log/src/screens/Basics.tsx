@@ -1,5 +1,6 @@
 import { VStack } from '@astryxdesign/core/VStack';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Divider } from '@astryxdesign/core/Divider';
