@@ -4,6 +4,7 @@ import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import App from './App.tsx';
 import { requestPersistentStorage } from './lib/persist';
+import { startServiceWorkerUpdates } from './components/ServiceWorkerUpdate';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
@@ -12,3 +13,6 @@ if (rootEl) {
 
 // 기록이 이 브라우저에만 있다. 실패해도 앱은 그대로다.
 void requestPersistentStorage();
+
+// 새 버전이 첫 실행부터 보이게: 손대기 전이면 바로, 시작했으면 뒤로 갈 때 바꾼다(lib/sw-update.ts)
+startServiceWorkerUpdates();

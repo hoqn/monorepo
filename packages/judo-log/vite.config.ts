@@ -22,7 +22,10 @@ export default defineConfig(({ command }) => {
       react(),
       // 지하철·지하 구간에서 쓰는 앱이라 오프라인 우선이 전제다(기획서 2장).
       VitePWA({
-        registerType: 'autoUpdate',
+        // 새 워커는 기다리게 두고 언제 바꿀지는 앱이 정한다(src/lib/sw-update.ts). autoUpdate + 자동 주입 registerSW.js는
+        // 열린 페이지를 옛 사전 캐시로 둔 채 워커만 바꿔, 배포 뒤 처음 열면 옛 버전이었다(scripts/check-sw-update.mjs)
+        registerType: 'prompt',
+        injectRegister: false,
         // 아이콘은 아래 globPatterns(png)가 이미 담는다. 켜 두면 사전 캐시 목록에 두 번 들어간다.
         includeManifestIcons: false,
         manifest: {
