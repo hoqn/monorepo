@@ -77,7 +77,8 @@ export function reflectState(
  * 정리 진행 「정리 3 / 3 · 대련 돌아보기」의 마지막 단계도 이것으로 센다.
  */
 export function reflectPlanOf(session: Session, plans: SparringPlan[], checks: PlanCheck[]): SparringPlan | undefined {
-  if (session.isReturn === true) return undefined;
+  // 복귀 첫 기록, 대련을 안 한 날(스펙 8-5)은 돌아보지 않는다. 목표는 다음 대련으로 넘어간다
+  if (session.isReturn === true || session.noSparring === true) return undefined;
   const plan = planForSession(session.date, plans);
   if (!asksPlanAnswer(plan)) return undefined;
   return answerFor(checks, plan.id, session.id) === null ? plan : undefined;

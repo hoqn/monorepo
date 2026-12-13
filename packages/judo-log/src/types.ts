@@ -115,6 +115,8 @@ export interface Session {
   skippedTechniqueIds?: string[];
   /** 정리한 기록에 기술을 더해 「정리 전」으로 돌아갔을 때, 이미 정리한 기술. 정리에서 더한 기술만 묻는다 */
   organizedTechniqueIds?: string[];
+  /** 빠른 기록에서 「오늘은 대련 안 했어요」를 골랐다(스펙 8-5). 그 수련의 회고는 남기지 않고 목표는 다음 대련으로 넘어간다 */
+  noSparring?: true;
   /** 복귀 첫 기록(스펙 4, `isFirstBack`). 정리에서 계획 돌아보기를 건너뛰고, 그 주 복습을 가볍게 한다 */
   isReturn?: true;
 }
@@ -331,6 +333,11 @@ export interface OrganizeDraft {
   isMatchSkipped?: boolean;
   /** 건너뛴 다음 기술에 글을 쓰다가 「되돌리기」를 눌렀을 때 그 글. 그 기술로 다시 가면 이어진다 */
   held?: { techniqueId: string; memo: string };
+  /**
+   * 쓰다가 「이 기술은 건너뛰기」로 넘긴 기술의 글(스펙 8-5). 정리가 끝나도 이 기록의 초안으로 남아
+   * 「건너뛴 기술 적기」로 돌아오면 그대로 있다. 선택 키
+   */
+  kept?: Record<string, string>;
 }
 
 /**

@@ -74,6 +74,9 @@ function draftWriting(draft: OrganizeDraft | null, sessionId: string, removed: s
     ...draft.done.filter((e) => e.memo !== null && e.memo.trim() !== '').map((e) => e.techniqueId),
     ...(draft.memo.trim() !== '' ? [draft.techniqueId] : []),
     ...(draft.held !== undefined && draft.held.memo.trim() !== '' ? [draft.held.techniqueId] : []),
+    ...Object.entries(draft.kept ?? {})
+      .filter(([, memo]) => memo.trim() !== '')
+      .map(([id]) => id),
   ];
   return new Set(written.filter((id) => removed.includes(id))).size;
 }
@@ -105,6 +108,11 @@ function pruneDraft(draft: OrganizeDraft | null, session: Session | null, remove
     next.memo = '';
   }
   if (draft.held !== undefined && removed.includes(draft.held.techniqueId)) delete next.held;
+  if (draft.kept !== undefined) {
+    const kept = Object.fromEntries(Object.entries(draft.kept).filter(([id]) => !removed.includes(id)));
+    if (Object.keys(kept).length > 0) next.kept = kept;
+    else delete next.kept;
+  }
   return next;
 }
 
@@ -142,6 +150,8 @@ export interface RecordEdit {
   date: DateString;
   techniqueIds: string[];
   unknownNotes: string[];
+  /** 「오늘은 대련 안 했어요」(스펙 8-5). 없으면 그대로 둔다 */
+  noSparring?: boolean;
 }
 
 /**
@@ -154,7 +164,8 @@ export type PlanCheckEdit = { kind: 'keep' } | { kind: 'set'; check: PlanCheck }
 
 /**
  * 기록 고치기. 뺀 기술은 지우기와 같은 규칙, 더한 기술은 연습 횟수 +1.
- * - 이미 정리한 기록에 기술을 더하면 「정리 전」으로 돌리고 정리한 기술을 `organizedTechniqueIds`에 둔다(더한 기술만 묻는다)
+ * - 이미 정리한 기록에 기술을 더하면 「정리 전」으로 돌리고 정리한 기술을 `organizedTechniqueIds`에 둔다(더한 기술만 묻는다).
+ *   정리한 기술이 다 빠졌어도 빈 목록으로 둔다: 이름 맞추기는 이미 물었다(스펙 8-5)
  * - 빼기만 하거나 날짜만 바꾸면 `organizedAt`은 그대로
  * - 뺐다가 다시 더한 기술은 건너뛴 적 없는 새 기술이다(`skippedTechniqueIds`에서 빠진 채)
  * - 물을 것이 남지 않으면(정리한 기술만 남았거나 다녀온 것만 남았다) 정리한 것으로 둔다. 정리한 날은 처음 날 그대로, 없으면 오늘
@@ -187,16 +198,21 @@ export function editRecord(
   const edited: Session = { ...rest, date: edit.date, techniqueIds, unknownNotes: edit.unknownNotes };
   const skipped = (skippedTechniqueIds ?? []).filter((id) => techniqueIds.includes(id));
   if (skipped.length > 0) edited.skippedTechniqueIds = skipped;
+  if (edit.noSparring === true) edited.noSparring = true;
+  else if (edit.noSparring === false) delete edited.noSparring;
   const kept = session.techniqueIds.filter((id) => techniqueIds.includes(id));
+  /** 한 번이라도 정리한 기록인가. 기술을 더해 「정리 전」으로 돌아가 있어도(`organizedTechniqueIds`, 빈 목록 포함) 그렇다 */
+  const wasOrganized = organizedAt !== undefined || organizedTechniqueIds !== undefined;
   // 이미 정리한 기술. 정리한 기록이면 남은 옛 기술 전부, 정리 전이면 전에 정리해 둔 것 중 남은 것
   const done = organizedAt !== undefined ? kept : (organizedTechniqueIds ?? []).filter((id) => techniqueIds.includes(id));
   // 이름 없이 적은 것은 고치기에서 뺄 수만 있다. 정리한 기록이면 이미 물었던 것이다
-  const isAllDone = techniqueIds.every((id) => done.includes(id)) && (organizedAt !== undefined || edit.unknownNotes.length === 0);
+  const isAllDone = techniqueIds.every((id) => done.includes(id)) && (wasOrganized || edit.unknownNotes.length === 0);
   if (isAllDone) {
     // 묻을 것이 없다: 빼기만 했거나 날짜만 바꿨거나, 다녀온 것만 남았다(스펙 3)
     edited.organizedAt = organizedAt ?? today;
-  } else if (done.length > 0) {
-    // 정리 전으로 돌아가 새로 더한 기술만 묻는다
+  } else if (wasOrganized) {
+    // 정리 전으로 돌아가 새로 더한 기술만 묻는다(스펙 8-5). 정리한 기술이 하나도 안 남았어도 빈 목록으로 남겨
+    // 이미 물었던 이름 맞추기를 다시 묻지 않는다
     edited.organizedTechniqueIds = done;
   }
 
@@ -284,4 +300,40 @@ export function linkMemos(state: AppState): AppState {
     ]),
   );
   return changed ? { ...state, cards, notes } : state;
+}
+
+/** 고칠 메모 하나. `notes`의 한 줄을 가리킨다 */
+export interface MemoRef {
+  techniqueId: string;
+  date: DateString;
+  memo: string;
+  sessionId?: string;
+}
+
+/**
+ * 적은 말 고치기(스펙 8-5). 그 메모 줄과, 그 메모로 만든 「내 메모」 카드의 뒷면을 함께 바꾼다.
+ * 카드의 간격(step·dueDate)은 그대로다. 카드는 같은 기술·같은 날·같은 글(기록이 있으면 같은 기록)인 것만.
+ * 빈 글로는 고치지 않는다.
+ */
+export function editMemoState(state: AppState, ref: MemoRef, next: string): AppState {
+  const memo = next.trim();
+  if (memo === '' || memo === ref.memo) return state;
+  const same = (sessionId: string | undefined) => ref.sessionId === undefined || sessionId === ref.sessionId;
+  const list = state.notes[ref.techniqueId] ?? [];
+  let hit = false;
+  const notes = list.map((n) => {
+    if (hit || n.date !== ref.date || n.memo !== ref.memo || !same(n.sessionId)) return n;
+    hit = true;
+    return { ...n, memo };
+  });
+  if (!hit) return state;
+  return {
+    ...state,
+    notes: { ...state.notes, [ref.techniqueId]: notes },
+    cards: state.cards.map((c) =>
+      isMemoCard(c) && c.techniqueId === ref.techniqueId && c.memoDate === ref.date && c.back === ref.memo && same(c.sessionId)
+        ? { ...c, back: memo }
+        : c,
+    ),
+  };
 }

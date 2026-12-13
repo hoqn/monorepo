@@ -14,7 +14,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import { advanceDraft, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
+import { advanceDraft, keepTyped, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
 import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
 import { useScrollTopOn } from '../components/ScrollMemory';
@@ -165,7 +165,12 @@ export default function Organize({
   const tech: Technique | undefined = byId(techniqueId ?? '');
   /** 들어올 때 본 첫 기술. FlowFrame이 본문을 이미 움직여 주므로 옆 움직임을 겹치지 않는다 */
   const [firstTechniqueId] = useState(techniqueId);
-  const isMatchStep = session.unknownNotes.length > 0 && !isMatchSkipped && session.organizedAt === undefined;
+  // 한 번 정리한 기록(기술을 더해 「정리 전」으로 돌아간 것 포함)은 이름 맞추기를 이미 물었다(스펙 8-5)
+  const isMatchStep =
+    session.unknownNotes.length > 0 &&
+    !isMatchSkipped &&
+    session.organizedAt === undefined &&
+    session.organizedTechniqueIds === undefined;
   // 다음 기술(주소는 그대로)은 맨 위에서 시작한다
   useScrollTopOn(isMatchStep ? 'match' : (techniqueId ?? ''));
 
@@ -220,7 +225,8 @@ export default function Organize({
 
   const skip = (techniqueIds: string[]) => {
     const all = [...done, ...techniqueIds.map((id): OrganizeEntry => ({ techniqueId: id, memo: null }))];
-    onSkip(techniqueIds, writing, all.length >= total ? all : advanceDraft(session, draft, all));
+    // 적던 글은 초안에 남겨 「건너뛴 기술 적기」로 돌아오면 그대로 있게 한다(스펙 8-5)
+    onSkip(techniqueIds, writing, all.length >= total ? all : advanceDraft(session, keepTyped(writing), all));
   };
 
   return (
@@ -230,6 +236,7 @@ export default function Organize({
       status={`정리 ${position} / ${steps} · ${tech.ko}`}
       progress={{ value: position, max: steps, label: '정리 진행' }}
       actions={
+        // 건너뛰기는 적기 시작해도 늘 같은 자리에 보인다. 적은 게 있으면 「이 기술은 건너뛰기」(스펙 8-5)
         <HStack gap={2} vAlign="center">
           <Button
             label={!isLast ? '다음 기술' : hasReflectStep ? '다음' : '정리 끝내기'}
@@ -239,9 +246,12 @@ export default function Organize({
             isDisabled={!hasMemo}
             onClick={advance}
           />
-          {hasMemo ? null : (
-            <Button label="기억 안 나요" variant="secondary" size="lg" onClick={() => skip([tech.id])} />
-          )}
+          <Button
+            label={hasMemo ? '이 기술은 건너뛰기' : '기억 안 나요'}
+            variant="secondary"
+            size="lg"
+            onClick={() => skip([tech.id])}
+          />
         </HStack>
       }
     >

@@ -13,10 +13,12 @@ import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop
 import { toggleRestWeek } from './rhythm';
 import {
   deleteRecord,
+  editMemoState,
   editRecord,
   matchUnknownNoteState,
   restoreRecords,
   snapshotRecords,
+  type MemoRef,
   type PlanCheckEdit,
   type RecordEdit,
   type RecordSnapshot,
@@ -41,12 +43,20 @@ export function useAppState() {
 
   /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
   const logSession = useCallback(
-    (techniqueIds: string[], unknownNotes: string[], date: string = todayISO(), answer: PlanAnswerInput | null = null) => {
+    (
+      techniqueIds: string[],
+      unknownNotes: string[],
+      date: string = todayISO(),
+      answer: PlanAnswerInput | null = null,
+      noSparring = false,
+    ) => {
       const session: Session = {
         id: createId('session'),
         date,
         techniqueIds,
         unknownNotes,
+        // 「오늘은 대련 안 했어요」(스펙 8-5). 회고는 남기지 않는다
+        ...(noSparring ? { noSparring: true as const } : {}),
       };
       const checkId = createId('check');
       const today = todayISO();
@@ -269,6 +279,11 @@ export function useAppState() {
 
   const clearMigrated = useCallback(() => setMigrated(null), []);
 
+  /** 적은 말 고치기(스펙 8-5). 그 「내 메모」 카드 뒷면도 바꾸고 간격은 그대로다 */
+  const editMemo = useCallback((ref: MemoRef, memo: string) => {
+    setState((prev) => editMemoState(prev, ref, memo));
+  }, []);
+
   /** 상세를 열었다(스펙 7-1 최근 본 기술). 이미 맨 앞이면 상태를 바꾸지 않는다(저장도 안 한다) */
   const viewTechnique = useCallback((id: string) => {
     setState((prev) => (prev.recentViews?.[0] === id ? prev : { ...prev, recentViews: pushRecentView(prev.recentViews, id) }));
@@ -309,5 +324,6 @@ export function useAppState() {
     setRestWeek,
     startObservePlan,
     viewTechnique,
+    editMemo,
   };
 }

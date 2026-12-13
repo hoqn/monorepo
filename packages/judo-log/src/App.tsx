@@ -17,7 +17,7 @@ import type { OrganizeDraft, OrganizeEntry, Session, SparringPlan } from './type
 import { useAppState } from './lib/use-app-state';
 import { reflectPlanOf } from './lib/plan-loop';
 import { firstWeekStage } from './lib/first-week';
-import { daysUntilFirstReview, organizedCopy } from './lib/organize';
+import { daysUntilFirstReview, organizedCopy, organizeWork } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import {
   ownCardsBackInDays,
@@ -309,7 +309,11 @@ function Shell() {
         todaySessionId: state.sessions.filter((s) => s.date === today).at(-1)?.id ?? null,
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
-        pendingTechniques: pendingSessions.reduce((n, s) => n + s.techniqueIds.length + s.unknownNotes.length, 0),
+        // 정리한 기록에 기술을 더했으면 더한 기술만 센다(스펙 8-5)
+        pendingTechniques: pendingSessions.reduce((n, s) => {
+          const work = organizeWork(s);
+          return n + work.techniqueIds.length + work.unknownNotes;
+        }, 0),
         dueCards: dueCount,
         planCard: review.planCard,
         ownCards: review.ownCount,
@@ -609,6 +613,10 @@ function Shell() {
             onOpenCompare={() => navigate(routeToPath({ name: 'tech-compare', id: tech.id }))}
             onCloseCompare={closeOverlay}
             onSwitchTechnique={(id) => navigate(routeToPath({ name: 'tech-detail', id }), { replace: true })}
+            onEditMemo={(note, memo) => {
+              app.editMemo({ techniqueId: tech.id, ...note }, memo);
+              notify({ body: '고쳤어요. 복습 카드도 바뀌었어요' });
+            }}
             isQueued={(techniqueId, text) => isQueued(state.questions, techniqueId, text)}
             onToggleQuestion={toggleQuestion}
           />
@@ -804,12 +812,23 @@ function Shell() {
             : askedPlanOn(date, logOpenedAt.current ?? undefined)
         }
         hasRecordOn={(date) => state.sessions.some((s) => s.date === date)}
+        // 그날 마지막 기록의 고치기 시트로 바꾼다. 빠른 기록 자리를 바꾸므로 뒤로 가면 시트 앞 화면이다(스펙 8-5)
+        onEditRecordOn={(date) => {
+          const last = state.sessions.filter((s) => s.date === date).at(-1);
+          if (last !== undefined) navigate(routeToPath({ name: 'log-edit', id: last.id }), { replace: true });
+        }}
         onChangeDate={(date) =>
           navigate(routeToPath(date === today ? { name: 'log' } : { name: 'log', date }), { replace: true })
         }
         onClose={closeOverlay}
-        onSave={(ids, notes, date, answer, logPlan) => {
-          app.logSession(ids, notes, date, logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null);
+        onSave={(ids, notes, date, answer, logPlan, noSparring) => {
+          app.logSession(
+            ids,
+            notes,
+            date,
+            logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null,
+            noSparring,
+          );
           closeOverlay();
           notify({
             body: isFirstBack(sessionDates, date)
@@ -833,10 +852,11 @@ function Shell() {
           hasRecordOn={() => false}
           onChangeDate={() => undefined}
           onClose={closeOverlay}
-          onSave={(ids, notes, date, answer, shownPlan) => {
+          onSave={(ids, notes, date, answer, shownPlan, noSparring) => {
             const before = app.editSession(
               editing.id,
-              { date, techniqueIds: ids, unknownNotes: notes },
+              // 그날 목표가 없는 날로 옮겼으면 대련 칩이 없으니 안 했다는 표시도 지운다
+              { date, techniqueIds: ids, unknownNotes: notes, noSparring: shownPlan !== undefined && noSparring },
               {
                 shownPlanId: shownPlan?.id,
                 answer,
@@ -850,6 +870,14 @@ function Shell() {
             const before = app.deleteSession(editing.id);
             closeOverlay();
             showUndo('기록을 지웠어요', before);
+          }}
+          // 이 기록을 정리하며 적은 말. 기록 id가 없는 옛 메모는 어느 기록 것인지 몰라 여기 두지 않는다(상세 「내 메모」에서 고친다)
+          memos={Object.entries(state.notes).flatMap(([techniqueId, list]) =>
+            list.filter((n) => n.sessionId === editing.id).map((n) => ({ techniqueId, ...n })),
+          )}
+          onEditMemo={(ref, memo) => {
+            app.editMemo(ref, memo);
+            notify({ body: '고쳤어요. 복습 카드도 바뀌었어요' });
           }}
           onWriteSkipped={() => {
             setOrganized(null);

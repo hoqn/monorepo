@@ -905,6 +905,21 @@ export const BLANK_MOMENT_LABEL: Record<Moment, string> = {
 };
 export const BLANK_UNSURE_LABEL = '잘 모르겠어요';
 
+/**
+ * 그날 대련 답의 한 줄(고치기 시트에서 접어 둘 때, 스펙 8-5). 「잡기 싸움에서 얼어붙었어요」·「한 번 걸어 봤어요」.
+ * 관찰 목표에 「잘 모르겠어요」로 답했으면 그 말 그대로.
+ */
+export function answerSummary(plan: PlanContent, answer: PlanAnswer): string {
+  if (answer.reach !== null) {
+    const label = reachChoices(plan).find((c) => c.reach === answer.reach)?.label;
+    if (label !== undefined) return label;
+  }
+  if (answer.blankMoments.length > 0) {
+    return `${answer.blankMoments.map((m) => BLANK_MOMENT_LABEL[m]).join(', ')} 얼어붙었어요`;
+  }
+  return BLANK_UNSURE_LABEL;
+}
+
 /** 저장 토스트(설계 11-3, 12-4). 막힘 칩에 위로·평가를 붙이지 않는다 */
 /**
  * 빠른 기록 저장 토스트. 기술도 이름 없는 메모도 없으면(`hasTechniques` false) 정리할 것이 없어 「정리는 …」을 빼고,

@@ -34,7 +34,8 @@ const stored = (p) => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2
 const shot = (p, name) => p.screenshot(join(OUT, `first-week-${name}.png`));
 async function type(p, selector, text) {
   await p.eval(`(() => {
-    const el = document.querySelector(${JSON.stringify(selector)});
+    const all = document.querySelectorAll(${JSON.stringify(selector)});
+    const el = all[all.length - 1];
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
     setter.call(el, ${JSON.stringify(text)});
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -132,6 +133,92 @@ try {
       await firstLog(q);
       await q.click('저장', 1000);
       await q.click('정리하기 · 약 5분', 1000);
+    });
+  }
+
+  if (step('edit')) {
+    // ── 완료 확인 7: 5번 표 여섯 가지 ──
+    const p = await fresh();
+    await firstLog(p);
+    await p.click('저장', 1000);
+    // 같은 날 다시 열기 → 고치기를 먼저 권한다
+    await p.goto(`${BASE}/#/log`, 1000);
+    const again = await body(p);
+    expect(again.includes('이날 기록이 있어요') && again.includes('그 기록 고치기') && again.includes('따로 하나 더 남기기'), '7 같은 날 기록 → 「이날 기록이 있어요」 + 「그 기록 고치기」 + 「따로 하나 더 남기기」');
+    await shot(p, '8-same-day');
+    await p.click('그 기록 고치기', 1000);
+    expect((await body(p)).includes('기록 고치기') && (await p.eval('location.hash')).startsWith('#/log/session'), `7 「그 기록 고치기」 → 고치기 시트 (${await p.eval('location.hash')})`);
+    await p.goto(`${BASE}/#/`, 1000);
+
+    // 정리: 적기 시작해도 건너뛰기가 보이고, 적던 말은 남는다
+    await p.click('정리하기 · 약 5분', 1000);
+    expect((await body(p)).includes('기억 안 나요'), '7 적기 전 「기억 안 나요」');
+    await type(p, 'textarea', '등을 반쯤 붙였는데');
+    expect((await body(p)).includes('이 기술은 건너뛰기'), '7 적기 시작하면 「이 기술은 건너뛰기」');
+    await shot(p, '10-organize-typed');
+    await p.click('이 기술은 건너뛰기', 900);
+    await type(p, 'textarea', '뒤꿈치로 후려요');
+    await p.click('다음', 900);
+    await p.click('건너뛰기', 1000);
+    await p.click('이번 주로', 1000);
+    const st = await stored(p);
+    const id = st.sessions[0].id;
+    expect(st.organizeDraft?.kept?.['seoi-nage'] === '등을 반쯤 붙였는데', '7 건너뛴 기술의 적던 말이 초안에 남는다');
+    await p.goto(`${BASE}/#/log/${id}`, 1000);
+    const edit = await body(p);
+    expect(edit.includes('건너뛴 기술 적기') && edit.includes('적은 말 고치기') && edit.includes('뒤꿈치로 후려요'), '7 고치기 시트 「건너뛴 기술 적기」·「적은 말 고치기」');
+    await shot(p, '11-edit-sheet');
+    await p.click('건너뛴 기술 적기', 1000);
+    expect((await p.eval(`document.querySelector('textarea')?.value`)) === '등을 반쯤 붙였는데', '7 「건너뛴 기술 적기」로 돌아오면 적던 말이 그대로');
+    await p.goto(`${BASE}/#/`, 1000);
+
+    // 적은 말 고치기(기술 상세 「내 메모」)
+    await p.goto(`${BASE}/#/tech/o-soto-gari`, 1200);
+    await p.click('내 메모', 600);
+    await p.click('고치기', 800);
+    await shot(p, '12-memo-edit');
+    await type(p, 'textarea', '뒤꿈치로 크게 후려요');
+    await p.click('저장', 900);
+    const memoCard = (await stored(p)).cards.find((c) => c.type === '내 메모' && c.techniqueId === 'o-soto-gari');
+    expect((await body(p)).includes('뒤꿈치로 크게 후려요') && memoCard?.back === '뒤꿈치로 크게 후려요', '7 메모를 고치면 「내 메모」 카드 뒷면도 바뀐다');
+
+    // 기술을 더하면 할 일 줄은 더한 기술만
+    await p.goto(`${BASE}/#/log/${id}`, 1000);
+    await p.click('안다리후리기', 300);
+    await p.click('저장', 1000);
+    await p.goto(`${BASE}/#/`, 1000);
+    const todo = await body(p);
+    expect(/정리하기\s*약 \d+분 · [^\n]* · 안다리후리기\n/.test(todo) && !/· 업어치기, /.test(todo), `7 더한 기술만 할 일 줄에 (${todo.match(/약 \d+분 · [^\n]*/)?.[0]})`);
+    const organizeLabel = (await dock(p)).split(' | ')[0];
+    expect(organizeLabel === '정리하기 · 약 3분', `7 Dock 시간 어림도 더한 기술만 (${organizeLabel})`);
+    await p.click(organizeLabel, 1000);
+    // 돌아보기에 답하지 않았으니 2는 「기술 1 + 대련 돌아보기」다
+    expect((await body(p)).includes('정리 1 / 2 · 안다리후리기') && (await body(p)).includes('이름부터') === false, `7 정리 목록에 더한 기술만, 이름 맞추기 다시 묻지 않음 (${(await body(p)).match(/정리 \d+ \/ \d+[^\n]*/)?.[0]})`);
+    await p.close();
+
+    // 대련 안 한 날(목표가 있는 기존 데이터)
+    const q = await browser.newPage({ width: 375, height: 812 });
+    await seed(q, BASE, fixtureState({ autoplayVideo: false }));
+    await q.goto(`${BASE}/#/log`, 1200);
+    const chips = await q.eval(`[...document.querySelectorAll('button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`);
+    const at = chips.indexOf('오늘은 대련 안 했어요');
+    expect(at >= 0 && chips[at + 1] === '잡기 싸움에서', `7 「오늘은 대련 안 했어요」가 대련 칩 맨 앞 (${chips.slice(at, at + 3).join(' | ')})`);
+    await q.click('오늘은 대련 안 했어요', 400);
+    const hidden = await q.eval(`[...document.querySelectorAll('button[aria-pressed]')].map((b) => b.getAttribute('aria-label'))`);
+    expect(!hidden.includes('잡기 싸움에서') && (await body(q)).includes('목표는 다음 대련으로 넘어가요'), '7 고르면 다른 대련 칩이 감춰진다');
+    await shot(q, '13-no-sparring');
+    await q.close();
+
+    await narrow('same-day', async (r) => {
+      await firstLog(r);
+      await r.click('저장', 1000);
+      await r.goto(`${BASE}/#/log`, 1000);
+    });
+    await narrow('organize-typed', async (r) => {
+      await firstLog(r);
+      await r.click('저장', 1000);
+      await r.click('정리하기 · 약 5분', 1000);
+      await type(r, 'textarea', '등을 반쯤');
     });
   }
 

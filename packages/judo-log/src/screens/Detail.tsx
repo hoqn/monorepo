@@ -23,6 +23,8 @@ import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
 import GlanceCard from './GlanceCard';
 import TermSheet from './TermSheet';
+import MemoEditSheet from './MemoEditSheet';
+import { Button } from '@astryxdesign/core/Button';
 import type { AskProps } from './Guide';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
@@ -52,6 +54,8 @@ interface DetailProps extends AskProps {
   onCloseCompare: () => void;
   /** 시트에서 다른 기술 상세로(시트 주소를 바꿔 끼운다) */
   onSwitchTechnique: (id: string) => void;
+  /** 최근 메모 고치기(스펙 8-5). 그 「내 메모」 카드 뒷면도 바뀐다 */
+  onEditMemo: (note: TechniqueNote, memo: string) => void;
 }
 
 /**
@@ -75,6 +79,7 @@ export default function Detail({
   onOpenCompare,
   onCloseCompare,
   onSwitchTechnique,
+  onEditMemo,
   isQueued,
   onToggleQuestion,
 }: DetailProps) {
@@ -83,6 +88,8 @@ export default function Detail({
   const [tab, setTab] = useState('자세히');
   const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
+  /** 메모 고치기 시트. 열 때마다 새로 그린다 */
+  const [memoEdit, setMemoEdit] = useState<{ key: number; isOpen: boolean }>({ key: 0, isOpen: false });
   const isJointLock = tech.category === 'kansetsu-waza';
   const ask = { isQueued, onToggleQuestion };
   // 가이드 없는 기술의 한 줄: description 첫 문장(끝 어미만 해요체). 설명이 없으면 카드가 없다
@@ -224,8 +231,29 @@ export default function Detail({
           <Text color="secondary">아직 없어요. 도장에서 배우고 정리하면 내가 쓴 문장이 여기 남아요.</Text>
         ) : (
           <VStack gap={1}>
-            <Text>{latest.memo}</Text>
+            <HStack hAlign="between" vAlign="start" gap={2}>
+              <Text>{latest.memo}</Text>
+              {/* 적은 문장을 고칠 곳(스펙 8-5) */}
+              <Button
+                label="고치기"
+                variant="ghost"
+                size="lg"
+                onClick={() => setMemoEdit((m) => ({ key: m.key + 1, isOpen: true }))}
+              />
+            </HStack>
             <Text type="supporting">{formatKoreanDate(latest.date)}에 쓴 거예요</Text>
+            <MemoEditSheet
+              key={memoEdit.key}
+              isOpen={memoEdit.isOpen}
+              techniqueName={tech.ko}
+              memo={latest.memo}
+              date={latest.date}
+              onSave={(memo) => {
+                onEditMemo(latest, memo);
+                setMemoEdit((m) => ({ ...m, isOpen: false }));
+              }}
+              onClose={() => setMemoEdit((m) => ({ ...m, isOpen: false }))}
+            />
           </VStack>
         )
       ) : null}
