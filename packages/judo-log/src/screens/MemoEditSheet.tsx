@@ -6,6 +6,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { formatKoreanDate } from '../lib/date';
+import { useUnsavedInput } from '../lib/unsaved-input';
 
 interface MemoEditSheetProps {
   isOpen: boolean;
@@ -25,6 +26,8 @@ export default function MemoEditSheet({ isOpen, techniqueName, memo, date, onSav
   const [value, setValue] = useState(memo);
   const next = value.trim();
   const isChanged = next !== '' && next !== memo;
+  // 고치던 말은 저장 전이다. 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(lib/unsaved-input.ts)
+  useUnsavedInput(isOpen);
 
   return (
     <BottomSheet
