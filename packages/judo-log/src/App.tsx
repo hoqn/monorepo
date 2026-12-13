@@ -465,6 +465,7 @@ function Shell() {
           doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
           repeatOf={(cardId) => repeatInReview(state, cardId, today)}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
+          onSeenAgain={(card) => app.seeAgain(card.id)}
           onRehearsed={(card) => app.rehearseCard(card.id)}
           revealedCardId={detailFrom?.flow === 'review' ? detailFrom.cardId : undefined}
           onOpenTechnique={(id, cardId) => openTechniqueFromFlow(id, { flow: 'review', cardId })}

@@ -162,7 +162,7 @@ function advanced(prev: AppState, today: DateString): AppState['reviewProgress']
 /**
  * 이 복습에서 이 카드의 「다시 볼래요」 자리(스펙 8-6).
  * - 'can': 누르면 끝에 한 번 더 나온다(밑 글 「이따 한 번 더」)
- * - 'again': 끝에 다시 나온 그 장이다. 다시 넣지 않고, 어느 평가든 다음은 1일 후(「다음은 1일 후」)
+ * - 'again': 끝에 다시 나온 그 장이다. 평가 버튼 대신 「봤어요」 하나(`seenAgainState`), 다음은 1일 후 그대로
  * - null: 하던 복습이 아니다
  */
 export function repeatInReview(state: AppState, cardId: string, today: DateString): 'can' | 'again' | null {
@@ -173,22 +173,35 @@ export function repeatInReview(state: AppState, cardId: string, today: DateStrin
 
 /**
  * 평가 하나. 카드의 다음 복습일을 옮기고 기록을 남긴다.
- * 「다시 볼래요」(0)면 이 복습 끝에 한 번 더 넣는다. 한 복습에서 한 장은 한 번만(두 번째에 또 눌러도 다시 넣지 않는다, 스펙 8-6).
+ * 「다시 볼래요」(0)면 이 복습 끝에 한 번 더 넣는다. 한 복습에서 한 장은 한 번만(스펙 8-6).
  * 다음 복습일은 그대로 1일 후다. 다시 나온 장도 전체 장수(「이어서 하기 · 복습 5/12」)에 든다.
+ * 다시 나온 장은 평가하지 않는다: 들어오면 「봤어요」(`seenAgainState`)로 넘긴다.
  */
 export function gradeState(prev: AppState, cardId: string, grade: Grade, today: DateString): AppState {
-  const progress = advanced(prev, today);
   const repeat = repeatInReview(prev, cardId, today);
+  if (repeat === 'again') return seenAgainState(prev, cardId, today);
+  const progress = advanced(prev, today);
   const repeats = grade === 0 && progress !== null && repeat === 'can';
   return {
     ...prev,
-    // 다시 나온 장은 간격을 옮기지 않는다: 「다시 볼래요」로 이미 처음 단계·1일 후다
-    cards: repeat === 'again' ? prev.cards : prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
+    cards: prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
     reviewLog: [...prev.reviewLog, { cardId, date: today, grade }],
     reviewProgress:
       repeats && progress !== null
         ? { ...progress, queue: [...progress.queue, cardId], repeated: [...(progress.repeated ?? []), cardId] }
         : progress,
+  };
+}
+
+/**
+ * 끝에 다시 나온 장의 「봤어요」(스펙 8-6, Z씨 결정). 몇 분 뒤 다시 맞힌 것은 하루 뒤 기억의 증거가 아니라 간격을 옮기지 않는다
+ * (첫 「다시 볼래요」로 이미 처음 단계·1일 후). 기록은 평가(`reviewLog`)가 아니라 `reviewSeen`에 한 번만 남긴다.
+ */
+export function seenAgainState(prev: AppState, cardId: string, today: DateString): AppState {
+  return {
+    ...prev,
+    reviewSeen: [...(prev.reviewSeen ?? []), { cardId, date: today }],
+    reviewProgress: advanced(prev, today),
   };
 }
 

@@ -4,7 +4,7 @@ import { pushRecentView } from './recent-views';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyPlans } from './plan-cards';
-import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, startReviewState } from './review-state';
+import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, seenAgainState, startReviewState } from './review-state';
 import * as questions from './questions';
 import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
@@ -98,6 +98,12 @@ export function useAppState() {
   const gradeCard = useCallback((cardId: string, grade: Grade) => {
     const today = todayISO();
     setState((prev) => gradeState(prev, cardId, grade, today));
+  }, []);
+
+  /** 끝에 다시 나온 장의 「봤어요」(스펙 8-6) */
+  const seeAgain = useCallback((cardId: string) => {
+    const today = todayISO();
+    setState((prev) => seenAgainState(prev, cardId, today));
   }, []);
 
   /** 활성 계획 카드의 「다음」 */
@@ -305,6 +311,7 @@ export function useAppState() {
     organizeSession,
     undoSkip,
     gradeCard,
+    seeAgain,
     rehearseCard,
     startReview,
     setTrainingWeekdays,

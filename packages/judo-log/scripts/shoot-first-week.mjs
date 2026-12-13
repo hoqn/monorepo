@@ -251,15 +251,20 @@ try {
       await reveal();
       if (f === first && seen.filter((x) => x === first).length === 1) {
         const labels = await body(p);
-        expect(!labels.includes('이따 한 번 더') && labels.includes('1일 후'), '8 다시 나온 장은 「이따 한 번 더」 없이 다음은 1일 후');
+        const grades = await p.eval(`['다시 볼래요', '애매해요', '기억나요'].filter((t) => [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === t))`);
+        expect(grades.length === 0 && labels.includes('봤어요') && labels.includes('내일 다시 나와요'), `8 다시 나온 장은 평가 버튼 대신 「봤어요」 하나, 밑 글 「내일 다시 나와요」 (${grades.join(',')})`);
+        const seenH = await p.eval(`Math.round([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '봤어요').getBoundingClientRect().height)`);
+        expect(seenH >= 44, `8 「봤어요」 높이 ${seenH}px`);
         await shot(p, '8-repeat-again');
-        await p.click('다시 볼래요', 900);
+        await p.click('봤어요', 900);
       } else {
         await p.click('기억나요', 900);
       }
     }
     expect(seen.length === total && seen[seen.length - 1] === first, `8 그 복습 끝에 한 번 더 나왔다 (${seen.length}장째에 「${first}」)`);
-    expect(seen.filter((x) => x === first).length === 1, '8 두 번째에 또 눌러도 다시 넣지 않는다');
+    expect(seen.filter((x) => x === first).length === 1, '8 다시 나온 장은 한 번뿐');
+    const saved = await stored(p);
+    expect(saved.reviewSeen?.length === 1 && saved.reviewLog.length === total, `8 「다시 봄」은 reviewSeen에 한 번, 평가 기록은 처음 본 장수만 (${saved.reviewLog.length}/${total})`);
     await p.close();
 
     // 320: 세 버튼 밑 글이 한 줄에 들어간다
@@ -272,6 +277,20 @@ try {
     const lines = await r.eval(`[...document.querySelectorAll('p, span')].filter((n) => n.textContent === '이따 한 번 더').map((n) => Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)))`);
     expect(o.ok && lines.length === 1 && lines[0] === 1, `8 320×568 넘침 없음, 「이따 한 번 더」 한 줄 (${JSON.stringify(lines)} ${o.ok ? '' : JSON.stringify(o.offenders)})`);
     await r.screenshot(join(OUT, 'first-week-320-repeat.png'));
+    // 320: 다시 나온 장(「봤어요」)
+    await r.click('다시 볼래요', 900);
+    for (let i = 0; i < 30; i++) {
+      const t = await r.eval('document.body.innerText');
+      if (t.includes('답 확인')) await r.click('답 확인', 500);
+      else if (t.includes('다 떠올렸어요')) await r.click('다 떠올렸어요', 500);
+      const now = await r.eval('document.body.innerText');
+      if (now.includes('봤어요')) break;
+      await r.click('기억나요', 700);
+    }
+    const o2 = await r.overflow();
+    const h320 = await r.eval(`Math.round([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '봤어요')?.getBoundingClientRect().height ?? 0)`);
+    expect(o2.ok && h320 >= 44, `8 320×568 다시 나온 장 넘침 없음, 「봤어요」 ${h320}px`);
+    await r.screenshot(join(OUT, 'first-week-320-repeat-again.png'));
     await r.close();
   }
 

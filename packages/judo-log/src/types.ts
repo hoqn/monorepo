@@ -128,6 +128,13 @@ export interface ReviewLogEntry {
   grade: Grade;
 }
 
+/** 「다시 봄」 한 번. 간격은 옮기지 않는다(다음은 1일 후 그대로) */
+export interface ReviewSeenEntry {
+  cardId: string;
+  /** 'YYYY-MM-DD' */
+  date: string;
+}
+
 export interface TechniqueNote {
   /** 사용자가 정리 단계에서 쓴 메모. 그대로 '내 메모' 카드 뒷면이 된다. */
   memo: string;
@@ -347,7 +354,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`AppState.reviewSeen`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -384,4 +391,9 @@ export interface AppState {
    * 기존 사용자로 읽는다. 기본 카드는 이 날 다음 날부터 복습에 나오고, 정리한 기록이 생기기 전까지 계획 카드를 감춘다(`lib/first-week.ts`).
    */
   firstLogDate?: string;
+  /**
+   * 「다시 볼래요」로 끝에 다시 나온 장을 「봤어요」로 넘긴 것(스펙 8-6, Z씨 결정). 평가가 아니라서 `reviewLog`에 넣지 않는다:
+   * 통계·연속 기록·큐 판정(모두 `reviewLog`를 센다)이 두 번 세지 않게. **선택 키**: 없으면 아직 다시 본 장이 없다.
+   */
+  reviewSeen?: ReviewSeenEntry[];
 }

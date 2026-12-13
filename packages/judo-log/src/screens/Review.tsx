@@ -37,6 +37,8 @@ interface ReviewProps {
   /** 다 봤을 때 설명(`reviewDoneCopy`). 오늘 본 내 카드가 있으면 「내 카드는 3일 뒤에 다시 나와요」 */
   doneDescription: string;
   onGrade: (card: Card, grade: Grade) => void;
+  /** 끝에 다시 나온 장의 「봤어요」(스펙 8-6). 평가가 아니다 */
+  onSeenAgain: (card: Card) => void;
   /** 「다시 볼래요」 자리(`repeatInReview`): 'can'이면 이 복습 끝에 한 번 더, 'again'이면 다시 나온 그 장(스펙 8-6) */
   repeatOf: (cardId: string) => 'can' | 'again' | null;
   /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
@@ -53,6 +55,7 @@ export default function Review({
   plans,
   doneDescription,
   onGrade,
+  onSeenAgain,
   repeatOf,
   onRehearsed,
   onOpenTechnique,
@@ -109,10 +112,9 @@ export default function Review({
   }
 
   const repeat = repeatOf(card.id);
-  /** 다시 나온 장은 어느 평가든 다음은 1일 후(간격을 옮기지 않는다) */
   const intervalLabel = (value: Grade) => {
     if (value === 0 && repeat === 'can') return '이따 한 번 더';
-    return `${repeat === 'again' ? 1 : nextIntervalDays(card.step, value)}일 후`;
+    return `${nextIntervalDays(card.step, value)}일 후`;
   };
 
   const grade = (value: Grade) => {
@@ -121,6 +123,14 @@ export default function Review({
 
   const actions = isRevealed && isRehearsal ? (
     <Button label="다음" variant="primary" size="lg" width="100%" onClick={() => onRehearsed(card)} />
+  ) : isRevealed && repeat === 'again' ? (
+    // 끝에 다시 나온 장: 몇 분 뒤 다시 맞힌 것은 하루 뒤 기억의 증거가 아니라 고를 것이 없다. 다음은 늘 1일 후(스펙 8-6, Z씨 결정)
+    <VStack gap={1} hAlign="center" width="100%">
+      <Button label="봤어요" variant="primary" size="lg" width="100%" onClick={() => onSeenAgain(card)} />
+      <Text size="sm" color="secondary">
+        내일 다시 나와요
+      </Text>
+    </VStack>
   ) : isRevealed ? (
     <HStack gap={2}>
       {GRADES.map((option) => (
