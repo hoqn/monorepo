@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -26,7 +26,8 @@ import {
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { glossGuide } from '../lib/term-gloss';
-import { hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import { createTermMarker, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import TermText from '../components/TermText';
 import GlanceCard from './GlanceCard';
 import { Reveal } from '../components/Motion';
 import SourceLinks from './SourceLinks';
@@ -56,6 +57,8 @@ export interface AskProps {
 interface GuideProps extends AskProps {
   tech: Technique;
   onOpenTechnique: (id: string) => void;
+  /** 본문의 용어(점선 밑줄)를 누르면 풀이 시트(기술 찾아보기 2차 3) */
+  onOpenTerm: (hit: TermHit) => void;
 }
 
 /**
@@ -135,7 +138,7 @@ function SourceLine({ ids }: { ids: string[] }) {
 }
 
 /** 번호 붙은 줄. ListItem의 label은 한 줄로 잘려서 긴 문장에는 Text를 쓴다. */
-function Numbered({ items }: { items: string[] }) {
+function Numbered({ items, render = (item) => <Text>{item}</Text> }: { items: string[]; render?: (item: string) => ReactNode }) {
   return (
     <VStack gap={2}>
       {items.map((item, i) => (
@@ -143,20 +146,20 @@ function Numbered({ items }: { items: string[] }) {
           <Text weight="bold" hasTabularNumbers>
             {i + 1}
           </Text>
-          <Text>{item}</Text>
+          {render(item)}
         </HStack>
       ))}
     </VStack>
   );
 }
 
-function Bullets({ items }: { items: string[] }) {
+function Bullets({ items, render = (item) => <Text>{item}</Text> }: { items: string[]; render?: (item: string) => ReactNode }) {
   return (
     <VStack gap={2}>
       {items.map((item) => (
         <HStack key={item} gap={2} vAlign="start">
           <Text color="secondary">·</Text>
-          <Text>{item}</Text>
+          {render(item)}
         </HStack>
       ))}
     </VStack>
@@ -172,7 +175,8 @@ function Item({
   ids,
   end,
 }: {
-  title: string;
+  /** 글이면 굵게. 용어를 표시한 글(`TermText`)이면 그대로 */
+  title: ReactNode;
   tag?: string | null;
   tagColor?: 'gray' | 'red' | 'blue' | 'green';
   children?: ReactNode;
@@ -186,7 +190,7 @@ function Item({
           <Token label={tag} size="sm" color={tagColor} />
         </HStack>
       ) : null}
-      <Text weight="semibold">{title}</Text>
+      {typeof title === 'string' ? <Text weight="semibold">{title}</Text> : title}
       {children}
       <SourceLine ids={ids} />
       {end}
@@ -362,9 +366,27 @@ function SectionTrigger({ label, meta }: { label: string; meta: string }) {
   );
 }
 
-export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }: GuideProps) {
+export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, onOpenTerm }: GuideProps) {
   const guide = displayGuide(tech.id);
   if (guide === undefined) return null;
+  /**
+   * 용어는 섹션마다 처음 나온 곳만 점선 밑줄(기술 찾아보기 2차 3). 섹션은 따로 펼치므로 「처음」도 섹션 기준이다.
+   * 아래 JSX가 읽는 순서대로 부르므로 화면 순서와 같다.
+   */
+  const markers = new Map<GuideSectionKey, ReturnType<typeof createTermMarker>>();
+  const say =
+    (key: GuideSectionKey) =>
+    (text: string, props: Omit<ComponentProps<typeof TermText>, 'segments' | 'onOpenTerm'> = {}) => {
+      if (!markers.has(key)) markers.set(key, createTermMarker());
+      return <TermText segments={markers.get(key)!(text)} onOpenTerm={onOpenTerm} {...props} />;
+    };
+  const safetyText = say('safety');
+  const entryText = say('entry');
+  const situationText = say('situations');
+  const comboText = say('combinations');
+  const counterText = say('counters');
+  const mistakeText = say('mistakes');
+  const soloText = say('solo');
   const asks = questionsBySection(guide);
   const ask = { isQueued, onToggleQuestion };
   /** 빈 칸에는 원본 질문, 없으면 질문 틀 하나를 둔다. */
@@ -379,13 +401,13 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
         {guide.safety.forUke.length > 0 ? (
           <VStack gap={2}>
             <Text type="label">받는 쪽</Text>
-            <Bullets items={guide.safety.forUke} />
+            <Bullets items={guide.safety.forUke} render={(x) => safetyText(x)} />
           </VStack>
         ) : null}
         {guide.safety.forTori.length > 0 ? (
           <VStack gap={2}>
             <Text type="label">거는 쪽</Text>
-            <Bullets items={guide.safety.forTori} />
+            <Bullets items={guide.safety.forTori} render={(x) => safetyText(x)} />
           </VStack>
         ) : null}
         <SourceLine ids={guide.safety.sourceIds} />
@@ -397,10 +419,8 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
           <Card variant="blue" padding={4}>
             <VStack gap={1}>
               <Text type="label">핵심 감각</Text>
-              <Text type="large" weight="bold">
-                「{guide.cue.phrase}」
-              </Text>
-              <Text>{guide.cue.detail}</Text>
+              {entryText(`「${guide.cue.phrase}」`, { type: 'large', weight: 'bold' })}
+              {entryText(guide.cue.detail)}
               <SourceLine ids={guide.cue.sourceIds} />
             </VStack>
           </Card>
@@ -415,19 +435,19 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
         {guide.entry.kuzushi !== null ? (
           <VStack gap={1}>
             <Text type="label">무너뜨리기 방향</Text>
-            <Text>{guide.entry.kuzushi}</Text>
+            {entryText(guide.entry.kuzushi)}
           </VStack>
         ) : null}
         {guide.entry.steps.length > 0 ? (
           <VStack gap={2}>
             <Text type="label">단계</Text>
-            <Numbered items={guide.entry.steps} />
+            <Numbered items={guide.entry.steps} render={(x) => entryText(x)} />
           </VStack>
         ) : null}
         {guide.entry.keyPoints.length > 0 ? (
           <VStack gap={2}>
             <Text type="label">핵심 포인트</Text>
-            <Bullets items={guide.entry.keyPoints} />
+            <Bullets items={guide.entry.keyPoints} render={(x) => entryText(x)} />
           </VStack>
         ) : null}
         <SourceLine ids={guide.entry.sourceIds} />
@@ -440,8 +460,8 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
             <Text type="label">신호 · 이럴 때 걸어요</Text>
             <ItemList>
               {guide.triggers.map((t) => (
-                <Item key={t.phrase} title={`「${t.phrase}」`} ids={t.sourceIds}>
-                  <Text color="secondary">{t.detail}</Text>
+                <Item key={t.phrase} title={situationText(`「${t.phrase}」`, { weight: 'semibold' })} ids={t.sourceIds}>
+                  {situationText(t.detail, { color: 'secondary' })}
                 </Item>
               ))}
             </ItemList>
@@ -456,12 +476,12 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
                 return (
                   <Item
                     key={s.when}
-                    title={rest}
+                    title={situationText(rest, { weight: 'semibold' })}
                     tag={tag}
                     tagColor={tag !== null && tag.includes('말아야') ? 'red' : 'gray'}
                     ids={s.sourceIds}
                   >
-                    <Text color="secondary">{s.why}</Text>
+                    {situationText(s.why, { color: 'secondary' })}
                   </Item>
                 );
               })}
@@ -496,7 +516,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
                 ) : null
               }
             >
-              <Text color="secondary">{c.how}</Text>
+              {comboText(c.how, { color: 'secondary' })}
             </Item>
           );
         })}
@@ -509,7 +529,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
           return (
             <Item
               key={c.name}
-              title={c.name}
+              title={counterText(c.name, { weight: 'semibold' })}
               ids={c.sourceIds}
               end={
                 by !== undefined ? (
@@ -524,7 +544,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
                 ) : null
               }
             >
-              <Text color="secondary">{c.howToAvoid}</Text>
+              {counterText(c.howToAvoid, { color: 'secondary' })}
             </Item>
           );
         })}
@@ -535,8 +555,8 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
         {guide.mistakes.map((m) => {
           const { tag, rest } = splitTag(m.mistake);
           return (
-            <Item key={m.mistake} title={rest} tag={tag} ids={m.sourceIds}>
-              <Text color="secondary">{m.fix}</Text>
+            <Item key={m.mistake} title={mistakeText(rest, { weight: 'semibold' })} tag={tag} ids={m.sourceIds}>
+              {mistakeText(m.fix, { color: 'secondary' })}
             </Item>
           );
         })}
@@ -545,11 +565,11 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique }:
     solo: (
       <ItemList>
         {guide.soloDrills.map((d) => (
-          <Item key={d.name} title={d.name} tag={d.where} tagColor={d.where === '집' ? 'green' : 'gray'} ids={d.sourceIds}>
-            <Text color="secondary">{d.how}</Text>
+          <Item key={d.name} title={soloText(d.name, { weight: 'semibold' })} tag={d.where} tagColor={d.where === '집' ? 'green' : 'gray'} ids={d.sourceIds}>
+            {soloText(d.how, { color: 'secondary' })}
             <HStack gap={1} vAlign="start">
               <Icon icon="warning" size="sm" color="secondary" />
-              <Text type="supporting">{d.safety}</Text>
+              {soloText(d.safety, { type: 'supporting' })}
             </HStack>
           </Item>
         ))}

@@ -193,7 +193,7 @@ export default function Detail({
         <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
           <VStack gap={4}>
             <GuideSummary tech={tech} />
-            <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} {...ask} />
+            <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} onOpenTerm={setTerm} {...ask} />
           </VStack>
         </Suspense>
       ) : null}

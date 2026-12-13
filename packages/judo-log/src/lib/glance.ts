@@ -131,9 +131,9 @@ function spellingsOf(term: Term): string[] {
   return [...new Set([...names, ...(term.aliases ?? []), ...readings])];
 }
 
-/** 낱말의 처음(앞이 한글이 아님)이고 낱말 끝(뒤가 조사이거나 한글이 아님)인 첫 자리 */
-function firstIndex(text: string, word: string): number {
-  let from = 0;
+/** 낱말의 처음(앞이 한글이 아님)이고 낱말 끝(뒤가 조사이거나 한글이 아님)인 첫 자리(`start`부터) */
+function firstIndex(text: string, word: string, start = 0): number {
+  let from = start;
   while (from < text.length) {
     const at = text.indexOf(word, from);
     if (at < 0) return -1;
@@ -166,4 +166,42 @@ export function termsIn(texts: string[], terms: Term[] = TERMS, max = TERM_CHIPS
     .sort((a, b) => a.at - b.at)
     .slice(0, max)
     .map(({ term, shown }) => ({ term, shown }));
+}
+
+// ── 자세히 본문의 낱말 표시(기술 찾아보기 2차 3) ──
+
+/** 글 한 조각: 그냥 글이거나, 누르면 풀이 시트가 뜨는 용어 */
+export type TermSegment = string | TermHit;
+
+/**
+ * 한 칸(자세히 탭의 섹션 하나)용 표시기. 화면에 나오는 순서대로 글을 넣으면 용어마다 **그 칸에서 처음 나온 곳만** 용어로 나눈다.
+ * 찾는 말과 분류는 한눈에 칩(`termsIn`)과 같다: 용어 데이터에 있는 말만, 지어내지 않는다.
+ * 같은 자리에서 겹치면 긴 꼴이 이긴다(「끌어당기는 손」이 「손」류보다 먼저).
+ */
+export function createTermMarker(terms: Term[] = TERMS): (text: string) => TermSegment[] {
+  const seen = new Set<string>();
+  const candidates = terms.filter((t) => GLOSS_CATEGORIES.has(t.category)).map((term) => ({ term, words: spellingsOf(term) }));
+  return (text: string) => {
+    const out: TermSegment[] = [];
+    let from = 0;
+    for (;;) {
+      let best: { at: number; shown: string; term: Term } | null = null;
+      for (const { term, words } of candidates) {
+        if (seen.has(term.id)) continue;
+        for (const word of words) {
+          const at = firstIndex(text, word, from);
+          if (at >= 0 && (best === null || at < best.at || (at === best.at && word.length > best.shown.length))) {
+            best = { at, shown: word, term };
+          }
+        }
+      }
+      if (best === null) break;
+      if (best.at > from) out.push(text.slice(from, best.at));
+      out.push({ term: best.term, shown: best.shown });
+      seen.add(best.term.id);
+      from = best.at + best.shown.length;
+    }
+    if (from < text.length) out.push(text.slice(from));
+    return out;
+  };
 }

@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -270,6 +270,63 @@ try {
       await sleep(9000);
       await q.click('멈춤', 1200);
     }, 'video-paused', fixtureState({ autoplayVideo: true }));
+  }
+
+  // ── 2차 3. 자세히 본문의 낱말: 섹션마다 처음 나온 곳만 점선 밑줄 단추 ──
+  if (want('terms')) {
+    const p = await open('#/tech/seoi-nage');
+    await sleep(1200);
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체') && !b.closest('[role="alert"], .astryx-banner')).forEach((b) => b.click())`);
+    await sleep(900);
+    const marks = await p.eval(`(() => {
+      const all = [...document.querySelectorAll('button[data-term]')].filter((b) => b.getBoundingClientRect().height > 0);
+      return all.map((b) => {
+        const cs = getComputedStyle(b);
+        const r = b.getBoundingClientRect();
+        // 섹션: 가장 가까운 접기 칸(펼친 내용) 
+        let el = b.parentElement;
+        let trigger = null;
+        while (el !== null && trigger === null) {
+          const t = el.querySelector('button[aria-expanded]');
+          if (t !== null && !t.textContent.trim().startsWith('출처 전체')) trigger = t.textContent.trim().slice(0, 8);
+          el = el.parentElement;
+        }
+        return {
+          term: b.dataset.term,
+          name: b.textContent.trim(),
+          role: b.getAttribute('role') ?? b.tagName.toLowerCase(),
+          popup: b.getAttribute('aria-haspopup'),
+          deco: cs.textDecorationLine + ' ' + cs.textDecorationStyle,
+          h: Math.round(r.height),
+          section: trigger,
+        };
+      });
+    })()`);
+    console.log(`  정보 본문 낱말 ${marks.length}개: ${marks.map((m) => `${m.section ?? '?'}·${m.name}(${m.h})`).join(', ')}`);
+    expect(marks.length > 0, '자세히 본문에 낱말 단추가 있다');
+    expect(marks.every((m) => m.role === 'button' && m.popup === 'dialog' && m.name.length > 0), '낱말은 button, 이름은 보이는 낱말 그대로, aria-haspopup="dialog"');
+    expect(marks.every((m) => m.deco === 'underline dotted'), `점선 밑줄 ${[...new Set(marks.map((m) => m.deco))].join(' / ')}`);
+    expect(marks.every((m) => m.h >= 43.5), `누르는 높이 44px 이상 (${[...new Set(marks.map((m) => m.h))].join(', ')})`);
+    const dup = marks.filter((m, i) => marks.findIndex((x) => x.section === m.section && x.term === m.term) !== i);
+    expect(marks.every((m) => m.section !== null) && dup.length === 0, `섹션마다 처음 나온 곳만 ${dup.length ? JSON.stringify(dup) : ''}`);
+    const firstName = marks[0]?.name;
+    await p.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
+    await sleep(300);
+    await shot(p, 'terms-body');
+    await p.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).click()`);
+    await sleep(900);
+    const sheetText = await body(p);
+    expect(sheetText.includes('용어 전체 보기') && sheetText.includes('맞잡았을 때 상대의 깃을 잡은 손'), `누르면 풀이 시트 (${firstName} → 깃 잡은 손)`);
+    await shot(p, 'terms-sheet');
+    await p.close();
+
+    await narrow('#/tech/seoi-nage', async (n) => {
+      await sleep(1200);
+      await n.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체')).forEach((b) => b.click())`);
+      await sleep(900);
+      await n.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
+      await sleep(300);
+    }, 'terms-body');
   }
 
   // ── 4. 헷갈리는 기술 ──
