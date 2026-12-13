@@ -546,6 +546,10 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
     시험(영상 3개: 업어치기·밭다리후리기·안다리후리기)은 `docs/content/video-scene-check.md`·`.html`(34줄: 장면 27, 단계 7, 모두 「사람 확인 전」, 캡처 `video-scene-check/`).
     세 영상 모두 느린 화면 구간이 있어(받는 사람이 공중에 있는 시간이 보통 0.5초 → 1~1.75초) 단계 줄은 접지 않았다. 업어치기·안다리후리기 무너뜨리기는 느린 화면 각도에서 보이지 않아 비웠다.
     **헤드리스 Chrome에서는 60초 남짓 뒤를 재생하지 못해** 영상 뒷부분(업어치기 60.5~79.9, 밭다리후리기 60.5~104.7, 안다리후리기 59.5~87.6)은 보지 못했다.
+- **스펙 7 완료 확인(2026-12-13).** 11개 모두 통과: 1~10은 `shoot-browse.mjs`(79개 확인, 375×812·320×568), 11은 `glance.test.ts`·`confusables.test.ts`·`recent-views.test.ts`·`migrate`.
+  예외 두 가지: 7번의 「괄호 속 한자 없음」은 「출처 전체」의 원 제목은 빼고 본다(원문 그대로 둠), 10번의 44px은 글 속 출처 링크를 뺀다(예전부터 글자 높이, 10장 질문).
+  새 클론에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(553)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
+  첫 화면 묶음에 가이드 원본이 없다(가이드 JSON은 `technique-guides-*.js`, 비교 시트는 `CompareSheet-*.js`). 묶음 데이터(`confusables.ts`, 차이 문장 2개)만 첫 화면에 있다. 개발용 주입(`__JUDO_TEST_SCENES__`)은 빌드에 없다.
 - **측정: 「영상 준비 중」이 긴 이유(스펙 7-3 질문, 2026-12-13, 동작은 바꾸지 않음).** `scripts/measure-video-ready.mjs`.
   방법: 데스크톱 Chrome 헤드리스 + 모바일 흉내(375×812, 안드로이드 Chrome UA, 터치, CPU 4배 느리게), 사이트 격리를 꺼 YouTube iframe 요청에도
   네트워크 제한이 걸리게 함. 기술 목록 2초 → 업어치기 상세로 해시 이동을 0으로. 칸 8개(Fast 3G[DevTools 값 562.5ms·180KB/s]·와이파이[20ms·3.75MB/s] ×
