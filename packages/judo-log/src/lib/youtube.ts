@@ -190,3 +190,30 @@ export const FRAME_STEP_SECONDS = 0.2;
 export function stepFrom(current: number, delta: number): number {
   return Math.max(0, Math.round((current + delta) * 1000) / 1000);
 }
+
+/**
+ * 영상 안 장면·단계 자리(스펙 7-3 「장면·단계 바로 가기」).
+ * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 이어서 튼다.
+ * - `step`: 느린 화면 구간에서 그 기술 가이드 단계 문장이 처음 보이는 프레임. 라벨은 단계 머리말(무너뜨리기·짓기·걸기)만.
+ *   그 자리로 가서 멈춘다(뜯어보는 자리). 가이드가 없는 기술은 `scene`만.
+ */
+export interface VideoMark {
+  at: number;
+  label: string;
+  kind: 'scene' | 'step';
+}
+
+/**
+ * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). 표의 줄은 모두 「사람 확인 전」이고,
+ * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다. 그래서 지금은 비어 있고, 비어 있으면 화면에 단계·장면 줄이 없다.
+ */
+export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {};
+
+/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 그 줄을 숨긴다) */
+export function marksFor(
+  videoId: string,
+  scenes: Readonly<Record<string, readonly VideoMark[]>> = VIDEO_SCENES,
+): { steps: VideoMark[]; scenes: VideoMark[] } {
+  const list = [...(scenes[videoId] ?? [])].sort((a, b) => a.at - b.at);
+  return { steps: list.filter((m) => m.kind === 'step'), scenes: list.filter((m) => m.kind === 'scene') };
+}

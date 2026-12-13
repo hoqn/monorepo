@@ -55,3 +55,8 @@ interface Window {
   onYouTubeIframeAPIReady?: () => void;
   YT: typeof YT;
 }
+
+interface Window {
+  /** 개발 서버 화면 확인용 시험 장면·단계(`VideoPlayer`가 DEV에서만 읽는다) */
+  __JUDO_TEST_SCENES__?: Record<string, import('./lib/youtube').VideoMark[]>;
+}

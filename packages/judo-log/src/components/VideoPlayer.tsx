@@ -21,10 +21,12 @@ import {
   introSkipFor,
   introSkipPreference,
   loadYouTubeIframeApi,
+  marksFor,
   mutePreference,
   playerVarsFor,
   stepFrom,
   youtubeThumbnailUrl,
+  type VideoMark,
 } from '../lib/youtube';
 import { PauseIcon, PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
 
@@ -42,6 +44,10 @@ interface VideoPlayerProps {
    * 영상 두 개가 동시에 소리 내지 않게 한다.
    */
   isSuspended?: boolean;
+  /**
+   * 단계·장면 자리. 없으면 `VIDEO_SCENES`에서 찾는다(지금은 비어 있어 줄이 없다). 시험 데이터를 넣을 때만 넘긴다.
+   */
+  marks?: readonly VideoMark[];
 }
 
 const YT_ENDED = 0;
@@ -140,7 +146,7 @@ function isOnline(): boolean {
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
-export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false }: VideoPlayerProps) {
+export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks }: VideoPlayerProps) {
   const [isRequested, setIsRequested] = useState(() => autoplay && isOnline());
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
@@ -157,6 +163,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const [isHalfSpeed, setIsHalfSpeed] = useState(() => halfSpeedPreference.get());
   /** 멈춘 뒤 ‹ ›로 한 칸씩 보는 중. 덮개를 걷어 프레임을 보인다. 「재생」이면 끝난다 */
   const [isStepping, setIsStepping] = useState(false);
+  /**
+   * 이 플레이어에서 덮개가 한 번이라도 걷혔는지. 단계·장면 줄은 이때부터 보인다. 재생 시작 직후(YouTube 시작 표시가 아직 있을 때)
+   * 멈추면 제목 바·큰 재생 단추가 프레임 위에 그대로 남는다(헤드리스 확인). 그래서 시작 표시가 사라진 뒤에만 옮겨 멈추게 한다.
+   */
+  const [hasRevealed, setHasRevealed] = useState(false);
   /** 마지막으로 옮긴 자리. 멈춘 채 seekTo한 직후 getCurrentTime이 옛 값을 줄 수 있어 이어 누를 때 이 값을 쓴다 */
   const stepCursor = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -282,6 +293,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 if (revealTimer.current === null) {
                   revealTimer.current = window.setTimeout(() => {
                     setIsRevealed(true);
+                    setHasRevealed(true);
                     // 0.5배는 덮개가 걷힌 뒤에(덮개 동안 1배라야 걷히는 순간 첫 시연)
                     if (halfSpeedPreference.get()) event.target.setPlaybackRate(HALF_SPEED_RATE);
                   }, REVEAL_AFTER_PLAYING_MS);
@@ -332,6 +344,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       }
       if (container !== null) container.replaceChildren();
       playerRef.current = null;
+      setHasRevealed(false);
       setIsPlaying(false);
       setIsRevealed(false);
     };
@@ -379,6 +392,30 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     player.seekTo(to, true);
     setIsStepping(true);
   };
+
+  /** 단계: 그 자리로 가서 멈춘다(프레임이 보이게 덮개를 걷는다). 장면: 그 자리부터 이어서 튼다 */
+  const jumpTo = (mark: VideoMark) => {
+    const player = playerRef.current;
+    if (player === null) return;
+    if (mark.kind === 'step') {
+      // 멈춘 뒤에 옮긴다(‹ ›와 같은 순서). 재생 중에 옮기고 멈추면 YouTube 일시정지 화면(제목 바·큰 재생 단추)이 프레임을 덮은 채 남는다(헤드리스 확인)
+      player.pauseVideo();
+      player.seekTo(mark.at, true);
+      setIsUserPaused(true);
+      setIsStepping(true);
+      stepCursor.current = mark.at;
+      return;
+    }
+    player.seekTo(mark.at, true);
+    setIsUserPaused(false);
+    setIsStepping(false);
+    stepCursor.current = null;
+    player.playVideo();
+  };
+  // 개발 서버에서만: 화면 확인 스크립트가 넣은 시험 자리(`shoot-browse.mjs scenes`). 배포 빌드에서는 이 줄이 빠진다
+  const testMarks = import.meta.env.DEV ? window.__JUDO_TEST_SCENES__?.[videoId] : undefined;
+  const given = marks ?? testMarks;
+  const { steps, scenes } = given === undefined ? marksFor(videoId) : marksFor(videoId, { [videoId]: given });
 
   const play = () => {
     if (isUserPaused && playerRef.current !== null) {
@@ -472,6 +509,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
           )}
         </div>
       </AspectRatio>
+      {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
+      {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
       <HStack gap={2} hAlign="end" wrap="wrap">
         {/*
           켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
@@ -516,5 +555,17 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         />
       </HStack>
     </VStack>
+  );
+}
+
+/** 「단계로: 무너뜨리기 · 짓기 · 걸기」 / 「장면: 처음 · 느린 화면 · 옆에서」(ghost lg) */
+function MarkRow({ label, marks, onJump }: { label: string; marks: VideoMark[]; onJump: (mark: VideoMark) => void }) {
+  return (
+    <HStack gap={1} vAlign="center" wrap="wrap" role="group" aria-label={label}>
+      <Text type="supporting">{label}</Text>
+      {marks.map((m) => (
+        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" onClick={() => onJump(m)} />
+      ))}
+    </HStack>
   );
 }

@@ -286,6 +286,13 @@ try {
     await p.click('물어볼 목록에 담기', 700);
     const q = (await stored(p)).questions ?? [];
     expect(q.some((x) => x.techniqueId === 'seoi-nage' && x.text.startsWith('업어치기, 한팔업어치기, 업어떨어뜨리기는')), '질문을 「사범님께 물을 것」에 담는다');
+    const poster = () => p.eval(`[...document.querySelectorAll('.astryx-bottom-sheet [data-video-stage] img')].map((i) => i.src).join(' ')`);
+    const before = await poster();
+    await p.click('한팔업어치기', 900);
+    const after = await poster();
+    expect(before.includes('zIq0xI0ogxk') && after.includes('FQnOlCxo4oI') && !after.includes('zIq0xI0ogxk'), '고르면 영상이 하나씩 바뀐다(업어치기 → 한팔업어치기)');
+    await p.click('업어떨어뜨리기', 900);
+    expect((await poster()).includes('vu1TMVNnq34'), '업어떨어뜨리기 영상으로');
     await p.click('한팔업어치기', 900);
     text = await body(p);
     expect(text.includes('한팔업어치기 상세로 가기'), '다른 기술을 고르면 「한팔업어치기 상세로 가기」');
@@ -316,6 +323,7 @@ try {
     await s.click('밭다리걸기', 900);
     text = await body(s);
     expect(text.includes('밭다리걸기는 아직 영상이 없어요'), '영상 없는 기술은 「밭다리걸기는 아직 영상이 없어요」');
+    expect(text.includes('출처에서 확인한 차이가 아직 없어요') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 「출처에서 확인한 차이가 아직 없어요」와 「물어볼 목록에 담기」');
     await shot(s, 'compare-osoto');
     await s.close();
 
@@ -340,6 +348,53 @@ try {
     await v.close();
 
     await narrow('#/tech/seoi-nage/vs', async () => { await sleep(1500); }, 'compare-seoi');
+  }
+
+  // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──
+  if (want('scenes')) {
+    const STATE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id); return { t: x.getCurrentTime(), state: x.getPlayerState() }; } catch { return null; } })()`;
+    const until = async (p, ok, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { const v = await p.eval(STATE); if (v !== null && ok(v)) return v; await sleep(150); }
+      return null;
+    };
+    // 데이터가 없으면 줄이 없다(VIDEO_SCENES는 비어 있다)
+    const n = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
+    expect((await until(n, (v) => v.state === 1, 30000)) !== null, '자동 재생');
+    await sleep(800);
+    let text = await body(n);
+    expect(!text.includes('단계로') && !text.includes('장면'), 'VIDEO_SCENES가 비어 있으면 단계·장면 줄이 없다');
+    await n.close();
+
+    const p = await browser.newPage({ width: 375, height: 812 });
+    await p.cdp('Page.addScriptToEvaluateOnNewDocument', {
+      source: `window.__JUDO_TEST_SCENES__ = { zIq0xI0ogxk: [
+        { at: 5.5, label: '처음', kind: 'scene' }, { at: 20, label: '느린 화면', kind: 'scene' }, { at: 40, label: '옆에서', kind: 'scene' },
+        { at: 22, label: '무너뜨리기', kind: 'step' }, { at: 24, label: '짓기', kind: 'step' }, { at: 26, label: '걸기', kind: 'step' } ] };`,
+    });
+    await seed(p, BASE, fixtureState({ autoplayVideo: true }));
+    await p.goto(`${BASE}/#/tech/seoi-nage`, 1500);
+    expect((await until(p, (v) => v.state === 1, 30000)) !== null, '시험 데이터: 자동 재생');
+    const early = await p.eval(`!!document.querySelector('[aria-label="단계로"]')`);
+    expect(!early, '덮개가 걷히기 전에는 단계·장면 줄이 없다(YouTube 시작 표시 위에서 멈추지 않게)');
+    await sleep(5000);
+    const rows = await p.eval(`['단계로', '장면'].map((l) => [...(document.querySelector('[aria-label="' + l + '"]')?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim()).join('·'))`);
+    expect(rows[0] === '무너뜨리기·짓기·걸기' && rows[1] === '처음·느린 화면·옆에서', `시험 데이터: 단계로 ${rows[0]} / 장면 ${rows[1]}`);
+    await p.click('걸기', 1500);
+    let v = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 26) < 0.3, 5000);
+    expect(v !== null, `단계 「걸기」 → 26초로 가서 멈춘다 (${JSON.stringify(await p.eval(STATE))})`);
+    const opacity = await p.eval(`Number(getComputedStyle(document.querySelector('[data-video-stage] img').parentElement).opacity)`);
+    expect(opacity < 0.5, `단계로 가면 덮개를 걷어 프레임이 보인다 (opacity ${opacity})`);
+    await sleep(1500);
+    await shot(p, 'scenes-step');
+    await p.click('느린 화면', 1500);
+    v = await until(p, (x) => x.state === 1 && x.t >= 20 && x.t < 23, 6000);
+    expect(v !== null, `장면 「느린 화면」 → 20초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
+    const small = await smallTargets(p);
+    expect(small.length === 0, `단계·장면 단추 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
+    const o = await p.overflow();
+    expect(o.ok, '375 넘침 없음');
+    await p.close();
   }
 } finally {
   await browser.close();
