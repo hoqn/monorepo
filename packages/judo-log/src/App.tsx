@@ -13,12 +13,12 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { OrganizeDraft, OrganizeEntry, Session } from './types';
+import type { OrganizeDraft, OrganizeEntry, Session, SparringPlan } from './types';
 import { useAppState } from './lib/use-app-state';
+import { reflectPlanOf } from './lib/plan-loop';
 import { daysUntilFirstReview, organizedCopy } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import {
-  dueAfterPlanChange,
   ownCardsBackInDays,
   planSavedToast,
   queueOptionsOf,
@@ -40,7 +40,7 @@ import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
 import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
-import { closesOnRouteChange, showsNoticeGoingTo, type ToastKind } from './lib/toast-rule';
+import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
@@ -64,7 +64,6 @@ import FlowFrame, { FlowNoticeContext, type FlowNotice } from './screens/FlowFra
 import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
 import PlanReflect from './screens/PlanReflect';
-import type { NextPlanResult } from './screens/NextPlan';
 import {
   BLANK,
   answerFor,
@@ -88,8 +87,6 @@ import type { PlanContent } from './types';
 
 // 계획 만들기는 가이드 원본(신호·힘 줄 곳·질문)을 쓰므로 그 덩어리와 함께 지연 로딩한다(첫 화면 번들 밖).
 const PlanBuilder = lazy(() => import('./screens/PlanBuilder'));
-// 회고 R4 「다음 계획」도 같은 덩어리(가이드 신호로 「같은 기술의 다른 신호」 후보를 만든다)
-const NextPlan = lazy(() => import('./screens/NextPlan'));
 
 /** 빈 칸 없이 조립되는 후보면 그 문장, 아니면 null(시트에는 순간 이름이 대신 보인다) */
 function completeSentence(content: PlanContent | undefined): string | null {
@@ -159,8 +156,8 @@ function Shell() {
    */
   const [detailFrom, setDetailFrom] = useState<{ flow: 'review' | 'organize'; cardId?: string } | null>(null);
   /**
-   * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (그 수련에 계획이 있으면) RP 계획 돌아보기 →
-   * (남은 기록이 없고 활성 계획이 있으면) R4 다음 계획, 아니면 정리 끝(Handoff).
+   * 정리 흐름에서 방금 끝낸 기록. 기술 정리 → (빠른 기록에서 답하지 않은 계획이 있으면) RP 대련 돌아보기 → 정리 끝(Handoff).
+   * 다음 계획은 정리 흐름에서 고르지 않는다. 이번 주 계획 카드와 Dock 순위 4에서 따로 고른다(스펙 8-2).
    */
   const [organized, setOrganized] = useState<{
     session: Session;
@@ -168,7 +165,11 @@ function Shell() {
     /** 메모를 쓴 기술(건너뛴 것은 빼고) */
     memoTechniqueIds: string[];
     step: 'reflect' | 'after';
-    /** 「건너뛴 기술 적기」(#/organize/:id)로 들어왔는가. 끝나면 계획 돌아보기·다음 계획 없이 정리 끝으로(스펙 2) */
+    /** 정리한 기술 수(건너뛴 것 포함). 돌아보기의 진행 「정리 3 / 3」 */
+    steps: number;
+    /** 물을 대련 돌아보기(`reflectPlanOf`). 정리를 끝낸 순간에 정해 두고 바꾸지 않는다 */
+    reflectPlan?: SparringPlan;
+    /** 「건너뛴 기술 적기」(#/organize/:id)로 들어왔는가. 끝나면 돌아보기 없이 정리 끝으로(스펙 2) */
     isLater?: boolean;
   } | null>(null);
   /** 방금 건너뛴 것의 「되돌리기」. 정리 흐름의 다음 행동에서 사라진다. 저장하지 않는다. */
@@ -383,24 +384,6 @@ function Shell() {
     navigate(routeToPath({ name: 'plan', moment: s.content.moment, from: s.origin }));
   };
 
-  /** R4 확정. 바로 확정할 수 있는 후보는 여기서 저장하고(1탭), 칸을 채워야 하면 계획 만들기로 간다 */
-  const confirmNextPlan = (result: NextPlanResult, thenReview: boolean) => {
-    if (result.kind === 'build') {
-      navigate(routeToPath({ name: 'plan', moment: result.route.moment, from: result.route.from }), { replace: true });
-      return;
-    }
-    if (result.kind === 'commit') {
-      app.savePlan(result.content, { origin: result.origin, questions: result.questions });
-      if (showsNoticeGoingTo(thenReview ? 'review' : 'week')) {
-        notify({ body: planSavedToast(queueOptionsOf(state, today), today) });
-      }
-    } else if (result.dismiss && activePlan !== undefined) {
-      app.dismissPlanSuggestion(activePlan.id);
-    }
-    if (thenReview) enterReview({ replace: true });
-    else exitFlow();
-  };
-
   const openTechnique = (id: string) => navigate(routeToPath({ name: 'tech-detail', id }));
   /** 흐름 안에서 「영상과 설명 보기」. 복습 진행·정리 초안은 이미 저장돼 있어 뒤로 가면 같은 자리다 */
   const openTechniqueFromFlow = (id: string, from: { flow: 'review' | 'organize'; cardId?: string }) => {
@@ -478,20 +461,22 @@ function Shell() {
     }
     // 정리
     if (organized !== null) {
-      const sessionPlan = planForSession(organized.session.date, state.plans);
-      // 복귀 첫 기록은 계획 돌아보기를 건너뛴다(쉬기 전 계획을 묻지 않았다, 스펙 4)
-      if (organized.step === 'reflect' && organized.session.isReturn !== true && asksPlanAnswer(sessionPlan)) {
+      const reflectPlan = organized.reflectPlan;
+      if (organized.step === 'reflect' && reflectPlan !== undefined) {
         return (
           <PlanReflect
             key={organized.session.id}
-            plan={sessionPlan}
+            plan={reflectPlan}
             date={organized.session.date}
-            initial={answerFor(state.planChecks, sessionPlan.id, organized.session.id)}
+            status={`정리 ${organized.steps + 1} / ${organized.steps + 1} · 대련 돌아보기`}
+            progress={{ value: organized.steps + 1, max: organized.steps + 1 }}
             onDone={(answer) => {
-              app.reflectPlan(
-                { planId: sessionPlan.id, sessionId: organized.session.id, date: organized.session.date },
-                answer,
-              );
+              if (answer !== null) {
+                app.reflectPlan(
+                  { planId: reflectPlan.id, sessionId: organized.session.id, date: organized.session.date },
+                  answer,
+                );
+              }
               setSkipNotice(null);
               setOrganized({ ...organized, step: 'after' });
             }}
@@ -500,31 +485,13 @@ function Shell() {
         );
       }
       // 새 카드가 언제 나오는지. 큐와 같은 판정(`queueOptionsOf` → `nextReviewDate`)이다(스펙 6-4)
-      const organizedText = organizedCopy(
-        organized.made,
+      const firstReview = organizedCopy(
         daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
       );
-      if (!organized.isLater && pendingSessions.length === 0 && asksPlanAnswer(activePlan) && !isPlanOff) {
-        return (
-          <Suspense fallback={<FlowFrame onExit={exitFlow}>{null}</FlowFrame>}>
-            <NextPlan
-              key={organized.session.id}
-              plan={activePlan}
-              state={state}
-              today={today}
-              doneLine={organizedText.status}
-              due={dueCount}
-              dueAfterChange={dueAfterPlanChange(state, today)}
-              onConfirm={(result, thenReview) => confirmNextPlan(result, thenReview)}
-              onExit={exitFlow}
-            />
-          </Suspense>
-        );
-      }
       return (
         <Handoff
           made={organized.made}
-          firstReview={organizedText.when}
+          firstReview={firstReview}
           due={dueCount}
           hasMore={!organized.isLater && pendingSessions.length > 0}
           onNext={() => {
@@ -549,10 +516,20 @@ function Shell() {
         </FlowFrame>
       );
     }
+    /** 정리 끝에 물을 대련 돌아보기. 「건너뛴 기술 적기」로 들어왔으면 묻지 않는다 */
+    const reflectPlan = isLater ? undefined : reflectPlanOf(pending, state.plans, state.planChecks);
     const finishOrganize = (entries: OrganizeEntry[]) => {
       const made = app.organizeSession(pending.id, entries);
       const memoTechniqueIds = entries.filter((e) => e.memo !== null).map((e) => e.techniqueId);
-      setOrganized({ session: pending, made, memoTechniqueIds, step: isLater ? 'after' : 'reflect', isLater });
+      setOrganized({
+        session: pending,
+        made,
+        memoTechniqueIds,
+        step: reflectPlan === undefined ? 'after' : 'reflect',
+        steps: entries.length,
+        ...(reflectPlan === undefined ? {} : { reflectPlan }),
+        isLater,
+      });
     };
     /** 건너뛰기. `next`가 초안이면 다음 기술로, 답 목록이면 마지막이라 정리를 끝낸다. */
     const skip = (techniqueIds: string[], undo: OrganizeDraft, next: OrganizeDraft | OrganizeEntry[]) => {
@@ -576,6 +553,7 @@ function Shell() {
         key={pending.id}
         session={pending}
         today={today}
+        hasReflectStep={reflectPlan !== undefined}
         draft={state.organizeDraft}
         onChangeDraft={app.saveOrganizeDraft}
         onNext={(draft) => {

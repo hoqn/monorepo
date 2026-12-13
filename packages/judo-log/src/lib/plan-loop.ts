@@ -1,5 +1,5 @@
-import type { AppState, Session } from '../types';
-import { upsertPlanCheck, type PlanAnswer } from './plan';
+import type { AppState, PlanCheck, Session, SparringPlan } from '../types';
+import { answerFor, asksPlanAnswer, planForSession, upsertPlanCheck, type PlanAnswer } from './plan';
 import type { DateString } from './date';
 import { clearRestWeekOf, isFirstBack } from './rhythm';
 
@@ -60,4 +60,16 @@ export function reflectState(
     ...prev,
     planChecks: upsertPlanCheck(prev.planChecks, { id: checkId, ...target, editedIn: 'reflection' }, answer),
   };
+}
+
+/**
+ * 정리 끝에 「대련 돌아보기」를 물을 계획(스펙 8-2). 빠른 기록에서 이미 답했으면 묻지 않는다(고치고 싶으면 기록 고치기에서).
+ * 복귀 첫 기록(쉬기 전 계획을 묻지 않았다, 스펙 4)도 묻지 않는다.
+ * 정리 진행 「정리 3 / 3 · 대련 돌아보기」의 마지막 단계도 이것으로 센다.
+ */
+export function reflectPlanOf(session: Session, plans: SparringPlan[], checks: PlanCheck[]): SparringPlan | undefined {
+  if (session.isReturn === true) return undefined;
+  const plan = planForSession(session.date, plans);
+  if (!asksPlanAnswer(plan)) return undefined;
+  return answerFor(checks, plan.id, session.id) === null ? plan : undefined;
 }

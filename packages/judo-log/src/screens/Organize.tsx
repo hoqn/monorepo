@@ -25,6 +25,8 @@ const OLD_RECORD_DAYS = 3;
 interface OrganizeProps {
   session: Session;
   today: DateString;
+  /** 기술 정리 뒤에 「대련 돌아보기」가 한 단계 더 있는지. 진행 「정리 1 / 3」에 센다(스펙 8-2) */
+  hasReflectStep: boolean;
   /** 하던 정리. 쓰던 기술·글·앞 기술의 메모는 이 화면이 아니라 저장되는 상태가 들고 있다 */
   draft: OrganizeDraft | null;
   onChangeDraft: (draft: OrganizeDraft) => void;
@@ -149,6 +151,7 @@ function StandardGuide({
 export default function Organize({
   session,
   today,
+  hasReflectStep,
   draft,
   onChangeDraft,
   onNext,
@@ -206,6 +209,7 @@ export default function Organize({
   }
 
   const hasMemo = memo.trim() !== '';
+  const steps = total + (hasReflectStep ? 1 : 0);
   const writing = writingDraft(session, draft, { techniqueId: tech.id, memo, done });
 
   const advance = () => {
@@ -222,12 +226,13 @@ export default function Organize({
   return (
     <FlowFrame
       onExit={onExit}
-      status={`정리 ${position} / ${total}`}
-      progress={{ value: position, max: total, label: '정리 진행' }}
+      // 끝이 몇 단계 뒤인지 늘 보이게: 돌아보기까지 세고, 지금 기술 이름을 붙인다(스펙 8-2·8-3)
+      status={`정리 ${position} / ${steps} · ${tech.ko}`}
+      progress={{ value: position, max: steps, label: '정리 진행' }}
       actions={
         <HStack gap={2} vAlign="center">
           <Button
-            label={isLast ? '정리 끝내기' : '다음 기술'}
+            label={!isLast ? '다음 기술' : hasReflectStep ? '다음' : '정리 끝내기'}
             variant="primary"
             size="lg"
             width="100%"

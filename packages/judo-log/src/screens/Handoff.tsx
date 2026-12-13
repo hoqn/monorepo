@@ -19,7 +19,10 @@ interface HandoffProps {
   onExit: () => void;
 }
 
-/** 정리 끝 → 복습으로 넘기는 자리. 활성 계획이 있고 남은 기록이 없으면 R4 「다음 계획」(`NextPlan`)이 대신한다(U4). */
+/**
+ * 정리 끝 → 복습으로 넘기는 자리. 정리 흐름은 늘 여기서 끝난다(스펙 8-2). 다음 대련 목표는 정리 흐름에서 고르지 않고
+ * 이번 주 계획 카드와 Dock 순위 4에서 따로 고른다.
+ */
 export default function Handoff({ made, firstReview, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
   return (
     <FlowFrame

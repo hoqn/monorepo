@@ -306,13 +306,8 @@ export function dayWord(days: number): string {
 
 /**
  * 정리 끝 문구(스펙 6-4). `firstReviewDays`는 `daysUntilFirstReview` 값.
- * 메모를 쓴 카드가 없으면(모두 건너뜀) 건너뛴 카드는 늘 내일이라 계획 고르기 위 한 줄도 「내일」이다.
- * - `status`: 계획 고르기(`NextPlan`) 위 한 줄
- * - `when`: 계획 고르기가 없는 정리 끝(`Handoff`)의 설명. 메모 카드가 없으면 null
+ * 정리 끝(`Handoff`) 제목 아래 설명이다. 메모를 쓴 카드가 없으면(모두 건너뜀) null
  */
-export function organizedCopy(made: number, firstReviewDays: number | null): { status: string; when: string | null } {
-  return {
-    status: made > 0 ? `정리 끝 · 카드 ${made}장은 ${dayWord(firstReviewDays ?? 1)} 복습에 나와요` : '정리 끝',
-    when: firstReviewDays === null ? null : `${dayWord(firstReviewDays)} 복습에 먼저 나와요`,
-  };
+export function organizedCopy(firstReviewDays: number | null): string | null {
+  return firstReviewDays === null ? null : `${dayWord(firstReviewDays)} 복습에 먼저 나와요`;
 }

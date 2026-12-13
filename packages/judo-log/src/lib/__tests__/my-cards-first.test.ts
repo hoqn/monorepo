@@ -245,13 +245,13 @@ describe('이번 주 할 일 줄 (완료 확인 3)', () => {
 });
 
 describe('정리 끝 문구 (완료 확인 2)', () => {
-  it('계획 고르기 위 한 줄과 계획 고르기 없는 정리 끝', () => {
-    expect(organizedCopy(4, 1)).toEqual({ status: '정리 끝 · 카드 4장은 내일 복습에 나와요', when: '내일 복습에 먼저 나와요' });
+  it('정리 끝 설명', () => {
+    expect(organizedCopy(1)).toBe('내일 복습에 먼저 나와요');
+    expect(organizedCopy(3)).toBe('3일 뒤 복습에 먼저 나와요');
   });
 
   it('모두 건너뛰었으면(건너뛴 카드는 늘 내일) 정리 끝 설명은 비운다', () => {
-    expect(organizedCopy(1, null)).toEqual({ status: '정리 끝 · 카드 1장은 내일 복습에 나와요', when: null });
-    expect(organizedCopy(0, null)).toEqual({ status: '정리 끝', when: null });
+    expect(organizedCopy(null)).toBeNull();
   });
 });
 
