@@ -8,6 +8,7 @@
  *   video-pause-3-hold.png    멈추고 1.5초 뒤(덮개가 다시 덮이지 않는가)
  *   video-pause-4-step.png    +0.2초 세 번
  *   video-pause-5-resume.png  재생으로 이어서
+ *   video-pause-6-quick-pause.png  이어 틀고 1초 만에 멈춤(YouTube 표시가 사라진 뒤 그 자리에 선다)
  *   video-tools-{375|320}-{off|on}-{playing|paused}.png  도구 줄(0.5배 끔/켬 × 재생 중/멈춤)
  * 도구 줄은 어느 폭에서도 한 줄·넘침 없음·44px이고, 단추 글자가 말줄임되지 않는다(글자 칸 scrollWidth <= clientWidth).
  * 기대와 다르면 실패로 끝난다.
@@ -107,11 +108,28 @@ try {
 
   await p.click('재생', 900);
   const resumed = await until(p, (v) => v.state === 1, 5000);
+  const coveredOnResume = await p.eval(PROBE);
+  await sleep(5000);
+  const revealedAgain = await p.eval(PROBE);
   await shotStage(p, '5-resume');
-  expect(resumed !== null && resumed.poster < 0.1, `「재생」으로 이어서 틀고 처음 장면으로 덮지 않는다 (${JSON.stringify(resumed)})`);
+  expect(
+    resumed !== null && coveredOnResume.poster > 0.9 && revealedAgain.state === 1 && revealedAgain.poster < 0.1,
+    `「재생」으로 이어서 틀고, YouTube 표시가 뜨는 동안만 덮었다가 걷는다 (${coveredOnResume.poster} → ${revealedAgain.poster})`,
+  );
+
+  // 이어서 튼 직후(YouTube 표시가 떠 있을 때) 멈추면: 덮개를 덮은 채 표시가 사라지길 기다렸다가 누른 자리에 선다
+  await sleep(1000);
+  const pressedAt = (await p.eval(PROBE)).t;
+  await p.click('멈춤', 0);
+  await sleep(5500);
+  const late = await p.eval(PROBE);
+  await shotStage(p, '6-quick-pause');
+  expect(late.state !== 1 && Math.abs(late.t - pressedAt) < 0.5 && late.poster < 0.1, `이어 틀고 1초 만에 멈춰도 누른 자리(${pressedAt})에 서서 프레임이 보인다 (${JSON.stringify(late)})`);
+  await p.click('재생', 900);
+  await until(p, (v) => v.state === 1, 5000);
 
   // 재생 중에 ‹ ›를 누르면 멈춘 뒤 그만큼 옮긴다
-  await sleep(1500);
+  await sleep(5500);
   const playingAt = await p.eval(PROBE);
   await p.click('0.2초 뒤로', 600);
   const back = await p.eval(PROBE);
@@ -132,8 +150,11 @@ try {
       if ((speed === 'on') !== isOn) await n.click('0.5배', 500);
       for (const mode of ['playing', 'paused']) {
         const isPaused = (await n.eval(PROBE))?.state === 2;
-        if (mode === 'paused' && !isPaused) await n.click('멈춤', 700);
-        if (mode === 'playing' && isPaused) await n.click('재생', 900);
+        if (mode === 'paused' && !isPaused) await n.click('멈춤', 300);
+        if (mode === 'playing' && isPaused) await n.click('재생', 300);
+        // 멈춘 프레임이 보이거나(멈춤) 덮개가 걷힐 때(재생)까지. YouTube 표시가 떠 있으면 사라질 때까지 기다린다
+        await until(n, (v) => v.poster < 0.1 && (mode === 'paused' ? v.state !== 1 : v.state === 1), 7000);
+        await sleep(300);
         const bar = await n.eval(BAR);
         const o = await n.overflow();
         const name = `${w}-${speed}-${mode}`;

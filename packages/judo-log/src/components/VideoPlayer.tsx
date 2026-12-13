@@ -69,6 +69,9 @@ function prefersReducedMotion(): boolean {
  * 칸 밖으로는 `overflow: hidden`으로 잘라, iOS Safari가 iframe을 내용 폭으로 늘려도 페이지가 넓어지지 않는다.
  * 검증: `scripts/ui-check.mjs`(폭 320·375·768·1280에서 재생 전후 iframe 높이 = 폭 × 9/16, 가로 넘침 없음).
  */
+/** 표시가 사라진 뒤 조금 더 기다렸다 멈춘다(사라지는 페이드) */
+const HOLD_MARGIN_MS = 300;
+
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: 'var(--radius-md)' };
 const POSTER_IMAGE: CSSProperties = { ...LAYER, objectFit: 'cover', display: 'block' };
@@ -208,6 +211,15 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * (mqdefault, 대개 던지기 전 첫 장면)이라 덮으면 멈춘 프레임 대신 처음 장면이 보였다(2차 써 보기 1번 버그).
    */
   const userPausedRef = useRef(false);
+  /**
+   * YouTube 표시(제목 바·가운데 단추·아래 영상 띠)가 떠 있을 수 있는 때까지(ms). 재생이 시작되거나 이어질 때마다 그 뒤
+   * `REVEAL_AFTER_PLAYING_MS` 동안 뜬다. 이 사이에 멈추면 표시가 멈춘 프레임 위에 그대로 남고, 옮겨도(seek) 지워지지 않는다(헤드리스 확인).
+   */
+  const chromeUntil = useRef(0);
+  /** 표시가 사라지길 기다렸다 멈추는 타이머(`holdFrame`) */
+  const holdTimer = useRef<number | null>(null);
+  /** 멈춤을 눌렀지만 표시가 사라지길 기다리는 중. 그동안 덮개를 덮어 둔다 */
+  const [isHolding, setIsHolding] = useState(false);
   const isNarrow = useIsNarrow();
 
   useEffect(() => {
@@ -234,6 +246,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setIsUserPaused(false);
     userPausedRef.current = false;
     setIsStepping(false);
+    setIsHolding(false);
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
     stepCursor.current = null;
     setHasError(false);
     setPosterFailed(false);
@@ -324,6 +339,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             onStateChange: (event) => {
               if (event.data === YT_PLAYING) {
                 setIsPlaying(true);
+                chromeUntil.current = Date.now() + REVEAL_AFTER_PLAYING_MS;
                 if (revealTimer.current === null) {
                   revealTimer.current = window.setTimeout(() => {
                     setIsRevealed(true);
@@ -371,6 +387,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       cancelled = true;
       if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
       revealTimer.current = null;
+      if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
       observer?.disconnect();
       try {
         player?.destroy();
@@ -411,9 +429,26 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const holdFrame = (player: YT.Player, at: number) => {
     userPausedRef.current = true;
     setIsUserPaused(true);
+    stepCursor.current = at;
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    const wait = chromeUntil.current - Date.now();
+    if (wait > 0 && player.getPlayerState() === YT_PLAYING) {
+      // YouTube 표시가 떠 있다. 지금 멈추면 표시가 프레임에 남으니, 덮개를 덮은 채 표시가 사라지면 누른 자리로 가서 멈춘다
+      setIsHolding(true);
+      setIsStepping(false);
+      holdTimer.current = window.setTimeout(() => {
+        holdTimer.current = null;
+        player.pauseVideo();
+        player.seekTo(stepCursor.current ?? at, true);
+        setIsHolding(false);
+        setIsStepping(true);
+      }, wait + HOLD_MARGIN_MS);
+      return;
+    }
+    setIsHolding(false);
     player.pauseVideo();
     player.seekTo(at, true);
-    stepCursor.current = at;
     setIsStepping(true);
   };
 
@@ -424,10 +459,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   };
 
   const resume = () => {
+    const wasHolding = holdTimer.current !== null;
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
     userPausedRef.current = false;
     setIsUserPaused(false);
     setIsStepping(false);
+    setIsHolding(false);
     stepCursor.current = null;
+    // 아직 멈추기 전(표시를 기다리던 중)이면 그대로 돌고 있다
+    if (wasHolding) return;
+    // 이어서 틀면 YouTube 표시가 또 뜬다. 처음 재생처럼 표시가 사라질 때까지 덮는다
+    if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
+    revealTimer.current = null;
+    setIsRevealed(false);
     playerRef.current?.playVideo();
   };
 
@@ -472,9 +517,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setAttempt((n) => n + 1);
   };
 
-  const showPoster = !isRevealed && !isStepping;
+  const showPoster = (!isRevealed || isHolding) && !isStepping;
   const canPlay = online || isRequested;
-  const showPlayButton = (!isRequested && canPlay) || isUserPaused;
+  // 표시가 사라지길 기다리는 동안은 큰 「재생」을 띄우지 않는다(곧 멈춘 프레임이 나온다)
+  const showPlayButton = (!isRequested && canPlay) || (isUserPaused && !isHolding);
   // 재생이 시작되면(PLAYING) 「영상 준비 중」은 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다
   const isLoading = isRequested && !isPlaying && !isRevealed && !isUserPaused && online && !posterFailed;
   /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
