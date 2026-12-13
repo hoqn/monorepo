@@ -277,7 +277,15 @@ try {
     text = await body(p);
     expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('업어치기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지');
     expect(text.includes('무릎이 매트에 닿은 채 던지면 업어떨어뜨리기로 분류해요.'), '차이 문장의 괄호 속 한자는 숨긴다');
-    expect(text.includes('출처 있는 설명이 아직 없어요'), '가이드 없는 기술 칸은 「출처 있는 설명이 아직 없어요」');
+    // 2차 2: 출처 있는 기술이 하나뿐이면 비교 줄 없이, 없는 기술은 아래 한 줄
+    expect(!/\n거는 곳\n/.test(text) && !text.includes('\n한 줄\n') && !text.includes('출처 있는 설명이 아직 없어요'), '출처 있는 기술이 하나뿐이면 비교 줄을 보이지 않는다');
+    expect(text.includes('한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요'), '없는 기술은 아래 한 줄 「한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요」');
+    const tops = await p.eval(`(() => {
+      const sheet = document.querySelector('.astryx-bottom-sheet');
+      const leaf = (txt) => [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === txt)?.getBoundingClientRect().top ?? null;
+      return { diff: leaf('무엇이 다른지'), pick: sheet.querySelector('[aria-label="비교할 기술"]')?.getBoundingClientRect().top ?? null, stage: sheet.querySelector('[data-video-stage]')?.getBoundingClientRect().top ?? null };
+    })()`);
+    expect(tops.diff !== null && tops.diff < tops.pick && tops.pick < tops.stage, `「무엇이 다른지」가 맨 위(고르기·영상보다 위) ${JSON.stringify(tops)}`);
     const segs = await p.eval(`[...document.querySelectorAll('[aria-label="비교할 기술"] button')].map((n) => n.getAttribute('aria-label') ?? n.textContent.trim())`);
     expect(JSON.stringify(segs) === JSON.stringify(['업어치기', '한팔업어치기', '업어떨어뜨리기']), `고르기: 연 기술 먼저 (${segs.join(' | ')})`);
     await shot(p, 'compare-seoi');
