@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
@@ -62,6 +63,8 @@ export default function Review({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const card = cards[index];
+  // 다음 카드(주소는 그대로)는 맨 위에서 시작한다
+  useScrollTopOn(String(index));
   const tech = useMemo(() => (card?.techniqueId === undefined ? undefined : byId(card.techniqueId)), [card]);
   const isMental = card?.type === '심상';
   const plan = card?.planId === undefined ? undefined : plans.find((p) => p.id === card.planId);

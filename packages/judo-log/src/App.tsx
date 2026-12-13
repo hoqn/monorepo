@@ -45,6 +45,7 @@ import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
 import { FlowEntryContext, Reveal } from './components/Motion';
+import { useScreenScroll } from './components/ScrollMemory';
 import { matbakTheme } from './theme';
 import { ASTRYX_KO } from './data/astryx-ko';
 import ThisWeek from './screens/ThisWeek';
@@ -692,6 +693,8 @@ function Shell() {
 
   const isFlow = FLOW_ROUTES.has(route.name);
   const shown = isFlow ? route : base;
+  // 화면이 바뀌면 본문을 맨 위로, 뒤로 가기면 보던 자리로(`lib/scroll-memory.ts`). 시트는 뒤 화면이 그대로라 열쇠가 같다
+  useScreenScroll(routeToPath(shown));
   // 흐름에 들어간 시각. FlowFrame이 「들어옴(아래에서)」과 「다음 단계(오른쪽에서)」를 가르는 데 쓴다(디자인 라운드 6).
   if (isFlow && !wasFlow.current) flowEnteredAt.current = performance.now();
   wasFlow.current = isFlow;

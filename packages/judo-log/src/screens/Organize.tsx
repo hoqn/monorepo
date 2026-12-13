@@ -17,6 +17,7 @@ import { byId, searchTechniques } from '../data/techniques';
 import { advanceDraft, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
 import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
+import { useScrollTopOn } from '../components/ScrollMemory';
 
 /** 이만큼 지난 기록이면 건너뛰어도 된다고 먼저 말한다 */
 const OLD_RECORD_DAYS = 3;
@@ -161,9 +162,12 @@ export default function Organize({
   const tech: Technique | undefined = byId(techniqueId ?? '');
   /** 들어올 때 본 첫 기술. FlowFrame이 본문을 이미 움직여 주므로 옆 움직임을 겹치지 않는다 */
   const [firstTechniqueId] = useState(techniqueId);
+  const isMatchStep = session.unknownNotes.length > 0 && !isMatchSkipped && session.organizedAt === undefined;
+  // 다음 기술(주소는 그대로)은 맨 위에서 시작한다
+  useScrollTopOn(isMatchStep ? 'match' : (techniqueId ?? ''));
 
   // 건너뛴 기술을 나중에 적을 때(이미 정리한 기록)는 이름 맞추기를 한 번 지나왔다
-  if (session.unknownNotes.length > 0 && !isMatchSkipped && session.organizedAt === undefined) {
+  if (isMatchStep) {
     const skipMatch = () => {
       // 이름을 아는 기술이 하나도 없으면 정리할 것이 없으니 여기서 끝낸다. 적어 둔 글은 기록에 남는다.
       if (total === 0) onDone([]);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { MOMENTS, type Moment } from '../types';
+import type { Navigation } from './scroll-memory';
 
 /** 계획 만들기를 어디서 열었나. next·easier면 제안 후보로 미리 채운다 */
 export type PlanEntry = 'next' | 'easier' | 'redo';
@@ -190,6 +191,8 @@ const ROUTE_EVENT = 'matbak:route';
 interface HistoryState {
   /** 앱 안에서 쌓은 깊이. 0이면 뒤로 가기가 앱 밖으로 나간다. */
   depth: number;
+  /** 기록 칸 이름. 뒤로 가면 그 칸에서 보던 스크롤 자리로 돌아간다(`lib/scroll-memory.ts`) */
+  key?: string;
 }
 
 function currentDepth(): number {
@@ -197,12 +200,46 @@ function currentDepth(): number {
   return typeof state?.depth === 'number' ? state.depth : 0;
 }
 
+let keySeq = 0;
+const newKey = () => {
+  keySeq += 1;
+  return `${Date.now().toString(36)}-${keySeq}`;
+};
+
+/** 지금 기록 칸의 이름. 없으면(처음 연 주소) 만들어 붙인다 */
+export function currentEntryKey(): string {
+  const state = window.history.state as Partial<HistoryState> | null;
+  if (typeof state?.key === 'string') return state.key;
+  const key = newKey();
+  window.history.replaceState({ depth: currentDepth(), key } satisfies HistoryState, '', window.location.href);
+  return key;
+}
+
+let navigation: Navigation = { seq: 0, kind: 'push' };
+/** 마지막 주소 이동(앞으로 쌓기·바꿔 쓰기·뒤로). 스크롤 자리를 정하는 데 쓴다 */
+export function lastNavigation(): Navigation {
+  return navigation;
+}
+const noteNavigation = (kind: Navigation['kind']) => {
+  navigation = { seq: navigation.seq + 1, kind };
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => noteNavigation('pop'));
+  window.addEventListener('hashchange', () => {
+    // 주소창에서 바꾼 것(앱이 쌓지 않은 칸)은 앞으로 가는 이동이다. popstate 뒤에 오는 hashchange는 이미 셌다
+    if (typeof (window.history.state as Partial<HistoryState> | null)?.key !== 'string') noteNavigation('push');
+  });
+}
+
 export function navigate(path: string, options: { replace?: boolean } = {}): void {
   const url = `${window.location.pathname}${window.location.search}#${path}`;
   if (options.replace === true) {
-    window.history.replaceState({ depth: currentDepth() } satisfies HistoryState, '', url);
+    // 같은 칸을 새 화면으로 바꿔 쓴다. 맨 위에서 연다(앞으로 가는 이동)
+    window.history.replaceState({ depth: currentDepth(), key: currentEntryKey() } satisfies HistoryState, '', url);
+    noteNavigation('replace');
   } else {
-    window.history.pushState({ depth: currentDepth() + 1 } satisfies HistoryState, '', url);
+    window.history.pushState({ depth: currentDepth() + 1, key: newKey() } satisfies HistoryState, '', url);
+    noteNavigation('push');
   }
   window.dispatchEvent(new Event(ROUTE_EVENT));
 }
