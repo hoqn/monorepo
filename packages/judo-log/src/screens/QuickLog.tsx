@@ -315,7 +315,7 @@ export default function QuickLog({
                   <VStack gap={3}>
                     {plan.kind === 'moment' ? (
                       <VStack gap={1}>
-                        <Text type="supporting">이번 계획</Text>
+                        <Text type="supporting">이번 목표</Text>
                         <Text type="large" textWrap="balance">
                           {plan.sentence}
                         </Text>

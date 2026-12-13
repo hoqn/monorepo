@@ -118,8 +118,8 @@ export function rhythmLabel(rhythm: Rhythm | null, isReturn: boolean): string | 
   if (isReturn) return '쉬는 주 정하기';
   if (rhythm === null) return null;
   return rhythm.isFull
-    ? `최근 ${RHYTHM_WEEKS}주 중 ${rhythm.went}주 갔어요`
-    : `지금까지 ${rhythm.went}주 갔어요`;
+    ? `도장 간 주 · 최근 ${RHYTHM_WEEKS}주 중 ${rhythm.went}주`
+    : `도장 간 주 · 지금까지 ${rhythm.went}주`;
 }
 
 /** 쉬는 주로 정할 수 있는 주: 이번 주와 기록 없는 지난 주(첫 기록 주부터, 리듬이 보는 범위). 최근 것부터 */

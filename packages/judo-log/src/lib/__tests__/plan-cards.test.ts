@@ -301,12 +301,12 @@ describe('문구', () => {
       ...over,
     });
 
-  it('계획 카드 한 장뿐이면 Dock은 「계획 떠올리기 · 30초」', () => {
+  it('계획 카드 한 장뿐이면 Dock은 「목표 떠올리기 · 30초」', () => {
     const only = reviewNow(withPlan(), MON);
     expect(only.planCard).toBe('only');
     expect(dock({ dueCards: only.next.length, planCard: only.planCard })).toMatchObject({
       rank: 5,
-      primary: { label: '계획 떠올리기 · 30초' },
+      primary: { label: '목표 떠올리기 · 30초' },
     });
     expect(dock({ dueCards: 3, planCard: 'first' }).primary.label).toBe('복습 3장 · 약 1분');
   });

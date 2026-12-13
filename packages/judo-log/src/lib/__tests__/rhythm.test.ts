@@ -47,8 +47,8 @@ describe('리듬 세는 법', () => {
     const sunday = rhythmOf(dates, [], '2026-12-06');
     const monday0 = rhythmOf(dates, [], MON);
     // 일요일(12/6)에는 그 주(11/30 주)가 이번 주이고 다녀왔다 → 8주 중 8주
-    expect(rhythmLabel(sunday, false)).toBe('최근 8주 중 8주 갔어요');
-    expect(rhythmLabel(monday0, false)).toBe('최근 8주 중 8주 갔어요');
+    expect(rhythmLabel(sunday, false)).toBe('도장 간 주 · 최근 8주 중 8주');
+    expect(rhythmLabel(monday0, false)).toBe('도장 간 주 · 최근 8주 중 8주');
     // 이번 주에 다녀오면 이번 주부터 센다
     expect(rhythmOf([...dates, TUE], [], TUE)?.weeks.at(-1)).toEqual({ monday: MON, went: true, isRest: false });
   });
@@ -62,7 +62,7 @@ describe('리듬 세는 법', () => {
     const r = rhythmOf([weeksAgo(3), weeksAgo(1)], [], TUE);
     expect(r).toMatchObject({ went: 2, counted: 3, isFull: false });
     expect(r?.weeks.map((w) => w.monday)).toEqual([monday(3), monday(2), monday(1)]);
-    expect(rhythmLabel(r, false)).toBe('지금까지 2주 갔어요');
+    expect(rhythmLabel(r, false)).toBe('도장 간 주 · 지금까지 2주');
   });
 
   it('쉬는 주는 빼고 그만큼 앞 주를 본다. 그래서 늘 8주다', () => {

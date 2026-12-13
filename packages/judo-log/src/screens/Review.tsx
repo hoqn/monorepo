@@ -12,7 +12,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { Card, Grade, SparringPlan } from '../types';
 import { byId } from '../data/techniques';
 import { nextIntervalDays } from '../lib/scheduler';
-import { CARD_TONE } from '../data/card-tone';
+import { CARD_TONE, CARD_TYPE_LABEL } from '../data/card-tone';
 import { planCaveats } from '../lib/plan';
 import { originLine } from '../lib/origin-line';
 import { createGlosser } from '../lib/term-gloss';
@@ -125,7 +125,7 @@ export default function Review({
     </HStack>
   ) : (
     <Button
-      label={isMental ? '다 그렸어요' : '답 확인'}
+      label={isMental ? '다 떠올렸어요' : '답 확인'}
       variant="primary"
       size="lg"
       width="100%"
@@ -145,7 +145,7 @@ export default function Review({
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
             <HStack gap={1} vAlign="center">
-              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 계획' : card.type} />
+              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 목표' : CARD_TYPE_LABEL[card.type]} />
               {/* 기본 카드에만 표시한다. 내 카드가 기본이라 표시가 없다(스펙 6-4) */}
               {card.isSeed === true ? <Token color="gray" size="sm" label="기본 카드" /> : null}
             </HStack>
@@ -172,9 +172,11 @@ export default function Review({
                 </Heading>
               )}
               <Heading level={1} type="display-2">
-                {seconds}
+                {seconds}초
               </Heading>
-              <Text color="secondary">눈 감고 그려 봐요</Text>
+              <Text color="secondary" justify="center">
+                눈 감고 동작을 떠올려 봐요. 0초가 되면 넘어가요
+              </Text>
             </VStack>
           ) : (
             <VStack gap={5}>

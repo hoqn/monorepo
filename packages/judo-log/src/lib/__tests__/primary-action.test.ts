@@ -122,10 +122,10 @@ describe('Dock 주 버튼 규칙', () => {
 describe('대련 계획 순위(6라운드, 설계 4-2)', () => {
   const noPlan = { hasActivePlan: false };
 
-  it('계획 없음 + 복습만 → 순위 4 대련 계획 세우기', () => {
+  it('계획 없음 + 복습만 → 순위 4 대련 목표 정하기', () => {
     const plan = planDock(input({ ...noPlan, dueCards: 12 }));
     expect(plan.rank).toBe(4);
-    expect(plan.primary).toEqual({ kind: 'plan', label: '대련 계획 세우기 · 약 1분', minutes: 1 });
+    expect(plan.primary).toEqual({ kind: 'plan', label: '대련 목표 정하기 · 약 1분', minutes: 1 });
     expect(plan.variant).toBe('primary');
     expect(plan.isAllDone).toBe(false);
   });

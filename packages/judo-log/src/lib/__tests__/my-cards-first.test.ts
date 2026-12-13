@@ -234,7 +234,7 @@ describe('이번 주 할 일 줄 (완료 확인 3)', () => {
   });
 
   it('계획 카드가 맨 앞이면 계획부터(지금 그대로)', () => {
-    expect(review({ ownCards: 4, planCard: 'first' })).toBe('약 3분 · 대련 계획부터 떠올려요');
+    expect(review({ ownCards: 4, planCard: 'first' })).toBe('약 3분 · 대련 목표부터 떠올려요');
   });
 
   it('`reviewNow`가 지금 볼 카드 중 내 카드를 센다', () => {

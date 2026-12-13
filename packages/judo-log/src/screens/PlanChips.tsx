@@ -85,7 +85,7 @@ export default function PlanAnswerChips({ plan, value, onChange, withOtherMoment
   if (plan.kind === 'observe') {
     return (
       <VStack gap={2}>
-        <Text type="label">오늘 어디서 제일 하얘졌어요?</Text>
+        <Text type="label">오늘 대련에서 언제 제일 얼어붙었어요?</Text>
         <MomentChips
           value={value.blankMoments}
           isUnsure={value.isUnsure}
@@ -112,7 +112,7 @@ export default function PlanAnswerChips({ plan, value, onChange, withOtherMoment
       </VStack>
       {withOtherMoments ? (
         <VStack gap={2}>
-          <Text type="label">다른 순간에서도 하얘졌어요? (선택)</Text>
+          <Text type="label">또 얼어붙은 때가 있었어요? (선택)</Text>
           <MomentChips
             value={value.blankMoments}
             exclude={plan.moment}

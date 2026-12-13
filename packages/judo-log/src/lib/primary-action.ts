@@ -12,9 +12,9 @@ import { estimateMinutes } from './scheduler';
  * | 1    | 오늘이 수련일, 휴식 주 아님, 오늘 기록 없음      | 도장 다녀왔어요                |
  * | 2    | 지난 수련일 기록 없음, 아직 안 물음              | 어제 다녀왔어요?               |
  * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
- * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 계획 세우기 · 약 1분       |
+ * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 목표 정하기 · 약 1분       |
  * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
- * |      | (계획 심상 카드 한 장뿐이면)                   | 계획 떠올리기 · 30초            |
+ * |      | (계획 심상 카드 한 장뿐이면)                   | 목표 떠올리기 · 30초            |
  * | 6    | 할 일이 없다                                 | 도장 다녀왔어요 (secondary)    |
  * |      | (오늘 기록이 있으면)                           | 오늘 기록 고치기 (secondary)   |
  *
@@ -72,9 +72,9 @@ export interface PrimaryActionInput {
 
 /** 오늘 기록이 이미 있을 때 같은 날 기록이 둘 생기지 않게 고치기로 연다(스펙 2) */
 export const EDIT_TODAY_LABEL = '오늘 기록 고치기';
-export const PLAN_ACTION_LABEL = '대련 계획 세우기 · 약 1분';
+export const PLAN_ACTION_LABEL = '대련 목표 정하기 · 약 1분';
 /** 볼 카드가 계획 심상 카드 한 장뿐일 때(설계 4-2) */
-export const PLAN_REVIEW_LABEL = '계획 떠올리기 · 30초';
+export const PLAN_REVIEW_LABEL = '목표 떠올리기 · 30초';
 
 export type PrimaryAction =
   | { kind: 'resume'; flow: 'review'; label: string }
@@ -156,7 +156,7 @@ function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
 export function reviewDescription(action: Extract<PrimaryAction, { kind: 'review' }>): string {
   const lead =
     action.planCard === 'first'
-      ? '대련 계획부터 떠올려요'
+      ? '대련 목표부터 떠올려요'
       : action.ownCards > 0
         ? `내 카드 ${action.ownCards}장부터`
         : '한 장씩 떠올려 봐요';

@@ -166,7 +166,7 @@ describe('대련 계획 키(6라운드, v2에 더한 키)', () => {
   it('계획 키가 없는 예전 데이터는 관찰 계획 하나를 활성으로 받는다', () => {
     const out = upgrade({ ...migrateV1(v1Fixture(), fallback()), plans: undefined, planChecks: undefined }, fallback());
     expect(out.plans).toHaveLength(1);
-    expect(out.plans[0]).toMatchObject({ kind: 'observe', status: 'active', sentence: '어디서 하얘지는지 봐 두기' });
+    expect(out.plans[0]).toMatchObject({ kind: 'observe', status: 'active', sentence: '어디서 얼어붙는지 봐 두기' });
     expect(out.planChecks).toEqual([]);
     expect(out.planOffWeeks).toEqual([]);
   });

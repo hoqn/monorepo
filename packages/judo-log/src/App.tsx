@@ -39,7 +39,7 @@ import {
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
-import { FLOW_ROUTES, SHEET_ROUTES, goBack, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
+import { FLOW_ROUTES, SHEET_ROUTES, goBack, isDebugAddress, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
 import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
@@ -433,7 +433,7 @@ function Shell() {
             onObserve={() => {
               app.startObservePlan();
               goBack(routeToPath({ name: 'week' }));
-              notify({ body: '어디서 하얘지는지 봐 둘게요. 대련 끝나고 하나만 물을게요' });
+              notify({ body: '어디서 얼어붙는지 봐 둘게요. 기록할 때 하나만 물어볼게요' });
             }}
             onSave={(content, options) => {
               app.savePlan(content, options);
@@ -890,7 +890,7 @@ function Shell() {
         onPlanOff={() => {
           app.setPlanOffThisWeek();
           closeOverlay();
-          notify({ body: '이번 주는 계획 없이 가요. 다음 주에 다시 물어볼게요' });
+          notify({ body: '이번 주는 목표 없이 가요. 다음 주에 다시 물어볼게요' });
         }}
       />
 
@@ -918,7 +918,11 @@ function Shell() {
         onDownloadBackup={() => downloadBackup(state, today)}
         onImport={app.replaceState}
         onReset={app.resetAll}
-        loopClosedSessions={loopClosedCount(state.sessions, state.plans, state.planChecks)}
+        loopClosedSessions={
+          isDebugAddress(window.location.search, window.location.hash)
+            ? loopClosedCount(state.sessions, state.plans, state.planChecks)
+            : null
+        }
         notify={(options) => notify(options)}
       />
     </AppShell>

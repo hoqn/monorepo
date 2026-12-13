@@ -102,7 +102,7 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
               `약 ${action.minutes}분 · ${formatShortDate(pending.date)} · ${techniqueNames(pending)}`,
       };
     case 'review':
-      if (action.planCard === 'only') return { label: '계획 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
+      if (action.planCard === 'only') return { label: '목표 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
       return {
         label: `복습 ${action.count}장`,
         description: reviewDescription(action),
@@ -116,7 +116,7 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
     case 'edit':
       return { label: action.label, description: '' };
     case 'plan':
-      return { label: '대련 계획 세우기', description: '약 1분 · 다음 대련에서 잡을 순간 하나' };
+      return { label: '대련 목표 정하기', description: '약 1분 · 다음 대련에서 잡을 순간 하나' };
   }
 }
 
@@ -191,7 +191,7 @@ export default function ThisWeek({
             {byId(q.techniqueId)?.ko ?? q.techniqueId}
           </Link>
         ) : (
-          <Text type="supporting">{q.moment !== undefined ? `대련 계획 · ${MOMENT_LABEL[q.moment]}` : '대련 계획'}</Text>
+          <Text type="supporting">{q.moment !== undefined ? `대련 목표 · ${MOMENT_LABEL[q.moment]}` : '대련 목표'}</Text>
         )}
         <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
       </HStack>
@@ -369,7 +369,7 @@ export default function ThisWeek({
               <ListItem
                 startContent={<Icon icon="calendar" color="secondary" />}
                 label="도장 가는 요일을 알려 주세요"
-                description="수련 1~2일 전에 그 기술 카드를 앞당겨 드려요"
+                description="수련 전날 그 기술부터 복습해요. 몰라도 돼요"
                 endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onOpenSettings}
               />

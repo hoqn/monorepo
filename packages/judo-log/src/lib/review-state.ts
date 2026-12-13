@@ -202,5 +202,5 @@ export function planSavedToast(
     isReturn: options.isReturn,
   });
   const isTomorrow = isDueOn({ id: 'new', planId: 'new', type: '심상', front: '', step: 0, dueDate: today });
-  return `계획을 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
+  return `목표를 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
 }

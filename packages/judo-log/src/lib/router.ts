@@ -184,6 +184,14 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
   }
 }
 
+/**
+ * 만든 사람용 화면(검증 데이터)을 보일지. 주소에 `?debug`가 있을 때만(앞 검색 부분이나 해시 뒤 질의 어느 쪽이든, 스펙 8-3)
+ */
+export function isDebugAddress(search: string, hash: string): boolean {
+  const hashQuery = hash.split('?')[1] ?? '';
+  return new URLSearchParams(search).has('debug') || new URLSearchParams(hashQuery).has('debug');
+}
+
 // ── 브라우저 연결 ──
 
 const ROUTE_EVENT = 'matbak:route';

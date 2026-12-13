@@ -30,8 +30,11 @@ interface SettingsSheetProps {
   onDownloadBackup: () => void;
   onImport: (state: AppState) => void;
   onReset: () => void;
-  /** 검증 데이터: 루프가 닫힌 수련 수(설계 8장). 숫자로만, 비율은 쓰지 않는다 */
-  loopClosedSessions: number;
+  /**
+   * 검증 데이터: 루프가 닫힌 수련 수(설계 8장). 숫자로만, 비율은 쓰지 않는다.
+   * 만든 사람용 숫자라 주소에 `?debug`가 있을 때만 준다(스펙 8-3). null이면 숨긴다
+   */
+  loopClosedSessions: number | null;
   /** 이번 주가 쉬는 주인가(스펙 4) */
   isRestWeek: boolean;
   /** 「쉬는 주」 줄. 리듬 시트로 바꿔 연다 */
@@ -45,7 +48,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
  * 톱니 시트 (설계 9-6). 수련 요일·쉬는 주(리듬 시트로), 영상 자동 재생, 백업, 데이터 지우기.
- * 검증 데이터는 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·알림은 1단계 이후.
+ * 검증 데이터는 `?debug`일 때만, 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·알림은 1단계 이후.
  */
 export default function SettingsSheet({
   isOpen,
@@ -177,19 +180,21 @@ export default function SettingsSheet({
           />
         </VStack>
 
-        <Collapsible
-          isOpen={isMetricsOpen}
-          onOpenChange={setIsMetricsOpen}
-          trigger={<Heading level={4}>검증 데이터</Heading>}
-        >
-          <List hasDividers>
-            <ListItem
-              label="루프가 닫힌 수련"
-              description="계획이 있던 수련에서 회고 칩을 고른 수"
-              endContent={<Text hasTabularNumbers>{loopClosedSessions}번</Text>}
-            />
-          </List>
-        </Collapsible>
+        {loopClosedSessions === null ? null : (
+          <Collapsible
+            isOpen={isMetricsOpen}
+            onOpenChange={setIsMetricsOpen}
+            trigger={<Heading level={4}>검증 데이터</Heading>}
+          >
+            <List hasDividers>
+              <ListItem
+                label="루프가 닫힌 수련"
+                description="계획이 있던 수련에서 회고 칩을 고른 수"
+                endContent={<Text hasTabularNumbers>{loopClosedSessions}번</Text>}
+              />
+            </List>
+          </Collapsible>
+        )}
 
         <VStack gap={2}>
           <Heading level={4}>데이터</Heading>
