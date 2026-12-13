@@ -6,7 +6,6 @@ import { Center } from '@astryxdesign/core/Center';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
 import { Text } from '@astryxdesign/core/Text';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Token } from '@astryxdesign/core/Token';
@@ -118,6 +117,28 @@ const COVER: CSSProperties = {
  * 덮개 위 상태 자리(오른쪽 아래). 준비 중에는 「영상 준비 중」, 덮개가 걷히면 같은 자리에 「눌러서 소리 켜기」(COVER)가 온다.
  * 상태 표시가 한 자리에서 바뀌게 둔다(디자인 라운드 6, 3-3). 누르는 것이 아니라 표시라 포인터를 받지 않는다.
  */
+/**
+ * 영상 도구 한 줄의 단추. 다섯 개가 폭 320에서도 한 줄에 들도록 안쪽 여백을 줄이고 남는 폭을 나눠 갖는다.
+ * 높이는 lg(44px) 그대로다.
+ */
+const TOOL: CSSProperties = { flex: '1 1 auto', minWidth: 'var(--spacing-11)', paddingInline: 'var(--spacing-1)' };
+/** 이보다 좁으면 「소리」는 아이콘만(2차 써 보기: 320에서 넘치면 소리를 아이콘만으로) */
+const NARROW_QUERY = '(max-width: 359px)';
+
+function useIsNarrow(): boolean {
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window.matchMedia === 'function' && window.matchMedia(NARROW_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const query = window.matchMedia(NARROW_QUERY);
+    const update = () => setIsNarrow(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return isNarrow;
+}
+
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
   padding: 'var(--spacing-3)',
@@ -138,10 +159,13 @@ function isOnline(): boolean {
  *   덮개 시간만큼 앞에서 틀고(`firstPlayStart`), 끝나면 건너뛰기 지점으로 돌아가 핵심 구간을 반복한다. 영상을 누르면 소리가 켜진다. 화면 밖으로 나가면 멈추고 돌아오면 이어 간다.
  * - 재생 전과 불러오는 동안에는 YouTube 정지 화면(`mqdefault`)을 깐다. 오프라인이면 깨진 그림 대신 차분한 자리 표시.
  * - iOS 저전력 모드처럼 무음 자동 재생까지 막히면 정지 화면 위 「재생」 버튼으로 돌아간다.
- * - 영상 도구(스펙 7-3): 「0.5배」(기기 설정, 기술을 옮겨도 유지) · 「멈춤」↔「재생」 · 멈췄을 때만 ‹ ›(0.2초씩) · 「소리」.
+ * - 영상 도구(스펙 7-3, 2차 써 보기): 한 줄 고정 「0.5배」(기기 설정, 기술을 옮겨도 유지) · 「−0.2초」 · 「멈춤」↔「재생」 · 「+0.2초」 · 「소리」.
+ *   ±0.2초는 늘 보이고(덮개가 한 번 걷힌 뒤 누를 수 있다), 재생 중에 누르면 멈춘 뒤 그만큼 옮긴다. 폭이 360 미만이면 「소리」는 아이콘만.
  *   「인트로 건너뛰기」는 톱니 시트 「영상」 묶음으로 옮겼다(늘 켜 두는 설정).
  *   0.5배는 덮개가 걷힌 뒤에 건다. 덮개 동안은 1배라야 걷히는 순간 첫 시연이 나온다(`firstPlayStart`).
- *   ‹ ›를 누르면 멈춘 프레임이 보이게 덮개를 걷는다(멈춤만 누르면 덮개가 YouTube 일시정지 화면을 가린다, 7라운드).
+ *   멈추면 그 프레임에 선다: 멈춘 시각으로 다시 seekTo해 YouTube 일시정지 표시를 지우고, 정지 화면 덮개는 다시 덮지 않는다
+ *   (덮으면 썸네일, 곧 던지기 전 첫 장면이 멈춘 프레임을 가렸다. 2차 써 보기 1번 버그, scripts/check-video-pause.mjs).
+ * - 「영상 준비 중」은 재생이 시작되면(PLAYING) 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다.
  *
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
@@ -176,6 +200,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const suspendedRef = useRef(isSuspended);
   /** 시트 때문에 우리가 멈췄는지. 풀리면 이것만 다시 튼다 */
   const pausedBySuspend = useRef(false);
+  /**
+   * 사용자가 「멈춤」·‹ ›로 멈췄는지(onStateChange가 읽는다). 이때는 덮개를 다시 덮지 않는다: 덮개는 YouTube 정지 화면
+   * (mqdefault, 대개 던지기 전 첫 장면)이라 덮으면 멈춘 프레임 대신 처음 장면이 보였다(2차 써 보기 1번 버그).
+   */
+  const userPausedRef = useRef(false);
+  const isNarrow = useIsNarrow();
 
   useEffect(() => {
     suspendedRef.current = isSuspended;
@@ -199,6 +229,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setIsPlaying(false);
     setIsRevealed(false);
     setIsUserPaused(false);
+    userPausedRef.current = false;
     setIsStepping(false);
     stepCursor.current = null;
     setHasError(false);
@@ -299,8 +330,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                   }, REVEAL_AFTER_PLAYING_MS);
                 }
               }
-              if (event.data === YT_PAUSED) {
-                // 멈추면(내가 멈춤·화면 밖) 덮개를 다시 덮는다. 다시 틀면 YouTube 표시가 또 뜨므로 같은 시간을 기다린다.
+              if (event.data === YT_PAUSED && !userPausedRef.current) {
+                // 화면 밖·시트 때문에 멈추면 덮개를 다시 덮는다. 다시 틀면 YouTube 표시가 또 뜨므로 같은 시간을 기다린다.
+                // 사용자가 멈춘 것은 덮지 않는다(멈춘 그 프레임이 보여야 한다)
                 clearReveal();
                 setIsRevealed(false);
               }
@@ -369,28 +401,39 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     if (isRevealed || isUserPaused) playerRef.current?.setPlaybackRate(next ? HALF_SPEED_RATE : 1);
   };
 
-  const pause = () => {
+  /**
+   * 그 자리에 멈춘다. 멈춘 시각으로 한 번 더 seekTo하면 YouTube 일시정지 표시(제목 바·큰 재생 단추)가 프레임 위에 남지 않는다
+   * (‹ ›로 옮긴 프레임이 깨끗하게 보이던 것과 같은 길, 헤드리스 확인). 프레임이 보이게 덮개는 걷은 채로 둔다.
+   */
+  const holdFrame = (player: YT.Player, at: number) => {
+    userPausedRef.current = true;
     setIsUserPaused(true);
-    stepCursor.current = null;
-    playerRef.current?.pauseVideo();
+    player.pauseVideo();
+    player.seekTo(at, true);
+    stepCursor.current = at;
+    setIsStepping(true);
+  };
+
+  const pause = () => {
+    const player = playerRef.current;
+    if (player === null) return;
+    holdFrame(player, player.getCurrentTime());
   };
 
   const resume = () => {
+    userPausedRef.current = false;
     setIsUserPaused(false);
     setIsStepping(false);
     stepCursor.current = null;
     playerRef.current?.playVideo();
   };
 
-  /** 멈춘 채 한 칸(0.2초). 멈춘 상태로 옮기고 프레임이 보이게 덮개를 걷는다 */
+  /** 한 칸(0.2초). 재생 중이면 멈춘 뒤 그만큼 옮긴다 */
   const step = (delta: number) => {
     const player = playerRef.current;
     if (player === null) return;
     const from = stepCursor.current ?? player.getCurrentTime();
-    const to = stepFrom(from, delta);
-    stepCursor.current = to;
-    player.seekTo(to, true);
-    setIsStepping(true);
+    holdFrame(player, stepFrom(from, delta));
   };
 
   /** 단계: 그 자리로 가서 멈춘다(프레임이 보이게 덮개를 걷는다). 장면: 그 자리부터 이어서 튼다 */
@@ -399,14 +442,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     if (player === null) return;
     if (mark.kind === 'step') {
       // 멈춘 뒤에 옮긴다(‹ ›와 같은 순서). 재생 중에 옮기고 멈추면 YouTube 일시정지 화면(제목 바·큰 재생 단추)이 프레임을 덮은 채 남는다(헤드리스 확인)
-      player.pauseVideo();
-      player.seekTo(mark.at, true);
-      setIsUserPaused(true);
-      setIsStepping(true);
-      stepCursor.current = mark.at;
+      holdFrame(player, mark.at);
       return;
     }
     player.seekTo(mark.at, true);
+    userPausedRef.current = false;
     setIsUserPaused(false);
     setIsStepping(false);
     stepCursor.current = null;
@@ -432,7 +472,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const showPoster = !isRevealed && !isStepping;
   const canPlay = online || isRequested;
   const showPlayButton = (!isRequested && canPlay) || isUserPaused;
-  const isLoading = isRequested && !isRevealed && !isUserPaused && online && !posterFailed;
+  // 재생이 시작되면(PLAYING) 「영상 준비 중」은 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다
+  const isLoading = isRequested && !isPlaying && !isRevealed && !isUserPaused && online && !posterFailed;
+  /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
+  const canStep = hasRevealed;
 
   return (
     <VStack gap={2}>
@@ -511,44 +554,60 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       </AspectRatio>
       {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
       {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
-      <HStack gap={2} hAlign="end" wrap="wrap">
-        {/*
-          켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
-          「인트로 건너뛰기」는 톱니 시트로 옮겼다(스펙 7-3).
-        */}
+      {/*
+        한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
+        켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
+        「인트로 건너뛰기」는 톱니 시트로 옮겼다(스펙 7-3).
+      */}
+      <HStack gap={1} hAlign="between" vAlign="center" role="group" aria-label="영상 도구">
         <Button
           label="0.5배"
           variant="secondary"
           size="lg"
+          style={TOOL}
           aria-pressed={isHalfSpeed}
           icon={isHalfSpeed ? <Icon icon="check" /> : undefined}
           onClick={toggleHalfSpeed}
         />
-        {isUserPaused ? (
-          <>
-            <IconButton
-              label="0.2초 뒤로"
-              variant="secondary"
-              size="lg"
-              icon={<Icon icon="chevronLeft" />}
-              onClick={() => step(-FRAME_STEP_SECONDS)}
-            />
-            <IconButton
-              label="0.2초 앞으로"
-              variant="secondary"
-              size="lg"
-              icon={<Icon icon="chevronRight" />}
-              onClick={() => step(FRAME_STEP_SECONDS)}
-            />
-            <Button label="재생" variant="secondary" size="lg" icon={<Icon icon={PlayIcon} />} onClick={resume} />
-          </>
-        ) : isPlaying ? (
-          <Button label="멈춤" variant="secondary" size="lg" icon={<Icon icon={PauseIcon} />} onClick={pause} />
-        ) : null}
+        <Button
+          label="0.2초 뒤로"
+          variant="secondary"
+          size="lg"
+          style={TOOL}
+          isDisabled={!canStep}
+          onClick={() => step(-FRAME_STEP_SECONDS)}
+        >
+          −0.2초
+        </Button>
+        {isUserPaused || !isPlaying ? (
+          <Button
+            label="재생"
+            variant="secondary"
+            size="lg"
+            style={TOOL}
+            icon={<Icon icon={PlayIcon} />}
+            isDisabled={!isUserPaused && isRequested}
+            onClick={isUserPaused ? resume : play}
+          />
+        ) : (
+          <Button label="멈춤" variant="secondary" size="lg" style={TOOL} icon={<Icon icon={PauseIcon} />} onClick={pause} />
+        )}
+        <Button
+          label="0.2초 앞으로"
+          variant="secondary"
+          size="lg"
+          style={TOOL}
+          isDisabled={!canStep}
+          onClick={() => step(FRAME_STEP_SECONDS)}
+        >
+          +0.2초
+        </Button>
         <Button
           label="소리"
           variant="secondary"
           size="lg"
+          style={TOOL}
+          isIconOnly={isNarrow}
           aria-pressed={!muted}
           icon={<Icon icon={muted ? SpeakerOffIcon : SpeakerOnIcon} />}
           onClick={() => setSound(muted)}

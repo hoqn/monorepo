@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+/**
+ * 영상 멈춤이 그 프레임에 서는지(기술 찾아보기 2차 다듬기 1). 실제 YouTube, 헤드리스 375×812(도구 줄은 320×568도).
+ *   node scripts/check-video-pause.mjs [주소]
+ * 업어치기 영상의 60초 안 던지기 장면(16초 무렵)에서 멈추고, 멈추기 직전·직후의 영상 칸을 잘라 docs/design-pass에 남긴다.
+ *   video-pause-1-before.png  멈추기 직전(재생 중)
+ *   video-pause-2-after.png   멈춘 직후(0.3초)
+ *   video-pause-3-hold.png    멈추고 1.5초 뒤(덮개가 다시 덮이지 않는가)
+ *   video-pause-4-step.png    +0.2초 세 번
+ *   video-pause-5-resume.png  재생으로 이어서
+ * 기대와 다르면 실패로 끝난다.
+ */
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { launch, sleep } from './cdp.mjs';
+import { fixtureState, seed } from './fixture-state.mjs';
+
+const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'design-pass');
+mkdirSync(OUT, { recursive: true });
+
+let failed = 0;
+const expect = (ok, what) => {
+  console.log(`${ok ? '  ok  ' : '실패  '}${what}`);
+  if (!ok) failed += 1;
+};
+const PROBE = `(() => { try {
+  const x = YT.get(document.querySelector('[data-video-stage] iframe').id);
+  const img = document.querySelector('[data-video-stage] img');
+  return { t: Math.round(x.getCurrentTime() * 100) / 100, state: x.getPlayerState(),
+    poster: img ? Number(getComputedStyle(img.parentElement).opacity) : null,
+    status: document.querySelector('[data-video-stage] [role="status"]')?.innerText ?? null };
+} catch { return null; } })()`;
+const BAR = `(() => { const g = document.querySelector('[aria-label="영상 도구"]'); const bs = [...g.querySelectorAll('button')];
+  return { rows: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size,
+    right: Math.round(Math.max(...bs.map((b) => b.getBoundingClientRect().right))), vw: innerWidth,
+    minH: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().height))),
+    minW: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().width))),
+    labels: bs.map((b) => (b.innerText.trim() || '·') + '/' + (b.getAttribute('aria-label') ?? b.innerText.trim())) }; })()`;
+
+const browser = await launch();
+async function open(size) {
+  const p = await browser.newPage(size);
+  await seed(p, BASE, fixtureState({ autoplayVideo: true }));
+  await p.goto(`${BASE}/#/tech/seoi-nage`, 1500);
+  return p;
+}
+async function until(p, ok, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const v = await p.eval(PROBE);
+    if (v !== null && ok(v)) return v;
+    await sleep(100);
+  }
+  return null;
+}
+/** 영상 칸만 잘라 찍는다 */
+async function shotStage(p, name) {
+  const r = await p.eval(`(() => { const r = document.querySelector('[data-video-stage]').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
+  const { data } = await p.cdp('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+  writeFileSync(join(OUT, `video-pause-${name}.png`), Buffer.from(data, 'base64'));
+}
+
+try {
+  const p = await open({ width: 375, height: 812 });
+  await p.eval(`document.querySelector('[data-video-stage]').scrollIntoView({ block: 'center' }); true`);
+  // 「영상 준비 중」은 재생이 시작되면 사라진다
+  const started = await until(p, (v) => v.state === 1, 30000);
+  await sleep(300);
+  const atStart = await p.eval(PROBE);
+  expect(started !== null && atStart.status === null, `재생이 시작되면 「영상 준비 중」이 없다 (${JSON.stringify(atStart)})`);
+  const bar = await p.eval(BAR);
+  expect(bar.rows === 1 && bar.right <= bar.vw - 16 && bar.minH >= 44 && bar.minW >= 44, `375 도구 한 줄·넘침 없음·44px (${JSON.stringify(bar)})`);
+  expect(
+    bar.labels.join(' ') === '0.5배/0.5배 −0.2초/0.2초 뒤로 멈춤/멈춤 +0.2초/0.2초 앞으로 소리/소리',
+    `도구 순서와 이름 (${bar.labels.join(' ')})`,
+  );
+
+  // 던지기 장면(16초 무렵)까지
+  await until(p, (v) => v.state === 1 && v.t >= 16, 40000);
+  await shotStage(p, '1-before');
+  const before = await p.eval(PROBE);
+  await p.click('멈춤', 300);
+  await shotStage(p, '2-after');
+  const after = await p.eval(PROBE);
+  await sleep(1200);
+  await shotStage(p, '3-hold');
+  const hold = await p.eval(PROBE);
+  console.log(`     직전 ${JSON.stringify(before)} → 직후 ${JSON.stringify(after)} → 1.5초 뒤 ${JSON.stringify(hold)}`);
+  expect(after.state !== 1 && Math.abs(after.t - before.t) < 0.5, `멈추면 그 시각에 선다 (${before.t} → ${after.t})`);
+  expect(after.poster < 0.1 && hold.poster < 0.1, `멈춘 뒤 정지 화면(처음 장면)이 다시 덮지 않는다 (덮개 ${after.poster} → ${hold.poster})`);
+  const paused = await p.eval(BAR);
+  expect(paused.rows === 1 && paused.labels[2] === '재생/재생', `멈춰도 한 줄, 가운데만 「재생」 (${paused.labels.join(' ')})`);
+
+  for (let i = 0; i < 3; i += 1) await p.click('0.2초 앞으로', 500);
+  const stepped = await p.eval(PROBE);
+  await shotStage(p, '4-step');
+  expect(Math.abs(stepped.t - (hold.t + 0.6)) < 0.15 && stepped.state !== 1, `+0.2초 세 번 = 0.6초 앞, 멈춘 채 (${hold.t} → ${stepped.t})`);
+
+  await p.click('재생', 900);
+  const resumed = await until(p, (v) => v.state === 1, 5000);
+  await shotStage(p, '5-resume');
+  expect(resumed !== null && resumed.poster < 0.1, `「재생」으로 이어서 틀고 처음 장면으로 덮지 않는다 (${JSON.stringify(resumed)})`);
+
+  // 재생 중에 ‹ ›를 누르면 멈춘 뒤 그만큼 옮긴다
+  await sleep(1500);
+  const playingAt = await p.eval(PROBE);
+  await p.click('0.2초 뒤로', 600);
+  const back = await p.eval(PROBE);
+  expect(back.state !== 1 && back.t < playingAt.t + 0.3 && back.poster < 0.1, `재생 중 −0.2초 → 멈추고 뒤로 (${playingAt.t} → ${back.t})`);
+  await p.close();
+
+  // 320: 한 줄, 넘치면 소리는 아이콘만, 0.5배를 켜도 한 줄
+  const n = await open({ width: 320, height: 568 });
+  await until(n, (v) => v.state === 1, 30000);
+  await sleep(5500);
+  await n.click('0.5배', 600);
+  const narrow = await n.eval(BAR);
+  const o = await n.overflow();
+  expect(
+    narrow.rows === 1 && narrow.right <= narrow.vw - 16 && narrow.minH >= 44 && narrow.minW >= 44 && o.ok,
+    `320 도구 한 줄·넘침 없음·44px, 0.5배 켠 채 (${JSON.stringify(narrow)})`,
+  );
+  expect(narrow.labels[4] === '·/소리', `320에서 소리는 아이콘만, 이름은 「소리」 (${narrow.labels[4]})`);
+  await n.click('멈춤', 600);
+  expect((await n.eval(BAR)).rows === 1, '320 멈춰도 한 줄');
+  await n.eval(`document.querySelector('[aria-label="영상 도구"]').scrollIntoView({ block: 'center' }); true`);
+  await n.screenshot(join(OUT, 'video-pause-320.png'));
+  await n.close();
+} finally {
+  await browser.close();
+}
+if (failed > 0) {
+  console.error(`실패 ${failed}개`);
+  process.exit(1);
+}
