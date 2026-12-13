@@ -18,6 +18,7 @@ import { originLine } from '../lib/origin-line';
 import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
+import { hideKanji } from '../lib/name-display';
 
 /** 기획서 5장 — 심상 카드는 30초. 프로토타입의 10초는 데모용이었다. */
 const MENTAL_SECONDS = 30;
@@ -169,11 +170,6 @@ export default function Review({
               {/* 기본 카드에만 표시한다. 내 카드가 기본이라 표시가 없다(스펙 6-4) */}
               {card.isSeed === true ? <Token color="gray" size="sm" label="기본 카드" /> : null}
             </HStack>
-            {tech !== undefined ? (
-              <Text size="sm" color="secondary">
-                {tech.kanji}
-              </Text>
-            ) : null}
           </HStack>
 
           {isMental && !isRevealed ? (
@@ -217,7 +213,7 @@ export default function Review({
                       <Text type="large">얼마나 선명했어요?</Text>
                     ) : (
                       <VStack gap={2}>
-                        <Text type="large">{card.back ?? ''}</Text>
+                        <Text type="large">{card.type === '내 메모' ? (card.back ?? '') : hideKanji(card.back ?? '')}</Text>
                         {card.type === '내 메모' && card.memoDate !== undefined ? (
                           <Text size="sm" color="secondary">
                             {card.memoDate}에 쓴 거예요

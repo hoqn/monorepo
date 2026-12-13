@@ -19,6 +19,7 @@ import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { formatKoreanDate } from '../lib/date';
 import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import { otherNamesLine, readingLine } from '../lib/name-display';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
 import GlanceCard from './GlanceCard';
@@ -104,9 +105,8 @@ export default function Detail({
         <TechniqueMark tech={tech} isLarge />
         <VStack gap={1}>
           <Heading level={1}>{tech.ko}</Heading>
-          <Text type="supporting">
-            {tech.kanji} · {tech.jp} · {tech.romaji}
-          </Text>
+          {/* 한글 이름 + 일본어 읽기만. 한자·로마자는 자세히 맨 아래 「다른 이름」(기술 찾아보기 2차 4) */}
+          <Text type="supporting">{readingLine(tech)}</Text>
         </VStack>
       </HStack>
 
@@ -114,7 +114,7 @@ export default function Detail({
         <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
         {tech.aliases.length > 0 ? <Token label={`도장에선 「${tech.aliases[0]}」`} /> : null}
         {tech.isCore === true ? <Token label="입문 먼저" color="blue" /> : null}
-        {reps > 0 ? <Token label={`연습 ${reps}회`} color="green" /> : null}
+        {reps > 0 ? <Token label={`내 기록 ${reps}번`} color="green" /> : null}
       </HStack>
 
       {tech.isForbidden === true ? (
@@ -223,6 +223,14 @@ export default function Detail({
               </Text>
             </VStack>
           )}
+        </VStack>
+      ) : null}
+
+      {/* 다른 이름: 한자 · 로마자. 찾기는 이 이름으로도 된다(기술 찾아보기 2차 4) */}
+      {tab === '자세히' && otherNamesLine(tech) !== '' ? (
+        <VStack gap={1}>
+          <Text type="label">다른 이름</Text>
+          <Text color="secondary">{otherNamesLine(tech)}</Text>
         </VStack>
       ) : null}
 

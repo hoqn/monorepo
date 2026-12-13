@@ -294,6 +294,24 @@ try {
     await r.close();
   }
 
+  if (step('names')) {
+    // ── 기술 찾아보기 2차 4(Z씨 범위 넓히기): 정리 화면 이름 아래 줄은 일본어 읽기만, 한자 없음 ──
+    const HAN = /[぀-ヿ㐀-䶿一-鿿]/;
+    const p = await fresh();
+    await firstLog(p);
+    await p.click('저장', 1000);
+    await p.click('정리하기 · 약 5분', 1000);
+    const head = await p.eval(`(() => { const h = document.querySelector('h1'); return h?.parentElement ? [...h.parentElement.children].map((n) => n.textContent.trim()) : []; })()`);
+    expect(head.length === 3 && head[2] === '세오이나게' && !HAN.test((await body(p))), `정리 머리 줄 (${head.join(' / ')}), 화면에 한자 없음`);
+    await shot(p, 'names-organize');
+    await p.close();
+    await narrow('names-organize', async (r) => {
+      await firstLog(r);
+      await r.click('저장', 1000);
+      await r.click('정리하기 · 약 5분', 1000);
+    });
+  }
+
   if (step('existing')) {
     // ── 완료 확인 9: 기록이 이미 있는 데이터는 지금과 같은 화면(C단계) ──
     const p = await browser.newPage({ width: 375, height: 812 });

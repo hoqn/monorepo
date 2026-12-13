@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -327,6 +327,67 @@ try {
       await n.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
       await sleep(300);
     }, 'terms-body');
+  }
+
+  // ── 2차 4. 이름: 머리 줄은 일본어 읽기만, 한자·로마자는 자세히 맨 아래 「다른 이름」, 복습 카드에 한자 없음 ──
+  if (want('names')) {
+    const HAN = /[぀-ヿ㐀-䶿一-鿿]/;
+    const p = await open('#/tech/seoi-nage');
+    await sleep(1200);
+    const head = await p.eval(`(() => { const h = document.querySelector('h1'); return h?.parentElement ? [...h.parentElement.children].map((n) => n.textContent.trim()) : []; })()`);
+    expect(JSON.stringify(head) === JSON.stringify(['업어치기', '세오이나게']), `머리 줄은 「업어치기 / 세오이나게」만 (${head.join(' / ')})`);
+    const tokens = await body(p);
+    expect(/내 기록 \d+번/.test(tokens) && !/연습 \d+회/.test(tokens), `「연습 N회」 → 「${tokens.match(/내 기록 \d+번/)?.[0]}」`);
+    await shot(p, 'names-head');
+    const other = await p.eval(`(() => {
+      const label = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent.trim() === '다른 이름');
+      const value = label?.parentElement?.children[1]?.textContent.trim() ?? null;
+      const src = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('출처 전체'));
+      return { value, below: label && src ? label.getBoundingClientRect().top > src.getBoundingClientRect().bottom : false };
+    })()`);
+    expect(other.value === '背負投 · Seoi-nage' && other.below, `자세히 맨 아래 「다른 이름」 ${JSON.stringify(other)}`);
+    await p.scrollTo('다른 이름', 400);
+    await shot(p, 'names-other');
+    const visible = (await body(p)).replace(/다른 이름\n[^\n]*/, '');
+    expect(!visible.includes('背負投') && !/Seoi-nage\b/.test(visible.replace(/Seoi-nage\n/g, '')), '「다른 이름」 밖 화면 글에 한자 이름 없음');
+    // 찾기: 한자·로마자
+    await p.goto(`${BASE}/#/tech`, 1200);
+    await p.eval(`(() => { const el = document.querySelector('input[type="search"], input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '背負投'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(700);
+    expect((await body(p)).includes('업어치기'), '한자 「背負投」로 찾으면 업어치기');
+    await p.close();
+
+    // 복습: 답 칸에 한자 없음, 오른쪽 위 한자 없음
+    const r = await open('#/review');
+    let found = false;
+    for (let i = 0; i < 20 && !found; i++) {
+      const t = await body(r);
+      if (t.includes('오늘 몫은 끝났어요')) break;
+      const top = await r.eval(`document.querySelector('h2')?.textContent ?? ''`);
+      if (t.includes('답 확인')) await r.click('답 확인', 500);
+      else if (t.includes('다 떠올렸어요')) await r.click('다 떠올렸어요', 500);
+      const after = await body(r);
+      if (after.includes('오소토가리') || after.includes('세오이나게') || after.includes('오우치가리')) {
+        found = true;
+        expect(!HAN.test(after), `복습 카드에 한자 없음 (${top} → ${(after.match(/[^\n]*(오소토가리|세오이나게|오우치가리)[^\n]*/) ?? [''])[0]})`);
+        await shot(r, 'names-review');
+        break;
+      }
+      await r.click('기억나요', 700);
+    }
+    expect(found, '이름 카드(답에 일본어 읽기)를 만났다');
+    await r.close();
+
+    await narrow('#/tech/seoi-nage', async () => { await sleep(1200); }, 'names-head');
+    await narrow('#/review', async (n) => {
+      for (let i = 0; i < 20; i++) {
+        const t = await body(n);
+        if (t.includes('답 확인')) await n.click('답 확인', 500);
+        else if (t.includes('다 떠올렸어요')) await n.click('다 떠올렸어요', 500);
+        if (/오소토가리|세오이나게|오우치가리/.test(await body(n))) break;
+        await n.click('기억나요', 700);
+      }
+    }, 'names-review');
   }
 
   // ── 4. 헷갈리는 기술 ──

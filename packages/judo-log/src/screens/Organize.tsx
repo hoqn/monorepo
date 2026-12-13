@@ -19,6 +19,7 @@ import { advanceDraft, keepTyped, resumeOrganize, techniquesToOrganize, writingD
 import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
 import { useScrollTopOn } from '../components/ScrollMemory';
+import { readingLine } from '../lib/name-display';
 
 /** 이만큼 지난 기록이면 건너뛰어도 된다고 먼저 말한다 */
 const OLD_RECORD_DAYS = 3;
@@ -275,13 +276,11 @@ export default function Organize({
             </HStack>
           ) : null}
 
-          {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
+          {/* 정리 화면은 여유가 있어서, 일본어 읽기를 자연스럽게 눈에 익히는 몇 안 되는 자리다. 한자는 숨긴다(기술 찾아보기 2차 4) */}
           <VStack gap={1}>
             <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
             <Heading level={1}>{tech.ko}</Heading>
-            <Text type="supporting">
-              {tech.kanji} · {tech.jp}
-            </Text>
+            <Text type="supporting">{readingLine(tech)}</Text>
           </VStack>
 
           <TextArea
