@@ -8,6 +8,8 @@
  *   video-pause-3-hold.png    멈추고 1.5초 뒤(덮개가 다시 덮이지 않는가)
  *   video-pause-4-step.png    +0.2초 세 번
  *   video-pause-5-resume.png  재생으로 이어서
+ *   video-tools-{375|320}-{off|on}-{playing|paused}.png  도구 줄(0.5배 끔/켬 × 재생 중/멈춤)
+ * 도구 줄은 어느 폭에서도 한 줄·넘침 없음·44px이고, 단추 글자가 말줄임되지 않는다(글자 칸 scrollWidth <= clientWidth).
  * 기대와 다르면 실패로 끝난다.
  */
 import { join, dirname } from 'node:path';
@@ -37,7 +39,12 @@ const BAR = `(() => { const g = document.querySelector('[aria-label="영상 도�
     right: Math.round(Math.max(...bs.map((b) => b.getBoundingClientRect().right))), vw: innerWidth,
     minH: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().height))),
     minW: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().width))),
-    labels: bs.map((b) => (b.innerText.trim() || '·') + '/' + (b.getAttribute('aria-label') ?? b.innerText.trim())) }; })()`;
+    labels: bs.map((b) => (b.innerText.trim() || '·') + '/' + (b.getAttribute('aria-label') ?? b.innerText.trim())),
+    texts: bs.flatMap((b) => [...b.querySelectorAll('*')].filter((n) => n.children.length === 0 && n.textContent.trim() !== '')
+      .map((n) => ({ t: n.textContent.trim(), sw: n.scrollWidth, cw: n.clientWidth, ellipsis: getComputedStyle(n).textOverflow === 'ellipsis' }))) }; })()`;
+/** 단추 글자가 다 보이는가(말줄임 없음) */
+const textsFit = (bar) => bar.texts.every((x) => x.sw <= x.cw);
+const textsLine = (bar) => bar.texts.map((x) => `${x.t} ${x.sw}/${x.cw}`).join(', ');
 
 const browser = await launch();
 async function open(size) {
@@ -111,23 +118,48 @@ try {
   expect(back.state !== 1 && back.t < playingAt.t + 0.3 && back.poster < 0.1, `재생 중 −0.2초 → 멈추고 뒤로 (${playingAt.t} → ${back.t})`);
   await p.close();
 
-  // 320: 한 줄, 넘치면 소리는 아이콘만, 0.5배를 켜도 한 줄
-  const n = await open({ width: 320, height: 568 });
-  await until(n, (v) => v.state === 1, 30000);
-  await sleep(5500);
-  await n.click('0.5배', 600);
-  const narrow = await n.eval(BAR);
-  const o = await n.overflow();
-  expect(
-    narrow.rows === 1 && narrow.right <= narrow.vw - 16 && narrow.minH >= 44 && narrow.minW >= 44 && o.ok,
-    `320 도구 한 줄·넘침 없음·44px, 0.5배 켠 채 (${JSON.stringify(narrow)})`,
-  );
-  expect(narrow.labels[4] === '·/소리', `320에서 소리는 아이콘만, 이름은 「소리」 (${narrow.labels[4]})`);
-  await n.click('멈춤', 600);
-  expect((await n.eval(BAR)).rows === 1, '320 멈춰도 한 줄');
-  await n.eval(`document.querySelector('[aria-label="영상 도구"]').scrollIntoView({ block: 'center' }); true`);
-  await n.screenshot(join(OUT, 'video-pause-320.png'));
-  await n.close();
+  // 폭별 도구 줄: 0.5배 끔/켬 × 재생 중/멈춤. 한 줄·넘침 없음·44px·말줄임 없음
+  for (const [w, h] of [
+    [375, 812],
+    [320, 568],
+  ]) {
+    const n = await open({ width: w, height: h });
+    await until(n, (v) => v.state === 1, 30000);
+    await sleep(5500);
+    await n.eval(`document.querySelector('[data-video-stage]').scrollIntoView({ block: 'start' }); true`);
+    for (const speed of ['off', 'on']) {
+      const isOn = (await n.eval(`[...document.querySelectorAll('[aria-label="영상 도구"] button')][0].getAttribute('aria-pressed')`)) === 'true';
+      if ((speed === 'on') !== isOn) await n.click('0.5배', 500);
+      for (const mode of ['playing', 'paused']) {
+        const isPaused = (await n.eval(PROBE))?.state === 2;
+        if (mode === 'paused' && !isPaused) await n.click('멈춤', 700);
+        if (mode === 'playing' && isPaused) await n.click('재생', 900);
+        const bar = await n.eval(BAR);
+        const o = await n.overflow();
+        const name = `${w}-${speed}-${mode}`;
+        expect(
+          bar.rows === 1 && bar.right <= bar.vw - 16 && bar.minH >= 44 && bar.minW >= 44 && o.ok,
+          `${name} 한 줄·넘침 없음·44px (오른쪽 ${bar.right}/${bar.vw}, 최소 ${bar.minW}×${bar.minH})`,
+        );
+        expect(textsFit(bar), `${name} 글자 말줄임 없음 (${textsLine(bar)})`);
+        console.log(`     ${name}: ${bar.labels.join(' | ')}`);
+        const r = await n.eval(`(() => { const a = document.querySelector('[data-video-stage]').getBoundingClientRect(); const b = document.querySelector('[aria-label="영상 도구"]').getBoundingClientRect(); return { x: 0, y: a.top - 8, width: innerWidth, height: b.bottom - a.top + 16 }; })()`);
+        const { data } = await n.cdp('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+        writeFileSync(join(OUT, `video-tools-${name}.png`), Buffer.from(data, 'base64'));
+      }
+    }
+    if (w === 320) {
+      const bar = await n.eval(BAR);
+      const names = bar.labels.map((l) => l.split('/'));
+      expect(
+        names[0][0] === '0.5배' && names[1][0] === '−0.2초' && names[2][0] === '·' && names[3][0] === '+0.2초' && names[4][0] === '·',
+        `320: 0.5배·±0.2초는 글자, 재생/멈춤·소리는 아이콘만 (${bar.labels.join(' | ')})`,
+      );
+      expect(['재생', '멈춤'].includes(names[2][1]) && names[4][1] === '소리', `320: 아이콘만인 단추의 이름 (${names[2][1]}, ${names[4][1]})`);
+      await n.screenshot(join(OUT, 'video-pause-320.png'));
+    }
+    await n.close();
+  }
 } finally {
   await browser.close();
 }

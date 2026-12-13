@@ -118,11 +118,14 @@ const COVER: CSSProperties = {
  * 상태 표시가 한 자리에서 바뀌게 둔다(디자인 라운드 6, 3-3). 누르는 것이 아니라 표시라 포인터를 받지 않는다.
  */
 /**
- * 영상 도구 한 줄의 단추. 다섯 개가 폭 320에서도 한 줄에 들도록 안쪽 여백을 줄이고 남는 폭을 나눠 갖는다.
- * 높이는 lg(44px) 그대로다.
+ * 영상 도구 한 줄의 단추. 안쪽 여백을 줄이고 남는 폭은 나눠 갖되 **줄어들지는 않는다**(줄면 글자가 말줄임된다, 2차 써 보기 후속).
+ * 높이는 lg(44px) 그대로, 폭도 44px 밑으로 가지 않는다.
  */
-const TOOL: CSSProperties = { flex: '1 1 auto', minWidth: 'var(--spacing-11)', paddingInline: 'var(--spacing-1)' };
-/** 이보다 좁으면 「소리」는 아이콘만(2차 써 보기: 320에서 넘치면 소리를 아이콘만으로) */
+const TOOL: CSSProperties = { flex: '1 0 auto', minWidth: 'var(--spacing-11)', paddingInline: 'var(--spacing-1)' };
+/**
+ * 이보다 좁으면(Z씨 결정): 0.5배는 체크 없이 눌린 모양(primary)만, 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
+ * ±0.2초는 글자를 남긴다.
+ */
 const NARROW_QUERY = '(max-width: 359px)';
 
 function useIsNarrow(): boolean {
@@ -556,17 +559,18 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
-        켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
+        켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
+        폭 360 미만은 NARROW_QUERY 규칙. 어느 폭에서도 글자가 말줄임되지 않는다(scripts/check-video-pause.mjs가 잰다).
         「인트로 건너뛰기」는 톱니 시트로 옮겼다(스펙 7-3).
       */}
       <HStack gap={1} hAlign="between" vAlign="center" role="group" aria-label="영상 도구">
         <Button
           label="0.5배"
-          variant="secondary"
+          variant={isNarrow && isHalfSpeed ? 'primary' : 'secondary'}
           size="lg"
           style={TOOL}
           aria-pressed={isHalfSpeed}
-          icon={isHalfSpeed ? <Icon icon="check" /> : undefined}
+          icon={isHalfSpeed && !isNarrow ? <Icon icon="check" /> : undefined}
           onClick={toggleHalfSpeed}
         />
         <Button
@@ -585,12 +589,21 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             variant="secondary"
             size="lg"
             style={TOOL}
+            isIconOnly={isNarrow}
             icon={<Icon icon={PlayIcon} />}
             isDisabled={!isUserPaused && isRequested}
             onClick={isUserPaused ? resume : play}
           />
         ) : (
-          <Button label="멈춤" variant="secondary" size="lg" style={TOOL} icon={<Icon icon={PauseIcon} />} onClick={pause} />
+          <Button
+            label="멈춤"
+            variant="secondary"
+            size="lg"
+            style={TOOL}
+            isIconOnly={isNarrow}
+            icon={<Icon icon={PauseIcon} />}
+            onClick={pause}
+          />
         )}
         <Button
           label="0.2초 앞으로"
