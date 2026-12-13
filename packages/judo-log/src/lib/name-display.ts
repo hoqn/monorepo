@@ -25,6 +25,14 @@ export function fundamentalNames(item: { japaneseName?: string; romaji: string }
   return { reading: readingLine({}), other: otherNamesLine({ kanji: item.japaneseName, romaji: item.romaji }) };
 }
 
+/**
+ * 기초 화면 「영상에 나오는 순서」 한 줄의 설명(Z씨 결정). 앞의 로마자(「Ushiro-ukemi · 」)는 빼고 한글 설명만.
+ * 한글 설명이 없는 줄만 로마자를 남긴다. 데이터는 그대로다.
+ */
+export function segmentLine(seg: { romaji: string; note: string }): string {
+  return seg.note.trim() !== '' ? seg.note : seg.romaji;
+}
+
 /** 한자·가나 */
 const CJK_RUN = /[぀-ヿ㐀-䶿一-鿿豈-﫿々〆]+/g;
 

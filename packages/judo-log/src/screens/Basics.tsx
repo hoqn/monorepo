@@ -5,7 +5,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FUNDAMENTALS } from '../data/fundamentals';
 import VideoPlayer from '../components/VideoPlayer';
-import { fundamentalNames } from '../lib/name-display';
+import { fundamentalNames, segmentLine } from '../lib/name-display';
 
 /**
  * 기본기 (낙법·예법·기본 움직임). judo 사전 앱의 BasicsPage를 옮겼다.
@@ -33,7 +33,7 @@ export default function Basics() {
           <Text>{item.description}</Text>
           <List listStyle="decimal" hasDividers header={<Text type="label">영상에 나오는 순서</Text>}>
             {item.segments.map((seg) => (
-              <ListItem key={seg.romaji} label={seg.koreanName} description={`${seg.romaji} · ${seg.note}`} />
+              <ListItem key={seg.romaji} label={seg.koreanName} description={segmentLine(seg)} />
             ))}
           </List>
           {item.tips !== undefined && item.tips.length > 0 ? (

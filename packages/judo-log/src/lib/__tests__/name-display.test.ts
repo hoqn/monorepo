@@ -3,7 +3,7 @@ import { createSeedCards } from '../../data/seed-cards';
 import { addDays } from '../date';
 import { TECHNIQUES, byId, searchTechniques } from '../../data/techniques';
 import { FUNDAMENTALS } from '../../data/fundamentals';
-import { fundamentalNames, hideKanji, otherNamesLine, readingLine } from '../name-display';
+import { fundamentalNames, hideKanji, otherNamesLine, readingLine, segmentLine } from '../name-display';
 
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
@@ -65,5 +65,21 @@ describe('기초 화면(Z씨 결정: 상세 머리 줄과 같은 규칙)', () =>
     expect(readingLine({ jp: '세오이나게' })).toBe('세오이나게');
     expect(readingLine({})).toBeNull();
     expect(otherNamesLine({ romaji: 'Ukemi' })).toBe('Ukemi');
+  });
+});
+
+describe('기초 「영상에 나오는 순서」 줄(Z씨 결정)', () => {
+  it('로마자를 빼고 한글 설명만', () => {
+    expect(segmentLine({ romaji: 'Ushiro-ukemi', note: '뒤로 넘어지며 양팔로 바닥을 쳐 충격을 분산시킵니다.' })).toBe(
+      '뒤로 넘어지며 양팔로 바닥을 쳐 충격을 분산시킵니다.',
+    );
+  });
+  it('한글 설명이 없는 줄만 로마자를 남긴다', () => {
+    expect(segmentLine({ romaji: 'Ukemi', note: '' })).toBe('Ukemi');
+    expect(segmentLine({ romaji: 'Ukemi', note: '  ' })).toBe('Ukemi');
+  });
+  it('지금 데이터는 모든 줄에 한글 설명이 있어 로마자가 남는 줄이 없다', () => {
+    const left = FUNDAMENTALS.flatMap((f) => f.segments).filter((seg) => segmentLine(seg) === seg.romaji);
+    expect(left).toEqual([]);
   });
 });

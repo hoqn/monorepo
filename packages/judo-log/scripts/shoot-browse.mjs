@@ -469,6 +469,7 @@ try {
     const other = all.slice(at);
     expect(at > 0 && !HAN.test(above) && !/Ukemi|Reiho/.test(above), '「다른 이름」 위 화면 글에 한자·로마자 없음');
     expect(['受身 · Ukemi', '礼法 · Reiho', '基本動作 · Basic movements'].every((x) => other.includes(x)), `맨 아래 「다른 이름」 ${JSON.stringify(other.slice(0, 120))}`);
+    expect(!/Ushiro-ukemi|Yoko-ukemi|Ritsu-rei|Tsugi-ashi|Tai-sabaki/.test(above) && above.includes('뒤로 넘어지며 양팔로 바닥을 쳐'), '「영상에 나오는 순서」 줄은 로마자 없이 한글 설명만');
     await shot(p, 'basics-head');
     await p.scrollTo('다른 이름', 400);
     await shot(p, 'basics-other');
