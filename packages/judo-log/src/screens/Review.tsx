@@ -37,6 +37,8 @@ interface ReviewProps {
   /** 다 봤을 때 설명(`reviewDoneCopy`). 오늘 본 내 카드가 있으면 「내 카드는 3일 뒤에 다시 나와요」 */
   doneDescription: string;
   onGrade: (card: Card, grade: Grade) => void;
+  /** 「다시 볼래요」 자리(`repeatInReview`): 'can'이면 이 복습 끝에 한 번 더, 'again'이면 다시 나온 그 장(스펙 8-6) */
+  repeatOf: (cardId: string) => 'can' | 'again' | null;
   /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
   onRehearsed: (card: Card) => void;
   /** 답을 연 뒤 「○○ 영상과 설명 보기」(스펙 7-1). 상세에서 돌아오면 `revealedCardId` 카드는 답이 열린 채다 */
@@ -51,6 +53,7 @@ export default function Review({
   plans,
   doneDescription,
   onGrade,
+  repeatOf,
   onRehearsed,
   onOpenTechnique,
   revealedCardId,
@@ -105,6 +108,13 @@ export default function Review({
     );
   }
 
+  const repeat = repeatOf(card.id);
+  /** 다시 나온 장은 어느 평가든 다음은 1일 후(간격을 옮기지 않는다) */
+  const intervalLabel = (value: Grade) => {
+    if (value === 0 && repeat === 'can') return '이따 한 번 더';
+    return `${repeat === 'again' ? 1 : nextIntervalDays(card.step, value)}일 후`;
+  };
+
   const grade = (value: Grade) => {
     onGrade(card, value);
   };
@@ -116,9 +126,9 @@ export default function Review({
       {GRADES.map((option) => (
         <VStack key={option.value} gap={1} hAlign="center" width="100%">
           <Button label={option.label} variant={option.variant} size="lg" width="100%" onClick={() => grade(option.value)} />
-          {/* 다음 복습 시점을 미리 보여줘야 사용자가 시스템을 신뢰한다 */}
+          {/* 다음 복습 시점을 미리 보여줘야 사용자가 시스템을 신뢰한다. 「다시 볼래요」는 이 복습 끝에 한 번 더(스펙 8-6) */}
           <Text size="sm" color="secondary">
-            {nextIntervalDays(card.step, option.value)}일 후
+            {intervalLabel(option.value)}
           </Text>
         </VStack>
       ))}

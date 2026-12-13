@@ -156,6 +156,16 @@ function withRecentViews(list: string[] | undefined): Pick<AppState, 'recentView
 
 /** 키 단위 복구. v1과 v2 모두 이 함수를 거친다. 예전에 겹쳐 만든 「순서」 카드를 한 장으로 모으고,
  * 활성 계획에 심상 카드가 없으면(U5 전 데이터) 여기서 만든다. 어느 기록에서 썼는지 모르는 예전 메모는 여기서 잇는다(`linkMemos`). */
+/** 하던 복습. 선택 키 `repeated`(스펙 8-6)는 문자열 배열일 때만 남긴다. 나머지는 예전처럼 그대로 읽는다 */
+function sanitizeReviewProgress(value: Record<string, unknown>): AppState['reviewProgress'] {
+  const { repeated, ...rest } = value;
+  const progress = rest as unknown as NonNullable<AppState['reviewProgress']>;
+  if (Array.isArray(repeated) && repeated.every((id) => typeof id === 'string')) {
+    return repeated.length > 0 ? { ...progress, repeated } : progress;
+  }
+  return progress;
+}
+
 export function reconcile(raw: unknown, fallback: AppState): AppState {
   if (!isRecord(raw)) return fallback;
   const settings = isRecord(raw.settings) ? raw.settings : {};
@@ -172,7 +182,7 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
       trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays),
       autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : true,
     },
-    reviewProgress: isRecord(raw.reviewProgress) ? (raw.reviewProgress as unknown as AppState['reviewProgress']) : null,
+    reviewProgress: isRecord(raw.reviewProgress) ? sanitizeReviewProgress(raw.reviewProgress) : null,
     checkins: sanitizeCheckins(raw.checkins),
     questions: sanitizeQuestions(raw.questions),
     // 계획 키가 아예 없으면(6라운드 전 데이터) 첫 사용과 같은 관찰 계획(fallback)으로 시작한다.

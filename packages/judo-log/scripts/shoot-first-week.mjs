@@ -222,6 +222,59 @@ try {
     });
   }
 
+  if (step('repeat')) {
+    // ── 완료 확인 8: 「다시 볼래요」는 이 복습 끝에 한 번 더, 두 번째에는 다시 넣지 않는다 ──
+    const p = await browser.newPage({ width: 375, height: 812 });
+    await seed(p, BASE, fixtureState({ autoplayVideo: false }));
+    await p.goto(`${BASE}/#/review`, 1500);
+    const status = () => p.eval(`(document.body.innerText.match(/(\\d+) \\/ (\\d+)/) ?? []).slice(1).map(Number)`);
+    const front = () => p.eval(`document.querySelector('h2')?.textContent ?? ''`);
+    const reveal = async () => {
+      const t = await body(p);
+      if (t.includes('답 확인')) await p.click('답 확인', 500);
+      else if (t.includes('다 떠올렸어요')) await p.click('다 떠올렸어요', 500);
+    };
+    const [, total] = await status();
+    const first = await front();
+    await reveal();
+    expect((await body(p)).includes('이따 한 번 더'), '8 처음 본 카드의 「다시 볼래요」 밑 글은 「이따 한 번 더」');
+    await shot(p, '8-repeat-label');
+    await p.click('다시 볼래요', 900);
+    const [, after] = await status();
+    expect(after === total + 1, `8 전체 장수에 다시 나올 장을 더한다 (${total} → ${after})`);
+    const seen = [];
+    for (let i = 0; i < 30; i++) {
+      const t = await body(p);
+      if (t.includes('오늘 몫은 끝났어요')) break;
+      const f = await front();
+      seen.push(f);
+      await reveal();
+      if (f === first && seen.filter((x) => x === first).length === 1) {
+        const labels = await body(p);
+        expect(!labels.includes('이따 한 번 더') && labels.includes('1일 후'), '8 다시 나온 장은 「이따 한 번 더」 없이 다음은 1일 후');
+        await shot(p, '8-repeat-again');
+        await p.click('다시 볼래요', 900);
+      } else {
+        await p.click('기억나요', 900);
+      }
+    }
+    expect(seen.length === total && seen[seen.length - 1] === first, `8 그 복습 끝에 한 번 더 나왔다 (${seen.length}장째에 「${first}」)`);
+    expect(seen.filter((x) => x === first).length === 1, '8 두 번째에 또 눌러도 다시 넣지 않는다');
+    await p.close();
+
+    // 320: 세 버튼 밑 글이 한 줄에 들어간다
+    const r = await browser.newPage({ width: 320, height: 568 });
+    await seed(r, BASE, fixtureState({ autoplayVideo: false }));
+    await r.goto(`${BASE}/#/review`, 1500);
+    const t = await r.eval('document.body.innerText');
+    await r.click(t.includes('답 확인') ? '답 확인' : '다 떠올렸어요', 500);
+    const o = await r.overflow();
+    const lines = await r.eval(`[...document.querySelectorAll('p, span')].filter((n) => n.textContent === '이따 한 번 더').map((n) => Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)))`);
+    expect(o.ok && lines.length === 1 && lines[0] === 1, `8 320×568 넘침 없음, 「이따 한 번 더」 한 줄 (${JSON.stringify(lines)} ${o.ok ? '' : JSON.stringify(o.offenders)})`);
+    await r.screenshot(join(OUT, 'first-week-320-repeat.png'));
+    await r.close();
+  }
+
   if (step('existing')) {
     // ── 완료 확인 9: 기록이 이미 있는 데이터는 지금과 같은 화면(C단계) ──
     const p = await browser.newPage({ width: 375, height: 812 });

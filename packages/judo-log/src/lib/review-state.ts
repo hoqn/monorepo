@@ -72,7 +72,10 @@ function progressOf(state: AppState, options: QueueOptions): Progress | null {
   const byId = new Map(state.cards.map((c) => [c.id, c]));
   const cardsOf = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
   const isPlanFirst = planFirstRule(options);
+  const repeated = new Set(reviewProgress.repeated ?? []);
   const isStillDue = (card: Card) => {
+    // 「다시 볼래요」로 끝에 다시 넣은 자리. 평가로 내일이 됐어도 이 복습에서는 한 번 더 본다(스펙 8-6)
+    if (repeated.has(card.id)) return card.archivedAt === undefined;
     if (card.isSeed === true && options.seeds === false) return false;
     if (card.planId === undefined) return true;
     if (card.archivedAt !== undefined) return false;
@@ -147,20 +150,45 @@ export function startReviewState(prev: AppState, today: DateString): AppState {
 function advanced(prev: AppState, today: DateString): AppState['reviewProgress'] {
   const progress = progressOf(prev, queueOptionsOf(prev, today));
   if (progress === null) return prev.reviewProgress;
+  const repeated = prev.reviewProgress?.repeated;
   return {
     queue: [...progress.done, ...progress.rest].map((c) => c.id),
     index: progress.done.length + 1,
     date: today,
+    ...(repeated !== undefined && repeated.length > 0 ? { repeated } : {}),
   };
 }
 
-/** 평가 하나. 카드의 다음 복습일을 옮기고 기록을 남긴다. */
+/**
+ * 이 복습에서 이 카드의 「다시 볼래요」 자리(스펙 8-6).
+ * - 'can': 누르면 끝에 한 번 더 나온다(밑 글 「이따 한 번 더」)
+ * - 'again': 끝에 다시 나온 그 장이다. 다시 넣지 않고, 어느 평가든 다음은 1일 후(「다음은 1일 후」)
+ * - null: 하던 복습이 아니다
+ */
+export function repeatInReview(state: AppState, cardId: string, today: DateString): 'can' | 'again' | null {
+  const progress = state.reviewProgress;
+  if (progress === null || progress.date !== today) return null;
+  return (progress.repeated ?? []).includes(cardId) ? 'again' : 'can';
+}
+
+/**
+ * 평가 하나. 카드의 다음 복습일을 옮기고 기록을 남긴다.
+ * 「다시 볼래요」(0)면 이 복습 끝에 한 번 더 넣는다. 한 복습에서 한 장은 한 번만(두 번째에 또 눌러도 다시 넣지 않는다, 스펙 8-6).
+ * 다음 복습일은 그대로 1일 후다. 다시 나온 장도 전체 장수(「이어서 하기 · 복습 5/12」)에 든다.
+ */
 export function gradeState(prev: AppState, cardId: string, grade: Grade, today: DateString): AppState {
+  const progress = advanced(prev, today);
+  const repeat = repeatInReview(prev, cardId, today);
+  const repeats = grade === 0 && progress !== null && repeat === 'can';
   return {
     ...prev,
-    cards: prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
+    // 다시 나온 장은 간격을 옮기지 않는다: 「다시 볼래요」로 이미 처음 단계·1일 후다
+    cards: repeat === 'again' ? prev.cards : prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
     reviewLog: [...prev.reviewLog, { cardId, date: today, grade }],
-    reviewProgress: advanced(prev, today),
+    reviewProgress:
+      repeats && progress !== null
+        ? { ...progress, queue: [...progress.queue, cardId], repeated: [...(progress.repeated ?? []), cardId] }
+        : progress,
   };
 }
 

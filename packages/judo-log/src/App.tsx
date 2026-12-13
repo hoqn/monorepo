@@ -24,6 +24,7 @@ import {
   planSavedToast,
   queueOptionsOf,
   reviewDoneCopy,
+  repeatInReview,
   reviewNow,
 } from './lib/review-state';
 import { startOfWeek, todayISO } from './lib/date';
@@ -462,6 +463,7 @@ function Shell() {
           index={review.index}
           plans={state.plans}
           doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
+          repeatOf={(cardId) => repeatInReview(state, cardId, today)}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
           onRehearsed={(card) => app.rehearseCard(card.id)}
           revealedCardId={detailFrom?.flow === 'review' ? detailFrom.cardId : undefined}

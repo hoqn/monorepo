@@ -310,6 +310,11 @@ export interface ReviewProgress {
   index: number;
   /** 'YYYY-MM-DD' — 날짜가 바뀌면 큐를 새로 만든다. */
   date: string;
+  /**
+   * 「다시 볼래요」로 이 복습 끝에 한 번 더 넣은 카드(스펙 8-6). 한 복습에서 한 장은 한 번만 다시 나온다.
+   * **선택 키**: 없으면 아직 다시 넣은 카드가 없다.
+   */
+  repeated?: string[];
 }
 
 /** 정리에서 기술 하나에 한 답. memo가 null이면 「기억 안 나요」로 건너뛴 것 */
@@ -342,7 +347,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
