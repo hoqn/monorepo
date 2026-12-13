@@ -25,6 +25,17 @@ const expect = (ok, what) => {
   console.log(`${ok ? '  ok  ' : '실패  '}${what}`);
   if (!ok) failed += 1;
 };
+/** 비교 시트의 「무엇이 다른지」 첫 문장 아래 끝과 시트가 보이는 영역(스크롤하지 않고) */
+const firstDiffInView = (p) =>
+  p.eval(`(() => {
+    const sheet = document.querySelector('.astryx-bottom-sheet');
+    const label = [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === '무엇이 다른지');
+    const first = label?.parentElement?.children[1]?.querySelector('*') ?? label?.parentElement?.children[1];
+    const r = first?.getBoundingClientRect();
+    const box = sheet.getBoundingClientRect();
+    const visibleBottom = Math.min(box.bottom, innerHeight);
+    return { firstTop: Math.round(r?.top ?? -1), firstBottom: Math.round(r?.bottom ?? -1), sheetTop: Math.round(box.top), visibleBottom: Math.round(visibleBottom), visibleHeight: Math.round(visibleBottom - Math.max(box.top, 0)), ok: r !== undefined && r.bottom <= visibleBottom };
+  })()`);
 const body = (p) => p.eval('document.body.innerText');
 const stored = (p) => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2'))`);
 const shot = (p, name) => p.screenshot(join(OUT, `browse-${name}.png`));
@@ -283,9 +294,11 @@ try {
     const tops = await p.eval(`(() => {
       const sheet = document.querySelector('.astryx-bottom-sheet');
       const leaf = (txt) => [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === txt)?.getBoundingClientRect().top ?? null;
-      return { diff: leaf('무엇이 다른지'), pick: sheet.querySelector('[aria-label="비교할 기술"]')?.getBoundingClientRect().top ?? null, stage: sheet.querySelector('[data-video-stage]')?.getBoundingClientRect().top ?? null };
+      return { pick: sheet.querySelector('[aria-label="비교할 기술"]')?.getBoundingClientRect().top ?? null, stage: sheet.querySelector('[data-video-stage]')?.getBoundingClientRect().top ?? null, diff: leaf('무엇이 다른지'), row: leaf('한 줄') };
     })()`);
-    expect(tops.diff !== null && tops.diff < tops.pick && tops.pick < tops.stage, `「무엇이 다른지」가 맨 위(고르기·영상보다 위) ${JSON.stringify(tops)}`);
+    expect(tops.pick < tops.stage && tops.stage < tops.diff, `순서: 고르기 → 영상 → 「무엇이 다른지」 ${JSON.stringify(tops)}`);
+    const firstLine = await firstDiffInView(p);
+    expect(firstLine.ok, `375×812: 열자마자 「무엇이 다른지」 첫 문장 아래 끝이 시트 보이는 영역 안 ${JSON.stringify(firstLine)}`);
     const segs = await p.eval(`[...document.querySelectorAll('[aria-label="비교할 기술"] button')].map((n) => n.getAttribute('aria-label') ?? n.textContent.trim())`);
     expect(JSON.stringify(segs) === JSON.stringify(['업어치기', '한팔업어치기', '업어떨어뜨리기']), `고르기: 연 기술 먼저 (${segs.join(' | ')})`);
     await shot(p, 'compare-seoi');
@@ -355,7 +368,10 @@ try {
     expect(await waitState(1, 8000), '시트를 닫으면 상세 영상이 이어서 돈다');
     await v.close();
 
-    await narrow('#/tech/seoi-nage/vs', async () => { await sleep(1500); }, 'compare-seoi');
+    await narrow('#/tech/seoi-nage/vs', async (n) => {
+      await sleep(1500);
+      console.log(`  정보 320×568 첫 문장: ${JSON.stringify(await firstDiffInView(n))}`);
+    }, 'compare-seoi');
   }
 
   // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──

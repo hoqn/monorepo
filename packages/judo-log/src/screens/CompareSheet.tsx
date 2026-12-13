@@ -76,7 +76,7 @@ function CompareRow({ label, ids, selected, pick }: {
 /**
  * 헷갈리는 기술 나란히 보기(스펙 7-4, `7-6` 그림). 시트 본문만. 가이드 원문을 쓰므로 가이드 덩어리와 함께 지연 로딩한다.
  *
- * 무엇이 다른지(가이드 원문 + 출처) → 고르기 → 고른 기술 영상 하나 → 한 줄 · 무너뜨리기 방향 · 거는 곳(고른 기술 굵게,
+ * 고르기 → 고른 기술 영상 하나 → 무엇이 다른지(가이드 원문 + 출처) → 한 줄 · 무너뜨리기 방향 · 거는 곳(고른 기술 굵게,
  * 출처 있는 기술이 둘 이상일 때만, 그 기술들만) → 설명 없는 기술 이름을 모은 한 줄 →
  * 사범님께 물어보기 → 「(고른 기술) 상세로 가기」.
  * 영상은 한 번에 하나다(두 개를 같이 틀면 소리·데이터가 겹친다). 상세 영상은 시트가 떠 있는 동안 쉰다.
@@ -105,24 +105,6 @@ export default function CompareSheet({
     <VStack gap={5} padding={4}>
       <Heading level={2}>헷갈리는 기술</Heading>
 
-      {/* 무엇이 다른지가 맨 위(기술 찾아보기 2차 2): 비교 시트를 연 까닭이 이것이다 */}
-      <VStack gap={2}>
-        <Text type="label">무엇이 다른지</Text>
-        {group.differences.length > 0 ? (
-          group.differences.map((d) => (
-            <VStack key={d.text} gap={1}>
-              <Text>{hideHanjaInParens(d.text)}</Text>
-              <Text type="supporting">
-                {byId(d.techniqueId)?.ko ?? d.techniqueId} 가이드 · {DIFFERENCE_FIELD_LABEL[d.field]}
-              </Text>
-              <SourceLinks sources={collectSources(d.sourceIds)} />
-            </VStack>
-          ))
-        ) : (
-          <Text color="secondary">출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.</Text>
-        )}
-      </VStack>
-
       {/* 고르기. SegmentedControl은 lg도 누르는 높이가 모자라 칩(lg, 44 이상)으로. 이름이 길어 폭 320에서도 줄바꿈된다 */}
       <HStack gap={2} wrap="wrap" role="group" aria-label="비교할 기술">
         {ids.map((id) => (
@@ -145,6 +127,24 @@ export default function CompareSheet({
           <Text color="secondary">{josa(tech?.ko ?? selected, '은', '는')} 아직 영상이 없어요</Text>
         </Card>
       )}
+
+      {/* 무엇이 다른지는 고르기·영상 덩어리 바로 아래(Z씨 결정, 2차 2 후속). 375에서 시트를 열면 첫 문장까지 보인다 */}
+      <VStack gap={2}>
+        <Text type="label">무엇이 다른지</Text>
+        {group.differences.length > 0 ? (
+          group.differences.map((d) => (
+            <VStack key={d.text} gap={1}>
+              <Text>{hideHanjaInParens(d.text)}</Text>
+              <Text type="supporting">
+                {byId(d.techniqueId)?.ko ?? d.techniqueId} 가이드 · {DIFFERENCE_FIELD_LABEL[d.field]}
+              </Text>
+              <SourceLinks sources={collectSources(d.sourceIds)} />
+            </VStack>
+          ))
+        ) : (
+          <Text color="secondary">출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.</Text>
+        )}
+      </VStack>
 
       {rowIds.length > 0 ? (
         <>
