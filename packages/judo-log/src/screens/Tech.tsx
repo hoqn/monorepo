@@ -82,9 +82,14 @@ function TechniqueRow({
       description={`${tech.jp} · ${CATEGORY_LABEL[tech.category]}`}
       endContent={
         <HStack gap={2} vAlign="center">
-          {end !== undefined ? <Text type="supporting">{end}</Text> : null}
-          {showCore && tech.isCore === true ? <Token label="입문" size="sm" /> : null}
-          {tech.isForbidden === true ? <Token label="시합 금지" size="sm" color="red" /> : null}
+          {/* 기록 수와 꼬리표는 위아래로 쌓는다. 옆으로 두면 320에서 「기록 12번」+「시합 금지」가 이름 칸이 일곱 글자도 안 들어가게 좁아져 이름이 글자 단위로 끊겼다 */}
+          {end !== undefined || (showCore && tech.isCore === true) || tech.isForbidden === true ? (
+            <VStack gap={1} hAlign="end">
+              {end !== undefined ? <Text type="supporting">{end}</Text> : null}
+              {showCore && tech.isCore === true ? <Token label="입문" size="sm" /> : null}
+              {tech.isForbidden === true ? <Token label="시합 금지" size="sm" color="red" /> : null}
+            </VStack>
+          ) : null}
           <Icon icon="chevronRight" color="secondary" />
         </HStack>
       }
@@ -303,7 +308,7 @@ export default function Tech({
                     key={t.id}
                     tech={t}
                     onOpen={onOpenTechnique}
-                    end={`${reps[t.id] ?? 0}회`}
+                    end={`기록 ${reps[t.id] ?? 0}번`}
                     markKind={markKind}
                   />
                 ))}

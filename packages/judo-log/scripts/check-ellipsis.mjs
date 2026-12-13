@@ -114,6 +114,52 @@ async function segmentFit(width, height) {
   return items;
 }
 
+/** 이름이 가장 긴 기술(8자 다섯, 시합 금지 중 가장 긴 것)에 두 자리 기록 수를 붙인 데이터(Z씨 결정: 「N회」→「기록 N번」) */
+const LONG_IDS = ['sode-tsurikomi-goshi', 'yoko-otoshi', 'tani-otoshi', 'ude-hishigi-ude-gatame', 'ude-hishigi-waki-gatame', 'ashi-garami'];
+function longNameState() {
+  const s = fixtureState({ autoplayVideo: false });
+  s.sessions.push({ id: 's-long', date: s.sessions[1].date, techniqueIds: LONG_IDS, unknownNotes: [], organizedAt: s.sessions[1].date });
+  for (const id of LONG_IDS) s.reps[id] = 12;
+  return s;
+}
+
+/** 기술 목록 「내 기술」에서 긴 이름 줄의 이름·설명·「기록 N번」이 잘리지 않는지. 글 요소마다 scrollWidth/clientWidth와 줄 수 */
+async function longRowFit(width, height) {
+  const p = await browser.newPage({ width, height });
+  await seed(p, BASE, longNameState());
+  await p.goto(`${BASE}/#/tech`, 1500);
+  const rows = JSON.parse(await p.eval(`(() => {
+    const names = ${JSON.stringify(['소매들어허리채기', '옆으로떨어뜨리기', '오금대떨어뜨리기', '어깨대팔꿈치꺾기', '겨드랑이대팔꺾기', '다리얽어비틀기'])};
+    const leaves = [...document.querySelectorAll('body *')].filter((e) => e.children.length === 0 && e.getBoundingClientRect().height > 0);
+    const lines = (e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+    };
+    return JSON.stringify(names.map((name) => {
+      const label = leaves.find((e) => e.textContent.trim() === name);
+      const row = label?.closest('li');
+      if (!row) return { name, missing: true };
+      const rr = row.getBoundingClientRect();
+      // 블록 상자는 scrollWidth/clientWidth, 글은 줄 수와 줄 안에 있는지
+      const boxes = [row, ...row.querySelectorAll('*')].filter((e) => e.clientWidth > 0);
+      const over = boxes.reduce((m, e) => Math.max(m, e.scrollWidth - e.clientWidth), 0);
+      const parts = [...row.querySelectorAll('*')].filter((e) => e.children.length === 0 && e.textContent.trim() !== '').map((e) => {
+        const b = e.getBoundingClientRect();
+        return { t: e.textContent.trim(), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), lines: lines(e), inside: b.left >= rr.left - 0.5 && b.right <= rr.right + 0.5 };
+      });
+      const lab = parts.find((x) => x.t === name);
+      const count = parts.find((x) => /^기록 \\d+번$/.test(x.t));
+      return { name, over, gap: count && lab ? count.left - lab.right : null, parts };
+    }));
+  })()`));
+  await p.eval(`(() => { const e = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent.trim() === '겨드랑이대팔꺾기'); e?.scrollIntoView({ block: 'center' }); return true; })()`);
+  await sleep(500);
+  await p.screenshot(join(OUT, `long-names-records-${width}.png`));
+  await p.close();
+  return rows;
+}
+
 async function run(width, height) {
   const found = [];
   for (const [name, hash, act] of SCREENS) {
@@ -166,6 +212,11 @@ try {
     const segOk = seg.length === 4 && segCut.length === 0 && seg.some((x) => x.t === '입문');
     console.log(`${segOk ? '  ok  ' : '실패  '}${w}×${h} 기술 고르기 칸 scrollWidth <= clientWidth ${seg.map((x) => `${x.t} ${x.sw}/${x.cw}${x.inner.map(([a, b]) => ` (글 ${a}/${b})`).join('')}`).join(' · ')}`);
     if (!segOk) failed += 1;
+    const longRows = await longRowFit(w, h);
+    const longBad = longRows.filter((r) => r.missing || r.over > 0.5 || !(r.gap > 0) || r.parts.some((x) => !x.inside) || !r.parts.some((x) => x.t === r.name && x.lines === 1) || !r.parts.some((x) => x.t === '기록 12번' && x.lines === 1));
+    console.log(`${longBad.length === 0 ? '  ok  ' : '실패  '}${w}×${h} 긴 이름 + 「기록 12번」 줄: scrollWidth <= clientWidth, 이름·기록 수 한 줄, 겹치지 않음`);
+    for (const r of longRows) console.log(`        ${r.name}: 넘침 ${r.over} · 이름과 기록 수 사이 ${r.gap} · ${(r.parts ?? []).map((x) => `${x.t} ${x.w}px ${x.lines}줄`).join(' · ')}`);
+    if (longBad.length > 0) failed += 1;
     const exempt = found.filter((f) => f.exempt !== null && f.exempt !== 'control' && f.cut);
     if (exempt.length > 0) console.log(`  정보 ${w} 한 줄로 둔 곳 중 잘리는 것: ${[...new Set(exempt.map((f) => `${f.exempt}:${f.text.slice(0, 20)}`))].join(', ')}`);
     const chips = found.filter((f) => f.exempt === 'control' && f.cut);
