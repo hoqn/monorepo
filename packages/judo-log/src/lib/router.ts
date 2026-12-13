@@ -201,6 +201,31 @@ interface HistoryState {
   depth: number;
   /** 기록 칸 이름. 뒤로 가면 그 칸에서 보던 스크롤 자리로 돌아간다(`lib/scroll-memory.ts`) */
   key?: string;
+  /** 이 칸을 쌓을 때 있던 주소(# 뒤). 바꿔 쓰기는 그대로 둔다. 뒤로 단추 이름에 쓴다(`backTargetOf`) */
+  prev?: string;
+}
+
+const currentPath = () => window.location.hash.replace(/^#/, '');
+function currentPrev(): string | undefined {
+  const prev = (window.history.state as Partial<HistoryState> | null)?.prev;
+  return typeof prev === 'string' ? prev : undefined;
+}
+
+/** 지금 칸을 쌓을 때 있던 주소. 처음 연 주소면 null */
+export function previousPath(): string | null {
+  return currentPrev() ?? null;
+}
+
+/**
+ * 기술 상세의 뒤로 단추(기술 찾아보기 2차 5). 바로 앞 칸이 **다른 기술**의 상세(또는 그 비교 시트)면 그 기술로
+ * (「‹ 업어치기」, 브라우저 뒤로와 같다), 아니면 기술 목록(「‹ 기술」).
+ */
+export type BackTarget = { kind: 'technique'; id: string } | { kind: 'tech' };
+export function backTargetOf(prev: string | null, currentId: string, isTechnique: (id: string) => boolean): BackTarget {
+  if (prev === null) return { kind: 'tech' };
+  const { route } = parseHash(prev, isTechnique);
+  if ((route.name === 'tech-detail' || route.name === 'tech-compare') && route.id !== currentId) return { kind: 'technique', id: route.id };
+  return { kind: 'tech' };
 }
 
 function currentDepth(): number {
@@ -219,7 +244,8 @@ export function currentEntryKey(): string {
   const state = window.history.state as Partial<HistoryState> | null;
   if (typeof state?.key === 'string') return state.key;
   const key = newKey();
-  window.history.replaceState({ depth: currentDepth(), key } satisfies HistoryState, '', window.location.href);
+  const prev = currentPrev();
+  window.history.replaceState({ depth: currentDepth(), key, ...(prev !== undefined ? { prev } : {}) } satisfies HistoryState, '', window.location.href);
   return key;
 }
 
@@ -243,10 +269,15 @@ export function navigate(path: string, options: { replace?: boolean } = {}): voi
   const url = `${window.location.pathname}${window.location.search}#${path}`;
   if (options.replace === true) {
     // 같은 칸을 새 화면으로 바꿔 쓴다. 맨 위에서 연다(앞으로 가는 이동)
-    window.history.replaceState({ depth: currentDepth(), key: currentEntryKey() } satisfies HistoryState, '', url);
+    const prev = currentPrev();
+    window.history.replaceState(
+      { depth: currentDepth(), key: currentEntryKey(), ...(prev !== undefined ? { prev } : {}) } satisfies HistoryState,
+      '',
+      url,
+    );
     noteNavigation('replace');
   } else {
-    window.history.pushState({ depth: currentDepth() + 1, key: newKey() } satisfies HistoryState, '', url);
+    window.history.pushState({ depth: currentDepth() + 1, key: newKey(), prev: currentPath() } satisfies HistoryState, '', url);
     noteNavigation('push');
   }
   window.dispatchEvent(new Event(ROUTE_EVENT));

@@ -41,7 +41,18 @@ import {
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
 import { planDock, type PrimaryAction } from './lib/primary-action';
-import { FLOW_ROUTES, SHEET_ROUTES, goBack, isDebugAddress, navigate, routeToPath, useHashRoute, type Route } from './lib/router';
+import {
+  FLOW_ROUTES,
+  SHEET_ROUTES,
+  backTargetOf,
+  goBack,
+  isDebugAddress,
+  navigate,
+  previousPath,
+  routeToPath,
+  useHashRoute,
+  type Route,
+} from './lib/router';
 import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { isQueued, openQuestions } from './lib/questions';
@@ -120,6 +131,11 @@ function headingOf(route: Route): string {
     default:
       return '이번 주';
   }
+}
+
+/** 기술 상세(또는 그 비교 시트)면 그 기술 ID */
+function shownDetailId(route: Route): string | null {
+  return route.name === 'tech-detail' || route.name === 'tech-compare' ? route.id : null;
 }
 
 function isTechSubpage(route: Route): boolean {
@@ -698,6 +714,13 @@ function Shell() {
 
   const isFlow = FLOW_ROUTES.has(route.name);
   const shown = isFlow ? route : base;
+  const shownId = shownDetailId(shown);
+  /**
+   * 다른 기술 상세에서 왔으면 뒤로 단추가 그 기술 이름(「‹ 업어치기」)이고 브라우저 뒤로와 같다(기술 찾아보기 2차 5).
+   * 주소가 바뀔 때마다 다시 그려지므로 지금 칸의 `prev`를 그대로 읽는다.
+   */
+  const backTarget = shownId === null ? null : backTargetOf(previousPath(), shownId, isTechnique);
+  const backTechnique = backTarget?.kind === 'technique' ? byId(backTarget.id) : undefined;
   // 화면이 바뀌면 본문을 맨 위로, 뒤로 가기면 보던 자리로(`lib/scroll-memory.ts`). 시트는 뒤 화면이 그대로라 열쇠가 같다
   useScreenScroll(routeToPath(shown));
   // 흐름에 들어간 시각. FlowFrame이 「들어옴(아래에서)」과 「다음 단계(오른쪽에서)」를 가르는 데 쓴다(디자인 라운드 6).
@@ -751,11 +774,11 @@ function Shell() {
       heading={
         isTechSubpage(shown) ? (
           <Button
-            label={detailFrom === null ? '기술' : detailFrom.flow === 'review' ? '복습' : '정리'}
+            label={detailFrom !== null ? (detailFrom.flow === 'review' ? '복습' : '정리') : (backTechnique?.ko ?? '기술')}
             variant="ghost"
             size="lg"
             icon={<Icon icon="chevronLeft" />}
-            onClick={backToTech}
+            onClick={backTechnique !== undefined ? () => window.history.back() : backToTech}
           />
         ) : (
           <TopNavHeading heading={headingOf(shown)} />

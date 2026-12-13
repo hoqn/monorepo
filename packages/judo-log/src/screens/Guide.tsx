@@ -1,4 +1,6 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { currentEntryKey } from '../lib/router';
+import { openSections, openSectionsKey } from '../lib/scroll-memory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -366,7 +368,18 @@ function SectionTrigger({ label, meta }: { label: string; meta: string }) {
   );
 }
 
+/** 처음 펼친 섹션: 들어가는 법만 */
+const DEFAULT_OPEN = ['entry'];
+
 export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, onOpenTerm }: GuideProps) {
+  // 펼친 섹션은 기록 칸마다 기억한다(기술 찾아보기 2차 5, 스크롤 자리와 같은 방식). 뒤로 오면 그 칸에서 펼쳐 둔 대로
+  const [memoryKey] = useState(() => openSectionsKey(currentEntryKey(), tech.id));
+  const [open, setOpen] = useState<string[]>(() => openSections.get(memoryKey) ?? DEFAULT_OPEN);
+  const changeOpen = (next: string | string[]) => {
+    const list = Array.isArray(next) ? next : [next];
+    openSections.set(memoryKey, list);
+    setOpen(list);
+  };
   const guide = displayGuide(tech.id);
   if (guide === undefined) return null;
   /**
@@ -597,7 +610,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
     <VStack gap={4}>
       <Text type="supporting">오른쪽 맞잡기 기준이에요. 사범님 지도와 다르면 사범님 말을 따라요.</Text>
 
-      <CollapsibleGroup type="multiple" hasDividers defaultValue={['entry']}>
+      <CollapsibleGroup type="multiple" hasDividers value={open} onChange={changeOpen}>
         {keys.map((key) => {
           const questions = asksFor(key);
           const empty = isSectionEmpty(guide, key);

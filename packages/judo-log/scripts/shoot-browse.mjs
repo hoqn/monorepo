@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -388,6 +388,50 @@ try {
         await n.click('기억나요', 700);
       }
     }, 'names-review');
+  }
+
+  // ── 2차 5. 뒤로 단추: 다른 기술에서 왔으면 「‹ 그 기술」(브라우저 뒤로와 같다), 아니면 「‹ 기술」. 펼친 섹션은 기록 칸마다 ──
+  if (want('back')) {
+    const backLabel = (p) => p.eval(`document.querySelector('[aria-label="주 메뉴"] button')?.textContent.trim() ?? ''`);
+    const opened = (p) => p.eval(`[...document.querySelectorAll('button[aria-expanded="true"]')].map((b) => (/^(안전|들어가는 법|실전 상황|연결|되치기|흔한 실수|혼자 하는 연습)/.exec(b.textContent.trim()) ?? [])[1]).filter(Boolean)`);
+    const p = await open('#/tech');
+    await sleep(800);
+    await p.click('업어치기', 1500);
+    expect((await backLabel(p)) === '기술', `목록에서 연 상세는 「‹ 기술」 (${await backLabel(p)})`);
+    expect(JSON.stringify(await opened(p)) === JSON.stringify(['들어가는 법']), `처음은 들어가는 법만 펼침 (${(await opened(p)).join(',')})`);
+    // 흔한 실수를 펼친다
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].find((b) => b.textContent.trim().startsWith('흔한 실수')).click()`);
+    await sleep(600);
+    const before = await opened(p);
+    // 비교 시트 → 한팔업어치기 → 상세로 가기
+    await p.click('헷갈리는 기술', 1500);
+    await p.click('한팔업어치기', 900);
+    await p.click('한팔업어치기 상세로 가기', 1500);
+    expect((await p.eval('location.hash')) === '#/tech/ippon-seoi-nage', '한팔업어치기 상세');
+    expect((await backLabel(p)) === '업어치기', `다른 기술에서 왔으면 「‹ 업어치기」 (${await backLabel(p)})`);
+    await shot(p, 'back-from-technique');
+    await p.click('업어치기', 1500);
+    expect((await p.eval('location.hash')) === '#/tech/seoi-nage', `「‹ 업어치기」는 뒤로 가기 (${await p.eval('location.hash')})`);
+    expect((await backLabel(p)) === '기술', `돌아온 업어치기는 다시 「‹ 기술」 (${await backLabel(p)})`);
+    const after = await opened(p);
+    expect(JSON.stringify(after) === JSON.stringify(before) && after.includes('흔한 실수'), `뒤로 오면 펼친 섹션 그대로 (${before.join(',')} → ${after.join(',')})`);
+    // 앞으로 다시 열면(새 칸) 처음 모양
+    await p.click('기술', 1200);
+    await p.click('업어치기', 1500);
+    expect(JSON.stringify(await opened(p)) === JSON.stringify(['들어가는 법']), `목록에서 새로 열면 처음 모양 (${(await opened(p)).join(',')})`);
+    await p.close();
+
+    // 주소로 바로 연 상세는 「‹ 기술」
+    const d = await open('#/tech/ippon-seoi-nage');
+    await sleep(800);
+    expect((await backLabel(d)) === '기술', `주소로 바로 연 상세는 「‹ 기술」 (${await backLabel(d)})`);
+    await d.close();
+
+    await narrow('#/tech/seoi-nage/vs', async (n) => {
+      await sleep(1500);
+      await n.click('한팔업어치기', 900);
+      await n.click('한팔업어치기 상세로 가기', 1500);
+    }, 'back-from-technique');
   }
 
   // ── 4. 헷갈리는 기술 ──

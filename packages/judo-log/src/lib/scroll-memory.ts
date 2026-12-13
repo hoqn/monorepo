@@ -29,20 +29,30 @@ export function scrollTargetFor(nav: Navigation, handledSeq: number, saved: numb
 /** 이만큼 넘게 쌓이면 오래된 기록 칸부터 잊는다 */
 export const MAX_ENTRIES = 50;
 
-/** 기록 칸(`history.state.key`)마다 본문 스크롤 위치 */
-export class ScrollPositions {
-  private readonly map = new Map<string, number>();
+/** 기록 칸(`history.state.key`)마다 기억하는 값. 오래된 칸부터 잊는다 */
+export class EntryMemory<T> {
+  private readonly map = new Map<string, T>();
 
-  set(key: string, top: number): void {
+  set(key: string, value: T): void {
     this.map.delete(key);
-    this.map.set(key, top);
+    this.map.set(key, value);
     if (this.map.size > MAX_ENTRIES) {
       const oldest = this.map.keys().next().value;
       if (oldest !== undefined) this.map.delete(oldest);
     }
   }
 
-  get(key: string): number | undefined {
+  get(key: string): T | undefined {
     return this.map.get(key);
   }
 }
+
+/** 기록 칸마다 본문 스크롤 위치 */
+export class ScrollPositions extends EntryMemory<number> {}
+
+/**
+ * 기술 상세 자세히 탭에서 펼친 섹션(기술 찾아보기 2차 5). 스크롤 자리와 같은 방식: 뒤로 가면 그 칸에서 펼쳐 둔 대로,
+ * 앞으로 가면(새 칸) 처음 모양(들어가는 법만). 바꿔 쓰기는 칸이 같아 기술 ID를 열쇠에 함께 넣는다.
+ */
+export const openSections = new EntryMemory<string[]>();
+export const openSectionsKey = (entryKey: string, techniqueId: string) => `${entryKey}:${techniqueId}`;
