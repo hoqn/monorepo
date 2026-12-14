@@ -5,6 +5,8 @@
  * 3. 내부 필드 이름(`nameNote` 같은 camelCase)이 나오지 않는다.
  * 4. 편집용 메모(「출처 부족으로 비움」, 「설명 속 묘사라 …」 같은 자료·작성 과정 이야기)가 나오지 않는다(2026-12-15 Z씨 결정).
  *    출처가 없거나 가르치는 문장이 아니면 그 칸을 빈 글로 두고 화면이 감춘다. 까닭은 .md의 「화면 칸은 비움(작성 메모: …)」와 `gaps`에.
+ * 5. 출처끼리 다른 말을 본문에 나란히 적지 않는다(「(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤')」 꼴, 같은 날 Z씨 결정).
+ *    본문은 한 가지로 쓰고 다른 말은 technique-guides.md 5장에 둔다.
  *
  * 고치는 곳은 원본 JSON(`docs/content/*.json`)이다. 화면은 문장을 바꾸지 않는다(HANDOFF 4장).
  * 따옴표 안('…', 「…」, "…")은 출처를 옮긴 인용이라 말투를 보지 않는다.
@@ -121,6 +123,20 @@ const META_NOTE_ALLOWED: string[] = [];
 const META_NOTE =
   /출처|비움|비웠|묘사|설명 속|의 전제|공통 전제|공통 조건|모든 출처|[두세] 출처|뽑지 않|근거는 아니|문장은 아니|까지만 말해요|대비법은 없|다루지 않|뒤집어 읽/g;
 
+const SOURCE_NAME = 'IJF|강도관|문부과학성|도쿄도|전일본유도연맹|영국유도협회|이와테현|가노';
+/** 괄호 속에 출처 이름이 든 것: 「(IJF는 앞 또는 뒤)」, 「(강도관)」 */
+const SOURCE_PAREN = new RegExp(`\\([^()]*(?:${SOURCE_NAME})[^()]*\\)`, 'g');
+/** 한 문장에서 두 출처를 「A는 …, B는 …」으로 맞대는 것 */
+const SOURCE_TOPIC = new RegExp(`(?:${SOURCE_NAME})(?:[가-힣 ]{0,6}?)(?:은|는) `, 'g');
+function sourceContrasts(text: string): string[] {
+  const parens = text.match(SOURCE_PAREN) ?? [];
+  const contrasts = text
+    .replace(SOURCE_PAREN, '')
+    .split(/(?<=[.요])\s/)
+    .filter((sentence) => new Set((sentence.match(SOURCE_TOPIC) ?? []).map((m) => m.match(new RegExp(SOURCE_NAME))![0])).size >= 2);
+  return [...parens, ...contrasts];
+}
+
 /** 막는 법의 `defenseTriggers[].detail`은 화면에 나오지 않는다(계획 칩은 phrase만 쓴다). 작성 메모라 이 검사에서 뺀다 */
 const isShownLine = ([where]: Line) => !/defenseTriggers\[\d+\]\.detail$/.test(where);
 const PLAIN_END_ALLOWED: string[] = [];
@@ -168,7 +184,23 @@ describe('화면에 보이는 자료 문장', () => {
     expect(found.filter((f) => !META_NOTE_ALLOWED.includes(f))).toEqual([]);
   });
 
+  it('출처끼리 다른 말을 본문에 괄호나 「A는 …, B는 …」로 나란히 적지 않는다(다른 말은 .md 5장)', () => {
+    const found = guideLines
+      .filter(isShownLine)
+      .flatMap(([where, text]) => sourceContrasts(text).map((w) => `${where}: ${w}`));
+    expect(found).toEqual([]);
+  });
+
   it('검사 자체가 잡아야 할 것을 잡는다', () => {
+    expect(sourceContrasts("오른쪽 뒤 모서리(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤').")).toEqual([
+      "(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤')",
+    ]);
+    expect(sourceContrasts('옆깃을 잡아요(강도관). 띠를 잡아요.')).toEqual(['(강도관)']);
+    expect(
+      sourceContrasts("강도관 정의는 '앞으로 내디뎌 체중을 실을 때 곧바로', IJF는 '앞 또는 뒤로 내디뎌 체중을 실으려는 순간'이라고 해요."),
+    ).toHaveLength(1);
+    expect(sourceContrasts('IJF 설명은 이 상태를 만든 뒤 깊이 들어가 후리라고 해요.')).toEqual([]);
+    expect(sourceContrasts('손목을 잡아요(왼손).')).toEqual([]);
     expect('출처 부족으로 비움. 강도관 설명은 받는 쪽 기준으로만 쓰였어요'.match(META_NOTE)).toEqual(['출처', '비움']);
     expect('되치기 설명 속 묘사라 안뒤축후리기를 가르치려는 문장은 아니에요.'.match(META_NOTE)).toEqual(['설명 속', '묘사', '문장은 아니']);
     expect('IJF·문부과학성 설명의 전제.'.match(META_NOTE)).toEqual(['의 전제']);
