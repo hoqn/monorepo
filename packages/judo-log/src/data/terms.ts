@@ -124,6 +124,8 @@ export const TERMS: Term[] = [
     japanese: '袖・襟',
     romaji: 'sode / eri',
     category: 'stance-grip',
+    // 「깃」은 한 글자라 이름 조각(두 글자 이상)으로는 찾지 않아 별칭으로 둔다(3차 써 보기 Z씨 결정 8). 「옆깃」처럼 앞에 한글이 붙으면 풀지 않는다
+    aliases: ['깃'],
     shortDefinition: '도복에서 가장 많이 잡는 두 부위',
     longDefinition:
       '소매(소데)는 팔 부분, 깃(에리)은 목 주변 옷깃 부분이에요. 대부분의 기술 이름과 설명에서 기준점으로 등장해요.',

@@ -154,8 +154,9 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 아이요쓰·겐카요쓰, 무너뜨리기 ← 구즈시, 들어가기·실행 ← 짓기·걸기·가케(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 소매·깃 ← 깃, 아이요쓰·겐카요쓰, 무너뜨리기 ← 구즈시, 들어가기·실행 ← 짓기·걸기·가케(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
+      ['sode-eri', ['깃']],
       ['aiyotsu', ['아이요쓰']],
       ['kenka-yotsu', ['겐카요쓰']],
       ['kuzushi', ['구즈시']],
@@ -169,6 +170,10 @@ describe('낱말 풀이 칩', () => {
     expect(shown('걸기(가케): 오른발 장심을 대요')).toEqual(['tsukuri-kake:걸기', 'shoshin:장심']);
     expect(shown('가케를 해요')).toEqual(['tsukuri-kake:가케']);
     expect(shown('구즈시가 먼저예요')).toEqual(['kuzushi:구즈시']);
+    // 결정 8: 「깃」도 소매·깃 풀이로. 「옆깃」 속 깃은 낱말이 아니라 풀지 않는다
+    expect(shown('잡은 깃·소매를 놓아요')).toEqual(['sode-eri:깃']);
+    expect(shown('깃을 잡아요')).toEqual(['sode-eri:깃']);
+    expect(shown('왼쪽 옆깃을 잡아요')).toEqual([]);
     expect(shown('오른발 바닥(장심)을 대어')).toEqual(['shoshin:장심']);
     expect(TERMS.find((t) => t.id === 'shoshin')?.shortDefinition).toBe('손바닥이나 발바닥의 한가운데');
   });
