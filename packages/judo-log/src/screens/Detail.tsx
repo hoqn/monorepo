@@ -20,7 +20,7 @@ import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { formatKoreanDate } from '../lib/date';
 import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
-import { otherNamesLine, readingLine, recordCountLabel } from '../lib/name-display';
+import { headerSubLine, otherNamesLine, recordCountLabel } from '../lib/name-display';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
 import GlanceCard from './GlanceCard';
@@ -91,6 +91,7 @@ export default function Detail({
   const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
   const recordTag = recordCountLabel(reps, 'tag');
+  const subLine = headerSubLine(tech);
   /** 메모 고치기 시트. 열 때마다 새로 그린다 */
   const [memoEdit, setMemoEdit] = useState<{ key: number; isOpen: boolean }>({ key: 0, isOpen: false });
   const isJointLock = tech.category === 'kansetsu-waza';
@@ -107,14 +108,14 @@ export default function Detail({
         <TechniqueMark tech={tech} isLarge />
         <VStack gap={1}>
           <Heading level={1}>{tech.ko}</Heading>
-          {/* 한글 이름 + 일본어 읽기만. 한자·로마자는 자세히 맨 아래 「다른 이름」(기술 찾아보기 2차 4) */}
-          <Text type="supporting">{readingLine(tech)}</Text>
+          {/* 일본어 읽기 · 도장에서 부르는 이름 한 줄(3차 써 보기 Z씨 결정 9). 한자·로마자는 자세히 맨 아래 「다른 이름」(기술 찾아보기 2차 4).
+              320에서도 말줄임 없이 줄바꿈 */}
+          {subLine !== null ? <Text type="supporting">{subLine}</Text> : null}
         </VStack>
       </HStack>
 
       <HStack gap={2} wrap="wrap">
         <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
-        {tech.aliases.length > 0 ? <Token label={`도장에선 「${tech.aliases[0]}」`} /> : null}
         {tech.isCore === true ? <Token label="입문" color="blue" /> : null}
         {recordTag !== null ? <Token label={recordTag} color="green" /> : null}
       </HStack>

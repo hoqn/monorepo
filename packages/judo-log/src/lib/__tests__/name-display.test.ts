@@ -3,7 +3,7 @@ import { createSeedCards } from '../../data/seed-cards';
 import { addDays } from '../date';
 import { TECHNIQUES, byId, searchTechniques } from '../../data/techniques';
 import { FUNDAMENTALS } from '../../data/fundamentals';
-import { fundamentalNames, hideKanji, otherNamesLine, readingLine, recordCountLabel, segmentLine } from '../name-display';
+import { fundamentalNames, headerSubLine, hideKanji, otherNamesLine, readingLine, recordCountLabel, segmentLine } from '../name-display';
 
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
@@ -98,3 +98,18 @@ describe('기록 수 표시(Z씨 결정: 0번이면 감추기)', () => {
     expect(recordCountLabel(12, 'tag')).toBe('내 기록 12번');
   });
 });
+
+describe('상세 머리 이름 밑 한 줄(3차 써 보기 Z씨 결정 9)', () => {
+  it('도장 이름이 있으면 「읽기 · 도장에선 「…」」 한 줄', () => {
+    const kouchi = byId('ko-uchi-gari')!;
+    expect(kouchi.aliases[0]).toBe('코우치');
+    expect(headerSubLine(kouchi)).toBe('코우치가리 · 도장에선 「코우치」');
+  });
+
+  it('도장 이름이 없으면 읽기만, 둘 다 없으면 없음', () => {
+    expect(headerSubLine({ jp: '세오이나게', aliases: [] })).toBe('세오이나게');
+    expect(headerSubLine({ aliases: ['코우치'] })).toBe('도장에선 「코우치」');
+    expect(headerSubLine({ aliases: [] })).toBeNull();
+  });
+});
+
