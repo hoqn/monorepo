@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SHORTCUTS, VIDEO_SCENES, marksFor, shortcutsFor, type VideoMark } from '../youtube';
+import { MAX_SHORTCUTS, VIDEO_SCENES, marksFor, sceneAt, shortcutsFor, type VideoMark } from '../youtube';
 import { byId, TECHNIQUES } from '../../data/techniques';
 import { guideFor } from '../../data/technique-guides';
 
@@ -43,6 +43,17 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     // 고르지 않은 장면은 줄에 없다
     expect(pick(marks.filter((m) => m.kind === 'scene' && m.isShortcut !== true))).toEqual([]);
     expect(pick([])).toEqual([]);
+  });
+
+  it('멈췄을 때 장면 이름(스펙 9-2-3): 지금 자리 이전의 마지막 장면, 경계를 넘으면 바뀐다', () => {
+    const { scenes } = marksFor('vid', SAMPLE);
+    expect(sceneAt(scenes, 3)).toBeUndefined();
+    expect(sceneAt(scenes, 5.5)?.label).toBe('처음');
+    expect(sceneAt(scenes, 30.8)?.label).toBe('처음');
+    // 30.8 → +0.2초 = 31.0: 경계를 넘으면 바뀐다(0.2초 칸이 0.25초 단위 자리와 어긋나도 0.05초 여유)
+    expect(sceneAt(scenes, 30.96)?.label).toBe('느린 화면');
+    expect(sceneAt(scenes, 34.25)?.label).toBe('느린 화면');
+    expect(sceneAt([], 10)).toBeUndefined();
   });
 
   it('실을 때의 규칙: 단계 라벨은 그 기술 가이드 단계 머리말, 가이드 없는 기술은 장면만', () => {

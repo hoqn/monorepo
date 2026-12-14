@@ -251,3 +251,13 @@ export function marksFor(
   const list = [...(scenes[videoId] ?? [])].sort((a, b) => a.at - b.at);
   return { steps: list.filter((m) => m.kind === 'step'), scenes: list.filter((m) => m.kind === 'scene') };
 }
+
+/**
+ * 멈췄을 때 영상 왼쪽 위에 보이는 장면 이름(스펙 9-2-3). 지금 자리 이전(같은 자리 포함)의 마지막 장면.
+ * 0.25초 단위로 잰 자리와 0.2초 칸이 어긋나 보이지 않게 0.05초 여유를 둔다. 첫 장면보다 앞이면 없다.
+ */
+export function sceneAt(scenes: readonly VideoMark[], at: number): VideoMark | undefined {
+  let found: VideoMark | undefined;
+  for (const m of scenes) if (m.kind === 'scene' && m.at <= at + 0.05 && (found === undefined || m.at >= found.at)) found = m;
+  return found;
+}

@@ -25,6 +25,7 @@ import {
   introSkipPreference,
   loadYouTubeIframeApi,
   marksFor,
+  sceneAt,
   shortcutsFor,
   mutePreference,
   playerVarsFor,
@@ -155,6 +156,17 @@ function useIsNarrow(): boolean {
   }, []);
   return isNarrow;
 }
+
+/**
+ * 멈췄을 때 장면 이름 자리(스펙 9-2-3): 영상 왼쪽 위. 아래쪽은 발이 있어 비우고, 오른쪽 아래는 「눌러서 소리 켜기」「영상 준비 중」 자리다.
+ * 표시라 포인터를 받지 않는다.
+ */
+const SCENE_SLOT: CSSProperties = {
+  position: 'absolute',
+  top: 'var(--spacing-2)',
+  left: 'var(--spacing-2)',
+  pointerEvents: 'none',
+};
 
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
@@ -603,6 +615,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const sliderMax = duration > 0 ? duration : 1;
   /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
   const shortcuts = shortcutsFor({ steps, scenes });
+  /** 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다) */
+  const sceneName = isStepping || isScrubbing ? sceneAt(scenes, pos)?.label : undefined;
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
@@ -635,6 +649,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                   >
                     {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
                   </button>
+                ) : null}
+                {sceneName !== undefined ? (
+                  <div style={SCENE_SLOT} data-scene-name="">
+                    <Token label={sceneName} />
+                  </div>
                 ) : null}
                 <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
                   {posterFailed || !online ? (
