@@ -12,8 +12,8 @@
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
 영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기), 6라운드(대련 한 장 계획 U1~U3:
 데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기), 7라운드(회고 연결 U4·입문자 용어 풀이·YouTube 표시 가리기),
-디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀), 스펙 7 기술 찾아보기(최근 본 기술·한눈에 카드·낱말 풀이·영상 도구·헷갈리는 기술 나란히 보기, 장면·단계 바로 가기 시험)까지 얹은 상태**다
-(10라운드 브랜치 `hoqn/judo-records-rhythm`, 그 앞 9라운드 `hoqn/judo-defense-imagery`. 그 앞은 `feat/judo-design-r6`, 그 아래 `feat/judo-sparring-plan` → `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
+디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀), 스펙 7 기술 찾아보기(최근 본 기술·한눈에 카드·낱말 풀이·영상 도구·헷갈리는 기술 나란히 보기, 장면·단계 바로 가기 시험), 스펙 8 첫 주 흐름(2~6: 정리는 정리에서 끝내기·말 고치기·첫 사용·기록 고치기 세부·「다시 볼래요」)과 기술 찾아보기 2차 다듬기(1~6과 Z씨 결정들), 서비스 워커 갱신·화면 이동 스크롤 규칙까지 얹은 상태**다
+(첫 주 흐름 브랜치 `hoqn/judo-first-week`, origin/main `82517ac` 위. 10라운드 브랜치 `hoqn/judo-records-rhythm`, 그 앞 9라운드 `hoqn/judo-defense-imagery`. 그 앞은 `feat/judo-design-r6`, 그 아래 `feat/judo-sparring-plan` → `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
 디자인 라운드 6의 진단·대안 비교·결정은 `docs/design-round6.md`.
 대련 계획 설계는 `docs/design-round4-sparring-plan.md`(4라운드 디자이너)다.
 judo 사전 앱의 기술·영상·용어·기본기를 이 패키지 안으로 옮겼고, 화면은 「이번 주 · 기술」 두 목적지 +
@@ -40,6 +40,12 @@ node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # �
 node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/shoot-browse.mjs [주소] [way|explain|video|compare|scenes]   # 스펙 7 기술 찾아보기(browse-*.png) + 375·320 넘침·44px + 저장값. 다르면 실패
+node packages/judo-log/scripts/shoot-first-week.mjs [주소] [단계]   # 스펙 8 첫 주 흐름(first-week-*.png, 375) + 320 넘침. 완료 확인 1~10을 화면에서(55개). 다르면 실패
+node packages/judo-log/scripts/check-first-week.mjs [주소]   # 스펙 8 구현 전 확인 두 가지(정리 1 / 2, 고치기 뒤 정리 목록). first-week-check-*.png
+node packages/judo-log/scripts/check-ellipsis.mjs [주소] [--list]   # 본문 말줄임 없음(13화면 × 375·320), 목록 줄 218개·기술 고르기 칸·긴 이름 + 「기록 12번」 줄 scrollWidth <= clientWidth. wrap-*·segment-tech-*·long-names-records-*.png
+node packages/judo-log/scripts/check-scroll.mjs [주소]   # 화면을 옮기면 맨 위, 뒤로 가면 보던 자리(scrollTop 실측). 다르면 실패
+node packages/judo-log/scripts/build-sw-pair.mjs <옛> <새> && node packages/judo-log/scripts/check-sw-update.mjs <옛> <새>   # 서비스 워커 갱신(첫 실행부터 새 버전, 손댄 뒤엔 hidden에, 저장 안 한 입력이 있으면 기다림)
+node packages/judo-log/scripts/check-video-pause.mjs [주소]   # 실제 YouTube: 멈춤이 그 프레임에 서는지, 이어 튼 직후 멈춤(video-pause-*.png)
 node packages/judo-log/scripts/measure-video-ready.mjs [주소] [반복]   # 「영상 준비 중」 시간 측정(모바일 흉내·Fast 3G/와이파이·캐시·IFrame API 미리 불러오기). 결과는 9장 「측정」
 INTRO_EVERY=0.5 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 영상 전체를 0.5초 간격으로(장면 찾기). INTRO_EVERY=0.25 INTRO_FROM= INTRO_TO=로 구간만
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
@@ -78,7 +84,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 |---|---|
 | `src/App.tsx` | 셸(AppShell + TopNav 톱니) · `Layout` + 한 줄 Dock · 해시 라우트별 화면과 시트 |
 | `src/screens/ThisWeek.tsx` | 「이번 주」 세 층(라운드 6): 계획 카드 → 이번 주 카드 하나(띠·할 일·다음 수련) → 사범님께 물을 것(수련일·다음 날 펼침)·지난 기록(최근 한 주) |
-| `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 내 기술, 기본과 용어, 전체 사전(분류 탭) |
+| `src/screens/Tech.tsx` | 「기술」: Dock 검색 결과(기술·기본기·용어), 기본과 용어, 고르기 칸 「내 기술 · 입문 · 메치기 · 굳히기」. 내 기술 줄 오른쪽 「기록 N번」(꼬리표와 위아래로 쌓음) |
 | `src/screens/Detail.tsx` | 기술 상세(스펙 7-2): 이름 → 영상·영상 도구 → 한눈에 카드 → [안전 high 한 줄] → [헷갈리는 기술 줄] → 자세히/내 메모/이력, 누르기 탈출 영상. 낱말 풀이 시트·비교 시트(`#/tech/:id/vs`)를 띄운다 |
 | `src/screens/Guide.tsx` | 가이드 화면 조각(한눈에 카드·안전 한 줄·요약·가이드 본문·출처 전체). `React.lazy`로 따로 묶여 원본 JSON과 함께 지연 로딩. 표시용 사본은 괄호 속 한자를 숨긴다 |
 | `src/screens/GlanceCard.tsx` `TermSheet.tsx` | 한눈에 카드(한 줄·핵심 감각·낱말 풀이 칩 4개까지), 낱말 풀이 시트(용어 뜻, 「글에서는 「…」」) |
@@ -86,23 +92,30 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/confusables.ts` | 헷갈리는 기술 묶음 4개. 차이 문장은 가이드 원문 그대로 + 위치 + 출처(`confusables.test.ts`가 원문 일치를 본다) |
 | `src/lib/glance.ts` | 한 줄(`glance`) 규칙: 원문 어절을 지우기만 했는지(`isEojeolSubsequence`), 가이드 없는 기술의 첫 문장, 괄호 속 한자 숨기기, 낱말 풀이 칩 찾기(`termsIn`) |
 | `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
-| `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 11개 「오너 확인 전」), 용어 데이터에 없어 풀지 못한 낱말 |
+| `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 초안 11개는 2026-12-14 「오너 확인」), 용어 데이터에 없어 풀지 못한 낱말 |
 | `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 3개, 모두 「사람 확인 전」)와 캡처(`video-scene-check/`). 오너가 본 줄만 `VIDEO_SCENES`에 싣는다 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 37개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
-| `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 계획」 카드: 문장(display-3)·힘 줄 곳·사다리 「2 / 4」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
+| `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 목표」 카드(스펙 8-3 말): 문장(display-3)·힘 줄 곳·사다리 「4단계 중 2단계」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
 | `src/screens/PlanBuilder.tsx` | 계획 만들기 흐름(P1 순간 고르기 → P2 칸 채우기). `React.lazy`로 가이드 원본과 함께 지연 로딩 |
 | `src/lib/plan.ts` | **대련 계획 순수 함수**(가이드 JSON 안 씀): 문장 조립·길이, 회고 판정(사다리 상수는 파일 맨 위 한 곳), 제안, 계획 바꾸기, 회고 연결(U4·U5용 `planForSession`·`isLoopClosed` 포함) |
 | `src/lib/plan-materials.ts` | 칸 재료(가이드 신호·힘 줄 곳·이어 갈 기술 허용 3쌍·출처 줄)와 계획에 담는 질문, 칸 맞추기(`settlePlan`), 막기 칸 기록순. 가이드 JSON을 쓰므로 빌더·R4와 함께 지연 로딩 |
 | `src/lib/plan-cards.ts` | 대련 계획 심상 카드(U5): 활성 계획마다 한 장 맞추기(`syncPlanCards`, 불러올 때와 바꿀 때 같은 함수), 계획 바꾸기는 모두 `applyPlans`로, 잊었을 때 이틀 전(`rehearsalOf`) |
 | `src/lib/toast-rule.ts` | **토스트를 화면 이동에 맞춰 닫는 규칙**(순수 함수). 토스트 종류(알림·기록 되돌리기·물을 것 되돌리기)별로 흐름에 들어갈 때 닫을지, 흐름으로 가며 알림을 띄울지. 토스트는 모두 `App`의 `notify`로 띄운다 |
-| `src/lib/review-state.ts` | 복습 큐와 진행 상태 순수 함수. 이번 주의 장수·복습 화면·하던 자리·「이어서 복습 N장」·계획 저장 알림이 모두 여기 하나로 계산 |
+| `src/lib/review-state.ts` | 복습 큐와 진행 상태 순수 함수. 이번 주의 장수·복습 화면·하던 자리·「이어서 복습 N장」·계획 저장 알림이 모두 여기 하나로 계산. 「다시 볼래요」를 이 복습 끝에 한 번 더(`repeatInReview`, `ReviewProgress.repeated`), 끝에 다시 나온 장의 「봤어요」(`seenAgainState`, `reviewSeen`) |
+| `src/lib/first-week.ts` `src/screens/FirstTimeCard.tsx` | 첫 주 단계(`firstWeekStage`: first·logged·regular)와 기본 카드를 낼지(첫 기록 다음 날부터), 「처음이에요」 카드(스펙 8-4). 기존 사용자는 늘 regular |
+| `src/screens/MemoEditSheet.tsx` | 적은 말 고치기 시트(스펙 8-5). 고치면 그 「내 메모」 카드 뒷면도 바뀐다(간격 그대로) |
+| `src/lib/sw-update.ts` `unsaved-input.ts` `src/components/ServiceWorkerUpdate.ts` | 새 버전으로 언제 바꾸는가(9장 「서비스 워커」). 판단은 `sw-update.ts` 한 곳, 저장 안 한 입력 표시는 `useUnsavedInput`, 브라우저 쪽은 컴포넌트 |
+| `src/lib/scroll-memory.ts` `src/components/ScrollMemory.ts` | 화면 이동 스크롤(9장 「스크롤」): 앞으로는 맨 위, 뒤로는 보던 자리, 기록 칸마다 펼친 섹션(`openSections`) |
+| `src/lib/compare.ts` | 헷갈리는 기술 시트의 비교 줄을 낼지(설명 있는 기술이 둘 이상일 때만)와 「A · B는 아직 자세한 설명이 없어요」 |
+| `src/lib/name-display.ts` | 기술 이름 줄 규칙 한 곳: 머리 줄은 일본어 읽기만(`readingLine`), 한자·로마자는 맨 아래 「다른 이름」(`otherNamesLine`), 복습·정리의 한자 숨기기(`hideKanji`), 기초 화면(`fundamentalNames`) |
+| `src/components/TermText.tsx` | 자세히 본문 속 용어(섹션마다 처음 나온 곳만, `glance.ts` `createTermMarker`). 점선 밑줄 단추, 누르면 낱말 풀이 시트, 누르는 높이 44 |
+| `src/components/ListItem.tsx` | 목록 줄. Astryx `ListItem`의 글 이름·설명 한 줄 자르기 대신 어절 단위 줄바꿈(본문 말줄임 없애기). 화면은 모두 이것을 import |
 | `src/lib/origin-line.ts` `src/screens/SourceLinks.tsx` | 출처 한 줄, 출처 링크 목록(가이드와 막는 법이 같이 씀) |
 | `src/screens/DefenseNotes.tsx` | 계획 만들기 「상대가 공격해 올 때」의 막는 법 근거(접힌 5칸). 확인 전 표시 포함 |
 | `src/lib/plan-loop.ts` | 회고 연결 상태 바꾸기(빠른 기록 + 계획 칩, 정리 RP). `use-app-state`와 끝에서 끝까지 테스트(`plan-loop.test.ts`)가 같이 씀 |
-| `src/screens/PlanChips.tsx` | 「어디까지 갔어요?」·「어디서 하얘졌어요?」 칩. 빠른 기록과 RP가 같이 씀 |
-| `src/screens/PlanReflect.tsx` | 정리 RP 「계획 돌아보기」(기술 정리 다음). 탈의실 답이 골라진 채로 |
-| `src/screens/NextPlan.tsx` | 정리 R4 「다음 계획」. 정리 끝(Handoff)을 대신한다. 지연 로딩(가이드 신호로 「다른 신호」 후보) |
+| `src/screens/PlanChips.tsx` | 「어디까지 갔어요?」·「오늘 대련에서 언제 제일 얼어붙었어요?」 칩, 맨 앞 「오늘은 대련 안 했어요」(스펙 8-5). 빠른 기록과 RP가 같이 씀 |
+| `src/screens/PlanReflect.tsx` | 정리 RP 「대련 돌아보기」(기술 정리 다음). **빠른 기록에서 답하지 않았을 때만**, 칩 아래 「건너뛰기」(스펙 8-2) |
 | `src/lib/term-gloss.ts` | 입문자 용어 풀이(표시 단계만). 용어 데이터 로마자 → 한글 표기로 찾아 화면에서 처음 나올 때 「구즈시(무너뜨리기)」 |
 | `src/lib/josa.ts` | 받침에 맞는 조사(로/으로·가/이·는/은·를/을) |
 | `src/screens/QuickLog.tsx` | 빠른 기록 시트. 칩(최근 + 입문 공통) → 「목록에 없어요」로 검색·자유 입력. 날짜를 받는다 |
@@ -137,7 +150,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/step-cards.ts` | 「순서」 카드는 기술당 한 장. 저장된 중복 모으기(`dedupeStepCards`, `reconcile`·`migrateV1`이 부른다) |
 | `src/lib/persist.ts` | 앱을 열 때 영구 저장 요청(`navigator.storage.persist`). 실패해도 조용히 넘어간다 |
 | `src/lib/backup.ts` | 백업 JSON 만들기·읽기(봉투 없는 v1/v2 상태도 받음)·내려받기 |
-| `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함 |
+| `src/lib/router.ts` | 해시 라우터. `parseHash`는 순수 함수, 옛 judo 주소 리다이렉트 포함. history.state에 `{depth, key, prev}`(뒤로 단추 이름 「‹ 그 기술」은 `backTargetOf`), `?debug`(`isDebugAddress`) |
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
 | `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한, 내 카드 판정(`isOwnCard`)과 기본 카드 몫(`SEED_FILL`) |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
@@ -251,6 +264,9 @@ pnpm test                                                                       
 pnpm run build                                                                                      # 통과해야 함
 ```
 
+화면을 바꿨으면 dev 서버를 띄우고 `node scripts/check-ellipsis.mjs <주소>`(말줄임·글 잘림 375·320)와 바꾼 곳의 shoot 스크립트(첫 주는 `shoot-first-week.mjs`, 기술 찾아보기는 `shoot-browse.mjs`)를 돌린다.
+배포 직전에는 깨끗한 클론에서 `pnpm install --frozen-lockfile` 뒤 위 넷과 `BASE_PATH=/monorepo/judo-log/ pnpm run build`, `packages/judo` build.
+
 그리고 새로 쓴 컴포넌트마다 `pnpm exec astryx component <이름>`으로 prop 값을 대조한다.
 화면 규칙(div/className/hex/px 금지)은 `screens/`와 `App.tsx`에만 걸린다. DOM을 직접 다뤄야 하는 것은
 `components/`에 격리한다(설계 가정 A3).
@@ -275,9 +291,9 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - 「못 갔어요」 답은 `AppState.checkins`에 남는다. 리듬·복귀는 이 답을 세지 않는다(기록 유무로 충분하다, 스펙 4)
 - 빠른 기록 시트는 `BottomSheet` 하나다. S2~S4는 `BottomSheetSwitcher`로 바꿔 끼우면 된다
 
-**0단계 안에서 줄인 것**
+**0단계 안에서 줄인 것**(2026-12-14 정리. 첫 사용은 스펙 8-4로 풀려 뺐다: 요일 먼저 묻지 않고 「처음이에요」 카드와 Dock 「첫 기록 남기기 · 30초」)
 - Dock의 「이어서 하기」(순위 0)는 복습만 안다. 정리도 쓰던 자리부터 이어지지만(9장 「정리 초안」) 버튼 문구는 「정리하기」 그대로다
-- 첫 사용(수련 요일 → 「지난번 뭐 했어요?」), 「몸 연습을 대신하지 않아요」 고지 `Banner`
+- 「몸 연습을 대신하지 않아요」 고지 `Banner`(첫 사용에 넣지 않았다. 「처음이에요」 카드를 세 줄로 두려고. 넣을지는 10장)
 - 톱니 시트의 「요일이 매번 달라요」 스위치. 지금은 요일을 비우면 같은 뜻이다
 - 영상 명칭 카드(judo 퀴즈 흡수). 설계상 「집에서」 묶음에만 나오는데 그 묶음이 1~2단계다
 - 목록 → 상세 View Transition(5라운드에 상세가 오른쪽에서 들어오는 움직임만 넣었다. 공유 요소 전환은 아직)
@@ -470,7 +486,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - **셸은 `AppShell variant="section"`.** 회색 TopNav 띠 대신 흰 바탕 + 구분선. 기술 안쪽 화면은 TopNav 제목 자리에
   「‹ 기술」을 두고 본문 첫 줄을 그 화면 제목으로 쓴다(같은 이름을 두 번 쓰지 않는다).
 - **기술 목록 표식은 분류 픽토그램(4라운드에 사용자 승인).** 같은 분류 섹션 안에서는 줄마다 반복하지 않고 섹션 제목 앞에
-  한 번만 둔다(내 기술·검색·시합 금지처럼 섞인 목록은 줄마다). 기록이 있으면 「기술」 기본 탭은 「내 기술」, 없으면 「입문 먼저」.
+  한 번만 둔다(내 기술·검색·시합 금지처럼 섞인 목록은 줄마다). 기록이 있으면 「기술」 기본 탭은 「내 기술」, 없으면 「입문」.
   용어 화면은 잘리던 분류 탭 대신 분류 섹션 묶음.
 - (이전 기록) 표식 비교: YouTube 썸네일(`mqdefault`, 개당 약 6KB, 전체 목록 약 290KB)도 시험했지만
   PWA 사전 캐시에 없어 오프라인에서 빈 회색 자리만 남고, 같은 배경·같은 도복이라 기술끼리 구별도 잘 안 됐다
@@ -530,7 +546,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
     흐름에서 연 상세의 뒤로 가기 이름은 「복습」·「정리」.
   - 설명: 영상과 한눈에 한 줄이 안전 줄보다 위, 하는 법(단계)은 「자세히」 탭 안이라 안전 아래(Z씨 결정 1). 「가이드」·「표준」 탭은 「자세히」 하나(결정 2).
     **한 줄은 원문 요약에서 어절을 지우기만 한다**(마지막 어절은 끝 어미만 「~이에요/예요」로). `glance.test.ts`가 16개 모두 부분열인지 본다. 5개는 스펙 표 그대로,
-    11개는 같은 규칙으로 만든 초안이라 「오너 확인 전」(`docs/content/glance-check.md`). 가이드 없는 기술은 `description` 첫 문장(어미만 해요체), 설명이 없으면 카드 없음.
+    11개는 같은 규칙으로 만든 초안이었고 2026-12-14 오너가 확인했다(`docs/content/glance-check.md` 「오너 확인」, 0e1aeb3). 가이드 없는 기술은 `description` 첫 문장(어미만 해요체), 설명이 없으면 카드 없음.
     낱말 풀이 칩은 용어 데이터에 있는 말만(이름·별칭·한글 읽기, 앞뒤가 한글 낱말 경계일 때), 분류는 자세·기술 갈래·낙법만, 4개까지. 용어 뜻 56개를 해요체로 바꿨다(내용 그대로).
     「자연본체」는 자연체의 별칭으로 이었다(9라운드 질문에 대한 답으로 보고, 시트에 「글에서는 「자연본체」」).
     화면 글의 괄호 속 한자·가나는 숨긴다(원본 JSON 그대로). 단 「출처 전체」의 원 제목은 원문 그대로 보인다(출처 제목을 바꾸면 찾을 수 없다).
@@ -573,18 +589,61 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   재생 시작 뒤 +0.5~5.0초를 0.5초 간격으로 찍었다(모바일 흉내, 영상 3개 × 2회 = 6회, 2026-12-13 01:40Z). **6회 모두 +3.5초까지 제목·채널 바, 가운데 일시정지 표시,
   아래 「동영상 더보기」 썸네일이 보이고, +4.0초에 사라지는 중, +4.5초에 없다.** 그래서 지금 playerVars로는 덮개를 4.0초 아래로 줄이면 제목 바가 보인다.
   접촉 시트 `docs/design-pass/video-titlebar-{seoi,osoto,ouchi}.jpg`. 한계는 위와 같다(헤드리스 데스크톱 Chrome, 실제 기기 YouTube 화면과 다를 수 있음).
+- **첫 주 흐름(스펙 8, 2026-12-14, 브랜치 `hoqn/judo-first-week`).** 정할 것 1~4는 모두 추천대로: Dock은 「첫 기록 남기기 · 30초」, 찾아보기는 「처음이에요」 카드 버튼,
+  기본 카드는 첫 기록 다음 날부터, 화면 말은 「대련 목표」(코드·설계 문서의 `plan`은 그대로), 「다시 볼래요」는 이 복습 끝에 한 번 더. 큐 규칙은 `scheduler.ts`·`review-state.ts`에만.
+  새 저장 키는 모두 선택 키(`firstLogDate`·`reviewSeen`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.organizedTechniqueIds`·`OrganizeDraft.kept`), `SCHEMA_VERSION` 2 그대로.
+  - 8-2 정리는 정리에서 끝내기: 정리 흐름에서 「다음 계획」(옛 `NextPlan`)을 뺐다. 기술 정리 → (빠른 기록에서 대련 칩에 답하지 않았을 때만) 「대련 돌아보기」 → 정리 끝.
+    진행 표시는 돌아보기까지 센다(기술 둘 + 돌아보기면 「정리 1 / 3 · 업어치기」 … 「정리 3 / 3 · 대련 돌아보기」, 돌아보기가 없으면 「정리 1 / 2 · 업어치기」). 다음 목표는 계획 카드와 Dock 순위 4에서만.
+  - 8-3 말 고치기: 스펙 표 그대로(하얘지다 → 얼어붙다, 심상 → 떠올리기, 「다 떠올렸어요」, 「30초」, 「4단계 중 2단계」, 「도장 간 주 · …」 등). 위 9장의 옛 라운드 기록은 그때 말로 남겨 두었다.
+    톱니 시트 「검증 데이터」는 주소에 `?debug`가 있을 때만(`isDebugAddress`). main(`82517ac`)에는 아직 늘 보인다(이 브랜치가 들어가야 숨는다).
+  - 8-4 첫 사용: `lib/first-week.ts`. 기록 0개 = 「처음이에요」 카드 + 요일 줄만 + Dock 「첫 기록 남기기 · 30초」, 첫 기록 시트에는 대련 칩 질문 없음,
+    첫 기록 뒤 정리 전 = 계획 카드 없음, 첫 정리 뒤 = 지금 화면. **기존 사용자(기록이 있고 `firstLogDate`가 없는 저장값)는 늘 regular라 바뀌지 않는다**(`first-week.test.ts`).
+  - 8-5 기록·고치기 여섯 가지: 932d157 본문 그대로(대련 안 한 날, 같은 날 기록은 「그 기록 고치기」 먼저, 「그날 대련」 한 줄, **더한 기술만 정리**(`organizeWork`), 적은 말 고치기(`MemoEditSheet`), 건너뛰어도 남는 글).
+  - 8-6 「다시 볼래요」: 이 복습 끝에 한 번 더(밑 글 「이따 한 번 더」), 한 장은 한 번만, 전체 장수에 더한다. **끝에 다시 나온 장은 버튼 하나 「봤어요」(밑 글 「내일 다시 나와요」, Z씨 결정)**:
+    평가가 아니라 `reviewSeen`에 「다시 봄」으로 남고(reviewLog 아님), 다음 복습은 1일 뒤 그대로(`review-repeat.test.ts`).
+- **스펙 8 완료 확인(2026-12-14).** 10개 모두 통과. 1·2·3·4·6·7·9·10은 `shoot-first-week.mjs`(375×812, 넘침 320×568), 5는 `first-week.test.ts`·`scheduler`, 8은 `review-repeat.test.ts`와 화면(repeat 단계).
+  구현 전 확인 두 가지(`check-first-week.mjs`, 캡처 `first-week-check-*.png`은 고치기 전 것): S씨 흐름(2기술, 첫 기술 「기억 안 나요」)에서 「정리 1 / 2」는 처음부터 보였다.
+  정리한 기록에 기술을 더해 고치면 정리 흐름은 더한 기술만 물었지만(1 / 1) 이번 주 할 일 줄·Dock 어림은 기록 전체(「업어치기, 밭다리후리기 · 약 5분」)였다. 8-5에서 셋 다 더한 기술만으로 맞췄다(지금은 「밭다리후리기 · 약 3분」).
+  새 클론(`3f5a9b0`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 658)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
+  저장소 루트 변경은 `pnpm-lock.yaml` 3줄뿐(서비스 워커 등록에 쓰는 `workbox-window`를 judo-log 의존성으로 밝힘, 이미 vite-plugin-pwa가 쓰던 7.4.1).
+- **서비스 워커(2026-12-14, Z씨 결정).** 새 버전은 첫 실행부터 보인다. 판단은 `lib/sw-update.ts` 한 곳:
+  열고 손대기 전(첫 pointerdown·keydown·input 전이고 문서가 뜬 지 10초 안)이면 바로 바꾸고 새로고침, 시작했으면 앱이 뒤로 갈 때(hidden) 바꾼다. 앞으로 오면 `registration.update()`.
+  **저장하지 않은 입력이 있으면(`useUnsavedInput`: 빠른 기록·고치기·목표 바꾸기·목표 만들기·대련 돌아보기·이름 찾기 칸·백업 불러오기·적은 말 고치기) hidden에도 기다린다.**
+  새로 열 때는 이 표시와 상관없이 바로 바꾼다(표시가 안 꺼져 영영 못 바꾸는 일이 없게). 새로고침은 한 탭에서 1분에 한 번까지. 안내 문구·버튼 없음.
+  vite-plugin-pwa는 `registerType: 'prompt'`, `injectRegister: false`(앱이 직접 등록). 원인과 재현은 92e8700, 확인은 `build-sw-pair.mjs` + `check-sw-update.mjs`.
+- **화면 이동 스크롤(2026-12-13 #36, 2026-12-14 펼친 섹션).** 규칙은 `lib/scroll-memory.ts` 한 곳: 앞으로 가는 이동(쌓기·바꿔 쓰기·흐름 다음 단계)은 맨 위에서,
+  뒤로 가기(앱 뒤로 단추와 브라우저·휴대폰 뒤로, 모두 popstate)는 그 기록 칸에서 보던 자리. 탭 바꾸기·시트 열고 닫기는 화면 열쇠가 같아 움직이지 않는다. 본문만, 움직임 없이.
+  기록 칸은 history.state의 `key`, 최대 50칸. **상세의 펼친 섹션도 기록 칸마다 되살린다**(`openSections`, 열쇠 = 기록 칸 + 기술). 확인 `check-scroll.mjs`.
+- **기술 찾아보기 2차 다듬기(2026-12-14, Z씨 결정들).** 확인은 `shoot-browse.mjs`(122개)와 `check-ellipsis.mjs`.
+  1. 영상 멈춤은 그 프레임에: 사용자가 멈춘 것은 덮지 않고 같은 시각으로 seekTo해 YouTube 일시정지 표시를 지운다. 이어 튼 직후(시작 표시가 있는 동안) 멈추면 표시가 사라질 때까지 덮고 기다렸다 멈춘다.
+     도구 한 줄 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리, 360 미만은 재생/멈춤·소리 아이콘만. 「영상 준비 중」은 재생이 시작되면 내린다(`check-video-pause.mjs`).
+  2. 헷갈리는 기술 시트: 고르기 → 영상 → 「무엇이 다른지」 → 비교 줄(설명 있는 기술이 둘 이상일 때만, `compare.ts`) → 「A · B는 아직 자세한 설명이 없어요」.
+  3. 자세히 본문의 용어에 점선 밑줄(섹션마다 처음 나온 곳만, `TermText`), 누르면 낱말 풀이 시트. 용어 화면·시트 자체는 그대로.
+  4. 이름 줄: 상세 머리는 일본어 읽기만, 한자·로마자는 자세히 맨 아래 「다른 이름」. 복습·정리 카드도 한자를 숨긴다(내 메모 카드 제외). 꼬리표 「내 기록 N번」. 규칙은 `name-display.ts` 한 곳. 기초 화면도 같은 규칙, 「영상에 나오는 순서」 줄은 한글 설명만.
+  5. 다른 기술에서 온 상세의 뒤로 단추는 「‹ 그 기술」(history.back). 320에서 가장 긴 이름(업어떨어뜨리기 등)도 말줄임 없이 톱니와 겹치지 않는다.
+  6. 「검증 데이터」는 8-3에서 이미 `?debug`로 숨겼다(코드 없음).
+  - **본문 말줄임 없애기.** 목록 줄 이름·설명은 `components/ListItem.tsx`로 어절 단위 줄바꿈(Astryx 한 줄 자르기 대신). 한 줄로 두는 곳은 단추·칩·탭·입력·토큰과 「출처 전체」의 원 제목(Z씨 결정으로 그대로 말줄임).
+  - **「입문 먼저」 → 「입문」**(고르기 칸·상세 꼬리표·빈 내 기술 안내). **내 기술 줄 「N회」 → 「기록 N번」**(줄이 좁아 「내 기록」 아님). 기록 수와 꼬리표(시합 금지)는 위아래로 쌓는다:
+    옆으로 두면 320에서 「기록 12번」+「시합 금지」 때문에 「다리얽어비틀기」가 글자 단위로 세 줄이 됐다. 긴 이름 여섯 줄은 `check-ellipsis.mjs`가 375·320에서 잰다(`long-names-records-*.png`).
+  - **기록이 0번이면 수를 감춘다**(목록 줄 「기록 N번」과 상세 꼬리표 「내 기록 N번」 모두, Z씨 결정). 기록을 지우고 메모만 남은 기술도 내 기술 목록에 남기 때문. 규칙은 `name-display.ts` `recordCountLabel` 한 곳(`name-display.test.ts`), 화면은 `shoot-browse.mjs counts`.
 ---
 
 ## 10. 사람에게 물어야 할 것
 
-**(스펙 7) 오너 확인.** 한눈에 한 줄 11개 초안(`docs/content/glance-check.md` 「오너 확인 전」), 장면·단계 표(`docs/content/video-scene-check.md`, 모두 「사람 확인 전」, 본 줄만 `VIDEO_SCENES`로).
+**(스펙 8·2차 다듬기) 남은 질문.**
+- 헷갈리는 기술 시트 320×568에서 「무엇이 다른지」 첫 문장은 첫 화면 아래(끝 591, 화면 568)다. 375×812에서는 보인다. 영상을 줄일지.
+- 「몸 연습을 대신하지 않아요」 고지(7장)를 「처음이에요」 카드에 넣을지.
+- 「봤어요」 기록(`reviewSeen`)은 아직 아무 화면·검증 숫자에도 쓰지 않는다. 검증 데이터에 셀지.
+- 실기기: 홈 화면 앱(iOS 독립 실행)에서 hidden 때 새 버전으로 바뀌는지, 바뀐 뒤 돌아오면 보던 주소에서 열리는지(헤드리스에서만 확인).
+
+**(스펙 7) 오너 확인.** 한눈에 한 줄 11개는 2026-12-14 확인됨(`glance-check.md` 「오너 확인」). 남은 것은 장면·단계 표(`docs/content/video-scene-check.md`, 모두 「사람 확인 전」, 본 줄만 `VIDEO_SCENES`로).
 
 **(스펙 7) 정해 주면 좋을 것.**
 - 「짓기」·「걸기」를 용어 데이터 「들어가기·실행」(츠쿠리·카케)의 `aliases`로 이을지. 지금은 「쓰쿠리」 표기로만 칩이 되고 「짓기」·「걸기」는 칩이 되지 않는다. 풀지 못한 말 목록은 `docs/content/unglossed-words.md`.
 - 글 속 출처 링크(높이 21 안팎)는 44 규칙 밖으로 두었다(예전부터 글자 높이). 바꿀지.
 
 **(스펙 7) 예전부터 있던 틈.** 덮개 동안(재생 시작 4.5초 안) 「멈춤」을 누르고 ‹ ›를 누르면 위와 같은 이유로 YouTube 일시정지 화면이 프레임 위에 남을 수 있다
-(헤드리스에서 단계 바로 가기로 재현). 멈춤 단추도 덮개가 걷힌 뒤에만 보이게 할지 정해 주세요. 이번에는 바꾸지 않았다.
+(헤드리스에서 단계 바로 가기로 재현). → 2차 다듬기 1(4713f3e)에서 멈춤은 시작 표시가 사라질 때까지 덮고 기다렸다 멈추게 바꿨다(`check-video-pause.mjs`). 단계 바로 가기 경로는 다시 재지 않았다.
 
 **(스펙 7) 실기기에서 볼 것.** iOS Safari에서 멈춘 채 0.2초 seekTo하면 프레임이 다시 그려지는지(헤드리스 Chrome은 1~3초 안에 그려짐), 멈춘 상태에서
 YouTube 「동영상 더보기」 겹침이 실제 기기에서 뜨는지(헤드리스에서는 안 보임), 「영상 준비 중」 실측(9장 「측정」은 데스크톱 흉내다).

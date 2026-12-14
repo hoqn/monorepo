@@ -115,6 +115,8 @@ export interface Session {
   skippedTechniqueIds?: string[];
   /** 정리한 기록에 기술을 더해 「정리 전」으로 돌아갔을 때, 이미 정리한 기술. 정리에서 더한 기술만 묻는다 */
   organizedTechniqueIds?: string[];
+  /** 빠른 기록에서 「오늘은 대련 안 했어요」를 골랐다(스펙 8-5). 그 수련의 회고는 남기지 않고 목표는 다음 대련으로 넘어간다 */
+  noSparring?: true;
   /** 복귀 첫 기록(스펙 4, `isFirstBack`). 정리에서 계획 돌아보기를 건너뛰고, 그 주 복습을 가볍게 한다 */
   isReturn?: true;
 }
@@ -124,6 +126,13 @@ export interface ReviewLogEntry {
   /** 'YYYY-MM-DD' */
   date: string;
   grade: Grade;
+}
+
+/** 「다시 봄」 한 번. 간격은 옮기지 않는다(다음은 1일 후 그대로) */
+export interface ReviewSeenEntry {
+  cardId: string;
+  /** 'YYYY-MM-DD' */
+  date: string;
 }
 
 export interface TechniqueNote {
@@ -308,6 +317,11 @@ export interface ReviewProgress {
   index: number;
   /** 'YYYY-MM-DD' — 날짜가 바뀌면 큐를 새로 만든다. */
   date: string;
+  /**
+   * 「다시 볼래요」로 이 복습 끝에 한 번 더 넣은 카드(스펙 8-6). 한 복습에서 한 장은 한 번만 다시 나온다.
+   * **선택 키**: 없으면 아직 다시 넣은 카드가 없다.
+   */
+  repeated?: string[];
 }
 
 /** 정리에서 기술 하나에 한 답. memo가 null이면 「기억 안 나요」로 건너뛴 것 */
@@ -331,11 +345,16 @@ export interface OrganizeDraft {
   isMatchSkipped?: boolean;
   /** 건너뛴 다음 기술에 글을 쓰다가 「되돌리기」를 눌렀을 때 그 글. 그 기술로 다시 가면 이어진다 */
   held?: { techniqueId: string; memo: string };
+  /**
+   * 쓰다가 「이 기술은 건너뛰기」로 넘긴 기술의 글(스펙 8-5). 정리가 끝나도 이 기록의 초안으로 남아
+   * 「건너뛴 기술 적기」로 돌아오면 그대로 있다. 선택 키
+   */
+  kept?: Record<string, string>;
 }
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `AppState.recentViews`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`AppState.reviewSeen`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.
@@ -367,4 +386,14 @@ export interface AppState {
    * 기록과 상관없이 쌓인다. 「모든 데이터 지우기」가 지운다.
    */
   recentViews?: string[];
+  /**
+   * 기록이 하나도 없을 때 처음 기록을 저장한 날 'YYYY-MM-DD'(스펙 8-4). **선택 키**: 없으면(그 전 저장값·백업) 첫 주 단계를 거치지 않은
+   * 기존 사용자로 읽는다. 기본 카드는 이 날 다음 날부터 복습에 나오고, 정리한 기록이 생기기 전까지 계획 카드를 감춘다(`lib/first-week.ts`).
+   */
+  firstLogDate?: string;
+  /**
+   * 「다시 볼래요」로 끝에 다시 나온 장을 「봤어요」로 넘긴 것(스펙 8-6, Z씨 결정). 평가가 아니라서 `reviewLog`에 넣지 않는다:
+   * 통계·연속 기록·큐 판정(모두 `reviewLog`를 센다)이 두 번 세지 않게. **선택 키**: 없으면 아직 다시 본 장이 없다.
+   */
+  reviewSeen?: ReviewSeenEntry[];
 }

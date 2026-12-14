@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHash, routeToPath, type Route } from '../router';
+import { backTargetOf, parseHash, routeToPath, type Route } from '../router';
 import { byId } from '../../data/techniques';
 
 const isTechnique = (id: string) => byId(id) !== undefined;
@@ -99,5 +99,24 @@ describe('대련 계획 주소(6라운드)', () => {
     expect(parseHash('#/plan/change', yes).route).toEqual({ name: 'plan-change' });
     expect(routeToPath({ name: 'plan', moment: 'move', from: 'easier' })).toBe('/plan?moment=move&from=easier');
     expect(routeToPath({ name: 'plan' })).toBe('/plan');
+  });
+});
+
+describe('기술 상세 뒤로 단추(기술 찾아보기 2차 5, backTargetOf)', () => {
+  it('바로 앞 칸이 다른 기술 상세면 그 기술', () => {
+    expect(backTargetOf('/tech/ippon-seoi-nage', 'seoi-nage', isTechnique)).toEqual({ kind: 'technique', id: 'ippon-seoi-nage' });
+  });
+  it('다른 기술의 비교 시트에서 「상세로 가기」로 왔어도(바꿔 쓰기라 앞 칸은 그 기술 상세) 그 기술', () => {
+    expect(backTargetOf('/tech/seoi-nage/vs', 'ippon-seoi-nage', isTechnique)).toEqual({ kind: 'technique', id: 'seoi-nage' });
+  });
+  it('같은 기술(자기 비교 시트), 기술 목록, 이번 주, 처음 연 주소면 「기술」', () => {
+    expect(backTargetOf('/tech/seoi-nage', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+    expect(backTargetOf('/tech', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+    expect(backTargetOf('/', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+    expect(backTargetOf('', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+    expect(backTargetOf(null, 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+  });
+  it('없는 기술 주소면 「기술」', () => {
+    expect(backTargetOf('/tech/no-such-technique', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
   });
 });

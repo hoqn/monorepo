@@ -79,13 +79,21 @@ interface PlanAnswerChipsProps {
   onChange: (next: PlanChipState) => void;
   /** 회고 RP: 「다른 순간에서도 하얘졌어요? (선택)」을 더 묻는다 */
   withOtherMoments?: boolean;
+  /** 고치기: 지난 기록의 답이라 「오늘」 대신 「그날」로 묻는다(스펙 8-5) */
+  isPast?: boolean;
 }
 
-export default function PlanAnswerChips({ plan, value, onChange, withOtherMoments = false }: PlanAnswerChipsProps) {
+export default function PlanAnswerChips({
+  plan,
+  value,
+  onChange,
+  withOtherMoments = false,
+  isPast = false,
+}: PlanAnswerChipsProps) {
   if (plan.kind === 'observe') {
     return (
       <VStack gap={2}>
-        <Text type="label">오늘 어디서 제일 하얘졌어요?</Text>
+        <Text type="label">{isPast ? '그날' : '오늘'} 대련에서 언제 제일 얼어붙었어요?</Text>
         <MomentChips
           value={value.blankMoments}
           isUnsure={value.isUnsure}
@@ -112,7 +120,7 @@ export default function PlanAnswerChips({ plan, value, onChange, withOtherMoment
       </VStack>
       {withOtherMoments ? (
         <VStack gap={2}>
-          <Text type="label">다른 순간에서도 하얘졌어요? (선택)</Text>
+          <Text type="label">또 얼어붙은 때가 있었어요? (선택)</Text>
           <MomentChips
             value={value.blankMoments}
             exclude={plan.moment}

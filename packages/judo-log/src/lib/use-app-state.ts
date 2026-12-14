@@ -4,7 +4,7 @@ import { pushRecentView } from './recent-views';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
 import { applyPlans } from './plan-cards';
-import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, startReviewState } from './review-state';
+import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, seenAgainState, startReviewState } from './review-state';
 import * as questions from './questions';
 import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
@@ -13,10 +13,12 @@ import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop
 import { toggleRestWeek } from './rhythm';
 import {
   deleteRecord,
+  editMemoState,
   editRecord,
   matchUnknownNoteState,
   restoreRecords,
   snapshotRecords,
+  type MemoRef,
   type PlanCheckEdit,
   type RecordEdit,
   type RecordSnapshot,
@@ -41,12 +43,20 @@ export function useAppState() {
 
   /** 빠른 기록. 날짜를 주면 그날 기록으로 남긴다(「어제 다녀왔어요?」 → 다녀왔어요). */
   const logSession = useCallback(
-    (techniqueIds: string[], unknownNotes: string[], date: string = todayISO(), answer: PlanAnswerInput | null = null) => {
+    (
+      techniqueIds: string[],
+      unknownNotes: string[],
+      date: string = todayISO(),
+      answer: PlanAnswerInput | null = null,
+      noSparring = false,
+    ) => {
       const session: Session = {
         id: createId('session'),
         date,
         techniqueIds,
         unknownNotes,
+        // 「오늘은 대련 안 했어요」(스펙 8-5). 회고는 남기지 않는다
+        ...(noSparring ? { noSparring: true as const } : {}),
       };
       const checkId = createId('check');
       const today = todayISO();
@@ -88,6 +98,12 @@ export function useAppState() {
   const gradeCard = useCallback((cardId: string, grade: Grade) => {
     const today = todayISO();
     setState((prev) => gradeState(prev, cardId, grade, today));
+  }, []);
+
+  /** 끝에 다시 나온 장의 「봤어요」(스펙 8-6) */
+  const seeAgain = useCallback((cardId: string) => {
+    const today = todayISO();
+    setState((prev) => seenAgainState(prev, cardId, today));
   }, []);
 
   /** 활성 계획 카드의 「다음」 */
@@ -269,6 +285,11 @@ export function useAppState() {
 
   const clearMigrated = useCallback(() => setMigrated(null), []);
 
+  /** 적은 말 고치기(스펙 8-5). 그 「내 메모」 카드 뒷면도 바꾸고 간격은 그대로다 */
+  const editMemo = useCallback((ref: MemoRef, memo: string) => {
+    setState((prev) => editMemoState(prev, ref, memo));
+  }, []);
+
   /** 상세를 열었다(스펙 7-1 최근 본 기술). 이미 맨 앞이면 상태를 바꾸지 않는다(저장도 안 한다) */
   const viewTechnique = useCallback((id: string) => {
     setState((prev) => (prev.recentViews?.[0] === id ? prev : { ...prev, recentViews: pushRecentView(prev.recentViews, id) }));
@@ -290,6 +311,7 @@ export function useAppState() {
     organizeSession,
     undoSkip,
     gradeCard,
+    seeAgain,
     rehearseCard,
     startReview,
     setTrainingWeekdays,
@@ -309,5 +331,6 @@ export function useAppState() {
     setRestWeek,
     startObservePlan,
     viewTechnique,
+    editMemo,
   };
 }

@@ -62,7 +62,7 @@ export const MOMENT_FORM: Record<Moment, string> = {
 
 /** 빈 칸 */
 export const BLANK = '○○';
-export const OBSERVE_SENTENCE = '어디서 하얘지는지 봐 두기';
+export const OBSERVE_SENTENCE = '어디서 얼어붙는지 봐 두기';
 export const RETURN_SENTENCE = '낙법과 기본 연결만';
 export const GRIP_SIMPLE_TEXT = '한 손이라도 먼저 잡기';
 
@@ -224,30 +224,30 @@ const REACH_LABELS: Record<ReachColumn, Partial<Record<PlanReach, string>>> = {
     tried: '먼저 잡으려고 해 봤어요',
     'tried-blocked': '잡았는데 금방 끊겼어요',
     missed: '상대가 먼저 잡았어요',
-    blank: '잡기에서 하얘졌어요',
-    forgot: '계획을 잊었어요',
+    blank: '잡기에서 얼어붙었어요',
+    forgot: '목표를 잊었어요',
   },
   move: {
     tried: '한 번 걸어 봤어요',
     'tried-blocked': '걸었는데 막혔어요',
     froze: '신호는 봤는데 못 들어갔어요',
     missed: '신호가 안 보였어요',
-    forgot: '계획을 잊었어요',
+    forgot: '목표를 잊었어요',
     'no-chance': '그 순간이 안 왔어요',
   },
   chain: {
     tried: '막혀서 이어 봤어요',
     'tried-blocked': '이었는데 또 막혔어요',
     froze: '막혔는데 못 이었어요',
-    forgot: '계획을 잊었어요',
+    forgot: '목표를 잊었어요',
     'no-chance': '첫 기술을 못 걸었어요',
   },
   defend: {
-    tried: '계획대로 해 봤어요',
+    tried: '목표대로 해 봤어요',
     'tried-blocked': '해 봤는데 넘어갔어요',
     froze: '알아챘는데 몸이 안 움직였어요',
     missed: '오는 걸 못 알아챘어요',
-    forgot: '계획을 잊었어요',
+    forgot: '목표를 잊었어요',
     'no-chance': '그 기술이 안 왔어요',
   },
   ask: { asked: '물어봤어요', 'not-asked': '못 물어봤어요' },
@@ -436,11 +436,11 @@ export function recommendMoment(
 export function momentReasonText(reason: MomentReason): string | null {
   switch (reason.kind) {
     case 'blank':
-      return '지난 대련에서 여기서 하얘졌어요';
+      return '지난 대련에서 여기서 얼어붙었어요';
     case 'scenes':
       return `넘어간 장면 ${reason.count === reason.total ? `${reason.total}개 모두` : `${reason.total}개 중 ${reason.count}개가`} 여기였어요`;
     case 'active':
-      return '지금 계획의 순간이에요';
+      return '지금 목표의 순간이에요';
     case 'default':
       return null;
   }
@@ -685,18 +685,18 @@ export function verdictCopy(
       const copy: Record<StuckReason, [string, string]> = {
         froze: ['두 번 연속 못 들어갔어요', '신호를 빼고 걸어 보기만 해 볼까요?'],
         missed: ['두 번 연속 신호를 못 봤어요', '더 쉬운 꼴로 바꿔 볼까요?'],
-        forgot: ['두 번 연속 계획이 생각 안 났어요', '문장을 더 짧게 해 볼까요?'],
-        blank: ['두 번 연속 하얘졌어요', '한 손이라도 먼저 잡기로 줄여 볼까요?'],
+        forgot: ['두 번 연속 목표가 생각 안 났어요', '문장을 더 짧게 해 볼까요?'],
+        blank: ['두 번 연속 얼어붙었어요', '한 손이라도 먼저 잡기로 줄여 볼까요?'],
         'no-chance': ['그 순간이 잘 안 와요', '앞 순간으로 돌아가 볼까요?'],
       };
       const [title, description] = copy[verdict.reason];
       return { title, description, action: '한 단계 쉽게' };
     }
     case 'fill':
-      return { title: '사범님께 물어봤어요', description: '들은 답으로 계획을 채울까요?', action: '답으로 채우기' };
+      return { title: '사범님께 물어봤어요', description: '들은 답으로 목표를 채울까요?', action: '답으로 채우기' };
     case 'pick':
       return {
-        title: '어디서 하얘지는지 봤어요',
+        title: '어디서 얼어붙는지 봤어요',
         description: '그 순간부터 잡아 볼까요?',
         action: `${MOMENT_LABEL[verdict.moment]}부터`,
       };
@@ -905,6 +905,21 @@ export const BLANK_MOMENT_LABEL: Record<Moment, string> = {
 };
 export const BLANK_UNSURE_LABEL = '잘 모르겠어요';
 
+/**
+ * 그날 대련 답의 한 줄(고치기 시트에서 접어 둘 때, 스펙 8-5). 「잡기 싸움에서 얼어붙었어요」·「한 번 걸어 봤어요」.
+ * 관찰 목표에 「잘 모르겠어요」로 답했으면 그 말 그대로.
+ */
+export function answerSummary(plan: PlanContent, answer: PlanAnswer): string {
+  if (answer.reach !== null) {
+    const label = reachChoices(plan).find((c) => c.reach === answer.reach)?.label;
+    if (label !== undefined) return label;
+  }
+  if (answer.blankMoments.length > 0) {
+    return `${answer.blankMoments.map((m) => BLANK_MOMENT_LABEL[m]).join(', ')} 얼어붙었어요`;
+  }
+  return BLANK_UNSURE_LABEL;
+}
+
 /** 저장 토스트(설계 11-3, 12-4). 막힘 칩에 위로·평가를 붙이지 않는다 */
 /**
  * 빠른 기록 저장 토스트. 기술도 이름 없는 메모도 없으면(`hasTechniques` false) 정리할 것이 없어 「정리는 …」을 빼고,
@@ -915,8 +930,8 @@ export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | 
   if (plan?.kind === 'moment' && answer?.reach != null && reachOutcome(answer.reach) === 'success') {
     if (plan.shape === 'ask') return '저장했어요 · 물어봤어요';
     return plan.moment === 'move' || plan.moment === 'chain'
-      ? '저장했어요 · 계획대로 한 번 걸어 봤어요'
-      : '저장했어요 · 계획대로 해 봤어요';
+      ? '저장했어요 · 목표대로 한 번 걸어 봤어요'
+      : '저장했어요 · 목표대로 해 봤어요';
   }
   return hasTechniques ? '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' : '저장했어요';
 }
@@ -992,7 +1007,7 @@ export function nextPlanChoices(
   ctx: SuggestContext,
   settle: (c: PlanContent) => PlanContent = (c) => c,
 ): NextChoice[] {
-  const keep: NextChoice = { key: 'keep', kind: 'keep', tag: '이 계획 한 번 더', title: plan.sentence, note: null };
+  const keep: NextChoice = { key: 'keep', kind: 'keep', tag: '이 목표 한 번 더', title: plan.sentence, note: null };
   const redo: NextChoice = {
     key: 'redo',
     kind: 'redo',
@@ -1010,7 +1025,7 @@ export function nextPlanChoices(
       kind: s.origin,
       tag: content.moment !== undefined ? `${tag} · ${MOMENT_LABEL[content.moment]}` : tag,
       title: isComplete ? sentence : content.moment !== undefined ? MOMENT_FORM[content.moment] : sentence,
-      note: isComplete ? ([note, ...planCaveats(content)].filter(Boolean).join(' · ') || null) : '칸을 채우러 계획 만들기로 가요',
+      note: isComplete ? ([note, ...planCaveats(content)].filter(Boolean).join(' · ') || null) : '칸을 채우러 목표 정하기로 가요',
       ...(isComplete
         ? { content, origin: s.origin }
         : { route: { moment: content.moment, from: s.origin === 'next' ? 'next' : 'easier' } }),
@@ -1036,7 +1051,7 @@ export function nextPlanChoices(
           key: 'fill',
           kind: 'fill',
           tag: '사범님 답으로',
-          title: '답 적고 계획 채우기',
+          title: '답 적고 목표 채우기',
           note: null,
           route: { moment: plan.moment },
         },

@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
@@ -13,13 +15,15 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Divider } from '@astryxdesign/core/Divider';
+import { Banner } from '@astryxdesign/core/Banner';
 import type { Session, SparringPlan, Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
-import type { PlanAnswer } from '../lib/plan';
-import type { Loss } from '../lib/records';
+import { answerSummary, type PlanAnswer } from '../lib/plan';
+import type { Loss, MemoRef } from '../lib/records';
 import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, chipsFromAnswer, type PlanChipState } from './PlanChips';
 import ConfirmSheet from './ConfirmSheet';
+import MemoEditSheet from './MemoEditSheet';
 
 interface QuickLogProps {
   isOpen: boolean;
@@ -41,6 +45,8 @@ interface QuickLogProps {
   lossOf?: (next: string[]) => Loss;
   /** 새 기록: 그날 이미 남긴 기록이 있는가 */
   hasRecordOn: (date: string) => boolean;
+  /** 새 기록: 그날 기록이 있을 때 「그 기록 고치기」(고치기 시트로 바꾼다, 스펙 8-5) */
+  onEditRecordOn?: (date: string) => void;
   /** 새 기록에서 날짜를 바꾸면 주소(`?date=`)도 바꾼다 */
   onChangeDate: (date: string) => void;
   onSave: (
@@ -49,8 +55,13 @@ interface QuickLogProps {
     date: string,
     answer: PlanAnswer | null,
     plan: SparringPlan | undefined,
+    /** 「오늘은 대련 안 했어요」(스펙 8-5). 그날 목표가 있을 때만 true가 된다 */
+    noSparring: boolean,
   ) => void;
   onDelete?: () => void;
+  /** 고치기: 이 기록을 정리하며 적은 말(스펙 8-5 「적은 말 고치기」) */
+  memos?: MemoRef[];
+  onEditMemo?: (ref: MemoRef, memo: string) => void;
   /** 「건너뛴 기술 적기」 */
   onWriteSkipped?: () => void;
   onClose: () => void;
@@ -74,13 +85,18 @@ export default function QuickLog({
   initialAnswer = null,
   lossOf,
   hasRecordOn,
+  onEditRecordOn,
   onChangeDate,
   onSave,
   onDelete,
   onWriteSkipped,
+  memos = [],
+  onEditMemo,
   onClose,
 }: QuickLogProps) {
   const isEdit = record !== undefined;
+  // 시트가 열린 동안은 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(고른 칩·적은 말이 저장 전이다, lib/unsaved-input.ts)
+  useUnsavedInput(isOpen);
   const [picked, setPicked] = useState<string[]>(record?.techniqueIds ?? []);
   // 고치기: 그 기록의 기술을 칩 맨 앞에 눌린 채로
   const [extra, setExtra] = useState<Technique[]>(() =>
@@ -100,6 +116,12 @@ export default function QuickLog({
   }));
   const planChips = plan !== undefined && chipState.planId === plan.id ? chipState.chips : EMPTY_CHIPS;
   const setPlanChips = (chips: PlanChipState) => setChipState({ planId: plan?.id, chips });
+  /** 「오늘은 대련 안 했어요」. 고르면 다른 대련 칩은 감추고 답은 남기지 않는다(스펙 8-5) */
+  const [noSparring, setNoSparring] = useState(record?.noSparring === true);
+  /** 고치기: 그날 대련의 답이 있으면 한 줄로 접어 둔다(스펙 8-5) */
+  const [isAnswerOpen, setIsAnswerOpen] = useState(!isEdit || (initialAnswer === null && record?.noSparring !== true));
+  /** 고치는 중인 적은 말. 닫으면 시트를 내리므로 열 때마다 처음 글로 시작한다 */
+  const [memoTarget, setMemoTarget] = useState<MemoRef | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'delete' | 'save'; loss: Loss } | null>(null);
 
   const chips = useMemo(() => {
@@ -126,6 +148,7 @@ export default function QuickLog({
     setQuery('');
     setUnknownNotes([]);
     setChipState({ planId: undefined, chips: EMPTY_CHIPS });
+    setNoSparring(false);
   };
 
   const close = () => {
@@ -151,25 +174,30 @@ export default function QuickLog({
 
   const isToday = date === today;
   const hasSomething = picked.length > 0 || unknownNotes.length > 0;
-  const answer = plan !== undefined ? answerFromChips(plan, planChips) : null;
+  const didNotSpar = plan !== undefined && noSparring;
+  const answer = plan !== undefined && !didNotSpar ? answerFromChips(plan, planChips) : null;
   /** 고치기: 처음 값과 다른가. 원래대로 되돌려 놓으면 다시 false */
   const isChanged =
     record !== undefined &&
     (date !== record.date ||
       !sameSet(picked, record.techniqueIds) ||
       unknownNotes.join('\n') !== record.unknownNotes.join('\n') ||
+      didNotSpar !== (record.noSparring === true) ||
       JSON.stringify(answer) !== JSON.stringify(plan?.id === initialPlanId ? initialAnswer : null));
   /**
    * 고른 것이 하나라도 있으면 손가락 실수(아래로 끌기·바깥 누르기)로 닫히지 않게 `form`, 아무것도 없으면 `info`로
    * 끌어 닫을 수 있게 둔다(디자인 라운드 6, 3-5). 손잡이가 보이는데 안 끌리던 문제. 끌기·속도·고무줄은 Astryx 시트가 한다.
    * 고치기는 바꾼 것이 있을 때만 `form`.
    */
-  const isDirty = isEdit ? isChanged || query.trim() !== '' : hasSomething || planChips !== EMPTY_CHIPS || query.trim() !== '';
+  const isDirty = isEdit
+    ? isChanged || query.trim() !== ''
+    : hasSomething || planChips !== EMPTY_CHIPS || noSparring || query.trim() !== '';
   const skipped = (record?.skippedTechniqueIds ?? []).filter((id) => picked.includes(id));
-  const isSameDayWarning = !isEdit && hasRecordOn(date);
+  /** 그날 기록이 있다. 다시 열어 저장하면 하나 더 생기던 문제: 고치기를 먼저 권하고 저장은 「따로 하나 더」로(스펙 8-5) */
+  const hasSameDay = !isEdit && hasRecordOn(date);
 
   const save = () => {
-    onSave(picked, unknownNotes, date, answer, plan);
+    onSave(picked, unknownNotes, date, answer, plan, didNotSpar);
     reset();
   };
   const trySave = () => {
@@ -227,11 +255,18 @@ export default function QuickLog({
                 <VStack gap={1}>
                   <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
                   <Text color="secondary">기억나는 기술만 눌러요. 없어도 남길 수 있어요.</Text>
-                  {isSameDayWarning ? (
-                    <Text type="supporting">이날 남긴 기록이 이미 있어요. 저장하면 하나 더 생겨요.</Text>
-                  ) : null}
                 </VStack>
               )}
+
+              {hasSameDay ? (
+                <Banner status="info" title="이날 기록이 있어요" collapsible={false}>
+                  {onEditRecordOn !== undefined ? (
+                    <HStack>
+                      <Button label="그 기록 고치기" variant="primary" size="lg" onClick={() => onEditRecordOn(date)} />
+                    </HStack>
+                  ) : null}
+                </Banner>
+              ) : null}
 
               <HStack gap={2} wrap="wrap">
                 {chips.map((tech) => (
@@ -312,17 +347,42 @@ export default function QuickLog({
               {plan !== undefined ? (
                 <>
                   <Divider />
-                  <VStack gap={3}>
-                    {plan.kind === 'moment' ? (
-                      <VStack gap={1}>
-                        <Text type="supporting">이번 계획</Text>
-                        <Text type="large" textWrap="balance">
-                          {plan.sentence}
-                        </Text>
-                      </VStack>
-                    ) : null}
-                    <PlanAnswerChips plan={plan} value={planChips} onChange={setPlanChips} />
-                  </VStack>
+                  {/* 고치기의 대련 칩은 그날 목표의 답이다. 다음 대련 목표로 읽히지 않게 「그날 대련」(스펙 8-5) */}
+                  {isEdit && !isAnswerOpen ? (
+                    <VStack gap={1}>
+                      <Text type="label">그날 대련</Text>
+                      <HStack hAlign="between" vAlign="center" gap={2}>
+                        <Text>{didNotSpar ? '대련 안 했어요' : answer !== null ? answerSummary(plan, answer) : '답하지 않았어요'}</Text>
+                        <Button label="고치기" variant="ghost" size="lg" onClick={() => setIsAnswerOpen(true)} />
+                      </HStack>
+                    </VStack>
+                  ) : (
+                    <VStack gap={3}>
+                      {isEdit ? <Text type="label">그날 대련</Text> : null}
+                      {plan.kind === 'moment' ? (
+                        <VStack gap={1}>
+                          <Text type="supporting">{isEdit ? '그날 목표' : '이번 목표'}</Text>
+                          <Text type="large" textWrap="balance">
+                            {plan.sentence}
+                          </Text>
+                        </VStack>
+                      ) : null}
+                      {/* 대련이 없던 날을 고를 칩. 맨 앞에 두고, 고르면 다른 칩은 감춘다(스펙 8-5) */}
+                      <HStack gap={2} wrap="wrap">
+                        <ToggleButton
+                          label={isToday && !isEdit ? '오늘은 대련 안 했어요' : '이날은 대련 안 했어요'}
+                          size="lg"
+                          isPressed={noSparring}
+                          onPressedChange={setNoSparring}
+                        />
+                      </HStack>
+                      {noSparring ? (
+                        <Text type="supporting">목표는 다음 대련으로 넘어가요</Text>
+                      ) : (
+                        <PlanAnswerChips plan={plan} value={planChips} onChange={setPlanChips} isPast={isEdit || !isToday} />
+                      )}
+                    </VStack>
+                  )}
                 </>
               ) : null}
 
@@ -334,6 +394,20 @@ export default function QuickLog({
                     endContent={<Icon icon="chevronRight" color="secondary" />}
                     onClick={onWriteSkipped}
                   />
+                </List>
+              ) : null}
+
+              {isEdit && memos.length > 0 && onEditMemo !== undefined ? (
+                <List hasDividers header={<Text type="label">적은 말 고치기</Text>}>
+                  {memos.map((m) => (
+                    <ListItem
+                      key={`${m.techniqueId}-${m.memo}`}
+                      label={byId(m.techniqueId)?.ko ?? m.techniqueId}
+                      description={m.memo}
+                      endContent={<Icon icon="chevronRight" color="secondary" />}
+                      onClick={() => setMemoTarget(m)}
+                    />
+                  ))}
                 </List>
               ) : null}
 
@@ -354,8 +428,17 @@ export default function QuickLog({
             ) : (
               // 늘 눌린다. 아무것도 안 골랐으면 하는 일을 그대로 말하고 secondary로 둔다(스펙 3)
               <Button
-                label={hasSomething ? `저장 · ${picked.length + unknownNotes.length}개` : answer !== null ? '저장' : '다녀온 것만 남기기'}
-                variant={hasSomething || answer !== null ? 'primary' : 'secondary'}
+                label={
+                  hasSameDay
+                    ? '따로 하나 더 남기기'
+                    : hasSomething
+                      ? `저장 · ${picked.length + unknownNotes.length}개`
+                      : answer !== null || didNotSpar
+                        ? '저장'
+                        : '다녀온 것만 남기기'
+                }
+                // 그날 기록이 있으면 「그 기록 고치기」가 먼저다(스펙 8-5)
+                variant={!hasSameDay && (hasSomething || answer !== null || didNotSpar) ? 'primary' : 'secondary'}
                 size="lg"
                 width="100%"
                 onClick={save}
@@ -364,6 +447,19 @@ export default function QuickLog({
           </LayoutFooter>
         }
       />
+      {memoTarget !== null ? (
+        <MemoEditSheet
+          isOpen
+          techniqueName={byId(memoTarget.techniqueId)?.ko ?? memoTarget.techniqueId}
+          memo={memoTarget.memo}
+          date={memoTarget.date}
+          onSave={(memo) => {
+            onEditMemo?.(memoTarget, memo);
+            setMemoTarget(null);
+          }}
+          onClose={() => setMemoTarget(null)}
+        />
+      ) : null}
       <ConfirmSheet
         isOpen={confirm !== null}
         title={confirm?.kind === 'save' ? '뺀 기술의 메모도 지울까요?' : '이 기록을 지울까요?'}

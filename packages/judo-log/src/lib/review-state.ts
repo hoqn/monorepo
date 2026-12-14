@@ -2,6 +2,7 @@ import type { AppState, Card, Grade, Session } from '../types';
 import { addDays, diffDays, startOfWeek, type DateString } from './date';
 import { RETURN_LIMIT, isReturnMode, isReturnWeek } from './rhythm';
 import { applyPlans, rehearsalOf } from './plan-cards';
+import { seedsAllowed } from './first-week';
 import {
   applyGrade,
   buildQueue,
@@ -43,6 +44,7 @@ export function queueOptionsOf(state: AppState, today: DateString): QueueOptions
     restWeeks: state.restWeeks.filter((w) => !went.has(w)),
     isReturn,
     ...(isReturn || isReturnWeek(state.sessions, today) ? { limit: Math.max(0, RETURN_LIMIT - seenToday(state, today)) } : {}),
+    ...(seedsAllowed(state, today) ? {} : { seeds: false }),
   };
 }
 
@@ -70,7 +72,11 @@ function progressOf(state: AppState, options: QueueOptions): Progress | null {
   const byId = new Map(state.cards.map((c) => [c.id, c]));
   const cardsOf = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
   const isPlanFirst = planFirstRule(options);
+  const repeated = new Set(reviewProgress.repeated ?? []);
   const isStillDue = (card: Card) => {
+    // 「다시 볼래요」로 끝에 다시 넣은 자리. 평가로 내일이 됐어도 이 복습에서는 한 번 더 본다(스펙 8-6)
+    if (repeated.has(card.id)) return card.archivedAt === undefined;
+    if (card.isSeed === true && options.seeds === false) return false;
     if (card.planId === undefined) return true;
     if (card.archivedAt !== undefined) return false;
     return card.planId === options.rehearsal?.planId ? isPlanFirst(card) : card.dueDate <= options.today;
@@ -144,19 +150,57 @@ export function startReviewState(prev: AppState, today: DateString): AppState {
 function advanced(prev: AppState, today: DateString): AppState['reviewProgress'] {
   const progress = progressOf(prev, queueOptionsOf(prev, today));
   if (progress === null) return prev.reviewProgress;
+  const repeated = prev.reviewProgress?.repeated;
   return {
     queue: [...progress.done, ...progress.rest].map((c) => c.id),
     index: progress.done.length + 1,
     date: today,
+    ...(repeated !== undefined && repeated.length > 0 ? { repeated } : {}),
   };
 }
 
-/** 평가 하나. 카드의 다음 복습일을 옮기고 기록을 남긴다. */
+/**
+ * 이 복습에서 이 카드의 「다시 볼래요」 자리(스펙 8-6).
+ * - 'can': 누르면 끝에 한 번 더 나온다(밑 글 「이따 한 번 더」)
+ * - 'again': 끝에 다시 나온 그 장이다. 평가 버튼 대신 「봤어요」 하나(`seenAgainState`), 다음은 1일 후 그대로
+ * - null: 하던 복습이 아니다
+ */
+export function repeatInReview(state: AppState, cardId: string, today: DateString): 'can' | 'again' | null {
+  const progress = state.reviewProgress;
+  if (progress === null || progress.date !== today) return null;
+  return (progress.repeated ?? []).includes(cardId) ? 'again' : 'can';
+}
+
+/**
+ * 평가 하나. 카드의 다음 복습일을 옮기고 기록을 남긴다.
+ * 「다시 볼래요」(0)면 이 복습 끝에 한 번 더 넣는다. 한 복습에서 한 장은 한 번만(스펙 8-6).
+ * 다음 복습일은 그대로 1일 후다. 다시 나온 장도 전체 장수(「이어서 하기 · 복습 5/12」)에 든다.
+ * 다시 나온 장은 평가하지 않는다: 들어오면 「봤어요」(`seenAgainState`)로 넘긴다.
+ */
 export function gradeState(prev: AppState, cardId: string, grade: Grade, today: DateString): AppState {
+  const repeat = repeatInReview(prev, cardId, today);
+  if (repeat === 'again') return seenAgainState(prev, cardId, today);
+  const progress = advanced(prev, today);
+  const repeats = grade === 0 && progress !== null && repeat === 'can';
   return {
     ...prev,
     cards: prev.cards.map((c) => (c.id === cardId ? applyGrade(c, grade, today) : c)),
     reviewLog: [...prev.reviewLog, { cardId, date: today, grade }],
+    reviewProgress:
+      repeats && progress !== null
+        ? { ...progress, queue: [...progress.queue, cardId], repeated: [...(progress.repeated ?? []), cardId] }
+        : progress,
+  };
+}
+
+/**
+ * 끝에 다시 나온 장의 「봤어요」(스펙 8-6, Z씨 결정). 몇 분 뒤 다시 맞힌 것은 하루 뒤 기억의 증거가 아니라 간격을 옮기지 않는다
+ * (첫 「다시 볼래요」로 이미 처음 단계·1일 후). 기록은 평가(`reviewLog`)가 아니라 `reviewSeen`에 한 번만 남긴다.
+ */
+export function seenAgainState(prev: AppState, cardId: string, today: DateString): AppState {
+  return {
+    ...prev,
+    reviewSeen: [...(prev.reviewSeen ?? []), { cardId, date: today }],
     reviewProgress: advanced(prev, today),
   };
 }
@@ -202,5 +246,5 @@ export function planSavedToast(
     isReturn: options.isReturn,
   });
   const isTomorrow = isDueOn({ id: 'new', planId: 'new', type: '심상', front: '', step: 0, dueDate: today });
-  return `계획을 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
+  return `목표를 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
 }

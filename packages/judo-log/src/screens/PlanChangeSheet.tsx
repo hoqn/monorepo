@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
@@ -41,6 +43,8 @@ export default function PlanChangeSheet({
 }: PlanChangeSheetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(plan?.sentence ?? '');
+  // 열린 동안은 새 버전으로 바꾸지 않는다(고치던 문장, lib/unsaved-input.ts)
+  useUnsavedInput(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -60,7 +64,7 @@ export default function PlanChangeSheet({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      label={isEditing ? '문장 고치기' : '계획 바꾸기'}
+      label={isEditing ? '문장 고치기' : '목표 바꾸기'}
       height="hug"
       // 목록은 고르는 메뉴라 끌어 닫히게(info), 문장을 고치는 동안만 입력을 지킨다(form). 디자인 라운드 6, 3-5
       purpose={isEditing ? 'form' : 'info'}
@@ -69,12 +73,12 @@ export default function PlanChangeSheet({
         <VStack gap={3} padding={4}>
           <Heading level={2}>문장 고치기</Heading>
           <TextArea
-            label="계획 문장"
+            label="목표 문장"
             value={draft}
             onChange={setDraft}
             rows={2}
             size="lg"
-            description="한 호흡에 말할 수 있게 짧게요"
+            description="대련 중에 떠올릴 수 있게 짧게요"
             hasAutoFocus
           />
           <Button
@@ -88,7 +92,7 @@ export default function PlanChangeSheet({
         </VStack>
       ) : (
         <VStack gap={2} padding={4}>
-          <Heading level={2}>계획 바꾸기</Heading>
+          <Heading level={2}>목표 바꾸기</Heading>
           <List hasDividers>
             {next !== null ? (
               <ListItem
@@ -108,7 +112,7 @@ export default function PlanChangeSheet({
             ) : null}
             <ListItem label="처음부터 다시 고르기" endContent={chevron} onClick={onRedo} />
             <ListItem label="문장만 고치기" endContent={chevron} onClick={() => setIsEditing(true)} />
-            <ListItem label="이번 주는 계획 없이" description="다음 주에 다시 물어볼게요" onClick={onPlanOff} />
+            <ListItem label="이번 주는 목표 없이" description="다음 주에 다시 물어볼게요" onClick={onPlanOff} />
           </List>
         </VStack>
       )}

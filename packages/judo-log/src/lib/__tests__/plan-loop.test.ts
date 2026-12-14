@@ -214,9 +214,9 @@ describe('루프 닫힘 지표(설계 8장)', () => {
     expect(loopClosedCount(s.sessions, s.plans, s.planChecks)).toBe(2);
   });
 
-  it('저장 토스트: 걸어 본 칩만 「계획대로」, 막힘 칩에는 아무 말도 붙이지 않는다', () => {
+  it('저장 토스트: 걸어 본 칩만 「목표대로」, 막힘 칩에는 아무 말도 붙이지 않는다', () => {
     const p = withPlan(MOVE_OUCHI).plans[0]!;
-    expect(savedToast(p, reach('tried-blocked'))).toBe('저장했어요 · 계획대로 한 번 걸어 봤어요');
+    expect(savedToast(p, reach('tried-blocked'))).toBe('저장했어요 · 목표대로 한 번 걸어 봤어요');
     expect(savedToast(p, reach('froze'))).toBe('저장했어요. 정리는 출퇴근길에 몇 분이면 돼요');
     expect(savedToast(p, null)).toBe('저장했어요. 정리는 출퇴근길에 몇 분이면 돼요');
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ENTRIES, ScrollPositions, scrollTargetFor } from '../scroll-memory';
+import { EntryMemory, MAX_ENTRIES, ScrollPositions, openSections, openSectionsKey, scrollTargetFor } from '../scroll-memory';
 
 describe('화면을 옮길 때 본문 자리(scrollTargetFor)', () => {
   it('앞으로 가는 이동(쌓기·바꿔 쓰기)은 맨 위', () => {
@@ -33,5 +33,21 @@ describe('기록 칸별 위치(ScrollPositions)', () => {
     for (let i = 0; i <= MAX_ENTRIES; i += 1) p.set(`k${i}`, i);
     expect(p.get('k0')).toBeUndefined();
     expect(p.get(`k${MAX_ENTRIES}`)).toBe(MAX_ENTRIES);
+  });
+});
+
+describe('펼친 섹션(기술 찾아보기 2차 5, openSections)', () => {
+  it('기록 칸 + 기술마다 따로 기억한다(바꿔 쓰기로 칸이 같아도 기술이 다르면 처음 모양)', () => {
+    openSections.set(openSectionsKey('k1', 'seoi-nage'), ['entry', 'mistakes']);
+    expect(openSections.get(openSectionsKey('k1', 'seoi-nage'))).toEqual(['entry', 'mistakes']);
+    expect(openSections.get(openSectionsKey('k1', 'ippon-seoi-nage'))).toBeUndefined();
+    expect(openSections.get(openSectionsKey('k2', 'seoi-nage'))).toBeUndefined();
+  });
+
+  it('스크롤 자리와 같이 오래된 칸부터 잊는다', () => {
+    const memory = new EntryMemory<string[]>();
+    for (let i = 0; i <= MAX_ENTRIES; i++) memory.set(`e${i}`, ['entry']);
+    expect(memory.get('e0')).toBeUndefined();
+    expect(memory.get(`e${MAX_ENTRIES}`)).toEqual(['entry']);
   });
 });

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -13,7 +14,8 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { MOMENTS, type AppState, type Moment, type PlanContent, type PlanOrigin, type PlanPart } from '../types';
 import { byId, groupOf, searchTechniques } from '../data/techniques';
 import type { PlanEntry } from '../lib/router';
@@ -86,7 +88,7 @@ const MINE_LABEL: Record<MineTarget, string> = {
   grip: '어디를 먼저 잡을지',
   trigger: '신호',
   response: '대응',
-  sentence: '계획 문장',
+  sentence: '목표 문장',
 };
 
 const settle = settlePlan;
@@ -158,6 +160,8 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   const [showAll, setShowAll] = useState(false);
   const [mine, setMine] = useState<{ target: MineTarget; text: string } | null>(null);
   const [search, setSearch] = useState<{ target: SearchTarget; query: string } | null>(null);
+  // 만드는 동안 고른 것·적은 말은 저장 전이다. 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(lib/unsaved-input.ts)
+  useUnsavedInput(true);
 
   const setContent = (next: PlanContent) => {
     if (next.moment !== content?.moment) setShowAll(false);
@@ -175,7 +179,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
   // ── P1 ──
   if (content === null) {
     return (
-      <FlowFrame onExit={onExit} status="1 / 2" progress={{ value: 1, max: 2, label: '계획 만들기 진행' }}>
+      <FlowFrame onExit={onExit} status="1 / 2" progress={{ value: 1, max: 2, label: '목표 정하기 진행' }}>
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={1} textWrap="balance">
@@ -211,7 +215,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
               );
             })}
           </VStack>
-          <Button label="아직 모르겠어요 · 하얘지는 곳만 봐 두기" variant="ghost" size="lg" onClick={onObserve} />
+          <Button label="아직 모르겠어요 · 얼어붙는 곳만 봐 두기" variant="ghost" size="lg" onClick={onObserve} />
         </VStack>
       </FlowFrame>
     );
@@ -571,7 +575,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
     <FlowFrame
       onExit={onExit}
       status={`${MOMENT_LABEL[m]} · 2 / 2`}
-      progress={{ value: 2, max: 2, label: '계획 만들기 진행' }}
+      progress={{ value: 2, max: 2, label: '목표 정하기 진행' }}
       actions={
         <VStack gap={2}>
           <Button
@@ -597,13 +601,13 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
         <Card variant="muted" padding={4}>
           <VStack gap={1}>
             <HStack>
-              <Token label="내 계획" size="sm" />
+              <Token label="내 목표" size="sm" />
             </HStack>
             <Text type="display-3" textWrap="balance">
               {shownSentence}
             </Text>
             <Text type="supporting" hasTabularNumbers>
-              {missing ?? (length <= ONE_BREATH ? `${length}자 · 한 호흡이에요` : '조금 길어요. 한 호흡에 말해 보세요')}
+              {missing ?? (length <= ONE_BREATH ? '짧아서 외우기 좋아요' : '조금 길어요. 더 줄여 볼까요?')}
             </Text>
             {caveats.map((c) => (
               <Text key={c} type="supporting">
@@ -673,7 +677,7 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
               onChange={(text) => setMine({ ...mine, text })}
               rows={2}
               size="lg"
-              description="한 호흡에 말할 수 있게 짧게요"
+              description="대련 중에 떠올릴 수 있게 짧게요"
               hasAutoFocus
             />
             <Button

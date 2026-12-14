@@ -4,7 +4,7 @@
  *
  *   node scripts/shoot-my-cards.mjs [기준 주소]   # docs/design-pass/my-cards-*.png
  *
- * 기대와 다르면 실패로 끝난다: 정리 끝 문구(계획 있을 때·없을 때), 이번 주 「내 카드 4장부터」, 다음 날 복습 10장 중 1~4번째가
+ * 기대와 다르면 실패로 끝난다: 정리 끝 문구(계획 있을 때도 정리 끝으로 바로, 스펙 8-2), 이번 주 「내 카드 4장부터」, 다음 날 복습 10장 중 1~4번째가
  * 내 카드이고 기본 카드에만 「기본 카드」 표시, 복습 끝 「내 카드는 3일 뒤에 다시 나와요」, 이미 있던 카드의 복습일이 그대로인지.
  */
 import { mkdirSync } from 'node:fs';
@@ -75,7 +75,7 @@ const PLAN = {
 const states = {
   /** 오늘 기록 하나(업어치기·밭다리후리기)를 정리할 차례, 계획 없음 → 정리 끝(Handoff) */
   'organize-handoff': () => base({ sessions: [pending], cards: Array.from({ length: 30 }, (_, i) => seedCard(i, day(Math.floor(i / 10)))) }),
-  /** 같은 기록, 활성 계획과 이 기록의 회고가 있음 → 계획 고르기(NextPlan) */
+  /** 같은 기록, 활성 계획과 이 기록의 회고(빠른 기록에서 답함)가 있음 → 돌아보기·다음 계획 없이 정리 끝(스펙 8-2) */
   'organize-plan': () =>
     base({
       sessions: [pending],
@@ -166,20 +166,16 @@ try {
     await narrow('organize-handoff', '#/organize', organizeTwo);
   }
 
-  // ── 2. 정리 끝, 계획 고르기(NextPlan) ──
+  // ── 2. 정리 끝, 계획이 있어도 정리 끝으로 바로(스펙 8-2) ──
   {
     const p = await open('organize-plan', '#/organize');
     await organizeTwo(p);
-    // 회고(RP)가 먼저 나오면 넘긴다
-    if ((await body(p)).includes('다음') && !(await body(p)).includes('어떤 계획으로')) await p.click('다음', 900);
     const text = await body(p);
-    expect(text.includes('정리 끝 · 카드 4장은 내일 복습에 나와요'), 'NextPlan 위 한 줄 「정리 끝 · 카드 4장은 내일 복습에 나와요」');
-    await shot(p, 'organize-nextplan');
+    expect(text.includes('카드 4장이 생겼어요') && text.includes('내일 복습에 먼저 나와요'), '계획이 있어도 바로 정리 끝 「카드 4장이 생겼어요」');
+    expect(!text.includes('대련 돌아보기') && !text.includes('어떤 계획으로'), '돌아보기(이미 답함)·다음 계획이 끼지 않는다');
+    await shot(p, 'organize-plan-handoff');
     await p.close();
-    await narrow('organize-plan', '#/organize', async (q) => {
-      await organizeTwo(q);
-      if ((await body(q)).includes('다음') && !(await body(q)).includes('어떤 계획으로')) await q.click('다음', 900);
-    });
+    await narrow('organize-plan', '#/organize', organizeTwo, 'organize-plan');
   }
 
   // ── 3. 다음 날: 이번 주 할 일 줄 → 복습 → 복습 끝 ──

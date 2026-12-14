@@ -78,6 +78,8 @@ export interface QueueOptions {
   isReturn?: boolean;
   /** 하루 장수 상한. 없으면 `DAILY_LIMIT`. 복귀 중과 복귀한 주는 계획 카드까지 합쳐 5장(`RETURN_LIMIT`) */
   limit?: number;
+  /** false면 기본 카드(`isSeed`)를 오늘 큐에 넣지 않는다(첫 기록 다음 날부터, `seedsAllowed`). 없으면 넣는다 */
+  seeds?: boolean;
 }
 
 /** 이 날이나 그 수련일이 쉬는 주에 드는가 */
@@ -172,14 +174,17 @@ export interface Queue {
  * 3. 오늘 큐에 내 카드(`isOwnCard`)가 있으면 복습일이 된 기본 카드는 합쳐 `SEED_FILL`장까지만(스펙 6-3).
  *    앞당긴 카드와 계획 카드는 자르지 않고 장수에만 든다. 간격은 건드리지 않는다
  * 4. 20장에서 자름(복귀 중·복귀한 주는 `limit` 5장, 계획 카드 포함)
+ * 첫 기록 전과 첫 기록한 날(`seeds: false`)에는 기본 카드를 아예 넣지 않는다(스펙 8-4)
  *
  * 앞당긴 카드를 앞에 두는 이유: 목적이 시험 통과가 아니라 매트 위에서의 수행이라
  * 실전 직전 복습의 가치가 가장 높다(기획서 8장). 밀린 카드가 상한을 다 채워서
  * 정작 내일 쓸 기술이 잘려나가면 보정이 있으나 마나가 된다. 앞당김은 최근 세션에
  * 태그한 기술로만 좁혀져 있어 밀린 카드를 통째로 밀어내지도 않는다.
  */
-export function buildQueue(cards: Card[], options: QueueOptions): Queue {
+export function buildQueue(all: Card[], options: QueueOptions): Queue {
   const { today } = options;
+  // 첫 기록 전과 첫 기록한 날에는 기본 카드를 내지 않는다(스펙 8-4)
+  const cards = options.seeds === false ? all.filter((c) => c.isSeed !== true) : all;
 
   const planFirst = cards.filter(planFirstRule(options));
   const spaced = cards.filter((c) => isSpaced(c, options.rehearsal));

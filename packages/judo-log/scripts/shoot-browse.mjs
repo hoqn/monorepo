@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션) · basics(기초 이름 줄). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -25,6 +25,17 @@ const expect = (ok, what) => {
   console.log(`${ok ? '  ok  ' : '실패  '}${what}`);
   if (!ok) failed += 1;
 };
+/** 비교 시트의 「무엇이 다른지」 첫 문장 아래 끝과 시트가 보이는 영역(스크롤하지 않고) */
+const firstDiffInView = (p) =>
+  p.eval(`(() => {
+    const sheet = document.querySelector('.astryx-bottom-sheet');
+    const label = [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === '무엇이 다른지');
+    const first = label?.parentElement?.children[1]?.querySelector('*') ?? label?.parentElement?.children[1];
+    const r = first?.getBoundingClientRect();
+    const box = sheet.getBoundingClientRect();
+    const visibleBottom = Math.min(box.bottom, innerHeight);
+    return { firstTop: Math.round(r?.top ?? -1), firstBottom: Math.round(r?.bottom ?? -1), sheetTop: Math.round(box.top), visibleBottom: Math.round(visibleBottom), visibleHeight: Math.round(visibleBottom - Math.max(box.top, 0)), ok: r !== undefined && r.bottom <= visibleBottom };
+  })()`);
 const body = (p) => p.eval('document.body.innerText');
 const stored = (p) => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2'))`);
 const shot = (p, name) => p.screenshot(join(OUT, `browse-${name}.png`));
@@ -261,6 +272,239 @@ try {
     }, 'video-paused', fixtureState({ autoplayVideo: true }));
   }
 
+  // ── 2차 3. 자세히 본문의 낱말: 섹션마다 처음 나온 곳만 점선 밑줄 단추 ──
+  if (want('terms')) {
+    const p = await open('#/tech/seoi-nage');
+    await sleep(1200);
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체') && !b.closest('[role="alert"], .astryx-banner')).forEach((b) => b.click())`);
+    await sleep(900);
+    const marks = await p.eval(`(() => {
+      const all = [...document.querySelectorAll('button[data-term]')].filter((b) => b.getBoundingClientRect().height > 0);
+      return all.map((b) => {
+        const cs = getComputedStyle(b);
+        const r = b.getBoundingClientRect();
+        // 섹션: 가장 가까운 접기 칸(펼친 내용) 
+        let el = b.parentElement;
+        let trigger = null;
+        while (el !== null && trigger === null) {
+          const t = el.querySelector('button[aria-expanded]');
+          if (t !== null && !t.textContent.trim().startsWith('출처 전체')) trigger = t.textContent.trim().slice(0, 8);
+          el = el.parentElement;
+        }
+        return {
+          term: b.dataset.term,
+          name: b.textContent.trim(),
+          role: b.getAttribute('role') ?? b.tagName.toLowerCase(),
+          popup: b.getAttribute('aria-haspopup'),
+          deco: cs.textDecorationLine + ' ' + cs.textDecorationStyle,
+          h: Math.round(r.height),
+          section: trigger,
+        };
+      });
+    })()`);
+    console.log(`  정보 본문 낱말 ${marks.length}개: ${marks.map((m) => `${m.section ?? '?'}·${m.name}(${m.h})`).join(', ')}`);
+    expect(marks.length > 0, '자세히 본문에 낱말 단추가 있다');
+    expect(marks.every((m) => m.role === 'button' && m.popup === 'dialog' && m.name.length > 0), '낱말은 button, 이름은 보이는 낱말 그대로, aria-haspopup="dialog"');
+    expect(marks.every((m) => m.deco === 'underline dotted'), `점선 밑줄 ${[...new Set(marks.map((m) => m.deco))].join(' / ')}`);
+    expect(marks.every((m) => m.h >= 43.5), `누르는 높이 44px 이상 (${[...new Set(marks.map((m) => m.h))].join(', ')})`);
+    const dup = marks.filter((m, i) => marks.findIndex((x) => x.section === m.section && x.term === m.term) !== i);
+    expect(marks.every((m) => m.section !== null) && dup.length === 0, `섹션마다 처음 나온 곳만 ${dup.length ? JSON.stringify(dup) : ''}`);
+    const firstName = marks[0]?.name;
+    await p.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
+    await sleep(300);
+    await shot(p, 'terms-body');
+    await p.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).click()`);
+    await sleep(900);
+    const sheetText = await body(p);
+    expect(sheetText.includes('용어 전체 보기') && sheetText.includes('맞잡았을 때 상대의 깃을 잡은 손'), `누르면 풀이 시트 (${firstName} → 깃 잡은 손)`);
+    await shot(p, 'terms-sheet');
+    await p.close();
+
+    await narrow('#/tech/seoi-nage', async (n) => {
+      await sleep(1200);
+      await n.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].filter((b) => !b.textContent.trim().startsWith('출처 전체')).forEach((b) => b.click())`);
+      await sleep(900);
+      await n.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
+      await sleep(300);
+    }, 'terms-body');
+  }
+
+  // ── 기록 수(Z씨 결정): 0번이면 목록 줄 「기록 0번」과 상세 「내 기록 0번」을 감춘다. 1번 이상이면 보인다 ──
+  if (want('counts')) {
+    const state = fixtureState({ autoplayVideo: false });
+    // 기록을 지우고 메모만 남은 기술: 내 기술 목록에는 남고 기록 수는 0
+    state.notes['uchi-mata'] = [{ memo: '끌어올리며 다리 높이', date: state.sessions[0].date }];
+    for (const width of [375, 320]) {
+      const p = await open('#/tech', { state, width, height: width === 375 ? 812 : 568 });
+      const rows = JSON.parse(await p.eval(`JSON.stringify(Object.fromEntries(['허벅다리걸기', '밭다리후리기'].map((name) => {
+        const label = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent.trim() === name);
+        return [name, label?.closest('li')?.innerText.replace(/\\s+/g, ' ').trim() ?? null];
+      })))`));
+      expect(rows['허벅다리걸기'] !== null && !/기록/.test(rows['허벅다리걸기']), `${width} 기록 0번(메모만) 목록 줄에 기록 수 없음 (${rows['허벅다리걸기']})`);
+      expect(/기록 2번/.test(rows['밭다리후리기'] ?? ''), `${width} 기록 2번 목록 줄에 「기록 2번」 (${rows['밭다리후리기']})`);
+      if (width === 375) await shot(p, 'counts-list');
+      await p.close();
+    }
+    const zero = await open('#/tech/uchi-mata', { state });
+    await sleep(800);
+    const zeroText = await body(zero);
+    expect(!/내 기록 \d+번/.test(zeroText), `기록 0번 상세에 「내 기록 N번」 없음`);
+    await shot(zero, 'counts-detail-zero');
+    await zero.close();
+    const two = await open('#/tech/o-soto-gari', { state });
+    await sleep(800);
+    expect(/내 기록 2번/.test(await body(two)), '기록 2번 상세에 「내 기록 2번」');
+    await two.close();
+  }
+
+  // ── 2차 4. 이름: 머리 줄은 일본어 읽기만, 한자·로마자는 자세히 맨 아래 「다른 이름」, 복습 카드에 한자 없음 ──
+  if (want('names')) {
+    const HAN = /[぀-ヿ㐀-䶿一-鿿]/;
+    const p = await open('#/tech/seoi-nage');
+    await sleep(1200);
+    const head = await p.eval(`(() => { const h = document.querySelector('h1'); return h?.parentElement ? [...h.parentElement.children].map((n) => n.textContent.trim()) : []; })()`);
+    expect(JSON.stringify(head) === JSON.stringify(['업어치기', '세오이나게']), `머리 줄은 「업어치기 / 세오이나게」만 (${head.join(' / ')})`);
+    const tokens = await body(p);
+    expect(/내 기록 \d+번/.test(tokens) && !/연습 \d+회/.test(tokens), `「연습 N회」 → 「${tokens.match(/내 기록 \d+번/)?.[0]}」`);
+    await shot(p, 'names-head');
+    const other = await p.eval(`(() => {
+      const label = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent.trim() === '다른 이름');
+      const value = label?.parentElement?.children[1]?.textContent.trim() ?? null;
+      const src = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('출처 전체'));
+      return { value, below: label && src ? label.getBoundingClientRect().top > src.getBoundingClientRect().bottom : false };
+    })()`);
+    expect(other.value === '背負投 · Seoi-nage' && other.below, `자세히 맨 아래 「다른 이름」 ${JSON.stringify(other)}`);
+    await p.scrollTo('다른 이름', 400);
+    await shot(p, 'names-other');
+    const visible = (await body(p)).replace(/다른 이름\n[^\n]*/, '');
+    expect(!visible.includes('背負投') && !/Seoi-nage\b/.test(visible.replace(/Seoi-nage\n/g, '')), '「다른 이름」 밖 화면 글에 한자 이름 없음');
+    // 찾기: 한자·로마자
+    await p.goto(`${BASE}/#/tech`, 1200);
+    await p.eval(`(() => { const el = document.querySelector('input[type="search"], input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '背負投'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(700);
+    expect((await body(p)).includes('업어치기'), '한자 「背負投」로 찾으면 업어치기');
+    await p.close();
+
+    // 복습: 답 칸에 한자 없음, 오른쪽 위 한자 없음
+    const r = await open('#/review');
+    let found = false;
+    for (let i = 0; i < 20 && !found; i++) {
+      const t = await body(r);
+      if (t.includes('오늘 몫은 끝났어요')) break;
+      const top = await r.eval(`document.querySelector('h2')?.textContent ?? ''`);
+      if (t.includes('답 확인')) await r.click('답 확인', 500);
+      else if (t.includes('다 떠올렸어요')) await r.click('다 떠올렸어요', 500);
+      const after = await body(r);
+      if (after.includes('오소토가리') || after.includes('세오이나게') || after.includes('오우치가리')) {
+        found = true;
+        expect(!HAN.test(after), `복습 카드에 한자 없음 (${top} → ${(after.match(/[^\n]*(오소토가리|세오이나게|오우치가리)[^\n]*/) ?? [''])[0]})`);
+        await shot(r, 'names-review');
+        break;
+      }
+      await r.click('기억나요', 700);
+    }
+    expect(found, '이름 카드(답에 일본어 읽기)를 만났다');
+    await r.close();
+
+    await narrow('#/tech/seoi-nage', async () => { await sleep(1200); }, 'names-head');
+    await narrow('#/review', async (n) => {
+      for (let i = 0; i < 20; i++) {
+        const t = await body(n);
+        if (t.includes('답 확인')) await n.click('답 확인', 500);
+        else if (t.includes('다 떠올렸어요')) await n.click('다 떠올렸어요', 500);
+        if (/오소토가리|세오이나게|오우치가리/.test(await body(n))) break;
+        await n.click('기억나요', 700);
+      }
+    }, 'names-review');
+  }
+
+  // ── 2차 5. 뒤로 단추: 다른 기술에서 왔으면 「‹ 그 기술」(브라우저 뒤로와 같다), 아니면 「‹ 기술」. 펼친 섹션은 기록 칸마다 ──
+  if (want('back')) {
+    const backLabel = (p) => p.eval(`document.querySelector('[aria-label="주 메뉴"] button')?.textContent.trim() ?? ''`);
+    const opened = (p) => p.eval(`[...document.querySelectorAll('button[aria-expanded="true"]')].map((b) => (/^(안전|들어가는 법|실전 상황|연결|되치기|흔한 실수|혼자 하는 연습)/.exec(b.textContent.trim()) ?? [])[1]).filter(Boolean)`);
+    const p = await open('#/tech');
+    await sleep(800);
+    await p.click('업어치기', 1500);
+    expect((await backLabel(p)) === '기술', `목록에서 연 상세는 「‹ 기술」 (${await backLabel(p)})`);
+    expect(JSON.stringify(await opened(p)) === JSON.stringify(['들어가는 법']), `처음은 들어가는 법만 펼침 (${(await opened(p)).join(',')})`);
+    // 흔한 실수를 펼친다
+    await p.eval(`[...document.querySelectorAll('button[aria-expanded="false"]')].find((b) => b.textContent.trim().startsWith('흔한 실수')).click()`);
+    await sleep(600);
+    const before = await opened(p);
+    // 비교 시트 → 한팔업어치기 → 상세로 가기
+    await p.click('헷갈리는 기술', 1500);
+    await p.click('한팔업어치기', 900);
+    await p.click('한팔업어치기 상세로 가기', 1500);
+    expect((await p.eval('location.hash')) === '#/tech/ippon-seoi-nage', '한팔업어치기 상세');
+    expect((await backLabel(p)) === '업어치기', `다른 기술에서 왔으면 「‹ 업어치기」 (${await backLabel(p)})`);
+    await shot(p, 'back-from-technique');
+    await p.click('업어치기', 1500);
+    expect((await p.eval('location.hash')) === '#/tech/seoi-nage', `「‹ 업어치기」는 뒤로 가기 (${await p.eval('location.hash')})`);
+    expect((await backLabel(p)) === '기술', `돌아온 업어치기는 다시 「‹ 기술」 (${await backLabel(p)})`);
+    const after = await opened(p);
+    expect(JSON.stringify(after) === JSON.stringify(before) && after.includes('흔한 실수'), `뒤로 오면 펼친 섹션 그대로 (${before.join(',')} → ${after.join(',')})`);
+    // 앞으로 다시 열면(새 칸) 처음 모양
+    await p.click('기술', 1200);
+    await p.click('업어치기', 1500);
+    expect(JSON.stringify(await opened(p)) === JSON.stringify(['들어가는 법']), `목록에서 새로 열면 처음 모양 (${(await opened(p)).join(',')})`);
+    await p.close();
+
+    // 주소로 바로 연 상세는 「‹ 기술」
+    const d = await open('#/tech/ippon-seoi-nage');
+    await sleep(800);
+    expect((await backLabel(d)) === '기술', `주소로 바로 연 상세는 「‹ 기술」 (${await backLabel(d)})`);
+    await d.close();
+
+    /** 320: 뒤로 단추 글자 말줄임 없음, 톱니와 겹치지 않음 */
+    const backFit = (n) => n.eval(`(() => {
+      const nav = document.querySelector('[aria-label="주 메뉴"]');
+      const b = nav.querySelector('button');
+      const gear = nav.querySelector('button[aria-label="설정"]');
+      const texts = [...b.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim() !== '');
+      const t = texts[0];
+      const cs = getComputedStyle(t);
+      return { label: b.textContent.trim(), sw: t.scrollWidth, cw: t.clientWidth, ellipsis: cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth, right: Math.round(b.getBoundingClientRect().right), gear: Math.round(gear.getBoundingClientRect().left), h: Math.round(b.getBoundingClientRect().height) };
+    })()`);
+    // 지금 갈 수 있는 가장 긴 이름: 업어떨어뜨리기(비교 시트 → 업어치기 상세로 가기)
+    await narrow('#/tech/seoi-otoshi', async (n) => {
+      await sleep(1200);
+      await n.click('헷갈리는 기술', 1500);
+      await n.click('업어치기', 900);
+      await n.click('업어치기 상세로 가기', 1500);
+      const f = await backFit(n);
+      expect(f.label === '업어떨어뜨리기' && f.sw <= f.cw && !f.ellipsis && f.right <= f.gear && f.h >= 44, `320 「‹ 업어떨어뜨리기」 말줄임 없음·톱니와 안 겹침 ${JSON.stringify(f)}`);
+    }, 'back-from-technique');
+    // 데이터에서 가장 긴 이름(소매들어허리채기, 아직 이어 주는 곳 없음): 기록 칸을 그대로 흉내 내 본다
+    await narrow('#/tech/sode-tsurikomi-goshi', async (n) => {
+      await sleep(1000);
+      await n.eval(`(() => { history.pushState({ depth: 1, key: 'longest', prev: '/tech/sode-tsurikomi-goshi' }, '', '#/tech/seoi-nage'); window.dispatchEvent(new Event('matbak:route')); return true; })()`);
+      await sleep(1200);
+      const f = await backFit(n);
+      expect(f.label === '소매들어허리채기' && f.sw <= f.cw && !f.ellipsis && f.right <= f.gear, `320 가장 긴 이름 「‹ 소매들어허리채기」 말줄임 없음·톱니와 안 겹침 ${JSON.stringify(f)}`);
+    }, 'back-longest');
+  }
+
+  // ── 기초 화면 이름 줄(Z씨 결정): 한글 읽기가 없어 제목 아래 줄 없음, 한자·로마자는 맨 아래 「다른 이름」 ──
+  if (want('basics')) {
+    const HAN = /[぀-ヿ㐀-䶿一-鿿]/;
+    const p = await open('#/tech/basics');
+    await sleep(1500);
+    const heads = await p.eval(`[...document.querySelectorAll('h2')].filter((h) => ['낙법', '예법과 기본자세', '기본 움직임'].includes(h.textContent.trim())).map((h) => ({ title: h.textContent.trim(), next: h.nextElementSibling?.textContent.trim() ?? null }))`);
+    expect(heads.length === 3 && heads.every((h) => h.next === null), `제목 아래 줄 없음 ${JSON.stringify(heads)}`);
+    const all = await body(p);
+    const at = all.lastIndexOf('다른 이름');
+    const above = all.slice(0, at);
+    const other = all.slice(at);
+    expect(at > 0 && !HAN.test(above) && !/Ukemi|Reiho/.test(above), '「다른 이름」 위 화면 글에 한자·로마자 없음');
+    expect(['受身 · Ukemi', '礼法 · Reiho', '基本動作 · Basic movements'].every((x) => other.includes(x)), `맨 아래 「다른 이름」 ${JSON.stringify(other.slice(0, 120))}`);
+    expect(!/Ushiro-ukemi|Yoko-ukemi|Ritsu-rei|Tsugi-ashi|Tai-sabaki/.test(above) && above.includes('뒤로 넘어지며 양팔로 바닥을 쳐'), '「영상에 나오는 순서」 줄은 로마자 없이 한글 설명만');
+    await shot(p, 'basics-head');
+    await p.scrollTo('다른 이름', 400);
+    await shot(p, 'basics-other');
+    await p.close();
+    await narrow('#/tech/basics', async (n) => { await sleep(1500); await n.scrollTo('다른 이름', 400); }, 'basics-other');
+  }
+
   // ── 4. 헷갈리는 기술 ──
   if (want('compare')) {
     const p = await open('#/tech/seoi-nage');
@@ -277,7 +521,17 @@ try {
     text = await body(p);
     expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('업어치기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지');
     expect(text.includes('무릎이 매트에 닿은 채 던지면 업어떨어뜨리기로 분류해요.'), '차이 문장의 괄호 속 한자는 숨긴다');
-    expect(text.includes('출처 있는 설명이 아직 없어요'), '가이드 없는 기술 칸은 「출처 있는 설명이 아직 없어요」');
+    // 2차 2: 출처 있는 기술이 하나뿐이면 비교 줄 없이, 없는 기술은 아래 한 줄
+    expect(!/\n거는 곳\n/.test(text) && !text.includes('\n한 줄\n') && !text.includes('출처 있는 설명이 아직 없어요'), '출처 있는 기술이 하나뿐이면 비교 줄을 보이지 않는다');
+    expect(text.includes('한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요'), '없는 기술은 아래 한 줄 「한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요」');
+    const tops = await p.eval(`(() => {
+      const sheet = document.querySelector('.astryx-bottom-sheet');
+      const leaf = (txt) => [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === txt)?.getBoundingClientRect().top ?? null;
+      return { pick: sheet.querySelector('[aria-label="비교할 기술"]')?.getBoundingClientRect().top ?? null, stage: sheet.querySelector('[data-video-stage]')?.getBoundingClientRect().top ?? null, diff: leaf('무엇이 다른지'), row: leaf('한 줄') };
+    })()`);
+    expect(tops.pick < tops.stage && tops.stage < tops.diff, `순서: 고르기 → 영상 → 「무엇이 다른지」 ${JSON.stringify(tops)}`);
+    const firstLine = await firstDiffInView(p);
+    expect(firstLine.ok, `375×812: 열자마자 「무엇이 다른지」 첫 문장 아래 끝이 시트 보이는 영역 안 ${JSON.stringify(firstLine)}`);
     const segs = await p.eval(`[...document.querySelectorAll('[aria-label="비교할 기술"] button')].map((n) => n.getAttribute('aria-label') ?? n.textContent.trim())`);
     expect(JSON.stringify(segs) === JSON.stringify(['업어치기', '한팔업어치기', '업어떨어뜨리기']), `고르기: 연 기술 먼저 (${segs.join(' | ')})`);
     await shot(p, 'compare-seoi');
@@ -347,7 +601,10 @@ try {
     expect(await waitState(1, 8000), '시트를 닫으면 상세 영상이 이어서 돈다');
     await v.close();
 
-    await narrow('#/tech/seoi-nage/vs', async () => { await sleep(1500); }, 'compare-seoi');
+    await narrow('#/tech/seoi-nage/vs', async (n) => {
+      await sleep(1500);
+      console.log(`  정보 320×568 첫 문장: ${JSON.stringify(await firstDiffInView(n))}`);
+    }, 'compare-seoi');
   }
 
   // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──

@@ -7,7 +7,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Token } from '@astryxdesign/core/Token';
 import type { InstructorQuestion, SparringPlan } from '../types';
 import { PLAN_ACTION_LABEL } from '../lib/primary-action';
-import { MOMENT_LABEL, ladderPosition, planCaveats } from '../lib/plan';
+import { MOMENT_LABEL, OBSERVE_SENTENCE, ladderPosition, planCaveats } from '../lib/plan';
 import { createGlosser } from '../lib/term-gloss';
 
 export interface PlanSuggestionView {
@@ -69,7 +69,7 @@ export default function PlanCard({
           <Text type="display-3" textWrap="balance">
             낙법과 기본 연결만
           </Text>
-          {plan?.kind === 'moment' ? <Text type="supporting">쉬기 전 계획 · {plan.sentence}</Text> : null}
+          {plan?.kind === 'moment' ? <Text type="supporting">쉬기 전 목표 · {plan.sentence}</Text> : null}
           <HStack gap={2} wrap="wrap">
             <Button label="기본기 보기" variant="secondary" size="lg" onClick={onOpenBasics} />
             <Button label="이번 주는 쉬어요" variant="ghost" size="lg" onClick={onRestThisWeek} />
@@ -88,9 +88,9 @@ export default function PlanCard({
       <Card padding={4}>
         <VStack gap={3}>
           <HStack>
-            <Token label="대련 계획" color="blue" size="sm" />
+            <Token label="대련 목표" color="blue" size="sm" />
           </HStack>
-          <Text type="large">{isPlanOff ? '이번 주는 계획 없이 가요' : '아직 대련 계획이 없어요'}</Text>
+          <Text type="large">{isPlanOff ? '이번 주는 목표 없이 가요' : '아직 대련 목표가 없어요'}</Text>
           {buildButton}
         </VStack>
       </Card>
@@ -102,12 +102,13 @@ export default function PlanCard({
       <Card padding={4}>
         <VStack gap={3}>
           <HStack>
-            <Token label="대련 계획 · 봐 두기" color="blue" size="sm" />
+            <Token label="대련 목표 · 봐 두기" color="blue" size="sm" />
           </HStack>
+          {/* 관찰 계획 문장은 앱이 정한 문장이다. 예전에 저장된 「하얘지는지」도 지금 말로 보인다(스펙 8-3) */}
           <Text type="display-3" textWrap="balance">
-            {plan.sentence}
+            {OBSERVE_SENTENCE}
           </Text>
-          <Text type="supporting">대련 끝나고 하나만 물을게요</Text>
+          <Text type="supporting">대련 뒤에 기록할 때 하나만 물어볼게요</Text>
           {suggestion !== null ? (
             <SuggestionBanner {...suggestion} onAccept={onAcceptSuggestion} onDismiss={onDismissSuggestion} />
           ) : null}
@@ -125,7 +126,7 @@ export default function PlanCard({
   const head =
     plan.kind === 'return'
       ? '다시 왔네요'
-      : `대련 계획 · ${plan.moment !== undefined ? MOMENT_LABEL[plan.moment] : ''}`;
+      : `대련 목표 · ${plan.moment !== undefined ? MOMENT_LABEL[plan.moment] : ''}`;
 
   return (
     <Card padding={4}>
@@ -134,7 +135,7 @@ export default function PlanCard({
           <Token label={head} color="blue" size="sm" />
           {ladder !== null ? (
             <Text type="supporting" hasTabularNumbers>
-              {ladder.step} / {ladder.total}
+              {ladder.total}단계 중 {ladder.step}단계
             </Text>
           ) : null}
         </HStack>

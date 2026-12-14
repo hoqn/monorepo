@@ -11,3 +11,14 @@ export const CARD_TONE: Record<CardType, 'gray' | 'teal' | 'orange' | 'purple' |
   심상: 'purple',
   '내 메모': 'blue',
 };
+
+/**
+ * 카드 유형의 화면 이름(스펙 8-3). 「심상」은 운동 심리 용어라 화면에는 「떠올리기」로. 저장값(`CardType`)은 그대로다.
+ */
+export const CARD_TYPE_LABEL: Record<CardType, string> = {
+  명칭: '명칭',
+  순서: '순서',
+  상황: '상황',
+  심상: '떠올리기',
+  '내 메모': '내 메모',
+};

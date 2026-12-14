@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
@@ -14,10 +16,11 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import { advanceDraft, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
+import { advanceDraft, keepTyped, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
 import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
 import { useScrollTopOn } from '../components/ScrollMemory';
+import { readingLine } from '../lib/name-display';
 
 /** 이만큼 지난 기록이면 건너뛰어도 된다고 먼저 말한다 */
 const OLD_RECORD_DAYS = 3;
@@ -25,6 +28,8 @@ const OLD_RECORD_DAYS = 3;
 interface OrganizeProps {
   session: Session;
   today: DateString;
+  /** 기술 정리 뒤에 「대련 돌아보기」가 한 단계 더 있는지. 진행 「정리 1 / 3」에 센다(스펙 8-2) */
+  hasReflectStep: boolean;
   /** 하던 정리. 쓰던 기술·글·앞 기술의 메모는 이 화면이 아니라 저장되는 상태가 들고 있다 */
   draft: OrganizeDraft | null;
   onChangeDraft: (draft: OrganizeDraft) => void;
@@ -45,6 +50,8 @@ interface OrganizeProps {
  */
 function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId: string) => void }) {
   const [query, setQuery] = useState('');
+  // 찾던 이름은 저장 전이다(정리 글은 초안으로 바로 저장된다, lib/unsaved-input.ts)
+  useUnsavedInput(query.trim() !== '');
   const hits = searchTechniques(query).slice(0, 5);
 
   return (
@@ -149,6 +156,7 @@ function StandardGuide({
 export default function Organize({
   session,
   today,
+  hasReflectStep,
   draft,
   onChangeDraft,
   onNext,
@@ -162,7 +170,12 @@ export default function Organize({
   const tech: Technique | undefined = byId(techniqueId ?? '');
   /** 들어올 때 본 첫 기술. FlowFrame이 본문을 이미 움직여 주므로 옆 움직임을 겹치지 않는다 */
   const [firstTechniqueId] = useState(techniqueId);
-  const isMatchStep = session.unknownNotes.length > 0 && !isMatchSkipped && session.organizedAt === undefined;
+  // 한 번 정리한 기록(기술을 더해 「정리 전」으로 돌아간 것 포함)은 이름 맞추기를 이미 물었다(스펙 8-5)
+  const isMatchStep =
+    session.unknownNotes.length > 0 &&
+    !isMatchSkipped &&
+    session.organizedAt === undefined &&
+    session.organizedTechniqueIds === undefined;
   // 다음 기술(주소는 그대로)은 맨 위에서 시작한다
   useScrollTopOn(isMatchStep ? 'match' : (techniqueId ?? ''));
 
@@ -206,6 +219,7 @@ export default function Organize({
   }
 
   const hasMemo = memo.trim() !== '';
+  const steps = total + (hasReflectStep ? 1 : 0);
   const writing = writingDraft(session, draft, { techniqueId: tech.id, memo, done });
 
   const advance = () => {
@@ -216,27 +230,33 @@ export default function Organize({
 
   const skip = (techniqueIds: string[]) => {
     const all = [...done, ...techniqueIds.map((id): OrganizeEntry => ({ techniqueId: id, memo: null }))];
-    onSkip(techniqueIds, writing, all.length >= total ? all : advanceDraft(session, draft, all));
+    // 적던 글은 초안에 남겨 「건너뛴 기술 적기」로 돌아오면 그대로 있게 한다(스펙 8-5)
+    onSkip(techniqueIds, writing, all.length >= total ? all : advanceDraft(session, keepTyped(writing), all));
   };
 
   return (
     <FlowFrame
       onExit={onExit}
-      status={`정리 ${position} / ${total}`}
-      progress={{ value: position, max: total, label: '정리 진행' }}
+      // 끝이 몇 단계 뒤인지 늘 보이게: 돌아보기까지 세고, 지금 기술 이름을 붙인다(스펙 8-2·8-3)
+      status={`정리 ${position} / ${steps} · ${tech.ko}`}
+      progress={{ value: position, max: steps, label: '정리 진행' }}
       actions={
+        // 건너뛰기는 적기 시작해도 늘 같은 자리에 보인다. 적은 게 있으면 「이 기술은 건너뛰기」(스펙 8-5)
         <HStack gap={2} vAlign="center">
           <Button
-            label={isLast ? '정리 끝내기' : '다음 기술'}
+            label={!isLast ? '다음 기술' : hasReflectStep ? '다음' : '정리 끝내기'}
             variant="primary"
             size="lg"
             width="100%"
             isDisabled={!hasMemo}
             onClick={advance}
           />
-          {hasMemo ? null : (
-            <Button label="기억 안 나요" variant="secondary" size="lg" onClick={() => skip([tech.id])} />
-          )}
+          <Button
+            label={hasMemo ? '이 기술은 건너뛰기' : '기억 안 나요'}
+            variant="secondary"
+            size="lg"
+            onClick={() => skip([tech.id])}
+          />
         </HStack>
       }
     >
@@ -257,13 +277,11 @@ export default function Organize({
             </HStack>
           ) : null}
 
-          {/* 정리 화면은 여유가 있어서, 일본어 병기를 자연스럽게 눈에 익히는 몇 안 되는 자리다 */}
+          {/* 정리 화면은 여유가 있어서, 일본어 읽기를 자연스럽게 눈에 익히는 몇 안 되는 자리다. 한자는 숨긴다(기술 찾아보기 2차 4) */}
           <VStack gap={1}>
             <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
             <Heading level={1}>{tech.ko}</Heading>
-            <Text type="supporting">
-              {tech.kanji} · {tech.jp}
-            </Text>
+            <Text type="supporting">{readingLine(tech)}</Text>
           </VStack>
 
           <TextArea

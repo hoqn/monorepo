@@ -4,7 +4,8 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Card } from '@astryxdesign/core/Card';
 import { ClickableCard } from '@astryxdesign/core/ClickableCard';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
@@ -27,6 +28,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { RECENT_VIEWS_SHOWN } from '../lib/recent-views';
 import TechniqueMark, { type MarkKind } from './TechniqueMark';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
+import { recordCountLabel } from '../lib/name-display';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
@@ -45,13 +47,18 @@ interface TechProps {
 /**
  * 탐색 축(3라운드). 49개를 한 줄로 늘어놓던 것을 입문자가 찾는 순서로 나눈다.
  * - 내 기술: 기록한 적 있는 것. 가장 자주 다시 찾는다.
- * - 입문 먼저: `isCore`. 처음 몇 달 도장에서 배우는 15개.
+ * - 입문: `isCore`. 처음 몇 달 도장에서 배우는 15개.
  * - 메치기 / 굳히기: 서서 / 바닥. 그 안은 분류 8종으로 묶고, 시합 금지 기술은 맨 아래에 따로 둔다.
  */
 type View = 'mine' | 'core' | '메치기' | '굳히기';
 
 /** 상세에 다녀와도 고른 축이 남도록 모듈에 기억해 둔다(화면 상태일 뿐, 저장하지 않는다). */
 let lastView: View | null = null;
+
+/** 다음에 기술 화면을 열 때 「입문」 축으로(「처음이에요」 카드의 「배운 기술 찾아보기」, 스펙 8-4) */
+export function openCoreViewNext(): void {
+  lastView = 'core';
+}
 
 function TechniqueRow({
   tech,
@@ -76,9 +83,14 @@ function TechniqueRow({
       description={`${tech.jp} · ${CATEGORY_LABEL[tech.category]}`}
       endContent={
         <HStack gap={2} vAlign="center">
-          {end !== undefined ? <Text type="supporting">{end}</Text> : null}
-          {showCore && tech.isCore === true ? <Token label="입문" size="sm" /> : null}
-          {tech.isForbidden === true ? <Token label="시합 금지" size="sm" color="red" /> : null}
+          {/* 기록 수와 꼬리표는 위아래로 쌓는다. 옆으로 두면 320에서 「기록 12번」+「시합 금지」가 이름 칸이 일곱 글자도 안 들어가게 좁아져 이름이 글자 단위로 끊겼다 */}
+          {end !== undefined || (showCore && tech.isCore === true) || tech.isForbidden === true ? (
+            <VStack gap={1} hAlign="end">
+              {end !== undefined ? <Text type="supporting">{end}</Text> : null}
+              {showCore && tech.isCore === true ? <Token label="입문" size="sm" /> : null}
+              {tech.isForbidden === true ? <Token label="시합 금지" size="sm" color="red" /> : null}
+            </VStack>
+          ) : null}
           <Icon icon="chevronRight" color="secondary" />
         </HStack>
       }
@@ -144,7 +156,7 @@ function byCategory(list: Technique[]): { sections: Array<[TechniqueCategory, Te
 }
 
 /**
- * 「기술」 목적지. 검색, 기본기·용어 바로 가기, 탐색 축(내 기술 · 입문 먼저 · 메치기 · 굳히기).
+ * 「기술」 목적지. 검색, 기본기·용어 바로 가기, 탐색 축(내 기술 · 입문 · 메치기 · 굳히기).
  * 검색창은 Dock에 있다(이 목적지의 주 행동이 검색이라서, 설계 3-3).
  */
 export default function Tech({
@@ -283,7 +295,7 @@ export default function Tech({
       <VStack gap={4}>
         <SegmentedControl label="기술 보기" value={view} onChange={(v) => setView(v as View)} layout="fill" size="lg">
           <SegmentedControlItem value="mine" label="내 기술" />
-          <SegmentedControlItem value="core" label="입문 먼저" />
+          <SegmentedControlItem value="core" label="입문" />
           <SegmentedControlItem value="메치기" label="메치기" />
           <SegmentedControlItem value="굳히기" label="굳히기" />
         </SegmentedControl>
@@ -297,7 +309,7 @@ export default function Tech({
                     key={t.id}
                     tech={t}
                     onOpen={onOpenTechnique}
-                    end={`${reps[t.id] ?? 0}회`}
+                    end={recordCountLabel(reps[t.id], 'row') ?? undefined}
                     markKind={markKind}
                   />
                 ))}
@@ -308,7 +320,7 @@ export default function Tech({
               <EmptyState
                 isCompact
                 title="아직 기록한 기술이 없어요"
-                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문 먼저」부터 봐요."
+                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문」부터 봐요."
               />
             </Card>
           )

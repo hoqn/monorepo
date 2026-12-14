@@ -169,7 +169,7 @@ describe('문장 조립(설계 2-1 꼴 10가지)', () => {
       { kind: 'moment', moment: 'defend', shape: 'ask', techniqueId: 'uchi-mata' },
       '허벅다리 오는 장면, 사범님께 묻기',
     ],
-    ['observe', { kind: 'observe' }, '어디서 하얘지는지 봐 두기'],
+    ['observe', { kind: 'observe' }, '어디서 얼어붙는지 봐 두기'],
     ['return', { kind: 'return' }, '낙법과 기본 연결만'],
   ])('%s', (_, content, sentence) => {
     expect(assembleSentence(content)).toBe(sentence);

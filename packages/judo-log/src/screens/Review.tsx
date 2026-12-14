@@ -3,7 +3,8 @@ import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
@@ -12,12 +13,13 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { Card, Grade, SparringPlan } from '../types';
 import { byId } from '../data/techniques';
 import { nextIntervalDays } from '../lib/scheduler';
-import { CARD_TONE } from '../data/card-tone';
+import { CARD_TONE, CARD_TYPE_LABEL } from '../data/card-tone';
 import { planCaveats } from '../lib/plan';
 import { originLine } from '../lib/origin-line';
 import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
+import { hideKanji } from '../lib/name-display';
 
 /** 기획서 5장 — 심상 카드는 30초. 프로토타입의 10초는 데모용이었다. */
 const MENTAL_SECONDS = 30;
@@ -37,6 +39,10 @@ interface ReviewProps {
   /** 다 봤을 때 설명(`reviewDoneCopy`). 오늘 본 내 카드가 있으면 「내 카드는 3일 뒤에 다시 나와요」 */
   doneDescription: string;
   onGrade: (card: Card, grade: Grade) => void;
+  /** 끝에 다시 나온 장의 「봤어요」(스펙 8-6). 평가가 아니다 */
+  onSeenAgain: (card: Card) => void;
+  /** 「다시 볼래요」 자리(`repeatInReview`): 'can'이면 이 복습 끝에 한 번 더, 'again'이면 다시 나온 그 장(스펙 8-6) */
+  repeatOf: (cardId: string) => 'can' | 'again' | null;
   /** 활성 계획 카드를 다 떠올렸다(「다음」). 평가가 없다 */
   onRehearsed: (card: Card) => void;
   /** 답을 연 뒤 「○○ 영상과 설명 보기」(스펙 7-1). 상세에서 돌아오면 `revealedCardId` 카드는 답이 열린 채다 */
@@ -51,6 +57,8 @@ export default function Review({
   plans,
   doneDescription,
   onGrade,
+  onSeenAgain,
+  repeatOf,
   onRehearsed,
   onOpenTechnique,
   revealedCardId,
@@ -105,27 +113,41 @@ export default function Review({
     );
   }
 
+  const repeat = repeatOf(card.id);
+  const intervalLabel = (value: Grade) => {
+    if (value === 0 && repeat === 'can') return '이따 한 번 더';
+    return `${nextIntervalDays(card.step, value)}일 후`;
+  };
+
   const grade = (value: Grade) => {
     onGrade(card, value);
   };
 
   const actions = isRevealed && isRehearsal ? (
     <Button label="다음" variant="primary" size="lg" width="100%" onClick={() => onRehearsed(card)} />
+  ) : isRevealed && repeat === 'again' ? (
+    // 끝에 다시 나온 장: 몇 분 뒤 다시 맞힌 것은 하루 뒤 기억의 증거가 아니라 고를 것이 없다. 다음은 늘 1일 후(스펙 8-6, Z씨 결정)
+    <VStack gap={1} hAlign="center" width="100%">
+      <Button label="봤어요" variant="primary" size="lg" width="100%" onClick={() => onSeenAgain(card)} />
+      <Text size="sm" color="secondary">
+        내일 다시 나와요
+      </Text>
+    </VStack>
   ) : isRevealed ? (
     <HStack gap={2}>
       {GRADES.map((option) => (
         <VStack key={option.value} gap={1} hAlign="center" width="100%">
           <Button label={option.label} variant={option.variant} size="lg" width="100%" onClick={() => grade(option.value)} />
-          {/* 다음 복습 시점을 미리 보여줘야 사용자가 시스템을 신뢰한다 */}
+          {/* 다음 복습 시점을 미리 보여줘야 사용자가 시스템을 신뢰한다. 「다시 볼래요」는 이 복습 끝에 한 번 더(스펙 8-6) */}
           <Text size="sm" color="secondary">
-            {nextIntervalDays(card.step, option.value)}일 후
+            {intervalLabel(option.value)}
           </Text>
         </VStack>
       ))}
     </HStack>
   ) : (
     <Button
-      label={isMental ? '다 그렸어요' : '답 확인'}
+      label={isMental ? '다 떠올렸어요' : '답 확인'}
       variant="primary"
       size="lg"
       width="100%"
@@ -145,15 +167,10 @@ export default function Review({
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
             <HStack gap={1} vAlign="center">
-              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 계획' : card.type} />
+              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 목표' : CARD_TYPE_LABEL[card.type]} />
               {/* 기본 카드에만 표시한다. 내 카드가 기본이라 표시가 없다(스펙 6-4) */}
               {card.isSeed === true ? <Token color="gray" size="sm" label="기본 카드" /> : null}
             </HStack>
-            {tech !== undefined ? (
-              <Text size="sm" color="secondary">
-                {tech.kanji}
-              </Text>
-            ) : null}
           </HStack>
 
           {isMental && !isRevealed ? (
@@ -172,9 +189,11 @@ export default function Review({
                 </Heading>
               )}
               <Heading level={1} type="display-2">
-                {seconds}
+                {seconds}초
               </Heading>
-              <Text color="secondary">눈 감고 그려 봐요</Text>
+              <Text color="secondary" justify="center">
+                눈 감고 동작을 떠올려 봐요. 0초가 되면 넘어가요
+              </Text>
             </VStack>
           ) : (
             <VStack gap={5}>
@@ -195,7 +214,7 @@ export default function Review({
                       <Text type="large">얼마나 선명했어요?</Text>
                     ) : (
                       <VStack gap={2}>
-                        <Text type="large">{card.back ?? ''}</Text>
+                        <Text type="large">{card.type === '내 메모' ? (card.back ?? '') : hideKanji(card.back ?? '')}</Text>
                         {card.type === '내 메모' && card.memoDate !== undefined ? (
                           <Text size="sm" color="secondary">
                             {card.memoDate}에 쓴 거예요
