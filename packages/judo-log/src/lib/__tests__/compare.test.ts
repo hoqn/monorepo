@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFUSABLES } from '../../data/confusables';
 import { guideFor } from '../../data/technique-guides';
 import { byId } from '../../data/techniques';
-import { compareLayout, missingNote } from '../compare';
+import { NO_DIFFERENCE, NO_DIFFERENCE_WITH_ROWS, compareLayout, missingNote, noDifferenceNote } from '../compare';
 
 // 기술 찾아보기 2차 2: 비교 줄은 출처 있는 기술이 둘 이상일 때만, 없는 기술은 아래 한 줄
 describe('compareLayout', () => {
@@ -44,5 +44,17 @@ describe('지금 데이터', () => {
       expect(rowIds.every((id) => guideFor(id) !== undefined)).toBe(true);
       expect(missingIds.every((id) => guideFor(id) === undefined && byId(id) !== undefined)).toBe(true);
     }
+  });
+});
+
+describe('noDifferenceNote(차이 문장이 없을 때, 3차 써 보기 Z씨 결정 A)', () => {
+  it('비교 줄에 두 기술 이상이 채워져 있으면 아래 칸을 보라고 한다', () => {
+    expect(noDifferenceNote(['o-uchi-gari', 'ko-uchi-gari'])).toBe('아래 칸을 나란히 비교해 보세요. 더 궁금하면 사범님께 물어봐요.');
+    expect(noDifferenceNote(['a', 'b', 'c'])).toBe(NO_DIFFERENCE_WITH_ROWS);
+  });
+
+  it('비교 줄이 비어 있으면 지금 문구 그대로', () => {
+    expect(noDifferenceNote([])).toBe('출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.');
+    expect(noDifferenceNote([])).toBe(NO_DIFFERENCE);
   });
 });
