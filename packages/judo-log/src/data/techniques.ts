@@ -897,6 +897,26 @@ function namesOf(t: Technique): string[] {
 export function searchTechniques(query: string): Technique[] {
   const needle = normalizeForSearch(query);
   if (needle === '') return [];
+  const hits = matchTechniques(needle);
+  if (hits.length > 0) return hits;
+  // 들리는 대로 사이시옷을 넣어 친 말(「안뒷축」)은 받침 ㅅ을 빼고 한 번 더(3차 써 보기 Z씨 결정 5)
+  const withoutSiot = dropSiotBatchim(needle);
+  return withoutSiot !== needle ? matchTechniques(withoutSiot) : [];
+}
+
+const JONG_SIOT = 19;
+
+/** 받침 ㅅ을 뺀다: 「안뒷축」 → 「안뒤축」. 다른 받침과 글자는 그대로 */
+export function dropSiotBatchim(text: string): string {
+  return [...text]
+    .map((ch) => {
+      const code = ch.charCodeAt(0) - 0xac00;
+      return code >= 0 && code < 11172 && code % 28 === JONG_SIOT ? String.fromCharCode(ch.charCodeAt(0) - JONG_SIOT) : ch;
+    })
+    .join('');
+}
+
+function matchTechniques(needle: string): Technique[] {
   const scored: Array<{ t: Technique; score: number }> = [];
   TECHNIQUES.forEach((t) => {
     const names = namesOf(t)
