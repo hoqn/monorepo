@@ -648,8 +648,6 @@ export const TECHNIQUES: Technique[] = [
     english: 'Bare strangle',
     aliases: [],
     category: 'shime-waza',
-    // 첫 문장이 「…기술로, 격투기 종목에서도 널리 쓰입니다.」라 끝을 규칙으로 못 바꾼다. 앞 어절만 남긴다(스펙 7-2)
-    glance: '옷깃을 잡지 않고 상대의 등 뒤에서 한쪽 팔로 목을 직접 감아 조르는 기술',
     description:
       '옷깃을 잡지 않고 상대의 등 뒤에서 한쪽 팔로 목을 직접 감아 조르는 기술로, 격투기 종목에서도 널리 쓰입니다.',
     videoId: '9f0n8jez7iA',

@@ -1,4 +1,4 @@
-// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(뜻·낱말은 그대로, 2026-12-13 스펙 7-2로 문장 끝만 해요체)와 가이드 원문에서 온 용어 2개(쓰리테·히키테).
+// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(뜻·낱말은 그대로, 2026-12-13 스펙 7-2로 문장 끝만 해요체)와 가이드 원문에서 온 용어 2개(쓰리테·히키테), 강도관 소개에서 온 용어 1개(강도관), IJF·강도관 분류 자료에서 온 용어 2개(아이요쓰·겐카요쓰).
 import type { Term } from './glossary-types';
 
 export const TERMS: Term[] = [
@@ -42,6 +42,18 @@ export const TERMS: Term[] = [
     shortDefinition: '유도를 수련하는 공간',
     longDefinition:
       '단순한 체육관이 아니라 "도(道)를 닦는 장소"라는 의미가 담겨 있어요. 입장·퇴장 시 예를 갖추는 것이 관습이에요.',
+  },
+  // 강도관 공식 소개(https://www.kodokan.org/en/about-kodokan/, 2026-12-14 열어 봄)와 강도관 기술 이름 페이지
+  // (가이드 출처 `kodokan-names`, 기술 이름·분류)에 있는 말만 옮겼다.
+  {
+    id: 'kodokan',
+    term: '강도관',
+    japanese: '講道館',
+    romaji: 'Kodokan',
+    category: 'basic',
+    shortDefinition: '가노 지고로 사범이 1882년에 세운, 유도가 시작된 곳',
+    longDefinition:
+      '일본의 공익재단으로, 지금은 약 200개 나라·지역으로 퍼진 유도의 출발점이에요. 유도를 연구하고 가르치며, 기술 이름과 분류를 정해 둬요.',
   },
   // 예의범절
   {
@@ -127,6 +139,31 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '맞잡았을 때 상대의 소매를 잡은 손',
     longDefinition: '오른쪽으로 맞잡으면 왼손이에요. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않아요.',
+  },
+  // 아래 둘은 IJF 아카데미 교재 「IJF/Kodokan Classification of Judo」(강도관 『New Japanese-English Dictionary of Judo』를 따름,
+  // https://www.britishjudo.org.uk/wp-content/uploads/2025/06/IJF-Kodokan-Classification-of-Judo.pdf, 2026-12-14 열어 봄)의
+  // Aiyotsu·Kenka-yotsu 풀이만 옮겼다. 「오른쪽 맞잡기」와 다르다는 줄은 출처 문장이 아니라 앱 글 안의 낱말을 가르는 앱 설명이다
+  // (가이드·막는 법 원문의 「오른쪽 맞잡기(右組)」는 내가 오른손잡이식으로 잡는다는 뜻). 이름은 2026-12-14 Z씨 결정.
+  {
+    id: 'aiyotsu',
+    term: '같은 쪽 맞잡기 (아이요쓰)',
+    japanese: '相四つ',
+    romaji: 'aiyotsu',
+    category: 'stance-grip',
+    aliases: ['아이요쓰'],
+    shortDefinition: '두 사람이 같은 쪽(둘 다 오른쪽 또는 둘 다 왼쪽)으로 잡고 마주 선 상태',
+    longDefinition:
+      '앞으로 나온 쪽에 따라 오른쪽 아이요쓰, 왼쪽 아이요쓰라고 불러요. 기술 설명에 나오는 「오른쪽 맞잡기」는 내가 오른손잡이식으로 잡는다는 뜻이라 이것과 달라요.',
+  },
+  {
+    id: 'kenka-yotsu',
+    term: '엇잡기 (겐카요쓰)',
+    japanese: '喧嘩四つ',
+    romaji: 'kenka-yotsu',
+    category: 'stance-grip',
+    aliases: ['겐카요쓰'],
+    shortDefinition: '한 사람은 오른쪽, 다른 사람은 왼쪽으로 잡아 서로 거울처럼 마주 선 상태',
+    longDefinition: '두 사람이 잡는 쪽이 반대라, 마주 서면 서로 거울에 비친 모습이 돼요.',
   },
   {
     id: 'kuzushi',

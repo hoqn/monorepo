@@ -94,7 +94,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
 | `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 초안 11개는 2026-12-14 「오너 확인」), 용어 데이터에 없어 풀지 못한 낱말 |
 | `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 3개, 모두 「사람 확인 전」)와 캡처(`video-scene-check/`). 오너가 본 줄만 `VIDEO_SCENES`에 싣는다 |
-| `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 37개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
+| `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 40개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
 | `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 목표」 카드(스펙 8-3 말): 문장(display-3)·힘 줄 곳·사다리 「4단계 중 2단계」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
 | `src/screens/PlanBuilder.tsx` | 계획 만들기 흐름(P1 순간 고르기 → P2 칸 채우기). `React.lazy`로 가이드 원본과 함께 지연 로딩 |
@@ -132,7 +132,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/data/astryx-ko.ts` | Astryx 자체 문구 한국어(26개, 자동 생성 `scripts/astryx-ko.mjs`). `App`의 `InternationalizationProvider overrides` |
 | `src/components/GearIcon.tsx` | 톱니 SVG (Astryx 이름 아이콘에 settings가 없음) |
 | `src/types.ts` | 도메인 타입 전부. `AppState.schemaVersion = 2`. 선택 키 `recentViews`(스펙 7), `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`와 선택 키 `Session.skippedTechniqueIds`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 더한 키(버전 그대로) |
-| `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(16개, 출처 41개, 질문 70개). 형식은 .md 0장. 내용은 여기서만 고친다 |
+| `docs/content/technique-guides.json` `.md` | **기술 가이드 원본**(20개, 출처 45개, 질문 87개. 「입문」 15개는 모두 가이드가 있다). 형식은 .md 0장. 내용은 여기서만 고친다 |
 | `src/data/technique-guides.ts` `guide-types.ts` | 원본 JSON을 그대로 import해 타입을 입힌 모듈. 출처 짧은 이름, 질문 → 가이드 칸 배정(`classifyQuestion`) |
 | `docs/content/defense-guides.json` `.md` | **막는 법 원본**(밭다리후리기·업어치기·안다리후리기·안뒤축후리기와 공통 원칙, 출처 포함). 내용은 여기서만 고친다 |
 | `src/data/defense-guides.ts` `defense-types.ts` `defense-index.ts` `source-names.ts` | 막는 법 원본에 타입을 입힌 모듈(지연 로딩) · 첫 화면이 쓰는 작은 목록과 출처 짧은 이름(원본과 어긋나면 테스트가 잡음) |
@@ -703,7 +703,7 @@ iOS Safari에서 칩 `:active`가 누르는 순간 보이는지.
 片羽絞(카타하지메)를 가리키는 자료도 있어 확인이 필요하다.
 
 **표준 설명이 빈 기술 40개.** 통합 DB 49개 중 `steps`/`mistakes`가 있는 건 사람이 확인한 9개뿐이다.
-(4라운드: 출처 달린 기술 가이드가 16개에 생겼다. 가이드 없는 기술은 33개.)
+(4라운드: 출처 달린 기술 가이드가 16개에 생겼다. 2026-12-14 입문 4개(배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기)를 더해 20개, 가이드 없는 기술은 29개. 네 기술은 안전 high, 실전 상황 등은 출처가 없어 비움. 용어에 강도관·같은 쪽 맞잡기(아이요쓰)·엇잡기(겐카요쓰), 「오른쪽 맞잡기」는 오른손잡이식으로 잡는다는 뜻이라 풀지 않는다(Z씨 결정).)
 judo에만 있던 19개의 일본어 발음 한글 표기(`jp`)는 로마자를 judo-log 표기 관례대로 옮긴 것이라
 이름 정보지 설명이 아니다.
 

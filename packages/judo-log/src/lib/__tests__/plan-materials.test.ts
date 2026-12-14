@@ -14,9 +14,12 @@ import {
 } from '../plan-materials';
 
 describe('계획 재료는 가이드 원문에서만 온다', () => {
-  it('서서 하는 기술 13개, 누르기 3개는 뺀다', () => {
-    expect(STANDING_GUIDE_IDS).toHaveLength(13);
-    expect(STANDING_GUIDE_IDS).not.toContain('kesa-gatame');
+  it('서서 하는 기술 14개(배대뒤치기 포함), 누르기 3개·조르기 2개·꺾기 1개는 뺀다', () => {
+    expect(STANDING_GUIDE_IDS).toHaveLength(14);
+    expect(STANDING_GUIDE_IDS).toContain('tomoe-nage');
+    ['kesa-gatame', 'nami-juji-jime', 'hadaka-jime', 'ude-hishigi-juji-gatame'].forEach((id) =>
+      expect(STANDING_GUIDE_IDS).not.toContain(id),
+    );
   });
 
   it('신호 칩은 triggers[].phrase 그대로, 출처 꼬리표가 붙는다', () => {
@@ -60,7 +63,7 @@ describe('계획 재료는 가이드 원문에서만 온다', () => {
       '2026-12-10',
     );
     expect(order.slice(0, 2)).toEqual(['tai-otoshi', 'uchi-mata']);
-    expect(order).toHaveLength(13);
+    expect(order).toHaveLength(14);
     expect(order).not.toContain('ko-soto-gari');
   });
 });
