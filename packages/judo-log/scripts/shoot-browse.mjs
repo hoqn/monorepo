@@ -363,7 +363,8 @@ try {
     const p = await open('#/tech/seoi-nage');
     await sleep(1200);
     const head = await p.eval(`(() => { const h = document.querySelector('h1'); return h?.parentElement ? [...h.parentElement.children].map((n) => n.textContent.trim()) : []; })()`);
-    expect(JSON.stringify(head) === JSON.stringify(['업어치기', '세오이나게']), `머리 줄은 「업어치기 / 세오이나게」만 (${head.join(' / ')})`);
+    // 이름 밑 한 줄은 읽기 · 도장 이름(3차 써 보기 Z씨 결정 9, 옛 「도장에선」 꼬리표를 합침)
+    expect(JSON.stringify(head) === JSON.stringify(['업어치기', '세오이나게 · 도장에선 「업어」']), `머리 줄은 「업어치기 / 세오이나게 · 도장에선 「업어」」 (${head.join(' / ')})`);
     const tokens = await body(p);
     expect(/내 기록 \d+번/.test(tokens) && !/연습 \d+회/.test(tokens), `「연습 N회」 → 「${tokens.match(/내 기록 \d+번/)?.[0]}」`);
     await shot(p, 'names-head');
@@ -385,8 +386,15 @@ try {
     expect((await body(p)).includes('업어치기'), '한자 「背負投」로 찾으면 업어치기');
     await p.close();
 
-    // 복습: 답 칸에 한자 없음, 오른쪽 위 한자 없음
-    const r = await open('#/review');
+    // 복습: 답 칸에 한자 없음, 오른쪽 위 한자 없음.
+    // 복습 큐는 요일에 따라 다르다(다음 수련이 1~2일 앞이면 최근 기술의 이름 카드를 앞당긴다, scheduler boostRule).
+    // 수련 요일을 내일로 두어 어느 날 돌려도 이름 카드가 앞에 오게 한다(c60966c부터 날짜에 따라 실패하던 것, 앱 동작은 그대로)
+    const reviewState = () => {
+      const st = fixtureState({ autoplayVideo: false });
+      st.settings.trainingWeekdays = [(new Date().getDay() + 1) % 7];
+      return st;
+    };
+    const r = await open('#/review', { state: reviewState() });
     let found = false;
     for (let i = 0; i < 20 && !found; i++) {
       const t = await body(r);
@@ -415,7 +423,7 @@ try {
         if (/오소토가리|세오이나게|오우치가리/.test(await body(n))) break;
         await n.click('기억나요', 700);
       }
-    }, 'names-review');
+    }, 'names-review', reviewState());
   }
 
   // ── 2차 5. 뒤로 단추: 다른 기술에서 왔으면 「‹ 그 기술」(브라우저 뒤로와 같다), 아니면 「‹ 기술」. 펼친 섹션은 기록 칸마다 ──
