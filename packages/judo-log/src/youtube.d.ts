@@ -44,6 +44,8 @@ declare namespace YT {
     getPlayerState(): number;
     /** 지금 재생 위치(초). 멈춘 채 seekTo한 직후에는 옛 값일 수 있다 */
     getCurrentTime(): number;
+    /** 영상 길이(초). 메타데이터가 오기 전에는 0일 수 있다(영상 막대, 스펙 9-2-1) */
+    getDuration(): number;
     /** 재생 속도. 0.25·0.5·1·1.5·2 등 영상이 지원하는 값 */
     setPlaybackRate(rate: number): void;
     getIframe(): HTMLIFrameElement;

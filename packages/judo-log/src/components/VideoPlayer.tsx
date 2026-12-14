@@ -7,15 +7,19 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
+import { Slider } from '@astryxdesign/core/Slider';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
   FRAME_STEP_SECONDS,
   HALF_SPEED_RATE,
+  POSITION_POLL_MS,
   REVEAL_AFTER_PLAYING_MS,
+  SCRUB_SEEK_MS,
   YOUTUBE_NOCOOKIE_HOST,
   firstPlayStart,
+  formatVideoTime,
   halfSpeedPreference,
   introSkipFor,
   introSkipPreference,
@@ -227,6 +231,31 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   /** 멈춤을 눌렀지만 표시가 사라지길 기다리는 중. 그동안 덮개를 덮어 둔다 */
   const [isHolding, setIsHolding] = useState(false);
   const isNarrow = useIsNarrow();
+  /** 막대 손잡이 자리(초)와 영상 길이(스펙 9-2-1). 길이는 메타데이터가 오면 채운다 */
+  const [pos, setPos] = useState(0);
+  const [duration, setDuration] = useState(0);
+  /** 막대를 끄는 중(손을 떼기 전). 그동안은 재생 위치를 읽어 손잡이를 옮기지 않는다 */
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const scrubbingRef = useRef(false);
+  /** 끄는 동안 마지막으로 seekTo한 때(ms). `SCRUB_SEEK_MS`에 한 번만 옮긴다 */
+  const lastScrubSeek = useRef(0);
+
+  // 재생 위치를 읽어 손잡이를 옮긴다. 멈춰 옮긴 자리(stepCursor)가 있으면 그 값(멈춘 채 seekTo한 직후 getCurrentTime은 옛 값일 수 있다)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const player = playerRef.current;
+      if (player === null || scrubbingRef.current) return;
+      try {
+        const d = player.getDuration();
+        if (d > 0) setDuration((old) => (old === d ? old : d));
+        const t = stepCursor.current ?? player.getCurrentTime();
+        setPos((old) => (old === t ? old : t));
+      } catch {
+        // 플레이어가 아직 준비되지 않았다
+      }
+    }, POSITION_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [videoId]);
 
   useEffect(() => {
     suspendedRef.current = isSuspended;
@@ -256,6 +285,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     stepCursor.current = null;
+    scrubbingRef.current = false;
+    setIsScrubbing(false);
+    setPos(0);
+    setDuration(0);
     setHasError(false);
     setPosterFailed(false);
     // autoplay는 기술을 열 때의 값만 따른다. 보는 도중 설정을 바꿔도 지금 영상은 그대로 둔다.
@@ -436,6 +469,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     userPausedRef.current = true;
     setIsUserPaused(true);
     stepCursor.current = at;
+    setPos(at);
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     const wait = chromeUntil.current - Date.now();
@@ -506,6 +540,39 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     stepCursor.current = null;
     player.playVideo();
   };
+  /**
+   * 막대를 끄는 동안(스펙 9-2-1). 처음 움직일 때 그 자리에 멈추고(`holdFrame`, YouTube 표시가 떠 있으면 덮개를 덮은 채 기다린다),
+   * 그다음은 손잡이만 따라가며 `SCRUB_SEEK_MS`에 한 번 그 자리 프레임으로 옮긴다. 키보드 화살표도 같은 길(한 번 = 0.2초).
+   */
+  const scrub = (v: number) => {
+    const player = playerRef.current;
+    if (player === null) return;
+    if (!scrubbingRef.current) {
+      scrubbingRef.current = true;
+      setIsScrubbing(true);
+      lastScrubSeek.current = Date.now();
+      holdFrame(player, v);
+      return;
+    }
+    stepCursor.current = v;
+    setPos(v);
+    // 표시를 기다리는 중(아직 재생 중)에는 옮기지 않는다. 기다림이 끝나면 마지막 자리(stepCursor)로 간다
+    if (holdTimer.current !== null) return;
+    const now = Date.now();
+    if (now - lastScrubSeek.current >= SCRUB_SEEK_MS) {
+      lastScrubSeek.current = now;
+      player.seekTo(v, true);
+    }
+  };
+  /** 놓으면 그 자리에 멈춘 프레임. 이어서 ±0.2초는 이 자리부터(`stepCursor`) */
+  const scrubEnd = (v: number) => {
+    scrubbingRef.current = false;
+    setIsScrubbing(false);
+    const player = playerRef.current;
+    if (player === null) return;
+    holdFrame(player, v);
+  };
+
   // 개발 서버에서만: 화면 확인 스크립트가 넣은 시험 자리(`shoot-browse.mjs scenes`). 배포 빌드에서는 이 줄이 빠진다
   const testMarks = import.meta.env.DEV ? window.__JUDO_TEST_SCENES__?.[videoId] : undefined;
   const given = marks ?? testMarks;
@@ -531,6 +598,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const isLoading = isRequested && !isPlaying && !isRevealed && !isUserPaused && online && !posterFailed;
   /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
   const canStep = hasRevealed;
+  /** 길이를 모를 때(메타데이터 전)는 1초짜리로 둔다. 그때는 막대가 흐리다 */
+  const sliderMax = duration > 0 ? duration : 1;
+  /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
+  const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
     <VStack gap={2}>
@@ -609,6 +680,26 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
           </div>
         </AspectRatio>
       </div>
+      {/*
+        영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
+        (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
+      */}
+      <Slider
+        label="영상 위치"
+        isLabelHidden
+        width="100%"
+        min={0}
+        max={sliderMax}
+        step={FRAME_STEP_SECONDS}
+        value={Math.min(pos, sliderMax)}
+        isDisabled={!canStep || hasError}
+        disabledMessage="영상이 나오면 옮길 수 있어요"
+        marks={sliderMarks}
+        valueDisplay="tooltip"
+        formatValue={formatVideoTime}
+        onChange={scrub}
+        onChangeEnd={scrubEnd}
+      />
       {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
       {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
       {/*

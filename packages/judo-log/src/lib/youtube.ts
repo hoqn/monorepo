@@ -192,6 +192,22 @@ export function stepFrom(current: number, delta: number): number {
 }
 
 /**
+ * 영상 막대(스펙 9-2-1). 재생 중 손잡이를 옮기는 간격과, 끄는 동안 프레임을 옮기는(seekTo) 간격(ms).
+ * 끄는 동안은 `seekTo(v, true)`를 이 간격에 한 번만 부른다: 헤드리스에서 `seekTo(v, false)`는 멈춘 프레임을 바꾸지 않았고,
+ * `true` + 250ms는 손가락을 따라 프레임이 바뀌었다.
+ */
+export const POSITION_POLL_MS = 250;
+export const SCRUB_SEEK_MS = 250;
+
+/** 막대 말풍선·읽기 값. 「0:22.0」(분:초.1자리) */
+export function formatVideoTime(seconds: number): string {
+  const tenths = Math.max(0, Math.round(seconds * 10));
+  const minutes = Math.floor(tenths / 600);
+  const rest = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return `${minutes}:${rest}`;
+}
+
+/**
  * 영상 안 장면·단계 자리(스펙 7-3 「장면·단계 바로 가기」).
  * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 이어서 튼다.
  * - `step`: 느린 화면 구간에서 그 기술 가이드 단계 문장이 처음 보이는 프레임. 라벨은 단계 머리말(무너뜨리기·짓기·걸기)만.
