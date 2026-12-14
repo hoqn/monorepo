@@ -639,7 +639,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   확인: `shoot-browse.mjs compare`(네 묶음 375·320, 320 첫 문장은 이제 실패로 본다), 새 가이드 상세·용어 화면 375·320 넘침 없음(`confusables-*.png`). `shoot-browse.mjs names`의 「이름 카드를 만났다」는 c60966c부터 날짜에 따라 실패했다(3차 써 보기 반영에서 스크립트 쪽으로 고침).
   새 클론(`21ceb78`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 662)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
 - **3차 써 보기 반영(2026-12-15, Z씨 결정 1~9).** 확인은 `shoot-try3.mjs`(40개, 375·320 scrollWidth <= clientWidth), 데이터 규칙은 `visible-copy.test.ts`.
-  1. 편집용 메모를 화면 칸에서 지웠다(1~3판 기술 가이드 44곳 + 막는 법 4곳). 가르치는 문장이 남지 않는 `situations[].why`·`counters[].howToAvoid`·업어치기 막는 법 `defenseCue.detail`은 **빈 글이고 화면이 감춘다**(되치기는 그 칸 「사범님께 물어보기」가 대신, 빈 칸 처리 방식 그대로). .md에는 「화면 칸은 비움(작성 메모: …)」.
+  1. 편집용 메모를 화면 칸에서 지웠다(1~3판 기술 가이드 43곳 + 막는 법 4곳, 목록은 `docs/content/try3-cleanup-report.md`). 가르치는 문장이 남지 않는 `situations[].why`·`counters[].howToAvoid`·업어치기 막는 법 `defenseCue.detail`은 **빈 글이고 화면이 감춘다**(되치기는 그 칸 「사범님께 물어보기」가 대신, 빈 칸 처리 방식 그대로). .md에는 「화면 칸은 비움(작성 메모: …)」.
      막는 법 `defenseTriggers[].detail`은 화면에 안 나와(계획 칩은 phrase만) 그대로 두고 검사에서 뺐다. 「강도관 설명은 ~하라고 해요」처럼 출처를 밝혀 가르치는 문장은 남겼다.
   2. 출처끼리 다른 말(본문 괄호·「A는 …, B는 …」)은 본문에서 빼고 technique-guides.md 5장 19번에(16곳). 테스트가 출처 이름 괄호와 두 출처 맞대기를 막는다.
   3. 비교 시트: 차이 문장이 없고 비교 줄이 둘 이상이면 「아래 칸을 나란히 비교해 보세요. 더 궁금하면 사범님께 물어봐요.」(Z씨 결정 A: 「무엇이 다른지」가 표 위라 「아래 칸」). 지금 네 묶음 모두 차이 문장이 있어 화면 확인은 `window.__JUDO_TEST_NO_DIFFERENCES__`(DEV만, 빌드에 없음 확인).

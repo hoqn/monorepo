@@ -1,0 +1,200 @@
+# 3차 써 보기 반영 보고 (task_af7b9ddf9513)
+
+## 1. 지운 편집용 메모 (화면 칸 → 빈 글이면 화면에서 감춤)
+
+- [technique-guides] o-soto-gari `triggers.0.detail`
+  - 전: 상대가 뒤로 기울어 체중이 오른발 뒤꿈치에 실렸을 때. 강도관·IJF 설명의 전제 조건.
+  - 후: 상대가 뒤로 기울어 체중이 오른발 뒤꿈치에 실렸을 때.
+- [technique-guides] o-soto-gari `situations.1.why`
+  - 전: 이와테현 교원 연수 자료의 짝 연습이 이 순간에 걸기 동작을 시작하도록 짜여 있어요. 대련에서 통한다는 근거는 아니고 연습용 조건이라 trigger로 뽑지 않았어요.
+  - 후: 이와테현 교원 연수 자료의 짝 연습이 이 순간에 걸기 동작을 시작하도록 짜여 있어요.
+- [technique-guides] o-soto-gari `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 정의는 '공격당한 그 다리로 밭다리후리기를 되받아 후린다'까지만 말해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] o-soto-gari `counters.1.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 설명은 당하는 쪽이 뒤로 물러서며 몸을 돌려 손을 넣어 떠올려 던지는 응용을 소개할 뿐, 거는 쪽 대비법은 다루지 않아요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] seoi-nage `triggers.0.detail`
+  - 전: 상대를 앞이나 오른쪽 앞으로 끌어낼 수 있을 때. 강도관·IJF 모두 이 무너뜨리기를 전제로 해요.
+  - 후: 상대를 앞이나 오른쪽 앞으로 끌어낼 수 있을 때.
+- [technique-guides] seoi-nage `situations.0.why`
+  - 전: 강도관·IJF 모두 앞쪽 무너뜨리기를 전제로 설명해요. 강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.
+  - 후: 강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.
+- [technique-guides] seoi-nage `soloDrills.0.safety`
+  - 전: 던지기·낙법 동작은 넣지 않아요. 모양이 무너지면 속도를 낮춰요. 띠를 묶을 고정물의 강도 기준은 출처 없음.
+  - 후: 던지기·낙법 동작은 넣지 않아요. 모양이 무너지면 속도를 낮춰요.
+- [technique-guides] o-uchi-gari `triggers.0.detail`
+  - 전: 상대 다리가 넓게 벌어지고 체중이 왼발 뒤꿈치에 실린 상태. IJF 설명이 걸기 직전 조건으로 들어요.
+  - 후: 상대 다리가 넓게 벌어지고 체중이 왼발 뒤꿈치에 실린 상태.
+- [technique-guides] o-uchi-gari `situations.0.why`
+  - 전: IJF 설명은 이 상태를 만든 뒤 깊이 들어가 후리라고 해요. 강도관 정의도 뒤로 무너뜨리는 기술이에요.
+  - 후: IJF 설명은 이 상태를 만든 뒤 깊이 들어가 후리라고 해요.
+- [technique-guides] o-uchi-gari `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 정의는 '공격당한 그 다리로 안다리후리기를 되받아 후린다'까지만 말해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] o-uchi-gari `counters.1.howToAvoid`
+  - 전: 출처 부족으로 비움. 영국유도협회 코치 과정은 안다리후리기 뒤 거는 쪽이 받는 쪽 다리를 넘어가려 할 때 받는 쪽이 밑에서 팔가로누워꺾기로 반격하는 순서와, 다리를 넘어가는 보조 기술을 가르치라고만 적어요. 구체 방법은 없어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] hiza-guruma `triggers.0.detail`
+  - 전: 상대가 오른쪽 앞 모서리로 기울었을 때. 강도관·IJF·문부과학성 모두 이 방향을 전제로 해요.
+  - 후: 상대가 오른쪽 앞 모서리로 기울었을 때.
+- [technique-guides] hiza-guruma `situations.0.why` (괄호 정리 겸함)
+  - 전: 세 출처 모두 오른쪽 앞(강도관은 '앞') 무너뜨리기 뒤에 무릎을 받쳐 돌린다고 설명해요.
+  - 후: 오른쪽 앞 무너뜨리기 뒤에 무릎을 받쳐 돌려요.
+- [technique-guides] sasae-tsurikomi-ashi `cue.detail`
+  - 전: 끌어당기는 손(왼손)은 손목시계를 들여다보듯 끌어올리고, 쓰리테(오른손)는 맥주잔을 들고 건배하듯 올려요. 교원 연수 자료가 무너뜨리기를 가르칠 때 쓰는 비유예요.
+  - 후: 끌어당기는 손(왼손)은 손목시계를 들여다보듯 끌어올리고, 쓰리테(오른손)는 맥주잔을 들고 건배하듯 올려요.
+- [technique-guides] sasae-tsurikomi-ashi `triggers.0.detail`
+  - 전: 상대가 오른발을 지지발로 내디딘 상태. 그 발을 막으면 넘어간다는 연수 자료 설명.
+  - 후: 상대가 오른발을 지지발로 내디딘 상태. 그 발을 막으면 넘어가요.
+- [technique-guides] sasae-tsurikomi-ashi `triggers.1.detail`
+  - 전: 오른쪽 앞 모서리 무너뜨리기. IJF·문부과학성 공통 전제.
+  - 후: 오른쪽 앞 모서리 무너뜨리기.
+- [technique-guides] sasae-tsurikomi-ashi `situations.0.why`
+  - 전: 이와테현 연수 자료는 '오른발을 지지발로 내디뎠으니 그 발을 막으면 던질 수 있다'를 먼저 확인시키고 기술로 넘어가요.
+  - 후: 오른발을 지지발로 내디뎠으니 그 발을 막으면 던질 수 있어요.
+- [technique-guides] sasae-tsurikomi-ashi `situations.1.why`
+  - 전: IJF·문부과학성 모두 이 방향 무너뜨리기와 동시에 발목을 막는다고 설명해요.
+  - 후: 이 방향으로 무너뜨리며 동시에 발목을 막아요.
+- [technique-guides] de-ashi-harai `entry.kuzushi` (괄호 정리 겸함)
+  - 전: 출처가 방향 대신 순간을 말해요. 상대가 앞(IJF는 앞 또는 뒤)으로 내디딘 발에 체중을 막 실으려는 순간.
+  - 후: 방향보다 순간이에요. 상대가 내디딘 발에 체중을 막 실으려는 순간.
+- [technique-guides] de-ashi-harai `triggers.0.detail`
+  - 전: 상대가 한 발을 내디뎌 체중을 막 실으려는 순간. 강도관 정의와 IJF 설명의 공통 조건.
+  - 후: 상대가 한 발을 내디뎌 체중을 막 실으려는 순간.
+- [technique-guides] de-ashi-harai `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 정의는 '발 쓸기를 피하고 공격당한 그 발로 되받아 쓴다'까지만 말해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] o-goshi `triggers.0.detail` (괄호 정리 겸함)
+  - 전: 상대가 앞(또는 오른쪽 앞)으로 기울었을 때. 모든 출처의 전제.
+  - 후: 상대가 앞으로 기울었을 때.
+- [technique-guides] o-goshi `situations.0.why`
+  - 전: 강도관·IJF·문부과학성 모두 앞쪽 무너뜨리기 뒤에 허리를 넣는다고 설명해요.
+  - 후: 앞으로 무너뜨린 뒤에 허리를 넣어요.
+- [technique-guides] uki-goshi `situations.0.why`
+  - 전: 강도관 정의와 IJF 설명의 전제.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] tai-otoshi `triggers.0.detail`
+  - 전: 오른쪽 앞 모서리 무너뜨리기. IJF·문부과학성 공통.
+  - 후: 오른쪽 앞 모서리 무너뜨리기.
+- [technique-guides] tai-otoshi `triggers.1.detail`
+  - 전: 앞으로 끌려 나온 상대가 오른발을 뒤로 빼 되돌아서려는 순간. 강도관 설명의 들어가는 타이밍.
+  - 후: 앞으로 끌려 나온 상대가 오른발을 뒤로 빼 되돌아서려는 순간.
+- [technique-guides] tai-otoshi `situations.0.why`
+  - 전: IJF·문부과학성 설명의 전제.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] tai-otoshi `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 영국유도협회 코치 과정은 발뒤축후리기·발뒤축걸기를 빗당겨치기에 대한 되치기로 가르치라고만 해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] ko-uchi-gari `triggers.0.detail`
+  - 전: 상대가 오른발을 앞으로 내디뎌 매트에 닿기 직전. 강도관의 안뒤축되치기 설명에서 공격하는 쪽이 안뒤축후리기를 거는 순간으로 묘사돼요.
+  - 후: 상대가 오른발을 앞으로 내디뎌 매트에 닿기 직전.
+- [technique-guides] ko-uchi-gari `situations.0.why`
+  - 전: IJF·문부과학성 설명의 전제.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] ko-uchi-gari `situations.1.why`
+  - 전: 강도관의 안뒤축되치기 설명이 공격하는 쪽의 안뒤축후리기를 이렇게 묘사해요. 되치기 설명 속 묘사라 안뒤축후리기를 가르치려는 문장은 아니에요. 같은 설명은 상대가 뒤로 물러설 때 거는 형태도 들어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] ko-uchi-gari `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 설명은 받는 쪽 기준으로만 쓰였어요: 후리는 발이 뒤꿈치에 닿기 전에 오른발을 띄워 피하고, 헛친 상대가 앞으로 기울면 두 손으로 비틀어 넘겨요. 발이 뒤꿈치에 닿은 뒤에는 피하기 어렵다고 해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] tsurikomi-goshi `situations.0.why`
+  - 전: 강도관 정의와 IJF 설명의 전제.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] kesa-gatame `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 학습지도요령 해설은 받는 쪽이 누르는 사람을 몸 옆이나 머리 쪽으로 뒤집어 빠져나가는 것을 학습 내용으로 들어요. 교원 연수 자료는 받는 쪽이 오른팔 구속을 풀어 틈을 만들고, 그 틈을 막으려 다가오는 순간 다리를 거는 방법을 들어요. 누르는 쪽 대비법은 없어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] yoko-shiho-gatame `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 학습지도요령 해설이 받는 쪽 학습 내용으로만 들어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] kami-shiho-gatame `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 학습지도요령 해설이 받는 쪽 학습 내용으로만 들어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] harai-goshi `triggers.1.detail`
+  - 전: 앞 또는 오른쪽 앞 무너뜨리기. 강도관·IJF 공통.
+  - 후: 앞 또는 오른쪽 앞 무너뜨리기.
+- [technique-guides] harai-goshi `situations.0.why`
+  - 전: 강도관 정의와 IJF 설명의 전제.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] harai-goshi `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 정의는 '허리후리기를 걸 때 축발을 바깥에서 발이나 다리로 후리거나 걸어 되던진다'까지만 말해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] uchi-mata `triggers.0.detail`
+  - 전: 상대 발이 조금 벌어지고 몸이 앞으로 숙여진 상태. IJF가 후리기 직전 조건으로 들어요.
+  - 후: 상대 발이 조금 벌어지고 몸이 앞으로 숙여진 상태.
+- [technique-guides] uchi-mata `counters.0.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 정의는 '허벅다리걸기를 걸 때 축발을 바깥에서 발이나 다리로 후리거나 걸어 되던진다'까지만 말해요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] uchi-mata `counters.1.howToAvoid`
+  - 전: 출처 부족으로 비움. 강도관 설명은 받는 쪽 기준이에요: 휘두르는 다리를 왼발을 들어 헛치게 하거나 몸을 돌려 피한 뒤, 한 다리로 선 상대를 끌어 던져요. 휘두르는 다리를 몸 바로 앞에서 받으면 피하기 어렵다고 해요. 거는 쪽 대비법은 없어요.
+  - 후: (빈 글, 화면에서 감춤)
+- [technique-guides] tomoe-nage `situations.0.why`
+  - 전: 강도관 정의와 IJF 설명의 전제예요.
+  - 후: (빈 글, 화면에서 감춤)
+- [defense-guides] o-soto-gari `signals.1.detail`
+  - 전: IJF 설명은 상대를 뒤나 오른쪽 뒤 모서리로 무너뜨려 체중 대부분을 오른발 뒤꿈치로 옮긴 뒤에 후린다고 해요. 거는 쪽 조건을 받는 쪽으로 뒤집어 읽었어요.
+  - 후: IJF 설명은 상대를 뒤나 오른쪽 뒤 모서리로 무너뜨려 체중 대부분을 오른발 뒤꿈치로 옮긴 뒤에 후린다고 해요.
+- [defense-guides] seoi-nage `signals.1.detail`
+  - 전: 강도관 설명은 거는 쪽이 오른발을 받는 쪽 오른발 앞에 놓고 돌아 등과 가슴을 붙인다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.
+  - 후: 강도관 설명은 거는 쪽이 오른발을 받는 쪽 오른발 앞에 놓고 돌아 등과 가슴을 붙인다고 해요.
+- [defense-guides] seoi-nage `defenseCue.detail`
+  - 전: 막는 동작은 출처가 강도관 한 곳뿐이고 바로 되치기당하는 약점도 함께 적혀 있어요. 입문자에게 출처가 분명한 건 머리로 막지 않고 낙법 치는 쪽이라 이것을 대응 칸 기본으로 뒀어요. '오른발 앞으로 내딛기'는 사범님 확인 뒤 쓸 후보예요.
+  - 후: (빈 글, 화면에서 감춤)
+- [defense-guides] o-uchi-gari `signals.0.detail`
+  - 전: IJF 설명은 오른다리를 깊이 디뎌 상대 왼다리를 안쪽에서 후린다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.
+  - 후: IJF 설명은 오른다리를 깊이 디뎌 상대 왼다리를 안쪽에서 후린다고 해요.
+
+## 2. 본문에서 뺀 출처별 다른 말 (technique-guides.md 5장 19번으로)
+
+- de-ashi-harai `entry.steps.1`
+  - 전: 걸기(가케): 내 왼발로 상대 오른발을 곧바로 쓸어 넘겨요. IJF는 뒤·옆·앞 어느 쪽에서도 쓸 수 있다고 해요.
+  - 후: 걸기(가케): 내 왼발로 상대 오른발을 곧바로 쓸어 넘겨요.
+- de-ashi-harai `situations.0.when`
+  - 전: 상대가 앞으로(또는 뒤로) 한 발 내디뎌 그 발에 체중을 막 실으려는 순간
+  - 후: 상대가 한 발 내디뎌 그 발에 체중을 막 실으려는 순간
+- de-ashi-harai `situations.0.why`
+  - 전: 강도관 정의는 '앞으로 내디뎌 체중을 실을 때 곧바로', IJF는 '앞 또는 뒤로 내디뎌 체중을 실으려는 순간'이라고 해요.
+  - 후: (빈 글, 화면에서 감춤)
+- o-goshi `entry.kuzushi`
+  - 전: 바로 앞(문부과학성), 또는 앞·오른쪽 앞(IJF).
+  - 후: 바로 앞.
+- o-goshi `situations.0.when`
+  - 전: 상대가 앞(또는 오른쪽 앞)으로 기울었을 때
+  - 후: 상대가 앞으로 기울었을 때
+- tai-otoshi `entry.steps.2`
+  - 전: 걸기(가케): 오른다리를 뻗어 상대 오른발목 앞(문부과학성은 '바깥')에 디디고, 쓰리테로 들어 올리며 끌어당기는 손으로 끌어내려요. 두 무릎을 펴는 힘도 함께 써요.
+  - 후: 걸기(가케): 오른다리를 뻗어 상대 오른발목 앞에 디디고, 쓰리테로 들어 올리며 끌어당기는 손으로 끌어내려요. 두 무릎을 펴는 힘도 함께 써요.
+- ko-uchi-gari `entry.kuzushi`
+  - 전: 오른쪽 뒤 모서리(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤').
+  - 후: 오른쪽 뒤 모서리.
+- yoko-shiho-gatame `summary`
+  - 전: 누운 상대의 오른쪽 옆에서 몸을 직각으로 겹쳐, 오른손은 상대 다리 사이로 넣어 띠나 바지를 잡고 왼손은 목 뒤로 깃을 잡아(IJF는 어깨 밑으로 띠) 가슴으로 체중을 실어 누르는 누르기 기술.
+  - 후: 누운 상대의 오른쪽 옆에서 몸을 직각으로 겹쳐, 오른손은 상대 다리 사이로 넣어 띠나 바지를 잡고 왼손은 목 뒤로 깃을 잡아 가슴으로 체중을 실어 누르는 누르기 기술.
+- yoko-shiho-gatame `entry.steps.2`
+  - 전: 왼손은 상대 목 뒤로 넣어 왼쪽 옆깃을 잡아요(강도관). IJF 설명은 왼팔을 상대 왼어깨 밑으로 넣어 띠를 잡는다고 해요.
+  - 후: 왼손은 상대 목 뒤로 넣어 왼쪽 옆깃을 잡아요.
+- kami-shiho-gatame `entry.steps.0`
+  - 전: 누운 상대의 머리 쪽에 자리 잡아요(IJF는 무릎을 상대 머리 위쪽에).
+  - 후: 누운 상대의 머리 쪽에 자리 잡아요.
+- uchi-mata `situations.0.when`
+  - 전: 상대 발이 조금 벌어지고 앞(오른쪽 앞)으로 기울어 몸이 숙여졌을 때
+  - 후: 상대 발이 조금 벌어지고 앞으로 기울어 몸이 숙여졌을 때
+- tomoe-nage `entry.kuzushi`
+  - 전: 앞 또는 앞 모서리(IJF). 강도관 정의는 '앞'.
+  - 후: 앞 또는 앞 모서리.
+- nami-juji-jime `entry.steps.2`
+  - 전: 두 손 바깥 날로 상대 목 양옆을 눌러 졸라요. 강도관 정의는 '두 손을 밀어' 조른다고 해요.
+  - 후: 두 손 바깥 날로 상대 목 양옆을 눌러 졸라요.
+- hadaka-jime `entry.steps.2`
+  - 전: 두 손을 상대 왼어깨 위에서 맞잡아요. 강도관 정의는 '왼팔을 거기에 맞댄다'고 해요.
+  - 후: 두 손을 상대 왼어깨 위에서 맞잡아요.
+- o-uchi-gari `entry.kuzushi`
+  - 전: 왼쪽 뒤 모서리. 상대 다리가 넓게 벌어지고 체중 대부분이 왼발 뒤꿈치로 가게 해요(강도관 정의는 '뒤로').
+  - 후: 왼쪽 뒤 모서리. 상대 다리가 넓게 벌어지고 체중 대부분이 왼발 뒤꿈치로 가게 해요.
+- o-soto-gari `situations.0.why`
+  - 전: 강도관 정의는 '뒤로 무너뜨려' 던지는 기술이고, IJF 설명은 체중을 오른발 뒤꿈치로 옮긴 다음에 다리를 후리라고 해요.
+  - 후: 뒤로 무너뜨려 체중을 오른발 뒤꿈치로 옮긴 다음에 다리를 후려요.
+
+## 7. 한 칸에 같은 낱말 밑줄이 세 번 넘는 곳
+
+업어치기 · 들어가는 법 · 들어가기·실행 4번
