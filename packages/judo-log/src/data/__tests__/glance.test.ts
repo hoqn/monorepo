@@ -11,6 +11,7 @@ import {
   glanceFromTechnique,
   hideHanjaInParens,
   isEojeolSubsequence,
+  createTermMarker,
   termsIn,
   toHaeyoEnd,
 } from '../../lib/glance';
@@ -153,12 +154,23 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 아이요쓰·겐카요쓰, 들어가기·실행 ← 짓기·걸기(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 아이요쓰·겐카요쓰, 무너뜨리기 ← 구즈시, 들어가기·실행 ← 짓기·걸기·가케(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
       ['aiyotsu', ['아이요쓰']],
       ['kenka-yotsu', ['겐카요쓰']],
-      ['tsukuri-kake', ['짓기', '걸기']],
+      ['kuzushi', ['구즈시']],
+      ['tsukuri-kake', ['짓기', '걸기', '가케']],
     ]);
+  });
+
+  it('「구즈시」·「가케」·「장심」을 누르면 무너뜨리기·들어가기·실행·장심 풀이가 뜬다(3차 써 보기 Z씨 결정 4)', () => {
+    const shown = (text: string) =>
+      createTermMarker()(text).flatMap((s) => (typeof s === 'string' ? [] : [`${s.term.id}:${s.shown}`]));
+    expect(shown('걸기(가케): 오른발 장심을 대요')).toEqual(['tsukuri-kake:걸기', 'shoshin:장심']);
+    expect(shown('가케를 해요')).toEqual(['tsukuri-kake:가케']);
+    expect(shown('구즈시가 먼저예요')).toEqual(['kuzushi:구즈시']);
+    expect(shown('오른발 바닥(장심)을 대어')).toEqual(['shoshin:장심']);
+    expect(TERMS.find((t) => t.id === 'shoshin')?.shortDefinition).toBe('손바닥이나 발바닥의 한가운데');
   });
 
   it('자연본체는 자연체의 다른 이름이 아니라 따로 된 용어이고, 자연체 풀이에 세 가지가 적혀 있다(2026-12-15 Z씨 결정)', () => {

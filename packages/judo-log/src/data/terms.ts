@@ -150,6 +150,17 @@ export const TERMS: Term[] = [
     shortDefinition: '맞잡았을 때 상대의 소매를 잡은 손',
     longDefinition: '오른쪽으로 맞잡으면 왼손이에요. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않아요.',
   },
+  // 「장심」(3차 써 보기 Z씨 결정 4, 2026-12-15): 표준국어대사전 장심3(掌心) 「손바닥이나 발바닥의 한가운데」
+  // (https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=장심, 2026-12-15 열어 봄). 가이드 원문은 발바닥 쪽만 쓴다.
+  // 문부과학성 교본은 같은 곳을 土踏まず라고 적는다(technique-guides.md 5장 6번).
+  {
+    id: 'shoshin',
+    term: '장심',
+    japanese: '土踏まず',
+    category: 'stance-grip',
+    shortDefinition: '손바닥이나 발바닥의 한가운데',
+    longDefinition: '기술 설명에서는 발바닥의 한가운데를 말해요.',
+  },
   // 아래 둘은 IJF 아카데미 교재 「IJF/Kodokan Classification of Judo」(강도관 『New Japanese-English Dictionary of Judo』를 따름,
   // https://www.britishjudo.org.uk/wp-content/uploads/2025/06/IJF-Kodokan-Classification-of-Judo.pdf, 2026-12-14 열어 봄)의
   // Aiyotsu·Kenka-yotsu 풀이만 옮겼다. 「오른쪽 맞잡기」와 다르다는 줄은 출처 문장이 아니라 앱 글 안의 낱말을 가르는 앱 설명이다
@@ -181,6 +192,8 @@ export const TERMS: Term[] = [
     japanese: '崩し',
     romaji: 'kuzushi',
     category: 'stance-grip',
+    // 가이드 단계 머리말 「무너뜨리기(구즈시)」(3차 써 보기 Z씨 결정 4). 로마자 읽기로도 찾지만 이름 정보로 밝혀 둔다
+    aliases: ['구즈시'],
     shortDefinition: '기술을 걸기 전, 상대의 균형을 무너뜨리는 동작',
     longDefinition:
       '"쿠즈시 → 츠쿠리(들어가기) → 카케(실행)"는 던지기 기술의 3단계로 불려요. 힘으로 미는 것이 아니라 상대가 스스로 중심을 잃도록 방향을 조절하는 것이 핵심이에요.',
@@ -191,8 +204,9 @@ export const TERMS: Term[] = [
     japanese: '作り・掛け',
     romaji: 'tsukuri / kake',
     category: 'stance-grip',
-    // 가이드 단계 머리말 「짓기(쓰쿠리)」·「걸기(가케)」(2026-12-15 Z씨 결정)
-    aliases: ['짓기', '걸기'],
+    // 가이드 단계 머리말 「짓기(쓰쿠리)」·「걸기(가케)」(2026-12-15 Z씨 결정). 「가케」는 두 글자라 로마자 읽기로는
+    // 찾지 않아(MIN_READING) 별칭으로 둔다(3차 써 보기 Z씨 결정 4)
+    aliases: ['짓기', '걸기', '가케'],
     shortDefinition: '무너뜨린 상대에게 몸을 넣고(츠쿠리) 기술을 완성하는(카케) 단계',
     longDefinition:
       '무너뜨리기로 상대의 균형이 흐트러진 순간, 자신의 몸과 다리를 상대의 몸 아래·옆으로 재빠르게 밀어 넣는 과정이 츠쿠리, 그 상태에서 실제로 던지는 마무리 동작이 카케예요.',
