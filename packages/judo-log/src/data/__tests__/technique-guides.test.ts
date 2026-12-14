@@ -10,7 +10,7 @@ import {
   splitUkeStages,
 } from '../technique-guides';
 import { GUIDE_SAFETY_LEVEL } from '../guide-index';
-import { byId } from '../techniques';
+import { TECHNIQUES, byId } from '../techniques';
 import type { Sourced, TechniqueGuide } from '../guide-types';
 
 const { guides, sources } = GUIDE_FILE;
@@ -36,6 +36,11 @@ describe('기술 가이드 원본(docs/content/technique-guides.json) 불러오�
     expect(guides).toHaveLength(20);
     expect(new Set(guides.map((g) => g.techniqueId)).size).toBe(20);
     guides.forEach((g) => expect(byId(g.techniqueId), g.techniqueId).toBeDefined());
+  });
+
+  it('「입문」 표시가 붙은 기술은 모두 출처 있는 가이드가 있다', () => {
+    const ids = new Set(guides.map((g) => g.techniqueId));
+    expect(TECHNIQUES.filter((t) => t.isCore === true && !ids.has(t.id)).map((t) => t.id)).toEqual([]);
   });
 
   it('목록용 색인(guide-index.ts)이 원본과 같다', () => {
