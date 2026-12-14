@@ -41,6 +41,7 @@ node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카�
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/shoot-browse.mjs [주소] [way|explain|video|compare|scenes]   # 스펙 7 기술 찾아보기(browse-*.png) + 375·320 넘침·44px + 저장값. 다르면 실패
 node packages/judo-log/scripts/shoot-try3.mjs [주소]      # 3차 써 보기 반영(try3-*.png): 안뒤축 상세·비교 시트(차이 없음 흉내)·「안뒷축」 검색·첫 홈·장심 풀이, 375·320
+node packages/judo-log/scripts/shoot-source-subject.mjs [주소]   # 출처 이름 주어 문장 다듬기(source-subject-*.png): 안다리후리기 실전 상황·배대뒤치기 거는 쪽 주의, 375·320 넘침. 다르면 실패
 node packages/judo-log/scripts/shoot-first-week.mjs [주소] [단계]   # 스펙 8 첫 주 흐름(first-week-*.png, 375) + 320 넘침. 완료 확인 1~10을 화면에서(55개). 다르면 실패
 node packages/judo-log/scripts/check-first-week.mjs [주소]   # 스펙 8 구현 전 확인 두 가지(정리 1 / 2, 고치기 뒤 정리 목록). first-week-check-*.png
 node packages/judo-log/scripts/check-ellipsis.mjs [주소] [--list]   # 본문 말줄임 없음(13화면 × 375·320), 목록 줄 218개·기술 고르기 칸·긴 이름 + 「기록 12번」 줄 scrollWidth <= clientWidth. wrap-*·segment-tech-*·long-names-records-*.png
@@ -640,7 +641,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   새 클론(`21ceb78`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 662)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
 - **3차 써 보기 반영(2026-12-15, Z씨 결정 1~9).** 확인은 `shoot-try3.mjs`(40개, 375·320 scrollWidth <= clientWidth), 데이터 규칙은 `visible-copy.test.ts`.
   1. 편집용 메모를 화면 칸에서 지웠다(1~3판 기술 가이드 43곳 + 막는 법 4곳, 목록은 `docs/content/try3-cleanup-report.md`). 가르치는 문장이 남지 않는 `situations[].why`·`counters[].howToAvoid`·업어치기 막는 법 `defenseCue.detail`은 **빈 글이고 화면이 감춘다**(되치기는 그 칸 「사범님께 물어보기」가 대신, 빈 칸 처리 방식 그대로). .md에는 「화면 칸은 비움(작성 메모: …)」.
-     막는 법 `defenseTriggers[].detail`은 화면에 안 나와(계획 칩은 phrase만) 그대로 두고 검사에서 뺐다. 「강도관 설명은 ~하라고 해요」처럼 출처를 밝혀 가르치는 문장은 남겼다.
+     막는 법 `defenseTriggers[].detail`은 화면에 안 나와(계획 칩은 phrase만) 그대로 두고 검사에서 뺐다. 「강도관 설명은 ~하라고 해요」처럼 출처를 밝혀 가르치는 문장은 남겼다.(→ 아래 「출처 이름 주어 문장」에서 바꿨다.)
   2. 출처끼리 다른 말(본문 괄호·「A는 …, B는 …」)은 본문에서 빼고 technique-guides.md 5장 19번에(16곳). 테스트가 출처 이름 괄호와 두 출처 맞대기를 막는다.
   3. 비교 시트: 차이 문장이 없고 비교 줄이 둘 이상이면 「아래 칸을 나란히 비교해 보세요. 더 궁금하면 사범님께 물어봐요.」(Z씨 결정 A: 「무엇이 다른지」가 표 위라 「아래 칸」). 지금 네 묶음 모두 차이 문장이 있어 화면 확인은 `window.__JUDO_TEST_NO_DIFFERENCES__`(DEV만, 빌드에 없음 확인).
   4. 용어 「장심」(표준국어대사전 장심3 掌心 「손바닥이나 발바닥의 한가운데」, `shoshin`). 별칭 구즈시 → 무너뜨리기, 가케 → 들어가기·실행.
@@ -651,6 +652,11 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   9. 상세 머리: 「도장에선 「…」」 꼬리표를 없애고 이름 밑 한 줄 「코우치가리 · 도장에선 「코우치」」(`headerSubLine`). 줄바꿈 허용, 말줄임 없음.
   `shoot-browse.mjs names`의 「이름 카드를 만났다」는 수련 요일을 내일로 둔 상태로 찍어 날짜와 상관없이 통과한다(복습 큐는 요일에 따라 앞당기는 카드가 다르다, 앱 동작 그대로).
   새 클론(`36954b9`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 676)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
+- **출처 이름 주어 문장 다듬기(2026-12-15, Z씨 결정).** 화면에 나오는 가이드·막는 법 글에서 「강도관 설명은 …」, 「IJF는 …」, 「이와테현 교원 연수 자료의 짝 연습이 …」, 「문부과학성 교본의 단원 계획 예시.」처럼
+  출처 이름(학습지도요령 해설·교본·연맹 자료 포함)으로 시작하거나 주어로 쓴 문장은 출처 이름을 빼고 가르치는 내용만 쉬운 말로 바꿨다(51줄, 칸으로 53곳. 기술 가이드 37줄·막는 법 14줄). 출처 칸은 그대로.
+  막는 법 신호 설명은 「거는 쪽은 …/받는 쪽은 …」으로 썼다(원문의 「상대」가 누구인지 헷갈리지 않게). 전후 목록과 「그대로 둠」(업어치기 요약의 「강도관에서 그냥 '세오이나게'라고 하면」, 허벅다리걸기 「전일본유도연맹 집계에서」, 연구 결과 문장 등)은 `docs/content/try3-cleanup-report.md` 8장.
+  `visible-copy.test.ts` 「출처 이름으로 시작하거나 출처 이름을 주어로 쓴 문장이 없다」가 막는다(예외 2개는 이유와 함께 `SOURCE_SUBJECT_ALLOWED`, 고쳐지면 목록에서도 지우라고 실패한다). 연구 결과(「측정 연구에서는 …」)는 표본·조건이 뜻의 일부라 막지 않는다.
+  확인은 `shoot-source-subject.mjs`(375·320 scrollWidth <= clientWidth).
 ---
 
 ## 10. 사람에게 물어야 할 것
