@@ -19,8 +19,8 @@ const guideIds = new Set(GUIDE_FILE.guides.map((g) => g.techniqueId));
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
 describe('한눈에 한 줄은 원문 어절의 부분열이다', () => {
-  it('가이드 20개 모두 glance가 있고, summary 첫 문장 어절의 부분열이다(끝 어절의 어미만 예외)', () => {
-    expect(GUIDE_FILE.guides).toHaveLength(20);
+  it('가이드 24개 모두 glance가 있고, summary 첫 문장 어절의 부분열이다(끝 어절의 어미만 예외)', () => {
+    expect(GUIDE_FILE.guides).toHaveLength(24);
     const bad = GUIDE_FILE.guides
       .filter((g) => typeof g.glance !== 'string' || !isEojeolSubsequence(g.glance, firstSentence(g.summary)))
       .map((g) => `${g.techniqueId}: ${g.glance}`);

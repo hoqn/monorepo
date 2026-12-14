@@ -26,6 +26,10 @@ export const GUIDE_SAFETY_LEVEL: Record<string, 'high' | 'normal'> = {
   'nami-juji-jime': 'high',
   'hadaka-jime': 'high',
   'ude-hishigi-juji-gatame': 'high',
+  'ippon-seoi-nage': 'normal',
+  'seoi-otoshi': 'high',
+  'o-soto-otoshi': 'high',
+  'kuzure-kesa-gatame': 'normal',
 };
 
 export function hasGuide(techniqueId: string): boolean {
