@@ -152,12 +152,19 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 자연체 ← 자연본체, 아이요쓰·겐카요쓰 셋(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 자연체 ← 자연본체, 들어가기·실행 ← 짓기·걸기, 아이요쓰·겐카요쓰(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
       ['shizentai', ['자연본체']],
       ['aiyotsu', ['아이요쓰']],
       ['kenka-yotsu', ['겐카요쓰']],
+      ['tsukuri-kake', ['짓기', '걸기']],
     ]);
+  });
+
+  it('「짓기」·「걸기」는 들어가기·실행으로 풀고, 기술 이름 속 「걸기」는 풀지 않는다(2026-12-15 Z씨 결정)', () => {
+    expect(termsIn(['짓기(쓰쿠리): 왼발을 축으로 서요.']).map((h) => [h.term.id, h.shown])).toEqual([['tsukuri-kake', '짓기']]);
+    expect(termsIn(['걸기(가케): 오른다리를 휘둘러요.']).map((h) => [h.term.id, h.shown])).toEqual([['tsukuri-kake', '걸기']]);
+    expect(termsIn(['허벅다리걸기와 밭다리걸기, 발뒤축후리기·발뒤축걸기']).map((h) => h.term.id)).toEqual([]);
   });
 
   it('「오른쪽 맞잡기」(오른손잡이식으로 잡기)에는 같은 쪽 맞잡기 풀이가 붙지 않는다(2026-12-14 Z씨 결정)', () => {

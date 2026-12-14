@@ -181,6 +181,8 @@ export const TERMS: Term[] = [
     japanese: '作り・掛け',
     romaji: 'tsukuri / kake',
     category: 'stance-grip',
+    // 가이드 단계 머리말 「짓기(쓰쿠리)」·「걸기(가케)」(2026-12-15 Z씨 결정)
+    aliases: ['짓기', '걸기'],
     shortDefinition: '무너뜨린 상대에게 몸을 넣고(츠쿠리) 기술을 완성하는(카케) 단계',
     longDefinition:
       '무너뜨리기로 상대의 균형이 흐트러진 순간, 자신의 몸과 다리를 상대의 몸 아래·옆으로 재빠르게 밀어 넣는 과정이 츠쿠리, 그 상태에서 실제로 던지는 마무리 동작이 카케예요.',
