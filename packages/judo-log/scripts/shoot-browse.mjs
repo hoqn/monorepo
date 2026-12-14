@@ -519,11 +519,10 @@ try {
     await p.click('헷갈리는 기술', 1500);
     expect((await p.eval('location.hash')) === '#/tech/seoi-nage/vs', '누르면 #/tech/seoi-nage/vs');
     text = await body(p);
-    expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('업어치기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지');
-    expect(text.includes('무릎이 매트에 닿은 채 던지면 업어떨어뜨리기로 분류해요.'), '차이 문장의 괄호 속 한자는 숨긴다');
-    // 2차 2: 출처 있는 기술이 하나뿐이면 비교 줄 없이, 없는 기술은 아래 한 줄
-    expect(!/\n거는 곳\n/.test(text) && !text.includes('\n한 줄\n') && !text.includes('출처 있는 설명이 아직 없어요'), '출처 있는 기술이 하나뿐이면 비교 줄을 보이지 않는다');
-    expect(text.includes('한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요'), '없는 기술은 아래 한 줄 「한팔업어치기 · 업어떨어뜨리기는 아직 자세한 설명이 없어요」');
+    expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('한팔업어치기 가이드 · 핵심 포인트') && text.includes('업어떨어뜨리기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지(세 문장)');
+    expect(text.includes('업어치기는 들어 올려 던지고, 업어떨어뜨리기는 끌어내려 던져요.') && text.includes('한팔업어치기는 오른팔로 상대 오른팔을 안쪽에서 감싸 안아 업어요.'), '차이 문장: 업어떨어뜨리기·한팔업어치기(2026-12-15)');
+    // 세 기술 모두 가이드가 있어 비교 줄이 보이고, 「아직 자세한 설명이 없어요」 줄은 없다(2026-12-15)
+    expect(/\n거는 곳\n/.test(text) && text.includes('\n한 줄\n') && !text.includes('출처 있는 설명이 아직 없어요') && !text.includes('아직 자세한 설명이 없어요'), '세 기술 모두 비교 줄에, 빈 칸 없음');
     const tops = await p.eval(`(() => {
       const sheet = document.querySelector('.astryx-bottom-sheet');
       const leaf = (txt) => [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === txt)?.getBoundingClientRect().top ?? null;
@@ -556,13 +555,15 @@ try {
     expect(text.includes('업어치기 · 업어떨어뜨리기와 나란히 보기'), '한팔업어치기 상세에도 같은 묶음 줄');
     await p.close();
 
-    // 안다리·안뒤축: 무너뜨리기 방향·거는 곳이 나란히, 차이 문장은 없다
+    // 안다리·안뒤축: 무너뜨리기 방향·거는 곳이 나란히, 차이 문장은 강도관 정의에서(2026-12-15)
     const u = await open('#/tech/ko-uchi-gari/vs');
     await sleep(1500);
     text = await body(u);
     expect(text.includes('오른쪽 뒤 모서리') && text.includes('왼쪽 뒤 모서리'), '안뒤축·안다리 무너뜨리기 방향이 나란히');
     expect(text.includes('걸기(가케): 오른발 장심을') && text.includes('걸기(가케): 오른다리로 상대 왼다리를'), '거는 곳이 나란히');
-    expect(text.includes('출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.'), '차이 문장이 없으면 사범님께');
+    expect(text.includes('안다리후리기는 오른다리로 상대 왼다리를, 안뒤축후리기는 오른발로 상대 오른발을 안쪽에서 후려요.') && text.includes('안뒤축후리기 가이드 · 핵심 포인트'), '무엇이 다른지: 안다리·안뒤축 차이 문장');
+    expect(!text.includes('출처에서 확인한 차이가 아직 없어요'), '차이 문장이 있으면 「아직 없어요」가 없다');
+    console.log(`  정보 375×812 첫 문장: ${JSON.stringify(await firstDiffInView(u))}`);
     const bold = await u.eval(`[...document.querySelectorAll('.astryx-bottom-sheet *')].filter((n) => n.children.length === 0 && n.textContent.startsWith('오른쪽 뒤 모서리')).map((n) => Number(getComputedStyle(n).fontWeight))`);
     expect(bold.length > 0 && bold.every((w) => w >= 600), `고른 기술(안뒤축후리기) 칸이 굵다 (${bold})`);
     await shot(u, 'compare-kouchi');
@@ -571,15 +572,27 @@ try {
     expect((await u.eval('location.hash')) === '#/tech/ko-uchi-gari', '주소로 바로 연 시트를 닫으면 그 기술 상세');
     await u.close();
 
-    // 밭다리걸기: 영상·설명이 없다
+    // 밭다리걸기: 영상은 없고 가이드는 있다(2026-12-15)
     const s = await open('#/tech/o-soto-gari/vs');
     await sleep(1500);
     await s.click('밭다리걸기', 900);
     text = await body(s);
     expect(text.includes('밭다리걸기는 아직 영상이 없어요'), '영상 없는 기술은 「밭다리걸기는 아직 영상이 없어요」');
-    expect(text.includes('출처에서 확인한 차이가 아직 없어요') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 「출처에서 확인한 차이가 아직 없어요」와 「물어볼 목록에 담기」');
+    expect(text.includes('밭다리후리기와 거의 같아 가려내기 어려워요.') && text.includes('밭다리걸기 가이드 · 핵심 포인트') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 차이 문장과 「물어볼 목록에 담기」');
+    expect(text.includes('걸기(가케): 오른다리를 상대 오른다리 바깥·뒤·위에서 내려'), '밭다리걸기 거는 곳이 비교 줄에');
     await shot(s, 'compare-osoto');
     await s.close();
+
+    // 곁누르기·고쳐곁누르기(2026-12-15)
+    const k = await open('#/tech/kesa-gatame/vs');
+    await sleep(1500);
+    text = await body(k);
+    expect(text.includes('곁누르기는 오른손으로 상대 목 뒤 깃을 잡고, 고쳐곁누르기는 오른팔을 상대 왼겨드랑이 밑으로 넣어요.') && text.includes('고쳐곁누르기 가이드 · 핵심 포인트'), '곁누르기 묶음: 차이 문장');
+    expect(text.includes('\n한 줄\n') && !text.includes('아직 자세한 설명이 없어요'), '곁누르기 묶음: 두 기술 모두 한 줄 비교');
+    const firstK = await firstDiffInView(k);
+    expect(firstK.ok, `375×812 곁누르기 묶음 첫 문장 보임 ${JSON.stringify(firstK)}`);
+    await shot(k, 'compare-kesa');
+    await k.close();
 
     // 묶음 밖 기술에는 줄이 없다
     const m = await open('#/tech/uchi-mata');
