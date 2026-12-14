@@ -32,9 +32,9 @@ function sourcedItems(g: TechniqueGuide): Array<[string, Sourced]> {
 }
 
 describe('기술 가이드 원본(docs/content/technique-guides.json) 불러오기', () => {
-  it('16개 기술, 겹치지 않고 전부 통합 DB에 있다', () => {
-    expect(guides).toHaveLength(16);
-    expect(new Set(guides.map((g) => g.techniqueId)).size).toBe(16);
+  it('20개 기술, 겹치지 않고 전부 통합 DB에 있다', () => {
+    expect(guides).toHaveLength(20);
+    expect(new Set(guides.map((g) => g.techniqueId)).size).toBe(20);
     guides.forEach((g) => expect(byId(g.techniqueId), g.techniqueId).toBeDefined());
   });
 
@@ -42,11 +42,15 @@ describe('기술 가이드 원본(docs/content/technique-guides.json) 불러오�
     expect(GUIDE_SAFETY_LEVEL).toEqual(Object.fromEntries(guides.map((g) => [g.techniqueId, g.safety.level])));
   });
 
-  it('안전 high는 밭다리후리기·허리후리기·허벅다리걸기 셋이다', () => {
+  it('안전 high는 밭다리후리기·허리후리기·허벅다리걸기와 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기다', () => {
     expect(guides.filter((g) => g.safety.level === 'high').map((g) => g.techniqueId)).toEqual([
       'o-soto-gari',
       'harai-goshi',
       'uchi-mata',
+      'tomoe-nage',
+      'nami-juji-jime',
+      'hadaka-jime',
+      'ude-hishigi-juji-gatame',
     ]);
     guides.forEach((g) => expect(['high', 'normal']).toContain(g.safety.level));
   });
@@ -143,8 +147,8 @@ describe('형식', () => {
 });
 
 describe('사범님께 물을 것', () => {
-  it('질문은 70개, 기술 안에서 겹치지 않고 해요체 물음표로 끝난다', () => {
-    expect(guides.reduce((n, g) => n + g.askInstructor.length, 0)).toBe(70);
+  it('질문은 87개, 기술 안에서 겹치지 않고 해요체 물음표로 끝난다', () => {
+    expect(guides.reduce((n, g) => n + g.askInstructor.length, 0)).toBe(87);
     guides.forEach((g) => {
       expect(new Set(g.askInstructor).size, g.techniqueId).toBe(g.askInstructor.length);
       g.askInstructor.forEach((q) => expect(q, g.techniqueId).toMatch(/요\?$/));
