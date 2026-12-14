@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SHORTCUTS, VIDEO_SCENES, marksFor, sceneAt, shortcutsFor, type VideoMark } from '../youtube';
+import {
+  LIFT_MOMENT_LABEL,
+  MAX_SHORTCUTS,
+  TOUCH_MOMENT_LABEL,
+  VIDEO_SCENES,
+  marksFor,
+  sceneAt,
+  shortcutsFor,
+  stepMarkProblems,
+  type VideoMark,
+} from '../youtube';
 import { byId, TECHNIQUES } from '../../data/techniques';
 import { guideFor } from '../../data/technique-guides';
 
@@ -56,18 +66,64 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     expect(sceneAt([], 10)).toBeUndefined();
   });
 
-  it('실을 때의 규칙: 단계 라벨은 그 기술 가이드 단계 머리말, 가이드 없는 기술은 장면만', () => {
+  it('실을 때의 규칙: VIDEO_SCENES 모든 영상이 데이터 검사를 통과한다', () => {
     Object.entries(VIDEO_SCENES).forEach(([videoId, marks]) => {
       const tech = TECHNIQUES.find((t) => t.videoId === videoId);
       expect(tech, videoId).toBeDefined();
-      const guide = tech === undefined ? undefined : guideFor(tech.id);
-      marks
-        .filter((m) => m.kind === 'step')
-        .forEach((m) => {
-          expect(guide, `${videoId} 가이드 없음`).toBeDefined();
-          expect(guide?.entry.steps.some((s) => s.startsWith(m.label)), m.label).toBe(true);
-        });
+      if (tech === undefined) return;
+      const guideSteps = guideFor(tech.id)?.entry.steps ?? [];
+      expect(stepMarkProblems(marks, { category: tech.category, guideSteps }), videoId).toEqual([]);
     });
     expect(byId('seoi-nage')).toBeDefined();
+  });
+
+  describe('단계 자리 규칙(스펙 9-3-3, Z씨 결정 (나))', () => {
+    const guided = { category: 'ashi-waza' as const, guideSteps: ['무너뜨리기(구즈시): …', '짓기(쓰쿠리): …', '걸기(가케): …'] };
+    const step = (label: string, at = 20): VideoMark => ({ at, label, kind: 'step' });
+
+    it('가이드 단계가 있으면 단계 머리말만(안뒤축후리기는 「걸기」). 「닿는 순간」은 안 된다', () => {
+      // 안뒤축후리기: 지금 가이드에 단계가 있다
+      const koUchi = byId('ko-uchi-gari');
+      expect(koUchi?.category).toBe('ashi-waza');
+      expect((guideFor('ko-uchi-gari')?.entry.steps ?? []).length).toBeGreaterThan(0);
+      expect(stepMarkProblems([step('걸기')], guided)).toEqual([]);
+      expect(stepMarkProblems([step('무너뜨리기', 19), step('짓기'), step('걸기', 21)], guided)).toEqual([]);
+      expect(stepMarkProblems([step(TOUCH_MOMENT_LABEL)], guided)).toHaveLength(1);
+    });
+
+    it('가이드 단계가 없는 발기술은 「닿는 순간」 하나만', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      expect(TOUCH_MOMENT_LABEL).toBe('닿는 순간');
+      expect(stepMarkProblems([step('닿는 순간'), { at: 30, label: '발 가까이', kind: 'scene', isShortcut: true }], bare)).toEqual([]);
+      expect(stepMarkProblems([step('거는 순간')], bare)).toHaveLength(1);
+      expect(stepMarkProblems([step('걸기')], bare)).toHaveLength(1);
+      expect(stepMarkProblems([step('닿는 순간'), step('닿는 순간', 40)], bare)).toHaveLength(1);
+    });
+
+    it('가이드 단계가 없는 손·허리기술은 「거는 순간」 하나만', () => {
+      expect(LIFT_MOMENT_LABEL).toBe('거는 순간');
+      for (const category of ['te-waza', 'koshi-waza'] as const) {
+        expect(stepMarkProblems([step('거는 순간')], { category, guideSteps: [] })).toEqual([]);
+        expect(stepMarkProblems([step('닿는 순간')], { category, guideSteps: [] })).toHaveLength(1);
+      }
+    });
+
+    it('누워메치기·굳히기는 가이드 단계가 없으면 단계 자리를 두지 않는다(장면만)', () => {
+      for (const category of ['ma-sutemi-waza', 'yoko-sutemi-waza', 'osaekomi-waza', 'shime-waza', 'kansetsu-waza'] as const) {
+        expect(stepMarkProblems([step('닿는 순간')], { category, guideSteps: [] }), category).toHaveLength(1);
+        expect(stepMarkProblems([step('거는 순간')], { category, guideSteps: [] }), category).toHaveLength(1);
+        expect(stepMarkProblems([{ at: 5.5, label: '처음', kind: 'scene' }], { category, guideSteps: [] })).toEqual([]);
+      }
+    });
+
+    it('데이터 형식: 0.25초 단위, 5글자 이하, 바로 가기는 장면에만 2개까지', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      expect(stepMarkProblems([{ at: 20.1, label: '처음', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '닿는 순간', kind: 'step', isShortcut: true }], bare)).toHaveLength(1);
+      const three: VideoMark[] = [5, 10, 15].map((at) => ({ at, label: '옆에서', kind: 'scene', isShortcut: true }));
+      expect(stepMarkProblems(three, bare)).toHaveLength(1);
+      expect(stepMarkProblems(three.slice(0, 2), bare)).toEqual([]);
+    });
   });
 });

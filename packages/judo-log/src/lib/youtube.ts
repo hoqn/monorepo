@@ -6,6 +6,8 @@
  * 확실히 알 수 있어 음소거·탐색(seekTo)·반복재생 같은 제어가 안정적으로 먹힌다.
  */
 
+import type { TechniqueCategory } from '../types';
+
 /**
  * 제목 화면을 건너뛰는 공통 시작 지점(초). 앱의 영상 55개를 실제로 재생해 쟀다: 모두 4.25초까지는 제목 화면이거나 밝아지는 중이라
  * 4.5초로 시작해도 시연이 잘리지 않는다. 측정 방법과 영상별 근거는 `docs/content/video-intro-check.md`.
@@ -234,6 +236,57 @@ export function shortcutsFor(marks: { steps: readonly VideoMark[]; scenes: reado
   return [...marks.steps, ...marks.scenes.filter((m) => m.isShortcut === true)]
     .slice(0, MAX_SHORTCUTS)
     .sort((a, b) => a.at - b.at);
+}
+
+/** 가이드 단계가 없는 기술이 둘 수 있는 단계 자리 이름(스펙 9-3-3). 발기술은 발이 상대 발에 닿는 첫 프레임 */
+export const TOUCH_MOMENT_LABEL = '닿는 순간';
+/** 손·허리기술은 상대가 발에서 뜨기 시작하는 프레임 */
+export const LIFT_MOMENT_LABEL = '거는 순간';
+/** 장면·단계 이름 글자 수 상한(바로 가기 단추가 320폭 한 줄에 들어가게) */
+export const MARK_LABEL_MAX = 5;
+/** 영상 하나에 오너가 바로 가기로 고르는 장면 수 상한 */
+export const SHORTCUT_SCENES_MAX = 2;
+
+/**
+ * 한 영상 자리 목록의 규칙 위반(데이터 검사, 테스트가 `VIDEO_SCENES` 전체에 돌린다). 비어 있으면 통과.
+ * - 시각은 0.25초 단위, 이름은 5글자 이하, `isShortcut`은 장면에만, 영상당 2개 이하.
+ * - 가이드 단계가 있는 기술: 단계 이름은 그 가이드 단계 머리말(무너뜨리기·짓기·걸기). 글과 영상의 말을 같게 둔다.
+ * - 가이드 단계가 없는 기술(스펙 9-3-3, Z씨 결정 (나)): 단계 자리는 하나만, 이름은 발기술 「닿는 순간」, 손·허리기술 「거는 순간」.
+ *   누워메치기·굳히기는 단계 자리를 두지 않는다(장면만).
+ */
+export function stepMarkProblems(
+  marks: readonly VideoMark[],
+  technique: { category: TechniqueCategory; guideSteps: readonly string[] },
+): string[] {
+  const problems: string[] = [];
+  marks.forEach((m) => {
+    if (Math.round(m.at * 4) !== m.at * 4) problems.push(`${m.label} ${m.at}: 0.25초 단위가 아니에요`);
+    if ([...m.label].length > MARK_LABEL_MAX) problems.push(`${m.label}: ${MARK_LABEL_MAX}글자를 넘어요`);
+    if (m.isShortcut === true && m.kind !== 'scene') problems.push(`${m.label}: 바로 가기 표시는 장면에만 달아요`);
+  });
+  if (marks.filter((m) => m.isShortcut === true).length > SHORTCUT_SCENES_MAX) {
+    problems.push(`바로 가기 장면은 ${SHORTCUT_SCENES_MAX}개까지예요`);
+  }
+  const steps = marks.filter((m) => m.kind === 'step');
+  if (technique.guideSteps.length > 0) {
+    steps
+      .filter((m) => !technique.guideSteps.some((s) => s.startsWith(m.label)))
+      .forEach((m) => problems.push(`${m.label}: 가이드 단계 머리말이 아니에요`));
+    return problems;
+  }
+  const allowed =
+    technique.category === 'ashi-waza'
+      ? TOUCH_MOMENT_LABEL
+      : technique.category === 'te-waza' || technique.category === 'koshi-waza'
+        ? LIFT_MOMENT_LABEL
+        : undefined;
+  if (allowed === undefined) {
+    if (steps.length > 0) problems.push(`가이드 단계가 없는 ${technique.category}에는 단계 자리를 두지 않아요`);
+    return problems;
+  }
+  if (steps.length > 1) problems.push(`가이드 단계가 없는 기술은 단계 자리가 하나만이에요(${steps.length}개)`);
+  steps.filter((m) => m.label !== allowed).forEach((m) => problems.push(`${m.label}: 이 기술의 단계 자리는 「${allowed}」만이에요`));
+  return problems;
 }
 
 /**
