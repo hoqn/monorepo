@@ -3,7 +3,7 @@
  * 스펙 7 「기술 찾아보기」 화면 확인. 375×812로 찍고 넘침은 320×568에서도 본다.
  *
  *   node scripts/shoot-browse.mjs [기준 주소] [부분 …]   # docs/design-pass/browse-*.png
- *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(장면 바로 가기) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션) · basics(기초 이름 줄). 비우면 전부
+ *   부분: way(가는 길) · explain(설명) · video(영상 도구) · compare(헷갈리는 기술) · scenes(영상 막대·바로 가기·장면 이름, 스펙 9) · terms(본문 낱말) · names(이름 줄·카드 한자) · back(뒤로 단추·펼친 섹션) · basics(기초 이름 줄). 비우면 전부
  *
  * 기대와 다르면 실패로 끝난다(완료 확인 1~10 중 화면으로 볼 수 있는 것).
  */
@@ -634,51 +634,130 @@ try {
     }
   }
 
-  // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──
+  // ── 5. 영상 막대·바로 가기·장면 이름(스펙 9, 시험 데이터는 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──
+  // 시험 데이터는 장면 표(docs/content/video-scene-check.md)의 「사람 확인 전」 업어치기 값을 짧은 이름으로 넣은 것이다. 공개 빌드에는 없다.
   if (want('scenes')) {
-    const STATE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id); return { t: x.getCurrentTime(), state: x.getPlayerState() }; } catch { return null; } })()`;
+    const STATE = `(() => { try { const x = YT.get(document.querySelector('[data-video-stage] iframe').id);
+      const img = document.querySelector('[data-video-stage] img');
+      return { t: Math.round(x.getCurrentTime() * 100) / 100, state: x.getPlayerState(), poster: img ? Number(getComputedStyle(img.parentElement).opacity) : null,
+        scene: document.querySelector('[data-scene-name]')?.innerText.trim() ?? null }; } catch { return null; } })()`;
     const until = async (p, ok, ms) => {
       const end = Date.now() + ms;
       while (Date.now() < end) { const v = await p.eval(STATE); if (v !== null && ok(v)) return v; await sleep(150); }
       return null;
     };
-    // 데이터가 없으면 줄이 없다(VIDEO_SCENES는 비어 있다)
-    const n = await open('#/tech/seoi-nage', { state: fixtureState({ autoplayVideo: true }) });
-    expect((await until(n, (v) => v.state === 1, 30000)) !== null, '자동 재생');
-    await sleep(800);
-    let text = await body(n);
-    expect(!text.includes('단계로') && !text.includes('장면'), 'VIDEO_SCENES가 비어 있으면 단계·장면 줄이 없다');
-    await n.close();
+    const SLIDER = `(() => { const th = document.querySelector('[role="slider"]'); if (!th) return null;
+      let track = th.parentElement; while (track && track.getBoundingClientRect().width < innerWidth * 0.6) track = track.parentElement;
+      const r = track.getBoundingClientRect();
+      return { now: Number(th.getAttribute('aria-valuenow')), text: th.getAttribute('aria-valuetext'), max: Number(th.getAttribute('aria-valuemax')),
+        disabled: th.getAttribute('aria-disabled') === 'true', marks: document.querySelectorAll('[data-mark-value]').length,
+        x: r.left, w: r.width, y: r.top + r.height / 2 }; })()`;
+    /** 줄(바로 가기·영상 도구)이 한 줄이고 글자가 잘리지 않는가 */
+    const ROW = (label) => `(() => { const g = document.querySelector('[aria-label="${label}"]'); if (!g) return null; const bs = [...g.querySelectorAll('button')];
+      const leaves = [...g.querySelectorAll('*')].filter((n) => n.children.length === 0 && n.textContent.trim() !== '');
+      return { names: bs.map((b) => b.textContent.trim()), disabled: bs.map((b) => b.disabled || b.getAttribute('aria-disabled') === 'true'),
+        rows: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, top: Math.round(g.getBoundingClientRect().top),
+        right: Math.round(Math.max(...[...g.children].map((c) => c.getBoundingClientRect().right))), minH: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().height))),
+        clipped: leaves.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent.trim() + ' ' + n.scrollWidth + '/' + n.clientWidth) }; })()`;
+    const toTop = (p) => p.eval(`(() => { const r = document.querySelector('[data-video-stage]').getBoundingClientRect(); scrollBy(0, r.top - 8); return true; })()`);
+    const lineOk = (row, vw) => row !== null && row.rows === 1 && row.right <= vw && row.clipped.length === 0;
+    const TEST = `window.__JUDO_TEST_SCENES__ = { zIq0xI0ogxk: [
+      { at: 4.5, label: '처음', kind: 'scene' }, { at: 9, label: '비스듬히', kind: 'scene' }, { at: 14, label: '뒤에서', kind: 'scene' },
+      { at: 18, label: '느린 화면', kind: 'scene', isShortcut: true }, { at: 27, label: '옆에서', kind: 'scene' }, { at: 31, label: '옆 가까이', kind: 'scene' },
+      { at: 42.5, label: '뒤 멀리', kind: 'scene' }, { at: 46, label: '옆 가까이', kind: 'scene' }, { at: 51.5, label: '뒤에서', kind: 'scene' },
+      { at: 56.5, label: '앞 가까이', kind: 'scene' }, { at: 21.5, label: '짓기', kind: 'step' }, { at: 22, label: '걸기', kind: 'step' } ] };`;
 
-    const p = await browser.newPage({ width: 375, height: 812 });
-    await p.cdp('Page.addScriptToEvaluateOnNewDocument', {
-      source: `window.__JUDO_TEST_SCENES__ = { zIq0xI0ogxk: [
-        { at: 5.5, label: '처음', kind: 'scene' }, { at: 20, label: '느린 화면', kind: 'scene' }, { at: 40, label: '옆에서', kind: 'scene' },
-        { at: 22, label: '무너뜨리기', kind: 'step' }, { at: 24, label: '짓기', kind: 'step' }, { at: 26, label: '걸기', kind: 'step' } ] };`,
-    });
-    await seed(p, BASE, fixtureState({ autoplayVideo: true }));
-    await p.goto(`${BASE}/#/tech/seoi-nage`, 1500);
-    expect((await until(p, (v) => v.state === 1, 30000)) !== null, '시험 데이터: 자동 재생');
-    const early = await p.eval(`!!document.querySelector('[aria-label="단계로"]')`);
-    expect(!early, '덮개가 걷히기 전에는 단계·장면 줄이 없다(YouTube 시작 표시 위에서 멈추지 않게)');
-    await sleep(5000);
-    const rows = await p.eval(`['단계로', '장면'].map((l) => [...(document.querySelector('[aria-label="' + l + '"]')?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim()).join('·'))`);
-    expect(rows[0] === '무너뜨리기·짓기·걸기' && rows[1] === '처음·느린 화면·옆에서', `시험 데이터: 단계로 ${rows[0]} / 장면 ${rows[1]}`);
-    await p.click('걸기', 1500);
-    let v = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 26) < 0.3, 5000);
-    expect(v !== null, `단계 「걸기」 → 26초로 가서 멈춘다 (${JSON.stringify(await p.eval(STATE))})`);
-    const opacity = await p.eval(`Number(getComputedStyle(document.querySelector('[data-video-stage] img').parentElement).opacity)`);
-    expect(opacity < 0.5, `단계로 가면 덮개를 걷어 프레임이 보인다 (opacity ${opacity})`);
-    await sleep(1500);
-    await shot(p, 'scenes-step');
-    await p.click('느린 화면', 1500);
-    v = await until(p, (x) => x.state === 1 && x.t >= 20 && x.t < 23, 6000);
-    expect(v !== null, `장면 「느린 화면」 → 20초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
-    const small = await smallTargets(p);
-    expect(small.length === 0, `단계·장면 단추 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
-    const o = await p.overflow();
-    expect(o.ok, '375 넘침 없음');
-    await p.close();
+    for (const [w, h] of [
+      [375, 812],
+      [320, 568],
+    ]) {
+      // 자료 없는 영상(안뒤축후리기, 스펙 9 확인 6): 막대만. 바로 가기 줄·눈금·장면 이름이 없다
+      const n = await open('#/tech/ko-uchi-gari', { state: fixtureState({ autoplayVideo: true }), width: w, height: h });
+      expect((await until(n, (v) => v.state === 1, 30000)) !== null, `${w} 자료 없는 영상: 자동 재생`);
+      await sleep(5200);
+      await toTop(n);
+      let sl = await n.eval(SLIDER);
+      const bareRow = await n.eval(ROW('바로 가기'));
+      expect(sl !== null && !sl.disabled && sl.marks === 0 && bareRow === null, `${w} 자료 없는 영상: 막대만(눈금 ${sl?.marks}, 바로 가기 줄 ${bareRow === null ? '없음' : '있음'})`);
+      await n.screenshot(join(OUT, `browse-scenes-${w}-bare.png`));
+      await n.click('0.2초 앞으로', 800);
+      const bareStop = await n.eval(STATE);
+      expect(bareStop.state !== 1 && bareStop.scene === null, `${w} 자료 없는 영상: 멈춰도 장면 이름이 없다 (${JSON.stringify(bareStop)})`);
+      const tools = await n.eval(ROW('영상 도구'));
+      expect(lineOk(tools, w) && (await n.overflow()).ok, `${w} 자료 없는 영상: 도구 한 줄·말줄임 없음·넘침 없음 ${JSON.stringify(tools)}`);
+      await n.close();
+
+      // 시험 자리로 자료를 넣은 영상(업어치기)
+      const p = await browser.newPage({ width: w, height: h });
+      await p.cdp('Page.addScriptToEvaluateOnNewDocument', { source: TEST });
+      await seed(p, BASE, fixtureState({ autoplayVideo: true }));
+      await p.goto(`${BASE}/#/tech/seoi-nage`, 1500);
+      expect((await until(p, (v) => v.state === 1, 30000)) !== null, `${w} 시험 데이터: 자동 재생`);
+      // 확인 2: 덮개 전에는 단추·막대가 흐리고, 걷힌 뒤 살아난다. 자리는 처음부터라 도구 줄이 밀리지 않는다
+      const before = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER) };
+      await sleep(5200);
+      const after = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER) };
+      expect(
+        before.row !== null && before.row.disabled.every(Boolean) && before.sl.disabled,
+        `${w} 덮개 전: 바로 가기 자리는 있고 단추·막대가 흐리다 (${before.row?.names.join('·')})`,
+      );
+      expect(after.row.disabled.every((d) => !d) && !after.sl.disabled, `${w} 덮개가 걷히면 단추·막대가 살아난다`);
+      expect(before.tools.top === after.tools.top && before.row.top === after.row.top, `${w} 레이아웃이 밀리지 않는다 (도구 줄 ${before.tools.top} → ${after.tools.top})`);
+      expect(after.row.names.join('·') === '느린 화면·짓기·걸기', `${w} 바로 가기 한 줄: 단계 먼저 최대 3개, 시간 순 (${after.row.names.join('·')})`);
+      expect(after.sl.marks === 12, `${w} 막대 눈금 = 장면·단계 자리 12개 (${after.sl.marks})`);
+      await toTop(p);
+      expect(lineOk(after.row, w) && after.row.minH >= 44, `${w} 바로 가기 한 줄·말줄임 없음·44px ${JSON.stringify(after.row)}`);
+      expect(lineOk(after.tools, w), `${w} 도구 한 줄·말줄임 없음 ${JSON.stringify(after.tools)}`);
+      expect((await p.overflow()).ok, `${w} 넘침 없음`);
+      expect((await p.eval(STATE)).scene === null, `${w} 재생 중에는 장면 이름이 없다`);
+
+      // 확인 3: 단계 단추 → 그 시각 ±0.1초에 멈춤, 덮개 걷힘, 왼쪽 위 장면 이름
+      await p.click('걸기', 1500);
+      const step = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 22) <= 0.1, 5000);
+      const stepNow = await p.eval(STATE);
+      expect(step !== null && stepNow.poster < 0.1 && stepNow.scene === '느린 화면', `${w} 「걸기」 → 22초 ±0.1에 멈춤, 덮개 걷힘, 장면 「느린 화면」 (${JSON.stringify(stepNow)})`);
+      await toTop(p);
+      await sleep(400);
+      await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
+
+      // 장면 단추 → 그 자리부터 이어서 튼다
+      await p.click('느린 화면', 1500);
+      const play = await until(p, (x) => x.state === 1 && x.t >= 18 && x.t < 21, 6000);
+      expect(play !== null, `${w} 장면 「느린 화면」 → 18초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
+      await sleep(5200);
+
+      // 끄는 중: 장면 이름이 따라 바뀐다. 손을 떼기 전 캡처
+      await toTop(p);
+      const s2 = await p.eval(SLIDER);
+      const xAt = (sec) => s2.x + (sec / s2.max) * s2.w;
+      await p.drag({ x0: xAt(25), y: s2.y, points: [xAt(26), xAt(27.6), xAt(28.4)], stepMs: 300, release: false });
+      await sleep(400);
+      const dragging = await p.eval(STATE);
+      expect(dragging.state !== 1 && dragging.scene === '옆에서', `${w} 끄는 중: 멈추고 장면 이름 「옆에서」 (${JSON.stringify(dragging)})`);
+      const dragTools = await p.eval(ROW('영상 도구'));
+      expect(lineOk(dragTools, w) && (await p.overflow()).ok, `${w} 끄는 중: 도구 한 줄·넘침 없음`);
+      await p.screenshot(join(OUT, `browse-scenes-${w}-drag.png`));
+      await p.release({ x: xAt(28.4), y: s2.y });
+      await sleep(600);
+
+      // 확인 5: ±0.2초로 장면 경계를 넘으면 장면 이름이 바뀐다. 「짓기」(21.5)에서 18초 경계 너머로
+      await p.click('짓기', 1200);
+      let cur = await p.eval(STATE);
+      const names = [cur.scene];
+      // 21.5 → 17.9: 18번. 경계 앞뒤만 보면 되니 막대 키보드(화살표 = 0.2초)로 18.3까지 옮기고 단추로 넘는다
+      await p.eval(`document.querySelector('[role="slider"]').focus(); true`);
+      for (let k = 0; k < 16; k += 1) await p.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 }).then(() => p.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 }));
+      await sleep(800);
+      cur = await p.eval(STATE);
+      names.push(`${cur.t}:${cur.scene}`);
+      for (let k = 0; k < 3; k += 1) {
+        await p.click('0.2초 뒤로', 500);
+        cur = await p.eval(STATE);
+        names.push(`${cur.t}:${cur.scene}`);
+      }
+      expect(names[1].endsWith('느린 화면') && cur.t < 18 && cur.scene === '뒤에서', `${w} ±0.2초로 18초 경계를 넘으면 「느린 화면」 → 「뒤에서」 (${names.join(' → ')})`);
+      await p.close();
+    }
   }
 } finally {
   await browser.close();
