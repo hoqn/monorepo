@@ -614,10 +614,16 @@ try {
     expect(await waitState(1, 8000), '시트를 닫으면 상세 영상이 이어서 돈다');
     await v.close();
 
-    await narrow('#/tech/seoi-nage/vs', async (n) => {
-      await sleep(1500);
-      console.log(`  정보 320×568 첫 문장: ${JSON.stringify(await firstDiffInView(n))}`);
-    }, 'compare-seoi');
+    // 320×568에서도 열자마자 「무엇이 다른지」 첫 문장이 보인다(2026-12-15, 전에는 정보만 찍었다)
+    for (const [id, label] of [['seoi-nage', 'compare-seoi'], ['o-uchi-gari', 'compare-ouchi'], ['o-soto-gari', 'compare-osoto'], ['kesa-gatame', 'compare-kesa']]) {
+      await narrow(`#/tech/${id}/vs`, async (n) => {
+        await sleep(1500);
+        const f = await firstDiffInView(n);
+        expect(f.ok, `320×568 ${label}: 열자마자 「무엇이 다른지」 첫 문장 아래 끝이 보이는 영역 안 ${JSON.stringify(f)}`);
+        const stage = await n.eval(`(() => { const r = document.querySelector('.astryx-bottom-sheet [data-video-stage]')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()`);
+        console.log(`  정보 320×568 ${label} 영상 상자: ${JSON.stringify(stage)}`);
+      }, label);
+    }
   }
 
   // ── 5. 장면·단계 바로 가기(시험 데이터, 개발 서버에서만 읽는 window.__JUDO_TEST_SCENES__) ──

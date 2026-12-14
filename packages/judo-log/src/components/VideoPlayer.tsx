@@ -47,6 +47,12 @@ interface VideoPlayerProps {
    * 단계·장면 자리. 없으면 `VIDEO_SCENES`에서 찾는다(지금은 비어 있어 줄이 없다). 시험 데이터를 넣을 때만 넘긴다.
    */
   marks?: readonly VideoMark[];
+  /**
+   * 영상 칸 높이 상한(CSS 길이, 예 `'24svh'`). 폭을 높이 × 16/9로 줄여 가운데 둔다(16:9 그대로).
+   * 헷갈리는 기술 시트만 쓴다: 320×568에서 「무엇이 다른지」 첫 문장이 첫 화면에 들어오게(2026-12-15).
+   * 24svh는 375×812에서 195px라 그 폭의 영상(192px)은 줄지 않는다. 영상 도구 줄은 폭을 그대로 쓴다.
+   */
+  maxHeight?: string;
 }
 
 const YT_ENDED = 0;
@@ -176,7 +182,7 @@ function isOnline(): boolean {
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
-export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks }: VideoPlayerProps) {
+export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks, maxHeight }: VideoPlayerProps) {
   const [isRequested, setIsRequested] = useState(() => autoplay && isOnline());
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
@@ -528,79 +534,81 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
 
   return (
     <VStack gap={2}>
-      <AspectRatio ratio={16 / 9}>
-        <div style={STAGE} data-video-stage="">
-          {/* 플레이어 자리. iframe이 여기 들어온다. */}
-          <div ref={containerRef} style={LAYER} />
+      <div style={maxHeight === undefined ? undefined : { width: '100%', maxWidth: `calc(${maxHeight} * 16 / 9)`, marginInline: 'auto' }}>
+        <AspectRatio ratio={16 / 9}>
+          <div style={STAGE} data-video-stage="">
+            {/* 플레이어 자리. iframe이 여기 들어온다. */}
+            <div ref={containerRef} style={LAYER} />
 
-          {hasError ? (
-            <Card variant="muted" padding={0} height="100%" style={LAYER}>
-              <Center height="100%">
-                <EmptyState
-                  isCompact
-                  title="영상을 불러오지 못했어요"
-                  description="연결되면 다시 눌러 주세요"
-                  actions={<Button label="다시 시도" size="lg" onClick={play} />}
-                />
-              </Center>
-            </Card>
-          ) : (
-            <>
-              {isRevealed && !isUserPaused ? (
-                <button
-                  type="button"
-                  style={COVER}
-                  aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
-                  onClick={() => setSound(muted)}
-                >
-                  {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
-                </button>
-              ) : null}
-              <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
-                {posterFailed || !online ? (
-                  <Card variant="muted" padding={0} height="100%" style={LAYER}>
-                    <Center height="100%">
-                      <VStack gap={1} hAlign="center">
-                        <Text color="secondary">{title}</Text>
-                        <Text type="supporting">연결되면 영상이 나와요</Text>
-                      </VStack>
-                    </Center>
-                  </Card>
-                ) : (
-                  <img
-                    src={youtubeThumbnailUrl(videoId)}
-                    alt=""
-                    style={POSTER_IMAGE}
-                    onError={() => setPosterFailed(true)}
+            {hasError ? (
+              <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                <Center height="100%">
+                  <EmptyState
+                    isCompact
+                    title="영상을 불러오지 못했어요"
+                    description="연결되면 다시 눌러 주세요"
+                    actions={<Button label="다시 시도" size="lg" onClick={play} />}
                   />
-                )}
-                {/*
-                  재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
-                  보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
-                */}
-                {isLoading ? (
-                  <div style={STATUS_SLOT} role="status">
-                    <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
-                  </div>
+                </Center>
+              </Card>
+            ) : (
+              <>
+                {isRevealed && !isUserPaused ? (
+                  <button
+                    type="button"
+                    style={COVER}
+                    aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
+                    onClick={() => setSound(muted)}
+                  >
+                    {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
+                  </button>
                 ) : null}
-                {showPlayButton ? (
-                  <Center height="100%" style={LAYER}>
-                    <Button
-                      label={`재생 · ${title}`}
-                      variant="primary"
-                      size="lg"
-                      icon={<Icon icon={PlayIcon} />}
-                      onClick={play}
-                    >
-                      재생
-                    </Button>
-                  </Center>
-                ) : null}
-              </div>
-            </>
-          )}
-        </div>
-      </AspectRatio>
+                <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
+                  {posterFailed || !online ? (
+                    <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                      <Center height="100%">
+                        <VStack gap={1} hAlign="center">
+                          <Text color="secondary">{title}</Text>
+                          <Text type="supporting">연결되면 영상이 나와요</Text>
+                        </VStack>
+                      </Center>
+                    </Card>
+                  ) : (
+                    <img
+                      src={youtubeThumbnailUrl(videoId)}
+                      alt=""
+                      style={POSTER_IMAGE}
+                      onError={() => setPosterFailed(true)}
+                    />
+                  )}
+                  {/*
+                    재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
+                    보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
+                  */}
+                  {isLoading ? (
+                    <div style={STATUS_SLOT} role="status">
+                      <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
+                    </div>
+                  ) : null}
+                  {showPlayButton ? (
+                    <Center height="100%" style={LAYER}>
+                      <Button
+                        label={`재생 · ${title}`}
+                        variant="primary"
+                        size="lg"
+                        icon={<Icon icon={PlayIcon} />}
+                        onClick={play}
+                      >
+                        재생
+                      </Button>
+                    </Center>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+        </AspectRatio>
+      </div>
       {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
       {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
       {/*

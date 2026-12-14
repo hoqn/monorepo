@@ -121,7 +121,14 @@ export default function CompareSheet({
       </HStack>
 
       {tech?.videoId !== undefined ? (
-        <VideoPlayer key={tech.videoId} videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} />
+        // 높이 상한: 320×568에서 「무엇이 다른지」 첫 문장이 첫 화면에(375×812는 그대로, VideoPlayer `maxHeight`)
+        <VideoPlayer
+          key={tech.videoId}
+          videoId={tech.videoId}
+          title={`${tech.ko} 시연 영상`}
+          autoplay={autoplayVideo}
+          maxHeight="24svh"
+        />
       ) : (
         <Card variant="muted" padding={4}>
           <Text color="secondary">{josa(tech?.ko ?? selected, '은', '는')} 아직 영상이 없어요</Text>
