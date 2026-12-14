@@ -3,6 +3,8 @@
  * 1. 기술 ID(`ippon-seoi-nage` 꼴)가 그대로 나오지 않는다. 기술은 한국어 이름으로 쓴다.
  * 2. 가이드·막는 법의 설명 문장은 평서체(-다, -었다, -한다)로 끝나지 않는다. 해요체로 쓴다.
  * 3. 내부 필드 이름(`nameNote` 같은 camelCase)이 나오지 않는다.
+ * 4. 편집용 메모(「출처 부족으로 비움」, 「설명 속 묘사라 …」 같은 자료·작성 과정 이야기)가 나오지 않는다(2026-12-15 Z씨 결정).
+ *    출처가 없거나 가르치는 문장이 아니면 그 칸을 빈 글로 두고 화면이 감춘다. 까닭은 .md의 「화면 칸은 비움(작성 메모: …)」와 `gaps`에.
  *
  * 고치는 곳은 원본 JSON(`docs/content/*.json`)이다. 화면은 문장을 바꾸지 않는다(HANDOFF 4장).
  * 따옴표 안('…', 「…」, "…")은 출처를 옮긴 인용이라 말투를 보지 않는다.
@@ -110,6 +112,17 @@ const FIELD_FORM = /(?<![A-Za-z])[a-z]+[A-Z][A-Za-z]*/g;
 
 /** 일부러 남겨 두는 것. `어디: 낱말` 꼴. 지금은 없다. 더할 때는 이유를 주석으로 단다 */
 const ID_FORM_ALLOWED: string[] = [];
+const META_NOTE_ALLOWED: string[] = [];
+
+/**
+ * 편집용 메모 꼴. 「강도관 설명은 ~하라고 해요」처럼 출처를 밝혀 가르치는 문장은 괜찮고,
+ * 자료가 무엇을 말하지 않는지·어디에 묘사됐는지·왜 비웠는지 같은 작성 과정 이야기를 막는다.
+ */
+const META_NOTE =
+  /출처|비움|비웠|묘사|설명 속|의 전제|공통 전제|공통 조건|모든 출처|[두세] 출처|뽑지 않|근거는 아니|문장은 아니|까지만 말해요|대비법은 없|다루지 않|뒤집어 읽/g;
+
+/** 막는 법의 `defenseTriggers[].detail`은 화면에 나오지 않는다(계획 칩은 phrase만 쓴다). 작성 메모라 이 검사에서 뺀다 */
+const isShownLine = ([where]: Line) => !/defenseTriggers\[\d+\]\.detail$/.test(where);
 const PLAIN_END_ALLOWED: string[] = [];
 const FIELD_FORM_ALLOWED: string[] = [];
 
@@ -148,7 +161,20 @@ describe('화면에 보이는 자료 문장', () => {
     expect(found.filter((f) => !FIELD_FORM_ALLOWED.includes(f))).toEqual([]);
   });
 
+  it('편집용 메모(출처 부족으로 비움·설명 속 묘사 등)가 화면 칸에 없다', () => {
+    const found = guideLines
+      .filter(isShownLine)
+      .flatMap(([where, text]) => (text.match(META_NOTE) ?? []).map((w) => `${where}: ${w}`));
+    expect(found.filter((f) => !META_NOTE_ALLOWED.includes(f))).toEqual([]);
+  });
+
   it('검사 자체가 잡아야 할 것을 잡는다', () => {
+    expect('출처 부족으로 비움. 강도관 설명은 받는 쪽 기준으로만 쓰였어요'.match(META_NOTE)).toEqual(['출처', '비움']);
+    expect('되치기 설명 속 묘사라 안뒤축후리기를 가르치려는 문장은 아니에요.'.match(META_NOTE)).toEqual(['설명 속', '묘사', '문장은 아니']);
+    expect('IJF·문부과학성 설명의 전제.'.match(META_NOTE)).toEqual(['의 전제']);
+    expect('강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.'.match(META_NOTE)).toBeNull();
+    expect(isShownLine(['defense-guides ko-uchi-gari.defenseTriggers[0].detail', ''])).toBe(false);
+    expect(isShownLine(['defense-guides ko-uchi-gari.signals[0].detail', ''])).toBe(true);
     expect('국내 명칭이 자료마다 갈려 DB에 nameNote가 있고'.match(FIELD_FORM)).toEqual(['nameNote']);
     expect('IJF 설명 · Seoi-nage · YouTube'.match(FIELD_FORM)).toBeNull();
     expect(plainEndings('숙련자와 미숙련자를 가른 차이로 연구가 꼽았다(숙련자 2명·미숙련자 2명).')).toEqual(['꼽았다']);

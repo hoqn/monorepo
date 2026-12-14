@@ -239,7 +239,7 @@
         {
           "signal": "내 체중이 오른발 뒤꿈치에 실릴 때",
           "basis": "mirrored",
-          "detail": "IJF 설명은 상대를 뒤나 오른쪽 뒤 모서리로 무너뜨려 체중 대부분을 오른발 뒤꿈치로 옮긴 뒤에 후린다고 해요. 거는 쪽 조건을 받는 쪽으로 뒤집어 읽었어요.",
+          "detail": "IJF 설명은 상대를 뒤나 오른쪽 뒤 모서리로 무너뜨려 체중 대부분을 오른발 뒤꿈치로 옮긴 뒤에 후린다고 해요.",
           "sourceIds": ["ijf-o-soto-gari", "kodokan-definitions"]
         }
       ],
@@ -357,7 +357,7 @@
         {
           "signal": "상대가 등을 돌려 내 앞으로 들어올 때",
           "basis": "mirrored",
-          "detail": "강도관 설명은 거는 쪽이 오른발을 받는 쪽 오른발 앞에 놓고 돌아 등과 가슴을 붙인다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.",
+          "detail": "강도관 설명은 거는 쪽이 오른발을 받는 쪽 오른발 앞에 놓고 돌아 등과 가슴을 붙인다고 해요.",
           "sourceIds": ["kodokan-seoi-nage"]
         }
       ],
@@ -423,7 +423,7 @@
       "defenseCue": {
         "phrase": "머리로 버티지 않기",
         "kind": "avoid",
-        "detail": "막는 동작은 출처가 강도관 한 곳뿐이고 바로 되치기당하는 약점도 함께 적혀 있어요. 입문자에게 출처가 분명한 건 머리로 막지 않고 낙법 치는 쪽이라 이것을 대응 칸 기본으로 뒀어요. '오른발 앞으로 내딛기'는 사범님 확인 뒤 쓸 후보예요.",
+        "detail": "",
         "sourceIds": ["ajjf-safety-6", "kodokan-kibisu-gaeshi"]
       },
       "askInstructor": [
@@ -451,7 +451,7 @@
         {
           "signal": "상대 오른발이 내 두 다리 사이로 깊이 들어올 때",
           "basis": "mirrored",
-          "detail": "IJF 설명은 오른다리를 깊이 디뎌 상대 왼다리를 안쪽에서 후린다고 해요. 거는 쪽 순서를 뒤집어 읽었어요.",
+          "detail": "IJF 설명은 오른다리를 깊이 디뎌 상대 왼다리를 안쪽에서 후린다고 해요.",
           "sourceIds": ["ijf-o-uchi-gari", "kodokan-definitions"]
         },
         {

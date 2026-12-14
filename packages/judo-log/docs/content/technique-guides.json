@@ -489,7 +489,7 @@
       "triggers": [
         {
           "phrase": "뒤꿈치에 체중 실리면",
-          "detail": "상대가 뒤로 기울어 체중이 오른발 뒤꿈치에 실렸을 때. 강도관·IJF 설명의 전제 조건.",
+          "detail": "상대가 뒤로 기울어 체중이 오른발 뒤꿈치에 실렸을 때.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-o-soto-gari"
@@ -507,7 +507,7 @@
         },
         {
           "when": "(약속 연습 조건) 내가 앞으로 한 발 내디딜 때 상대가 그에 맞춰 왼발을 뒤로 빼는 순간",
-          "why": "이와테현 교원 연수 자료의 짝 연습이 이 순간에 걸기 동작을 시작하도록 짜여 있어요. 대련에서 통한다는 근거는 아니고 연습용 조건이라 trigger로 뽑지 않았어요.",
+          "why": "이와테현 교원 연수 자료의 짝 연습이 이 순간에 걸기 동작을 시작하도록 짜여 있어요.",
           "sourceIds": [
             "iwate-pe-training-2018"
           ]
@@ -552,7 +552,7 @@
         {
           "byTechniqueId": null,
           "name": "밭다리되치기 (大外返, 오소토가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 정의는 '공격당한 그 다리로 밭다리후리기를 되받아 후린다'까지만 말해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-definitions"
           ]
@@ -560,7 +560,7 @@
         {
           "byTechniqueId": null,
           "name": "떠메치기 (掬投, 스쿠이나게)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 설명은 당하는 쪽이 뒤로 물러서며 몸을 돌려 손을 넣어 떠올려 던지는 응용을 소개할 뿐, 거는 쪽 대비법은 다루지 않아요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-sukui-nage"
           ]
@@ -709,7 +709,7 @@
       "triggers": [
         {
           "phrase": "앞으로 끌려 나오면",
-          "detail": "상대를 앞이나 오른쪽 앞으로 끌어낼 수 있을 때. 강도관·IJF 모두 이 무너뜨리기를 전제로 해요.",
+          "detail": "상대를 앞이나 오른쪽 앞으로 끌어낼 수 있을 때.",
           "sourceIds": [
             "kodokan-seoi-nage",
             "ijf-seoi-nage"
@@ -726,7 +726,7 @@
       "situations": [
         {
           "when": "상대를 앞이나 오른쪽 앞으로 끌어낼 수 있을 때",
-          "why": "강도관·IJF 모두 앞쪽 무너뜨리기를 전제로 설명해요. 강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.",
+          "why": "강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.",
           "sourceIds": [
             "kodokan-seoi-nage",
             "ijf-seoi-nage"
@@ -806,7 +806,7 @@
           "name": "1인 부딪치기 (一人打込, 띠를 기둥에 묶어서)",
           "how": "기둥에 띠를 감아 묶고 두 끝을 상대의 팔로 삼아 업어치기 들어가는 동작을 반복해요. 처음에는 천천히 정확하게, 모양이 무너지지 않는 범위에서 속도와 강도를 올려요. 점검: 무릎을 굽혀 허리를 낮췄는가, 오른발을 축으로 돌았는가, 쓰리테 위팔이 어깨 높이인가.",
           "where": "집",
-          "safety": "던지기·낙법 동작은 넣지 않아요. 모양이 무너지면 속도를 낮춰요. 띠를 묶을 고정물의 강도 기준은 출처 없음.",
+          "safety": "던지기·낙법 동작은 넣지 않아요. 모양이 무너지면 속도를 낮춰요.",
           "sourceIds": [
             "jsa-training-navi",
             "mext-tebiki-ch5",
@@ -891,7 +891,7 @@
       "triggers": [
         {
           "phrase": "다리 넓게 벌어지면",
-          "detail": "상대 다리가 넓게 벌어지고 체중이 왼발 뒤꿈치에 실린 상태. IJF 설명이 걸기 직전 조건으로 들어요.",
+          "detail": "상대 다리가 넓게 벌어지고 체중이 왼발 뒤꿈치에 실린 상태.",
           "sourceIds": [
             "ijf-o-uchi-gari"
           ]
@@ -900,7 +900,7 @@
       "situations": [
         {
           "when": "상대 다리가 넓게 벌어지고 체중이 왼발 뒤꿈치에 실렸을 때",
-          "why": "IJF 설명은 이 상태를 만든 뒤 깊이 들어가 후리라고 해요. 강도관 정의도 뒤로 무너뜨리는 기술이에요.",
+          "why": "IJF 설명은 이 상태를 만든 뒤 깊이 들어가 후리라고 해요.",
           "sourceIds": [
             "ijf-o-uchi-gari",
             "kodokan-definitions"
@@ -968,7 +968,7 @@
         {
           "byTechniqueId": null,
           "name": "안다리되치기 (大内返, 오우치가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 정의는 '공격당한 그 다리로 안다리후리기를 되받아 후린다'까지만 말해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-definitions"
           ]
@@ -976,7 +976,7 @@
         {
           "byTechniqueId": "ude-hishigi-juji-gatame",
           "name": "넘어진 상대의 다리 사이에서 당하는 팔가로누워꺾기",
-          "howToAvoid": "출처 부족으로 비움. 영국유도협회 코치 과정은 안다리후리기 뒤 거는 쪽이 받는 쪽 다리를 넘어가려 할 때 받는 쪽이 밑에서 팔가로누워꺾기로 반격하는 순서와, 다리를 넘어가는 보조 기술을 가르치라고만 적어요. 구체 방법은 없어요.",
+          "howToAvoid": "",
           "sourceIds": [
             "bja-technical-frameworks"
           ]
@@ -1064,7 +1064,7 @@
       "triggers": [
         {
           "phrase": "오른쪽 앞으로 쏠리면",
-          "detail": "상대가 오른쪽 앞 모서리로 기울었을 때. 강도관·IJF·문부과학성 모두 이 방향을 전제로 해요.",
+          "detail": "상대가 오른쪽 앞 모서리로 기울었을 때.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-hiza-guruma",
@@ -1075,7 +1075,7 @@
       "situations": [
         {
           "when": "상대가 오른쪽 앞 모서리로 기울었을 때",
-          "why": "세 출처 모두 오른쪽 앞(강도관은 '앞') 무너뜨리기 뒤에 무릎을 받쳐 돌린다고 설명해요.",
+          "why": "오른쪽 앞 무너뜨리기 뒤에 무릎을 받쳐 돌려요.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-hiza-guruma",
@@ -1169,7 +1169,7 @@
       },
       "cue": {
         "phrase": "당기는 손은 시계 보듯",
-        "detail": "끌어당기는 손(왼손)은 손목시계를 들여다보듯 끌어올리고, 쓰리테(오른손)는 맥주잔을 들고 건배하듯 올려요. 교원 연수 자료가 무너뜨리기를 가르칠 때 쓰는 비유예요.",
+        "detail": "끌어당기는 손(왼손)은 손목시계를 들여다보듯 끌어올리고, 쓰리테(오른손)는 맥주잔을 들고 건배하듯 올려요.",
         "sourceIds": [
           "iwate-pe-training-2018"
         ]
@@ -1177,14 +1177,14 @@
       "triggers": [
         {
           "phrase": "오른발 내디디면",
-          "detail": "상대가 오른발을 지지발로 내디딘 상태. 그 발을 막으면 넘어간다는 연수 자료 설명.",
+          "detail": "상대가 오른발을 지지발로 내디딘 상태. 그 발을 막으면 넘어가요.",
           "sourceIds": [
             "iwate-pe-training-2018"
           ]
         },
         {
           "phrase": "오른쪽 앞으로 쏠리면",
-          "detail": "오른쪽 앞 모서리 무너뜨리기. IJF·문부과학성 공통 전제.",
+          "detail": "오른쪽 앞 모서리 무너뜨리기.",
           "sourceIds": [
             "ijf-sasae-tsurikomi-ashi",
             "mext-safety-2012-ref"
@@ -1194,14 +1194,14 @@
       "situations": [
         {
           "when": "상대가 오른발을 앞으로 내디뎌 그 발로 몸을 받치고 있을 때",
-          "why": "이와테현 연수 자료는 '오른발을 지지발로 내디뎠으니 그 발을 막으면 던질 수 있다'를 먼저 확인시키고 기술로 넘어가요.",
+          "why": "오른발을 지지발로 내디뎠으니 그 발을 막으면 던질 수 있어요.",
           "sourceIds": [
             "iwate-pe-training-2018"
           ]
         },
         {
           "when": "상대를 오른쪽 앞 모서리로 끌어올렸을 때",
-          "why": "IJF·문부과학성 모두 이 방향 무너뜨리기와 동시에 발목을 막는다고 설명해요.",
+          "why": "이 방향으로 무너뜨리며 동시에 발목을 막아요.",
           "sourceIds": [
             "ijf-sasae-tsurikomi-ashi",
             "mext-safety-2012-ref"
@@ -1270,7 +1270,7 @@
         ]
       },
       "entry": {
-        "kuzushi": "출처가 방향 대신 순간을 말해요. 상대가 앞(IJF는 앞 또는 뒤)으로 내디딘 발에 체중을 막 실으려는 순간.",
+        "kuzushi": "방향보다 순간이에요. 상대가 내디딘 발에 체중을 막 실으려는 순간.",
         "steps": [
           "무너뜨리기(구즈시): 상대가 발을 내디뎌 그 발에 체중을 막 실으려는 순간을 잡아요.",
           "걸기(가케): 내 왼발로 상대 오른발을 곧바로 쓸어 넘겨요. IJF는 뒤·옆·앞 어느 쪽에서도 쓸 수 있다고 해요."
@@ -1289,7 +1289,7 @@
       "triggers": [
         {
           "phrase": "디딘 발에 실리기 직전",
-          "detail": "상대가 한 발을 내디뎌 체중을 막 실으려는 순간. 강도관 정의와 IJF 설명의 공통 조건.",
+          "detail": "상대가 한 발을 내디뎌 체중을 막 실으려는 순간.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-de-ashi-harai"
@@ -1311,7 +1311,7 @@
         {
           "byTechniqueId": null,
           "name": "제비되치기 (燕返, 쓰바메가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 정의는 '발 쓸기를 피하고 공격당한 그 발로 되받아 쓴다'까지만 말해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-definitions"
           ]
@@ -1389,7 +1389,7 @@
       "triggers": [
         {
           "phrase": "앞으로 끌려 나오면",
-          "detail": "상대가 앞(또는 오른쪽 앞)으로 기울었을 때. 모든 출처의 전제.",
+          "detail": "상대가 앞으로 기울었을 때.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-o-goshi",
@@ -1400,7 +1400,7 @@
       "situations": [
         {
           "when": "상대가 앞(또는 오른쪽 앞)으로 기울었을 때",
-          "why": "강도관·IJF·문부과학성 모두 앞쪽 무너뜨리기 뒤에 허리를 넣는다고 설명해요.",
+          "why": "앞으로 무너뜨린 뒤에 허리를 넣어요.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-o-goshi",
@@ -1499,7 +1499,7 @@
       "situations": [
         {
           "when": "상대가 앞이나 오른쪽 앞으로 기울었을 때",
-          "why": "강도관 정의와 IJF 설명의 전제.",
+          "why": "",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-uki-goshi"
@@ -1580,7 +1580,7 @@
       "triggers": [
         {
           "phrase": "오른쪽 앞으로 쏠리면",
-          "detail": "오른쪽 앞 모서리 무너뜨리기. IJF·문부과학성 공통.",
+          "detail": "오른쪽 앞 모서리 무너뜨리기.",
           "sourceIds": [
             "ijf-tai-otoshi",
             "mext-safety-2012-ref"
@@ -1588,7 +1588,7 @@
         },
         {
           "phrase": "되돌아서려 할 때",
-          "detail": "앞으로 끌려 나온 상대가 오른발을 뒤로 빼 되돌아서려는 순간. 강도관 설명의 들어가는 타이밍.",
+          "detail": "앞으로 끌려 나온 상대가 오른발을 뒤로 빼 되돌아서려는 순간.",
           "sourceIds": [
             "kodokan-tai-otoshi"
           ]
@@ -1597,7 +1597,7 @@
       "situations": [
         {
           "when": "상대를 오른쪽 앞 모서리로 끌어냈을 때",
-          "why": "IJF·문부과학성 설명의 전제.",
+          "why": "",
           "sourceIds": [
             "ijf-tai-otoshi",
             "mext-safety-2012-ref"
@@ -1627,7 +1627,7 @@
         {
           "byTechniqueId": "ko-soto-gari",
           "name": "발뒤축후리기·발뒤축걸기로 되치기",
-          "howToAvoid": "출처 부족으로 비움. 영국유도협회 코치 과정은 발뒤축후리기·발뒤축걸기를 빗당겨치기에 대한 되치기로 가르치라고만 해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "bja-technical-frameworks"
           ]
@@ -1733,7 +1733,7 @@
       "triggers": [
         {
           "phrase": "내딛는 발 닿기 직전",
-          "detail": "상대가 오른발을 앞으로 내디뎌 매트에 닿기 직전. 강도관의 안뒤축되치기 설명에서 공격하는 쪽이 안뒤축후리기를 거는 순간으로 묘사돼요.",
+          "detail": "상대가 오른발을 앞으로 내디뎌 매트에 닿기 직전.",
           "sourceIds": [
             "kodokan-kouchi-gaeshi"
           ]
@@ -1742,7 +1742,7 @@
       "situations": [
         {
           "when": "상대를 오른쪽 뒤 모서리로 기울였을 때",
-          "why": "IJF·문부과학성 설명의 전제.",
+          "why": "",
           "sourceIds": [
             "ijf-ko-uchi-gari",
             "mext-safety-2012-ref"
@@ -1750,7 +1750,7 @@
         },
         {
           "when": "밀었다가 누름을 풀고 끌어 상대가 오른발을 내디디게 한 뒤, 그 발이 닿기 직전",
-          "why": "강도관의 안뒤축되치기 설명이 공격하는 쪽의 안뒤축후리기를 이렇게 묘사해요. 되치기 설명 속 묘사라 안뒤축후리기를 가르치려는 문장은 아니에요. 같은 설명은 상대가 뒤로 물러설 때 거는 형태도 들어요.",
+          "why": "",
           "sourceIds": [
             "kodokan-kouchi-gaeshi"
           ]
@@ -1771,7 +1771,7 @@
         {
           "byTechniqueId": null,
           "name": "안뒤축되치기 (小内返, 고우치가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 설명은 받는 쪽 기준으로만 쓰였어요: 후리는 발이 뒤꿈치에 닿기 전에 오른발을 띄워 피하고, 헛친 상대가 앞으로 기울면 두 손으로 비틀어 넘겨요. 발이 뒤꿈치에 닿은 뒤에는 피하기 어렵다고 해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-kouchi-gaeshi",
             "kodokan-definitions"
@@ -1863,7 +1863,7 @@
       "situations": [
         {
           "when": "상대를 앞 또는 오른쪽 앞으로 기울였을 때",
-          "why": "강도관 정의와 IJF 설명의 전제.",
+          "why": "",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-tsurikomi-goshi"
@@ -2004,7 +2004,7 @@
         {
           "byTechniqueId": null,
           "name": "받는 쪽의 빠져나가기 (옆·머리 쪽으로 뒤집기)",
-          "howToAvoid": "출처 부족으로 비움. 학습지도요령 해설은 받는 쪽이 누르는 사람을 몸 옆이나 머리 쪽으로 뒤집어 빠져나가는 것을 학습 내용으로 들어요. 교원 연수 자료는 받는 쪽이 오른팔 구속을 풀어 틈을 만들고, 그 틈을 막으려 다가오는 순간 다리를 거는 방법을 들어요. 누르는 쪽 대비법은 없어요.",
+          "howToAvoid": "",
           "sourceIds": [
             "mext-cos-commentary",
             "iwate-pe-training-2018"
@@ -2151,7 +2151,7 @@
         {
           "byTechniqueId": null,
           "name": "받는 쪽의 빠져나가기 (옆·머리 쪽으로 뒤집기)",
-          "howToAvoid": "출처 부족으로 비움. 학습지도요령 해설이 받는 쪽 학습 내용으로만 들어요.",
+          "howToAvoid": "",
           "sourceIds": [
             "mext-cos-commentary"
           ]
@@ -2252,7 +2252,7 @@
         {
           "byTechniqueId": null,
           "name": "받는 쪽의 빠져나가기 (옆·머리 쪽으로 뒤집기)",
-          "howToAvoid": "출처 부족으로 비움. 학습지도요령 해설이 받는 쪽 학습 내용으로만 들어요.",
+          "howToAvoid": "",
           "sourceIds": [
             "mext-cos-commentary"
           ]
@@ -2330,7 +2330,7 @@
         },
         {
           "phrase": "앞으로 쏠리면",
-          "detail": "앞 또는 오른쪽 앞 무너뜨리기. 강도관·IJF 공통.",
+          "detail": "앞 또는 오른쪽 앞 무너뜨리기.",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-harai-goshi"
@@ -2340,7 +2340,7 @@
       "situations": [
         {
           "when": "상대가 앞 또는 오른쪽 앞으로 기울었을 때",
-          "why": "강도관 정의와 IJF 설명의 전제.",
+          "why": "",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-harai-goshi"
@@ -2366,7 +2366,7 @@
         {
           "byTechniqueId": null,
           "name": "허리후리기되치기 (払腰返, 하라이고시가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 정의는 '허리후리기를 걸 때 축발을 바깥에서 발이나 다리로 후리거나 걸어 되던진다'까지만 말해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-definitions"
           ]
@@ -2446,7 +2446,7 @@
       "triggers": [
         {
           "phrase": "몸이 앞으로 숙여지면",
-          "detail": "상대 발이 조금 벌어지고 몸이 앞으로 숙여진 상태. IJF가 후리기 직전 조건으로 들어요.",
+          "detail": "상대 발이 조금 벌어지고 몸이 앞으로 숙여진 상태.",
           "sourceIds": [
             "ijf-uchi-mata"
           ]
@@ -2473,7 +2473,7 @@
         {
           "byTechniqueId": null,
           "name": "허벅다리되치기 (内股返, 우치마타가에시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 정의는 '허벅다리걸기를 걸 때 축발을 바깥에서 발이나 다리로 후리거나 걸어 되던진다'까지만 말해요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-definitions"
           ]
@@ -2481,7 +2481,7 @@
         {
           "byTechniqueId": null,
           "name": "허벅다리걸기 피해 던지기 (内股すかし, 우치마타스카시)",
-          "howToAvoid": "출처 부족으로 비움. 강도관 설명은 받는 쪽 기준이에요: 휘두르는 다리를 왼발을 들어 헛치게 하거나 몸을 돌려 피한 뒤, 한 다리로 선 상대를 끌어 던져요. 휘두르는 다리를 몸 바로 앞에서 받으면 피하기 어렵다고 해요. 거는 쪽 대비법은 없어요.",
+          "howToAvoid": "",
           "sourceIds": [
             "kodokan-uchi-mata-sukashi",
             "kodokan-definitions"
@@ -2570,7 +2570,7 @@
       "situations": [
         {
           "when": "상대가 앞이나 앞 모서리로 기울었을 때",
-          "why": "강도관 정의와 IJF 설명의 전제예요.",
+          "why": "",
           "sourceIds": [
             "kodokan-definitions",
             "ijf-tomoe-nage"

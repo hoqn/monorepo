@@ -494,7 +494,8 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
                     tagColor={tag !== null && tag.includes('말아야') ? 'red' : 'gray'}
                     ids={s.sourceIds}
                   >
-                    {situationText(s.why, { color: 'secondary' })}
+                    {/* 출처가 가르치는 문장으로 말하지 않은 칸은 원본에서 비워 두었다(빈 글은 그리지 않는다) */}
+                    {s.why !== '' ? situationText(s.why, { color: 'secondary' }) : null}
                   </Item>
                 );
               })}
@@ -557,7 +558,8 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
                 ) : null
               }
             >
-              {counterText(c.howToAvoid, { color: 'secondary' })}
+              {/* 피하는 법 출처가 없으면 원본이 비어 있다. 이 칸의 「사범님께 물어보기」가 대신한다 */}
+              {c.howToAvoid !== '' ? counterText(c.howToAvoid, { color: 'secondary' }) : null}
             </Item>
           );
         })}

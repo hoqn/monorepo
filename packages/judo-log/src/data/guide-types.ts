@@ -65,6 +65,7 @@ export interface GuideTrigger extends Sourced {
 
 export interface GuideSituation extends Sourced {
   when: string;
+  /** 출처가 까닭을 가르치는 문장으로 말하지 않으면 빈 글(화면에서 감춘다) */
   why: string;
 }
 
@@ -81,6 +82,7 @@ export interface GuideCounter extends Sourced {
   /** DB에 없는 되치기는 null */
   byTechniqueId: string | null;
   name: string;
+  /** 피하는 법. 출처가 없으면 빈 글(화면에서 감추고 그 칸의 사범님 질문이 대신한다) */
   howToAvoid: string;
 }
 
