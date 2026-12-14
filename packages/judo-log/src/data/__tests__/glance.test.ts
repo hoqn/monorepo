@@ -152,10 +152,17 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 자연체 ← 자연본체 하나(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 자연체 ← 자연본체, 아이요쓰·겐카요쓰 셋(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
       ['shizentai', ['자연본체']],
+      ['aiyotsu', ['아이요쓰']],
+      ['kenka-yotsu', ['겐카요쓰']],
     ]);
+  });
+
+  it('「오른쪽 맞잡기」(오른손잡이식으로 잡기)에는 같은 쪽 맞잡기 풀이가 붙지 않는다(2026-12-14 Z씨 결정)', () => {
+    expect(termsIn(['모든 설명은 오른쪽 맞잡기(右組) 기준이에요', '왼쪽 맞잡기는 좌우를 바꿔요']).map((h) => h.term.id)).toEqual([]);
+    expect(termsIn(['같은 쪽 맞잡기에서는', '아이요쓰', '겐카요쓰']).map((h) => h.term.id)).toEqual(['aiyotsu', 'kenka-yotsu']);
   });
 
   it('용어 뜻은 해요체(어미만 바꿈, 합쇼체가 남지 않는다)', () => {
