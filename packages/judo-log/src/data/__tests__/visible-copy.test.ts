@@ -137,6 +137,29 @@ function sourceContrasts(text: string): string[] {
   return [...parens, ...contrasts];
 }
 
+/**
+ * 출처 이름으로 시작하거나 출처 이름을 주어로 쓴 문장(「강도관 설명은 …」, 「IJF는 …」, 「이와테현 교원 연수 자료의 짝 연습이 …」,
+ * 「문부과학성 교본의 단원 계획 예시.」). 출처 이름은 빼고 가르치는 내용만 쓴다(2026-12-15 Z씨 결정). 출처는 출처 칸에 있다.
+ * 연구 결과(「측정 연구에서는 …」)는 표본·조건이 뜻의 일부라 막지 않는다(try3-cleanup-report.md 8장).
+ */
+const SOURCE_WORD = `${SOURCE_NAME}|학습지도요령|교본|연수 자료|연맹`;
+const SOURCE_LEAD = new RegExp(`^(?:[가-힣]+ )?(?:${SOURCE_WORD})`);
+const SOURCE_SUBJECT = new RegExp(`(?:${SOURCE_WORD})(?:[가-힣 ]{0,8}?)(?:은|는|이|가|에서는) `);
+function sourceSubjects(text: string): string[] {
+  return text
+    .replace(QUOTED, '“”')
+    .split(/(?<=[.요])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => SOURCE_LEAD.test(s) || SOURCE_SUBJECT.test(s));
+}
+/** 일부러 남긴 것. 뜻이 바뀌어 그대로 둔다(try3-cleanup-report.md 8장 「그대로 둠」) */
+const SOURCE_SUBJECT_ALLOWED: string[] = [
+  // 이름 분류가 강도관 기준이라, 빼면 「어디서나 그냥 세오이나게라고 하면 두손업어치기」로 뜻이 넓어진다. 비교 시트 차이 문장(confusables.ts)도 같은 글
+  "technique-guides seoi-nage.summary: 강도관에서 그냥 “”라고 하면 두 손으로 잡는 형태(두손업어치기)를 가리켜요.",
+  // 사고 집계의 범위(일본 연맹 집계)가 뜻의 일부라, 빼면 「어디서나 가장 흔한 원인」이 된다
+  'technique-guides uchi-mata.safety.forTori[0]: 전일본유도연맹 집계에서 목 중대 사고의 가장 흔한 원인이고, 자기 기술로 처박힌 사고일수록 장애가 무겁게 남았어요.',
+];
+
 /** 막는 법의 `defenseTriggers[].detail`은 화면에 나오지 않는다(계획 칩은 phrase만 쓴다). 작성 메모라 이 검사에서 뺀다 */
 const isShownLine = ([where]: Line) => !/defenseTriggers\[\d+\]\.detail$/.test(where);
 const PLAIN_END_ALLOWED: string[] = [];
@@ -191,7 +214,25 @@ describe('화면에 보이는 자료 문장', () => {
     expect(found).toEqual([]);
   });
 
+  it('출처 이름으로 시작하거나 출처 이름을 주어로 쓴 문장이 없다(출처는 출처 칸에)', () => {
+    const found = guideLines
+      .filter(isShownLine)
+      .flatMap(([where, text]) => sourceSubjects(text).map((s) => `${where}: ${s}`));
+    expect(found.filter((f) => !SOURCE_SUBJECT_ALLOWED.includes(f))).toEqual([]);
+    // 남겨 둔 문장이 고쳐져 없어지면 목록에서도 지운다
+    expect(SOURCE_SUBJECT_ALLOWED.filter((a) => !found.includes(a))).toEqual([]);
+  });
+
   it('검사 자체가 잡아야 할 것을 잡는다', () => {
+    expect(sourceSubjects('강도관 설명은 살짝 뒤로 물러나며 당기라고 해요.')).toHaveLength(1);
+    expect(sourceSubjects('IJF 설명이 이 상태를 만든 뒤 후리라고 해요.')).toHaveLength(1);
+    expect(sourceSubjects('이와테현 교원 연수 자료의 짝 연습이 이 순간에 걸기 동작을 시작하도록 짜여 있어요.')).toHaveLength(1);
+    expect(sourceSubjects('던진 뒤 곧바로 곁누르기로 눌러요. 문부과학성 교본의 단원 계획 예시.')).toEqual(['문부과학성 교본의 단원 계획 예시.']);
+    expect(sourceSubjects('허리후리기 다음 단계로 허벅다리걸기를 둬요. 학교 교본은 그래요.')).toEqual(['학교 교본은 그래요.']);
+    expect(sourceSubjects('뒤통수를 박을 수 있어요. 문부과학성은 금지하라고 해요.')).toEqual(['문부과학성은 금지하라고 해요.']);
+    expect(sourceSubjects('끊어질 수 있다고 연맹 자료가 경고해요.')).toHaveLength(1);
+    expect(sourceSubjects('살짝 뒤로 물러나며 당겨요. 측정 연구에서는 끌어당기는 손이 가장 중요했어요.')).toEqual([]);
+    expect(sourceSubjects("'강도관 설명은' 같은 인용은 보지 않아요.")).toEqual([]);
     expect(sourceContrasts("오른쪽 뒤 모서리(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤').")).toEqual([
       "(IJF는 '뒤 또는 오른쪽 뒤', 강도관 정의는 '뒤')",
     ]);
