@@ -12,7 +12,7 @@
 **통합 앱(가칭 「매트밖」) 0단계(통합 기반)에 디자인 3라운드, 4라운드(기술 가이드·사범님께 물을 것 최소판·
 영상 자동 재생), 5라운드(디자인 엔지니어링 다듬기: 움직임·안전 영역·안전 카드 접기), 6라운드(대련 한 장 계획 U1~U3:
 데이터 모델·Dock 순위·이번 주 계획 카드·계획 만들기), 7라운드(회고 연결 U4·입문자 용어 풀이·YouTube 표시 가리기),
-디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀), 스펙 7 기술 찾아보기(최근 본 기술·한눈에 카드·낱말 풀이·영상 도구·헷갈리는 기술 나란히 보기, 장면·단계 바로 가기 시험), 스펙 8 첫 주 흐름(2~6: 정리는 정리에서 끝내기·말 고치기·첫 사용·기록 고치기 세부·「다시 볼래요」)과 기술 찾아보기 2차 다듬기(1~6과 Z씨 결정들), 서비스 워커 갱신·화면 이동 스크롤 규칙, 헷갈리는 기술 「무엇이 다른지」 채우기(가이드 24개)까지 얹은 상태**다
+디자인 라운드 6(apple-design 점검: 이번 주 세 층·누르는 높이 44px·영상 준비 중·끌어 닫는 시트·흐름 움직임), 9라운드(막는 법 자료·대련 계획 심상 카드·영상 시작 지점 실측·쓰리테와 히키테 풀이), 10라운드(영상 첫 재생 지점·기록 고치기·기술 없이 기록·최근 8주 리듬과 쉬는 주·복귀), 스펙 7 기술 찾아보기(최근 본 기술·한눈에 카드·낱말 풀이·영상 도구·헷갈리는 기술 나란히 보기, 장면·단계 바로 가기 시험), 스펙 8 첫 주 흐름(2~6: 정리는 정리에서 끝내기·말 고치기·첫 사용·기록 고치기 세부·「다시 볼래요」)과 기술 찾아보기 2차 다듬기(1~6과 Z씨 결정들), 서비스 워커 갱신·화면 이동 스크롤 규칙, 헷갈리는 기술 「무엇이 다른지」 채우기(가이드 24개), 3차 써 보기 반영(편집 메모·출처 괄호 정리, 낱말 밑줄 항목마다, 머리 한 줄)까지 얹은 상태**다
 (첫 주 흐름 브랜치 `hoqn/judo-first-week`, origin/main `82517ac` 위. 10라운드 브랜치 `hoqn/judo-records-rhythm`, 그 앞 9라운드 `hoqn/judo-defense-imagery`. 그 앞은 `feat/judo-design-r6`, 그 아래 `feat/judo-sparring-plan` → `feat/judo-polish` → `feat/judo-guides` → `feat/judo-design-pass`).
 디자인 라운드 6의 진단·대안 비교·결정은 `docs/design-round6.md`.
 대련 계획 설계는 `docs/design-round4-sparring-plan.md`(4라운드 디자이너)다.
@@ -40,6 +40,7 @@ node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # �
 node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/shoot-browse.mjs [주소] [way|explain|video|compare|scenes]   # 스펙 7 기술 찾아보기(browse-*.png) + 375·320 넘침·44px + 저장값. 다르면 실패
+node packages/judo-log/scripts/shoot-try3.mjs [주소]      # 3차 써 보기 반영(try3-*.png): 안뒤축 상세·비교 시트(차이 없음 흉내)·「안뒷축」 검색·첫 홈·장심 풀이, 375·320
 node packages/judo-log/scripts/shoot-first-week.mjs [주소] [단계]   # 스펙 8 첫 주 흐름(first-week-*.png, 375) + 320 넘침. 완료 확인 1~10을 화면에서(55개). 다르면 실패
 node packages/judo-log/scripts/check-first-week.mjs [주소]   # 스펙 8 구현 전 확인 두 가지(정리 1 / 2, 고치기 뒤 정리 목록). first-week-check-*.png
 node packages/judo-log/scripts/check-ellipsis.mjs [주소] [--list]   # 본문 말줄임 없음(13화면 × 375·320), 목록 줄 218개·기술 고르기 칸·긴 이름 + 「기록 12번」 줄 scrollWidth <= clientWidth. wrap-*·segment-tech-*·long-names-records-*.png
@@ -107,7 +108,8 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/screens/MemoEditSheet.tsx` | 적은 말 고치기 시트(스펙 8-5). 고치면 그 「내 메모」 카드 뒷면도 바뀐다(간격 그대로) |
 | `src/lib/sw-update.ts` `unsaved-input.ts` `src/components/ServiceWorkerUpdate.ts` | 새 버전으로 언제 바꾸는가(9장 「서비스 워커」). 판단은 `sw-update.ts` 한 곳, 저장 안 한 입력 표시는 `useUnsavedInput`, 브라우저 쪽은 컴포넌트 |
 | `src/lib/scroll-memory.ts` `src/components/ScrollMemory.ts` | 화면 이동 스크롤(9장 「스크롤」): 앞으로는 맨 위, 뒤로는 보던 자리, 기록 칸마다 펼친 섹션(`openSections`) |
-| `src/lib/compare.ts` | 헷갈리는 기술 시트의 비교 줄을 낼지(설명 있는 기술이 둘 이상일 때만)와 「A · B는 아직 자세한 설명이 없어요」 |
+| `src/lib/compare.ts` | 헷갈리는 기술 시트의 비교 줄을 낼지(설명 있는 기술이 둘 이상일 때만)와 「A · B는 아직 자세한 설명이 없어요」, 차이 문장이 없을 때 한 줄(`noDifferenceNote`) |
+| `src/lib/guide-items.ts` | 자세히 탭 낱말 밑줄을 다시 세는 「항목」 규칙(`Guide.tsx` `item()`과 같다) |
 | `src/lib/name-display.ts` | 기술 이름 줄 규칙 한 곳: 머리 줄은 일본어 읽기만(`readingLine`), 한자·로마자는 맨 아래 「다른 이름」(`otherNamesLine`), 복습·정리의 한자 숨기기(`hideKanji`), 기초 화면(`fundamentalNames`) |
 | `src/components/TermText.tsx` | 자세히 본문 속 용어(섹션마다 처음 나온 곳만, `glance.ts` `createTermMarker`). 점선 밑줄 단추, 누르면 낱말 풀이 시트, 누르는 높이 44 |
 | `src/components/ListItem.tsx` | 목록 줄. Astryx `ListItem`의 글 이름·설명 한 줄 자르기 대신 어절 단위 줄바꿈(본문 말줄임 없애기). 화면은 모두 이것을 import |
@@ -634,8 +636,21 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   한 문장으로 맞댄 출처가 없는 묶음은 강도관 정의의 두 정의에서 다른 부분만 옮겼다(.md 5장 18번).
   320×568 비교 시트: 영상 칸 높이 상한 24svh(`VideoPlayer maxHeight`, 비교 시트만). 320×568에서 영상 286×161 → 242×136, 첫 차이 문장 끝 591 → 567. 375×812는 그대로(341×192). Z씨 확인.
   용어: 「짓기」·「걸기」 → 「들어가기·실행」 별칭(기술 이름 속 「걸기」는 낱말 경계로 풀지 않음). 「자연본체」는 별칭을 지우고 따로 된 용어(문부과학성 柔道指導の手引 4장: 자연체 = 자연본체·오른쪽 자연체·왼쪽 자연체), 자연체 풀이에 세 가지 한 줄(Z씨 결정).
-  확인: `shoot-browse.mjs compare`(네 묶음 375·320, 320 첫 문장은 이제 실패로 본다), 새 가이드 상세·용어 화면 375·320 넘침 없음(`confusables-*.png`). `shoot-browse.mjs names`의 「이름 카드를 만났다」는 c60966c에서도 같이 실패한다(복습 큐가 날짜에 따라 달라 `기억나요`를 못 찾음, 이번 변경과 무관, 고치지 않음).
+  확인: `shoot-browse.mjs compare`(네 묶음 375·320, 320 첫 문장은 이제 실패로 본다), 새 가이드 상세·용어 화면 375·320 넘침 없음(`confusables-*.png`). `shoot-browse.mjs names`의 「이름 카드를 만났다」는 c60966c부터 날짜에 따라 실패했다(3차 써 보기 반영에서 스크립트 쪽으로 고침).
   새 클론(`21ceb78`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 662)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
+- **3차 써 보기 반영(2026-12-15, Z씨 결정 1~9).** 확인은 `shoot-try3.mjs`(40개, 375·320 scrollWidth <= clientWidth), 데이터 규칙은 `visible-copy.test.ts`.
+  1. 편집용 메모를 화면 칸에서 지웠다(1~3판 기술 가이드 44곳 + 막는 법 4곳). 가르치는 문장이 남지 않는 `situations[].why`·`counters[].howToAvoid`·업어치기 막는 법 `defenseCue.detail`은 **빈 글이고 화면이 감춘다**(되치기는 그 칸 「사범님께 물어보기」가 대신, 빈 칸 처리 방식 그대로). .md에는 「화면 칸은 비움(작성 메모: …)」.
+     막는 법 `defenseTriggers[].detail`은 화면에 안 나와(계획 칩은 phrase만) 그대로 두고 검사에서 뺐다. 「강도관 설명은 ~하라고 해요」처럼 출처를 밝혀 가르치는 문장은 남겼다.
+  2. 출처끼리 다른 말(본문 괄호·「A는 …, B는 …」)은 본문에서 빼고 technique-guides.md 5장 19번에(16곳). 테스트가 출처 이름 괄호와 두 출처 맞대기를 막는다.
+  3. 비교 시트: 차이 문장이 없고 비교 줄이 둘 이상이면 「아래 칸을 나란히 비교해 보세요. 더 궁금하면 사범님께 물어봐요.」(Z씨 결정 A: 「무엇이 다른지」가 표 위라 「아래 칸」). 지금 네 묶음 모두 차이 문장이 있어 화면 확인은 `window.__JUDO_TEST_NO_DIFFERENCES__`(DEV만, 빌드에 없음 확인).
+  4. 용어 「장심」(표준국어대사전 장심3 掌心 「손바닥이나 발바닥의 한가운데」, `shoshin`). 별칭 구즈시 → 무너뜨리기, 가케 → 들어가기·실행.
+  5. 검색: 맞는 기술이 없으면 받침 ㅅ을 빼고 한 번 더(「안뒷축」 → 안뒤축후리기, `searchTechniques`).
+  6. 「처음이에요」 카드 「배운 기술 찾아보기」는 ghost·글자 폭(높이 44 그대로), 주 버튼은 Dock 「첫 기록 남기기 · 30초」뿐.
+  7. 낱말 밑줄은 **항목마다** 처음 나온 곳(Z씨 결정 A, 그 전엔 섹션마다). 한 칸에 같은 낱말 밑줄이 세 번 넘는 곳은 업어치기 「들어가는 법」 들어가기·실행 4번뿐.
+  8. 「깃」 → 소매·깃 별칭(「옆깃」 속은 풀지 않음).
+  9. 상세 머리: 「도장에선 「…」」 꼬리표를 없애고 이름 밑 한 줄 「코우치가리 · 도장에선 「코우치」」(`headerSubLine`). 줄바꿈 허용, 말줄임 없음.
+  `shoot-browse.mjs names`의 「이름 카드를 만났다」는 수련 요일을 내일로 둔 상태로 찍어 날짜와 상관없이 통과한다(복습 큐는 요일에 따라 앞당기는 카드가 다르다, 앱 동작 그대로).
+  새 클론(`36954b9`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(40파일 676)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
 ---
 
 ## 10. 사람에게 물어야 할 것
