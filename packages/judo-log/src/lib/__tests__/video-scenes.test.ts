@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VIDEO_SCENES, marksFor, type VideoMark } from '../youtube';
+import { MAX_SHORTCUTS, VIDEO_SCENES, marksFor, shortcutsFor, type VideoMark } from '../youtube';
 import { byId, TECHNIQUES } from '../../data/techniques';
 import { guideFor } from '../../data/technique-guides';
 
@@ -14,7 +14,7 @@ const SAMPLE: Record<string, VideoMark[]> = {
 };
 
 describe('장면·단계 바로 가기(스펙 7-3)', () => {
-  it('지금은 싣지 않는다: 오너가 본 줄만 싣는다', () => {
+  it('지금은 싣지 않는다: 오너가 본 줄만 싣는다(스펙 9-3-2, 공개 빌드는 막대만)', () => {
     expect(Object.keys(VIDEO_SCENES)).toHaveLength(0);
     expect(marksFor('c-A_nP7mKAc')).toEqual({ steps: [], scenes: [] });
   });
@@ -24,6 +24,25 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     expect(steps.map((m) => m.label)).toEqual(['무너뜨리기', '걸기']);
     expect(scenes.map((m) => m.label)).toEqual(['처음', '느린 화면']);
     expect(marksFor('other', SAMPLE)).toEqual({ steps: [], scenes: [] });
+  });
+
+  it('바로 가기 한 줄(스펙 9-2-2): 단계 전부 + 고른 장면, 최대 3개, 넘치면 단계 먼저, 시간 순', () => {
+    const marks: VideoMark[] = [
+      { at: 5.5, label: '처음', kind: 'scene' },
+      { at: 18, label: '느린 화면', kind: 'scene', isShortcut: true },
+      { at: 21.5, label: '짓기', kind: 'step' },
+      { at: 22, label: '걸기', kind: 'step' },
+      { at: 46, label: '발 가까이', kind: 'scene', isShortcut: true },
+    ];
+    const pick = (list: VideoMark[]) => shortcutsFor(marksFor('v', { v: list })).map((m) => m.label);
+    expect(MAX_SHORTCUTS).toBe(3);
+    // 단계 2 + 고른 장면 2 = 4 → 단계를 먼저 넣고 앞선 장면 하나. 보이는 순서는 시간 순
+    expect(pick(marks)).toEqual(['느린 화면', '짓기', '걸기']);
+    // 단계 3개면 장면은 눈금으로만
+    expect(pick([...marks, { at: 20, label: '무너뜨리기', kind: 'step' }])).toEqual(['무너뜨리기', '짓기', '걸기']);
+    // 고르지 않은 장면은 줄에 없다
+    expect(pick(marks.filter((m) => m.kind === 'scene' && m.isShortcut !== true))).toEqual([]);
+    expect(pick([])).toEqual([]);
   });
 
   it('실을 때의 규칙: 단계 라벨은 그 기술 가이드 단계 머리말, 가이드 없는 기술은 장면만', () => {

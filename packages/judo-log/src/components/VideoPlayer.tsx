@@ -25,6 +25,7 @@ import {
   introSkipPreference,
   loadYouTubeIframeApi,
   marksFor,
+  shortcutsFor,
   mutePreference,
   playerVarsFor,
   stepFrom,
@@ -601,6 +602,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   /** 길이를 모를 때(메타데이터 전)는 1초짜리로 둔다. 그때는 막대가 흐리다 */
   const sliderMax = duration > 0 ? duration : 1;
   /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
+  const shortcuts = shortcutsFor({ steps, scenes });
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
@@ -700,8 +702,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         onChange={scrub}
         onChangeEnd={scrubEnd}
       />
-      {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
-      {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
+      {/*
+        「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 두고 덮개가 걷히기 전에는 흐리다
+        (나중에 생기면 도구 줄이 밀린다).
+      */}
+      {shortcuts.length > 0 ? <MarkRow label="바로 가기" marks={shortcuts} isDisabled={!canStep} onJump={jumpTo} /> : null}
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
         켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
@@ -775,13 +780,23 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   );
 }
 
-/** 「단계로: 무너뜨리기 · 짓기 · 걸기」 / 「장면: 처음 · 느린 화면 · 옆에서」(ghost lg) */
-function MarkRow({ label, marks, onJump }: { label: string; marks: VideoMark[]; onJump: (mark: VideoMark) => void }) {
+/** 「바로 가기: 짓기 · 걸기 · 느린 화면」(ghost lg). 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
+function MarkRow({
+  label,
+  marks,
+  isDisabled,
+  onJump,
+}: {
+  label: string;
+  marks: VideoMark[];
+  isDisabled: boolean;
+  onJump: (mark: VideoMark) => void;
+}) {
   return (
     <HStack gap={1} vAlign="center" wrap="wrap" role="group" aria-label={label}>
       <Text type="supporting">{label}</Text>
       {marks.map((m) => (
-        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" onClick={() => onJump(m)} />
+        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" isDisabled={isDisabled} onClick={() => onJump(m)} />
       ))}
     </HStack>
   );

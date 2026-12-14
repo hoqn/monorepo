@@ -208,24 +208,42 @@ export function formatVideoTime(seconds: number): string {
 }
 
 /**
- * 영상 안 장면·단계 자리(스펙 7-3 「장면·단계 바로 가기」).
- * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 이어서 튼다.
+ * 영상 안 장면·단계 자리(스펙 7-3, 스펙 9-3-1).
+ * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 누르면 이어서 튼다. 멈췄을 때 영상 왼쪽 위에 이름이 보인다.
  * - `step`: 느린 화면 구간에서 그 기술 가이드 단계 문장이 처음 보이는 프레임. 라벨은 단계 머리말(무너뜨리기·짓기·걸기)만.
- *   그 자리로 가서 멈춘다(뜯어보는 자리). 가이드가 없는 기술은 `scene`만.
+ *   누르면 그 자리로 가서 멈춘다(뜯어보는 자리). 가이드 단계가 없는 기술은 `stepMarkProblems`의 규칙(스펙 9-3-3).
  */
 export interface VideoMark {
+  /** 초. 0.25초 단위로 잰 값 */
   at: number;
+  /** 5글자 이하. 바로 가기 단추와 장면 이름 둘 다에 쓴다. 장면 표의 긴 이름(「느린 화면(뒤에서 가까이)」)이 아니라 짧은 이름 */
   label: string;
   kind: 'scene' | 'step';
+  /** 장면 중 「바로 가기」 줄에 올릴 것. 오너가 고른다. 영상당 1~2개 */
+  isShortcut?: boolean;
+}
+
+/** 「바로 가기」 줄에 올리는 최대 개수(스펙 9-2-2). 320폭 한 줄: 「바로 가기」 + 5글자 이하 단추 3개 */
+export const MAX_SHORTCUTS = 3;
+
+/**
+ * 「바로 가기」 한 줄(스펙 9-2-2). 단계 자리 전부 + 오너가 고른 장면(`isShortcut`). 최대 3개이고 넘치면 단계를 먼저 넣는다. 보여 주는 순서는 시간 순.
+ * 나머지 장면은 막대 눈금으로만 남는다(Z씨 결정 6: 「단계로」「장면」 두 줄을 이 한 줄로 합친다).
+ */
+export function shortcutsFor(marks: { steps: readonly VideoMark[]; scenes: readonly VideoMark[] }): VideoMark[] {
+  return [...marks.steps, ...marks.scenes.filter((m) => m.isShortcut === true)]
+    .slice(0, MAX_SHORTCUTS)
+    .sort((a, b) => a.at - b.at);
 }
 
 /**
  * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). 표의 줄은 모두 「사람 확인 전」이고,
- * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다. 그래서 지금은 비어 있고, 비어 있으면 화면에 단계·장면 줄이 없다.
+ * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다(스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다). 그래서 지금은 비어 있고,
+ * 비어 있으면 화면에는 막대만 있다(바로 가기 줄·막대 눈금·장면 이름 없음). 확인 전 줄은 개발 서버 시험 자리(`window.__JUDO_TEST_SCENES__`)로만 띄운다.
  */
 export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {};
 
-/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 그 줄을 숨긴다) */
+/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 바로 가기 줄·눈금·장면 이름을 숨긴다) */
 export function marksFor(
   videoId: string,
   scenes: Readonly<Record<string, readonly VideoMark[]>> = VIDEO_SCENES,
