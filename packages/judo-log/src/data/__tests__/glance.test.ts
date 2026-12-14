@@ -128,18 +128,19 @@ describe('낱말 풀이 칩', () => {
     return termsIn([g.glance, g.cue?.phrase ?? '', g.summary, ...g.entry.steps]);
   };
 
-  it('업어치기: 「자연본체」가 자연체 칩이 되고 글의 낱말로 보인다. 최대 4개, 처음 나온 순서', () => {
+  it('업어치기: 「자연본체」가 자연본체 칩이 된다(자연체와 따로, 2026-12-15). 최대 4개, 처음 나온 순서', () => {
     expect(seoi).toBeDefined();
     const hits = chips('seoi-nage');
     expect(hits.length).toBeLessThanOrEqual(4);
-    const shizen = hits.find((h) => h.term.id === 'shizentai');
+    const shizen = hits.find((h) => h.term.id === 'shizen-hontai');
     expect(shizen?.shown).toBe('자연본체');
+    expect(hits.map((h) => h.term.id)).not.toContain('shizentai');
     expect(hits.map((h) => h.term.id)).toContain('kuzushi');
   });
 
   it('심판 구호·점수·장비 같은 일상어는 칩이 되지 않는다(「시작해요」 → 시작 아님)', () => {
     expect(termsIn(['오른쪽 자연본체로 맞잡은 상태에서 시작해요. 그대로 띠를 잡아요.']).map((h) => h.term.id)).toEqual([
-      'shizentai',
+      'shizen-hontai',
     ]);
     for (const g of GUIDE_FILE.guides) {
       const cats = chips(g.techniqueId).map((h) => h.term.category);
@@ -152,13 +153,22 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 자연체 ← 자연본체, 들어가기·실행 ← 짓기·걸기, 아이요쓰·겐카요쓰(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 아이요쓰·겐카요쓰, 들어가기·실행 ← 짓기·걸기(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
-      ['shizentai', ['자연본체']],
       ['aiyotsu', ['아이요쓰']],
       ['kenka-yotsu', ['겐카요쓰']],
       ['tsukuri-kake', ['짓기', '걸기']],
     ]);
+  });
+
+  it('자연본체는 자연체의 다른 이름이 아니라 따로 된 용어이고, 자연체 풀이에 세 가지가 적혀 있다(2026-12-15 Z씨 결정)', () => {
+    const shizentai = TERMS.find((t) => t.id === 'shizentai');
+    const hontai = TERMS.find((t) => t.id === 'shizen-hontai');
+    expect(shizentai?.aliases ?? []).not.toContain('자연본체');
+    expect(hontai?.term).toBe('자연본체');
+    expect(hontai?.category).toBe(shizentai?.category);
+    expect(shizentai?.longDefinition).toContain('자연본체, 오른쪽 자연체, 왼쪽 자연체 세 가지');
+    expect(termsIn(['자연체로 서요']).map((h) => h.term.id)).toEqual(['shizentai']);
   });
 
   it('「짓기」·「걸기」는 들어가기·실행으로 풀고, 기술 이름 속 「걸기」는 풀지 않는다(2026-12-15 Z씨 결정)', () => {

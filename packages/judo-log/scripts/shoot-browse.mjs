@@ -160,7 +160,7 @@ try {
     expect(chips.includes('자연본체') && !chips.includes('시작') && chips.length <= 4, `낱말 풀이 칩 (${chips.join(', ')})`);
     await p.click('자연본체', 900);
     text = await body(p);
-    expect(text.includes('글에서는 「자연본체」') && text.includes('몸에 힘을 빼고 자연스럽게 선 기본 자세'), '「자연본체」 → 자연체 풀이 시트, 「글에서는 「자연본체」」');
+    expect(!text.includes('글에서는 「자연본체」') && text.includes('자연체 가운데 두 발을 나란히 하고 바로 선 기본 자세'), '「자연본체」 → 자연본체 풀이 시트(자연체와 따로, 2026-12-15)');
     expect(!text.includes('기본자세입니다'), '풀이 시트 뜻이 해요체');
     await shot(p, 'term-sheet');
     await p.eval(`(document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
