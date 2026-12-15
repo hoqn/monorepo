@@ -59,7 +59,8 @@ const SCAN = `(() => {
     for (let a = el, i = 0; a !== null && i < 3 && !token; a = a.parentElement, i += 1) {
       const s = getComputedStyle(a);
       const bg = s.backgroundColor;
-      token = bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && s.borderRadius !== '0px' && a.getBoundingClientRect().height < 40;
+      // 테두리만 있는 꼬리표(상세 「내 기록 N번」, 2차 손질)도 토큰이다
+      token = a.classList.contains('astryx-token') || (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && s.borderRadius !== '0px' && a.getBoundingClientRect().height < 40);
     }
     // 출처 원 제목: 스펙 7-2(S씨)에서 「작은 글씨 한 줄 말줄임」으로 정한 자리. 바꾸지 않고 「애매」로 둔다(Guide.tsx 출처 전체)
     const sourceTitle = el.parentElement?.firstElementChild?.matches('a[target="_blank"]') === true;

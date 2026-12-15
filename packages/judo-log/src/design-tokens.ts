@@ -16,14 +16,14 @@ import type { TokenName, TokenValue } from '@astryxdesign/core/theme';
  */
 
 // ── 색 ────────────────────────────────────────────────────────────────
-// 바탕·글자·아이콘·테두리·남색 accent·붉은 포인트는 스펙 10 1-1. 오류·성공·경고와 다른 분류 색은 neutral 그대로.
+// 바탕·글자·아이콘·테두리·남색 accent·붉은 포인트는 스펙 10 1-1. 밝음 카드·바는 2차 손질에서 #FFFFFF(바탕과 구분). 오류·성공·경고와 다른 분류 색은 neutral 그대로.
 // 붉은색(--color-*-red)은 「처음이에요」 띠, 「시합 금지」 토큰, 상세 안전 줄 아이콘 세 군데에만 쓴다.
 const COLOR = {
   '--color-accent': ['#1F3A5F', '#A9C1E3'],
   '--color-accent-muted': ['#E2E8F0', '#26344A'],
   '--color-background-blue': ['#c4ddfb', '#9eb7ff3D'],
   '--color-background-body': ['#F6F1E7', '#14181F'],
-  '--color-background-card': ['#FFFDF8', '#1C222B'],
+  '--color-background-card': ['#FFFFFF', '#1C222B'],
   '--color-background-cyan': ['#a3e0ef', '#83c2d43D'],
   '--color-background-gray': ['#e5e5e5', 'var(--color-neutral)'],
   '--color-background-green': ['#c5e5c0', '#84c9803D'],
@@ -33,7 +33,7 @@ const COLOR = {
   '--color-background-popover': ['#FFFDF8', '#232A35'],
   '--color-background-purple': ['#eccef3', '#f297ff3D'],
   '--color-background-red': ['#B3261E', '#F0857A'],
-  '--color-background-surface': ['#FFFDF8', '#1C222B'],
+  '--color-background-surface': ['#FFFFFF', '#1C222B'],
   '--color-background-teal': ['#a5e3d6', '#7ec6b83D'],
   '--color-background-yellow': ['#f8da9d', '#deb4333D'],
   '--color-border': ['#E4DCCB', '#FFFFFF1A'],
@@ -279,6 +279,14 @@ export const APP_TOKENS = {
   termUnderlineOffset: 'var(--spacing-1)',
   /** 붉은 포인트 위 글자(「시합 금지」 토큰). 밝음 6.4, 어두움 7.1 대비 */
   onPoint: 'light-dark(#FFFDF8, #14181F)',
+  /** 홈 첫 카드 큰 제목: 26px, 320 폭에서 24px(7.5vw). 단추처럼 보이지 않게 display-3(31px)보다 작게(S씨 반응, 2차 손질) */
+  homeTitleSize: 'min(1.625rem, 7.5vw)',
+  /** 옅은 남색 채운 단추(「대련 목표 정하기」): 주 단추(진한 남색)보다 약하고 테두리 단추보다 강하게 */
+  tonalButtonBg: 'var(--color-accent-muted)',
+  tonalButtonText: 'var(--color-text-accent)',
+  /** 굳히기 분류 표식: 따뜻한 황토. 메치기는 남색 옅은 바탕 그대로 */
+  groundMarkBg: 'light-dark(#F3E6CC, #3A2F1C)',
+  groundMarkIcon: 'light-dark(#7A5418, #E6C58A)',
   /** 「처음이에요」 카드 왼쪽 위 붉은 띠 표시: 폭 24 높이 4 모서리 2 */
   pointMarkWidth: 'var(--spacing-6)',
   pointMarkHeight: 'var(--spacing-1)',

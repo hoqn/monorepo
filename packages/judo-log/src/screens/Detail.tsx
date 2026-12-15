@@ -72,6 +72,14 @@ interface DetailProps extends AskProps {
  *   가이드가 있으면 `techniques.ts`의 짧은 표준 단계는 보이지 않는다(출처 달린 단계와 겹쳐 헷갈림. 정리·「순서」 카드는 그대로).
  * - 화면 글의 괄호 속 한자·가나는 숨긴다(`hideHanjaInParens`). 원본은 그대로.
  */
+/** 상세 꼬리표(2차 손질 3): 분류·입문은 옅은 바탕에 보조 글자, 「내 기록 N번」만 남색 글자 + 남색 1px 테두리(다른 종류로 보이게) */
+const INFO_TAG = { backgroundColor: 'var(--color-background-muted)', color: 'var(--color-text-secondary)' } as const;
+const RECORD_TAG = {
+  backgroundColor: 'transparent',
+  color: 'var(--color-text-accent)',
+  boxShadow: 'inset 0 0 0 var(--border-width) var(--color-accent)',
+} as const;
+
 /** 안전 줄(시합 금지·관절기). 붉은 아이콘이 이 화면의 유일한 포인트 색이다 */
 function SafetyLine({ title, description }: { title: string; description: string }) {
   return (
@@ -130,9 +138,9 @@ export default function Detail({
       </HStack>
 
       <HStack gap={2} wrap="wrap">
-        <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
-        {tech.isCore === true ? <Token label="입문" /> : null}
-        {recordTag !== null ? <Token label={recordTag} /> : null}
+        <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} style={INFO_TAG} />
+        {tech.isCore === true ? <Token label="입문" style={INFO_TAG} /> : null}
+        {recordTag !== null ? <Token label={recordTag} style={RECORD_TAG} /> : null}
       </HStack>
 
       {/* 안전 줄: 상자 없이 붉은 아이콘(포인트 c) + 본문 글자(스펙 10 2-4) */}

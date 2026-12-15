@@ -804,7 +804,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   );
 }
 
-/** 「바로 가기: 짓기 · 걸기 · 느린 화면」(ghost lg). 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
+/**
+ * 바로 가기 칩: 글자만 있으면 누를 수 있는지 몰라 테두리 있는 둥근 칩으로(2차 손질 4). 높이 lg(44), 글자 남색 600.
+ * 영상이 나오기 전에는 Astryx 비활성 흐림 그대로.
+ */
+const MARK_CHIP: CSSProperties = {
+  borderRadius: 'var(--radius-full)',
+  borderWidth: 'var(--border-width)',
+  borderStyle: 'solid',
+  borderColor: 'var(--color-border)',
+  color: 'var(--color-text-accent)',
+  fontWeight: 'var(--font-weight-semibold)',
+};
+
+/** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
 function MarkRow({
   label,
   marks,
@@ -817,10 +830,18 @@ function MarkRow({
   onJump: (mark: VideoMark) => void;
 }) {
   return (
-    <HStack gap={1} vAlign="center" wrap="wrap" role="group" aria-label={label}>
+    <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={label}>
       <Text type="supporting">{label}</Text>
       {marks.map((m) => (
-        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" isDisabled={isDisabled} onClick={() => onJump(m)} />
+        <Button
+          key={`${m.kind}-${m.at}`}
+          label={m.label}
+          variant="secondary"
+          size="lg"
+          style={MARK_CHIP}
+          isDisabled={isDisabled}
+          onClick={() => onJump(m)}
+        />
       ))}
     </HStack>
   );

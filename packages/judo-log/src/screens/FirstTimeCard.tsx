@@ -7,6 +7,9 @@ import { Token } from '@astryxdesign/core/Token';
 import { APP_TOKENS } from '../design-tokens';
 import StepList from '../components/StepList';
 
+/** 홈 첫 카드 제목: 26px(320에서 24px), 굵기 800은 그대로(2차 손질 2) */
+const HOME_TITLE = { fontSize: APP_TOKENS.homeTitleSize } as const;
+
 /** 홍백의 붉은 띠(스펙 10 2-2). 처음 쓰는 사람의 첫 카드에만 있는 장식이라 낭독하지 않는다 */
 const POINT_MARK = {
   display: 'block',
@@ -37,7 +40,7 @@ export default function FirstTimeCard({ onBrowse }: FirstTimeCardProps) {
             <Token label="처음이에요" size="sm" />
           </HStack>
         </VStack>
-        <Text type="display-3" textWrap="balance">
+        <Text type="display-3" textWrap="balance" style={HOME_TITLE}>
           도장에서 배운 기술을 내 복습 카드로
         </Text>
         <StepList

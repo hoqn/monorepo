@@ -63,11 +63,12 @@ export const matbakTheme = defineTheme({
   },
   components: {
     text: {
-      base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+      // 짧은 안내 글이 한 낱말만 다음 줄로 넘어가지 않게(2차 손질 6). 제목은 아래 heading에서 balance
+      base: { wordBreak: 'keep-all', overflowWrap: 'break-word', textWrap: 'pretty' },
       'type:display-3': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
     },
     heading: {
-      base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
+      base: { wordBreak: 'keep-all', overflowWrap: 'break-word', textWrap: 'balance' },
       'type:display-3': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
       'level:1': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
       'level:2': { letterSpacing: APP_TOKENS.headingTracking },
