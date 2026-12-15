@@ -89,7 +89,8 @@ try {
     for (const id of ['seoi-nage', 'o-soto-gari', 'o-uchi-gari', 'kesa-gatame', 'uchi-mata']) await p.hash(`#/tech/${id}`, 500);
     await p.hash('#/tech', 600);
     text = await body(p);
-    const chips = await p.eval(`(() => { const h = [...document.querySelectorAll('h4')].find((n) => n.textContent === '최근 본 기술'); return h ? [...h.parentElement.querySelectorAll('button')].map((b) => b.textContent.trim()) : []; })()`);
+    // 스펙 10 2-3부터 칩이 아니라 목록과 같은 카드 줄(제목 h3). 줄마다 첫 줄이 기술 이름
+    const chips = await p.eval(`(() => { const h = [...document.querySelectorAll('h1, h2, h3, h4')].find((n) => n.textContent === '최근 본 기술'); return h ? [...h.parentElement.querySelectorAll('li')].filter((li) => li.querySelector('button') !== null).map((li) => li.innerText.trim().split('\\n')[0].trim()) : []; })()`);
     expect(JSON.stringify(chips) === JSON.stringify(['허벅다리걸기', '곁누르기', '안다리후리기', '밭다리후리기']), `최근 본 기술 최근 순 4개 (${chips.join(', ')})`);
     expect(JSON.stringify((await stored(p)).recentViews) === JSON.stringify(['uchi-mata', 'kesa-gatame', 'o-uchi-gari', 'o-soto-gari', 'seoi-nage']), '저장값 recentViews 최근이 앞');
     await shot(p, 'recent');
@@ -273,7 +274,7 @@ try {
     }, 'video-paused', fixtureState({ autoplayVideo: true }));
   }
 
-  // ── 2차 3. 자세히 본문의 낱말: 섹션마다 처음 나온 곳만 점선 밑줄 단추 ──
+  // ── 2차 3. 자세히 본문의 낱말: 항목마다 처음 나온 곳만 점선 밑줄 단추(3차 써 보기 Z씨 결정 7, 2026-12-15. 그 전엔 섹션마다) ──
   if (want('terms')) {
     const p = await open('#/tech/seoi-nage');
     await sleep(1200);
@@ -281,6 +282,16 @@ try {
     await sleep(900);
     const marks = await p.eval(`(() => {
       const all = [...document.querySelectorAll('button[data-term]')].filter((b) => b.getBoundingClientRect().height > 0);
+      // 항목(lib/guide-items.ts): 한 항목의 글(TermText)은 같은 칸에 나란히 있다 — 점·단계 줄, 핵심 감각 카드, 제목+본문 묶음.
+      // 연습의 안전 한 줄만 아이콘과 함께 한 겹 더 싸여 있어 그 바깥을 항목으로 본다.
+      const boxes = [];
+      const itemOf = (b) => {
+        let box = b.parentElement.parentElement;
+        const head = box.firstElementChild;
+        if (head !== null && (head.matches('svg') || head.querySelector('svg') !== null)) box = box.parentElement;
+        if (!boxes.includes(box)) boxes.push(box);
+        return boxes.indexOf(box);
+      };
       return all.map((b) => {
         const cs = getComputedStyle(b);
         const r = b.getBoundingClientRect();
@@ -300,6 +311,7 @@ try {
           deco: cs.textDecorationLine + ' ' + cs.textDecorationStyle,
           h: Math.round(r.height),
           section: trigger,
+          item: itemOf(b),
         };
       });
     })()`);
@@ -308,8 +320,11 @@ try {
     expect(marks.every((m) => m.role === 'button' && m.popup === 'dialog' && m.name.length > 0), '낱말은 button, 이름은 보이는 낱말 그대로, aria-haspopup="dialog"');
     expect(marks.every((m) => m.deco === 'underline dotted'), `점선 밑줄 ${[...new Set(marks.map((m) => m.deco))].join(' / ')}`);
     expect(marks.every((m) => m.h >= 43.5), `누르는 높이 44px 이상 (${[...new Set(marks.map((m) => m.h))].join(', ')})`);
-    const dup = marks.filter((m, i) => marks.findIndex((x) => x.section === m.section && x.term === m.term) !== i);
-    expect(marks.every((m) => m.section !== null) && dup.length === 0, `섹션마다 처음 나온 곳만 ${dup.length ? JSON.stringify(dup) : ''}`);
+    const dup = marks.filter((m, i) => marks.findIndex((x) => x.item === m.item && x.term === m.term) !== i);
+    expect(marks.every((m) => m.section !== null) && dup.length === 0, `항목마다 처음 나온 곳만 ${dup.length ? JSON.stringify(dup) : ''}`);
+    // 항목을 따로 세는지: 같은 섹션 다른 항목에 같은 낱말이 다시 밑줄로 나온다(업어치기 들어가는 법의 「짓기」 1·2·3)
+    const again = marks.filter((m, i) => marks.findIndex((x) => x.section === m.section && x.term === m.term) !== i);
+    expect(again.length > 0, `같은 섹션이라도 항목이 다르면 다시 밑줄 (${again.map((m) => `${m.section}·${m.name}`).join(', ')})`);
     const firstName = marks[0]?.name;
     await p.eval(`[...document.querySelectorAll('button[data-term]')].find((b) => b.getBoundingClientRect().height > 0).scrollIntoView({ block: 'center' })`);
     await sleep(300);
