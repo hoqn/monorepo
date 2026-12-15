@@ -34,6 +34,15 @@ export default function TermText({
 }) {
   return (
     <Text {...text}>
+      <TermSegments segments={segments} onOpenTerm={onOpenTerm} />
+    </Text>
+  );
+}
+
+/** 글 상자 없이 조각만(이미 글 상자 안에 들어가는 자리, 예: `StepList`의 단계 글) */
+export function TermSegments({ segments, onOpenTerm }: { segments: TermSegment[]; onOpenTerm: (hit: TermHit) => void }) {
+  return (
+    <>
       {segments.map((seg, i) =>
         typeof seg === 'string' ? (
           seg
@@ -50,6 +59,6 @@ export default function TermText({
           </button>
         ),
       )}
-    </Text>
+    </>
   );
 }

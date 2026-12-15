@@ -16,7 +16,8 @@ export default function TermSheet({
 }: {
   hit: TermHit | null;
   onClose: () => void;
-  onOpenGlossary: () => void;
+  /** 없으면 「용어 전체 보기」를 두지 않는다(정리 흐름 안에서는 흐름을 떠나지 않게) */
+  onOpenGlossary?: () => void;
 }) {
   const term = hit?.term;
   return (
@@ -40,7 +41,9 @@ export default function TermSheet({
           </VStack>
           <Text type="large">{term.shortDefinition}</Text>
           <Text color="secondary">{term.longDefinition}</Text>
-          <Button label="용어 전체 보기" variant="ghost" size="lg" width="100%" onClick={onOpenGlossary} />
+          {onOpenGlossary !== undefined ? (
+            <Button label="용어 전체 보기" variant="ghost" size="lg" width="100%" onClick={onOpenGlossary} />
+          ) : null}
         </VStack>
       ) : null}
     </BottomSheet>

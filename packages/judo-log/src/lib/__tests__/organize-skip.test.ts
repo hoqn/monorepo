@@ -3,7 +3,7 @@ import type { AppState, Card, OrganizeDraft, Session } from '../../types';
 import { TECHNIQUES } from '../../data/techniques';
 import { createBackup, parseBackup } from '../backup';
 import { reconcile } from '../migrate';
-import { advanceDraft, organizeState, resumeOrganize, undoSkipState, writingDraft } from '../organize';
+import { advanceDraft, madeKindsLine, notAskedLines, organizeState, resumeOrganize, techniquesToOrganize, undoSkipState, writingDraft } from '../organize';
 import { createInitialState } from '../storage';
 
 const TODAY = '2026-12-11';
@@ -239,5 +239,59 @@ describe('건너뛴 초안의 저장과 복구', () => {
   it('이름 맞추기를 넘긴 표시는 기술을 넘겨도 남고 다른 기록에는 옮지 않는다', () => {
     expect(advanceDraft(s, draft, draft.done).isMatchSkipped).toBe(true);
     expect(resumeOrganize({ ...s, id: 's2' }, draft).isMatchSkipped).toBe(false);
+  });
+});
+
+describe('이번 정리에서 묻지 않는 기술 한 줄 (복습 흐름 5)', () => {
+  const base = { id: 's', date: '2026-12-16', unknownNotes: [] as string[] };
+
+  it('처음 정리하는 기록은 기술 수와 상관없이 모두 묻고 줄이 없다(개수 제한 없음)', () => {
+    const s = { ...base, techniqueIds: ['seoi-nage', 'o-uchi-gari', 'o-soto-gari', 'uki-goshi'] };
+    expect(techniquesToOrganize(s)).toEqual(['seoi-nage', 'o-uchi-gari', 'o-soto-gari', 'uki-goshi']);
+    expect(notAskedLines(s)).toEqual([]);
+  });
+
+  it('정리한 기록에 기술을 더하면 더한 기술만 묻고, 전에 정리한 기술을 한 줄로 알린다', () => {
+    const s = { ...base, techniqueIds: ['seoi-nage', 'o-uchi-gari'], organizedTechniqueIds: ['seoi-nage'] };
+    expect(techniquesToOrganize(s)).toEqual(['o-uchi-gari']);
+    expect(notAskedLines(s)).toEqual(['업어치기는 전에 정리했어요']);
+  });
+
+  it('건너뛴 기술은 「기록 고치기에서 적을 수 있어요」, 여럿이면 묶는다', () => {
+    const s = {
+      ...base,
+      techniqueIds: ['seoi-nage', 'o-soto-gari', 'uki-goshi', 'o-uchi-gari'],
+      organizedTechniqueIds: ['seoi-nage', 'o-soto-gari', 'uki-goshi'],
+      skippedTechniqueIds: ['seoi-nage', 'o-soto-gari'],
+    };
+    expect(notAskedLines(s)).toEqual([
+      '허리띄기는 전에 정리했어요',
+      '업어치기·밭다리후리기는 건너뛰었어요 · 기록 고치기에서 적을 수 있어요',
+    ]);
+  });
+
+  it('「건너뛴 기술 적기」로 들어온 정리(정리한 기록)에는 줄이 없다', () => {
+    const s = { ...base, techniqueIds: ['seoi-nage', 'o-uchi-gari'], organizedAt: '2026-12-16', skippedTechniqueIds: ['seoi-nage'] };
+    expect(notAskedLines(s)).toEqual([]);
+  });
+});
+
+describe('정리 끝 생긴 카드 종류 한 줄 (복습 흐름 6)', () => {
+  it('내 문장 1장 · 단계 1장: 단계가 있는 기술에 처음 메모를 쓰면', () => {
+    const state: AppState = { ...createInitialState(TODAY), sessions: [{ id: 's', date: TODAY, techniqueIds: [STEPS], unknownNotes: [] }] };
+    let n = 0;
+    const out = organizeState(state, 's', [{ techniqueId: STEPS, memo: '등을 붙여요' }], TODAY, () => `c${(n += 1)}`);
+    expect(out.made).toBe(2);
+    expect(madeKindsLine(out.madeCards)).toBe('내 문장 1장 · 단계 1장');
+  });
+
+  it('건너뛴 기술로 새로 만든 카드도 종류로 센다. 생긴 카드가 없으면 null', () => {
+    const state: AppState = {
+      ...createInitialState(TODAY),
+      sessions: [{ id: 's', date: TODAY, techniqueIds: [DESCRIBED.id], unknownNotes: [] }],
+    };
+    const out = organizeState(state, 's', [{ techniqueId: DESCRIBED.id, memo: null }], TODAY, () => 'c1');
+    expect(madeKindsLine(out.madeCards)).toBe('이름 1장');
+    expect(madeKindsLine([])).toBeNull();
   });
 });

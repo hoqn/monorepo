@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Checkin, InstructorQuestion, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
+import type { AppState, Card, Checkin, InstructorQuestion, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { pushRecentView } from './recent-views';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
@@ -79,13 +79,14 @@ export function useAppState() {
     setState((prev) => ({ ...prev, organizeDraft: draft }));
   }, []);
 
-  /** 정리 끝 → 카드 생성. 실제로 만든 카드 수를 돌려준다. 규칙은 `lib/organize.ts`. */
+  /** 정리 끝 → 카드 생성. 실제로 만든 카드(수·종류)를 돌려준다. 규칙은 `lib/organize.ts`. */
   const organizeSession = useCallback(
-    (sessionId: string, entries: OrganizeEntry[]): number => {
+    (sessionId: string, entries: OrganizeEntry[]): { made: number; madeCards: Card[] } => {
       const today = todayISO();
       const createCardId = () => createId('card');
       setState((prev) => organizeState(prev, sessionId, entries, today, createCardId).state);
-      return organizeState(state, sessionId, entries, today, createCardId).made;
+      const { made, madeCards } = organizeState(state, sessionId, entries, today, createCardId);
+      return { made, madeCards };
     },
     [state],
   );

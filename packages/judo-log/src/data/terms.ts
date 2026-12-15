@@ -155,13 +155,26 @@ export const TERMS: Term[] = [
   // 「장심」(3차 써 보기 Z씨 결정 4, 2026-12-15): 표준국어대사전 장심3(掌心) 「손바닥이나 발바닥의 한가운데」
   // (https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=장심, 2026-12-15 열어 봄). 가이드 원문은 발바닥 쪽만 쓴다.
   // 문부과학성 교본은 같은 곳을 土踏まず라고 적는다(technique-guides.md 5장 6번).
+  // 읽는 법(쓰치후마즈)은 다른 줄처럼 로마자로 둔다(복습 흐름 8, 2026-12-16). 한글 표기는 `romajiToHangul`이 「쓰치후마즈」로 만든다
   {
     id: 'shoshin',
     term: '장심',
     japanese: '土踏まず',
+    romaji: 'tsuchifumazu',
     category: 'stance-grip',
     shortDefinition: '손바닥이나 발바닥의 한가운데',
     longDefinition: '기술 설명에서는 발바닥의 한가운데를 말해요.',
+  },
+  // 「오금」(복습 흐름 8 PO 결정, 2026-12-16): 일반 국어 낱말이라 출처는 국어사전 정의.
+  // 표준국어대사전 오금1 「1」 「무릎의 구부러지는 오목한 안쪽 부분」
+  // (https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=오금 → kdict.korean.go.kr, 2026-12-16 열어 봄).
+  // 일본어 이름은 없다(유도 용어가 아니다). 표준 설명(안다리후리기 단계 등)과 가이드(밭다리후리기 「오금으로 오금을」)에서 밑줄로 풀린다
+  {
+    id: 'ogeum',
+    term: '오금',
+    category: 'stance-grip',
+    shortDefinition: '무릎 뒤쪽 오목한 곳',
+    longDefinition: '무릎이 구부러지는 쪽, 무릎 뒤의 오목한 자리예요.',
   },
   // 아래 둘은 IJF 아카데미 교재 「IJF/Kodokan Classification of Judo」(강도관 『New Japanese-English Dictionary of Judo』를 따름,
   // https://www.britishjudo.org.uk/wp-content/uploads/2025/06/IJF-Kodokan-Classification-of-Judo.pdf, 2026-12-14 열어 봄)의

@@ -42,8 +42,13 @@ interface ReviewProps {
   index: number;
   /** 대련 계획 카드의 뒷면(힘 줄 곳·출처)은 계획에서 읽는다 */
   plans: SparringPlan[];
-  /** 다 봤을 때 설명(`reviewDoneCopy`). 오늘 본 내 카드가 있으면 「내 카드는 3일 뒤에 다시 나와요」 */
-  doneDescription: string;
+  /**
+   * 다 봤을 때(`reviewDone`). 설명은 오늘 본 내 카드가 있으면 「내 카드는 12월 23일(수)에 다시 나와요」.
+   * 「이번 주」와 같은 계산이라, 더 볼 카드가 있으면(`more`) 그 장수를 말하고 「이어서 복습 N장」을 둔다(복습 흐름 1)
+   */
+  done: { description: string; more: number };
+  /** 끝 화면의 「이어서 복습 N장」 */
+  onMore: () => void;
   onGrade: (card: Card, grade: Grade) => void;
   /** 끝에 다시 나온 장의 「봤어요」(스펙 8-6). 평가가 아니다 */
   onSeenAgain: (card: Card) => void;
@@ -61,7 +66,8 @@ export default function Review({
   cards,
   index,
   plans,
-  doneDescription,
+  done,
+  onMore,
   onGrade,
   onSeenAgain,
   repeatOf,
@@ -112,9 +118,22 @@ export default function Review({
     return (
       <FlowFrame
         onExit={onExit}
-        actions={<Button label="이번 주로" variant="primary" size="lg" width="100%" onClick={onExit} />}
+        actions={
+          <VStack gap={2}>
+            {done.more > 0 ? (
+              <Button label={`이어서 복습 ${done.more}장`} variant="primary" size="lg" width="100%" onClick={onMore} />
+            ) : null}
+            <Button
+              label="이번 주로"
+              variant={done.more > 0 ? 'secondary' : 'primary'}
+              size="lg"
+              width="100%"
+              onClick={onExit}
+            />
+          </VStack>
+        }
       >
-        <EmptyState title="오늘 몫은 끝났어요" description={doneDescription} />
+        <EmptyState title="오늘 몫은 끝났어요" description={done.description} />
       </FlowFrame>
     );
   }

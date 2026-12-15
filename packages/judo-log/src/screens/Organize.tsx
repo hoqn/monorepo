@@ -16,11 +16,14 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
-import { advanceDraft, keepTyped, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
+import { advanceDraft, keepTyped, notAskedLines, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
 import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
 import { Reveal } from '../components/Motion';
 import { useScrollTopOn } from '../components/ScrollMemory';
 import { readingLine } from '../lib/name-display';
+import { createTermMarker, type TermHit } from '../lib/glance';
+import { TermSegments } from '../components/TermText';
+import TermSheet from './TermSheet';
 
 /** 이만큼 지난 기록이면 건너뛰어도 된다고 먼저 말한다 */
 const OLD_RECORD_DAYS = 3;
@@ -87,7 +90,11 @@ const FOLDED_INSIDE = {
   borderInlineStart: 'calc(var(--border-width) * 2) solid var(--color-border)',
 } as const;
 
-/** 표준 설명. 기술마다 새로 그려져(key) 다음 기술에서는 다시 접힌 채로 시작한다. */
+/**
+ * 표준 설명. 기술마다 새로 그려져(key) 다음 기술에서는 다시 접힌 채로 시작한다.
+ * 용어집에 있는 낱말(「오금」 등)은 상세 자세히처럼 항목(단계 하나·실수 줄·설명)마다 처음 나온 곳에 점선 밑줄, 누르면 풀이 시트(복습 흐름 8).
+ * 시트의 「용어 전체 보기」는 두지 않는다: 흐름 안에서 용어 화면으로 나가지 않게.
+ */
 function StandardGuide({
   tech,
   hasMemo,
@@ -101,6 +108,8 @@ function StandardGuide({
   // 같은 이유로 한 글자라도 쓰기 전에는 열리지 않는다. Collapsible의 기본값은 열림이라 isOpen을 직접 쥔다.
   // 이 기본값을 true로 바꾸지 말 것.
   const [isStandardOpen, setIsStandardOpen] = useState(false);
+  const [term, setTerm] = useState<TermHit | null>(null);
+  const marked = (text: string) => <TermSegments segments={createTermMarker()(text)} onOpenTerm={setTerm} />;
 
   // 상세로 가는 길(스펙 7-1). 표준 설명과 같은 조건(한 글자라도 쓴 뒤)에서만 보인다
   const openDetail = (
@@ -123,29 +132,34 @@ function StandardGuide({
       : '적고 나면 표준 설명과 맞춰 볼 수 있어요';
 
   return (
-    <Collapsible
-      isOpen={isStandardOpen}
-      isDisabled={!hasMemo && !isStandardOpen}
-      onOpenChange={setIsStandardOpen}
-      trigger={<Text type="label">{trigger}</Text>}
-    >
-      <Reveal preset="drop" when="show">
-        <VStack gap={2}>
-          {/* 상자 없이 왼쪽 세로줄로 「접힌 안쪽」임만 보인다(스펙 11 2-3) */}
-          <VStack gap={4} style={FOLDED_INSIDE}>
-            {tech.steps.length > 0 ? <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} /> : null}
-            {tech.mistakes.length > 0 ? (
-              <VStack gap={1}>
-                <Text type="supporting">자주 하는 실수</Text>
-                <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-              </VStack>
-            ) : null}
-            {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+    <>
+      <Collapsible
+        isOpen={isStandardOpen}
+        isDisabled={!hasMemo && !isStandardOpen}
+        onOpenChange={setIsStandardOpen}
+        trigger={<Text type="label">{trigger}</Text>}
+      >
+        <Reveal preset="drop" when="show">
+          <VStack gap={2}>
+            {/* 상자 없이 왼쪽 세로줄로 「접힌 안쪽」임만 보인다(스펙 11 2-3) */}
+            <VStack gap={4} style={FOLDED_INSIDE}>
+              {tech.steps.length > 0 ? (
+                <StepList steps={tech.steps.map((step) => ({ key: step, label: marked(step) }))} />
+              ) : null}
+              {tech.mistakes.length > 0 ? (
+                <VStack gap={1}>
+                  <Text type="supporting">자주 하는 실수</Text>
+                  <Text size="sm">{marked(tech.mistakes.join(' · '))}</Text>
+                </VStack>
+              ) : null}
+              {tech.description !== undefined ? <Text size="sm">{marked(tech.description)}</Text> : null}
+            </VStack>
+            {openDetail}
           </VStack>
-          {openDetail}
-        </VStack>
-      </Reveal>
-    </Collapsible>
+        </Reveal>
+      </Collapsible>
+      <TermSheet hit={term} onClose={() => setTerm(null)} />
+    </>
   );
 }
 
@@ -237,7 +251,7 @@ export default function Organize({
       status={`정리 ${position} / ${steps} · ${tech.ko}`}
       progress={{ value: position, max: steps, label: '정리 진행' }}
       actions={
-        // 건너뛰기는 적기 시작해도 늘 같은 자리에 보인다. 적은 게 있으면 「이 기술은 건너뛰기」(스펙 8-5)
+        // 적은 게 있으면 「다음」만 둔다: 오른쪽 아래 「이 기술은 건너뛰기」가 헷갈렸다(복습 흐름 4). 비어 있으면 「기억 안 나요」
         <HStack gap={2} vAlign="center">
           <Button
             label={!isLast ? '다음 기술' : hasReflectStep ? '다음' : '정리 끝내기'}
@@ -247,12 +261,9 @@ export default function Organize({
             isDisabled={!hasMemo}
             onClick={advance}
           />
-          <Button
-            label={hasMemo ? '이 기술은 건너뛰기' : '기억 안 나요'}
-            variant="secondary"
-            size="lg"
-            onClick={() => skip([tech.id])}
-          />
+          {hasMemo ? null : (
+            <Button label="기억 안 나요" variant="secondary" size="lg" onClick={() => skip([tech.id])} />
+          )}
         </HStack>
       }
     >
@@ -272,6 +283,15 @@ export default function Organize({
               ) : null}
             </HStack>
           ) : null}
+
+          {/* 이 기록에서 이번에 묻지 않는 기술(전에 정리했거나 건너뛴 것). 첫 기술에서만(복습 흐름 5) */}
+          {position === 1
+            ? notAskedLines(session).map((line) => (
+                <Text key={line} type="supporting">
+                  {line}
+                </Text>
+              ))
+            : null}
 
           {/* 정리 화면은 여유가 있어서, 일본어 읽기를 자연스럽게 눈에 익히는 몇 안 되는 자리다. 한자는 숨긴다(기술 찾아보기 2차 4) */}
           <VStack gap={1}>

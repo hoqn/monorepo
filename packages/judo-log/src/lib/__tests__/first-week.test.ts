@@ -106,13 +106,14 @@ describe('4. 기본 카드는 첫 기록 다음 날부터(seedsAllowed · 큐)',
     expect(reviewNow(state, TOMORROW).next.filter((c) => c.isSeed).length).toBeGreaterThan(0);
   });
 
-  it('다음 날 내 카드가 있으면 내 카드 먼저, 합쳐 10장(스펙 6 그대로)', () => {
+  it('다음 날 내 카드가 있으면 내 카드 먼저, 기본 카드는 절반까지(복습 흐름 3)', () => {
     const logged = logSessionState(createInitialState(TODAY), session(), null, 'c1', TODAY);
     let n = 0;
     const organized = organizeState(logged, 's1', [{ techniqueId: 'seoi-nage', memo: '등을 붙여요' }, { techniqueId: 'o-soto-gari', memo: '뒤꿈치' }], TODAY, () => `card-${(n += 1)}`).state;
     const next = reviewNow(organized, TOMORROW).next;
-    expect(next.length).toBe(10);
+    expect(next.length).toBe(8);
     expect(next.slice(0, 4).every((c) => c.isSeed !== true)).toBe(true);
+    expect(next.slice(4).every((c) => c.isSeed === true)).toBe(true);
   });
 
   it('하다 만 복습에 기본 카드가 남아 있어도 기록이 없으면 이어서 하지 않는다', () => {

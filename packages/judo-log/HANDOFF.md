@@ -38,6 +38,7 @@ node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   #
 node packages/judo-log/scripts/shoot-r10.mjs [주소] [records|empty|rhythm]   # 10라운드 기록 고치기·기술 없이·리듬 스크린샷(r10-*.png) + 375·320 넘침 + 저장값 확인(다르면 실패)
 node packages/judo-log/scripts/shoot-toast-copy.mjs [주소] before|after   # 저장 알림이 정리 화면에 남는지·업어치기 요약과 핵심 감각(toast-copy-*.png). after는 다르면 실패
 node packages/judo-log/scripts/shoot-my-cards.mjs [주소]   # 스펙 6 내 카드 먼저: 정리 끝 문구·이번 주 「내 카드 N장부터」·다음 날 복습 순서와 「기본 카드」·복습 끝(my-cards-*.png) + 320×568 넘침. 다르면 실패
+node packages/judo-log/scripts/shoot-review-flow.mjs [주소]   # 복습·정리 흐름 고침(review-flow-*.png, docs/redesign-2): 오늘 몫을 끝내면 이번 주도 끝·다음 복습 날짜·내 카드 먼저(기본 카드 절반 이하)·적으면 「다음」만·더한 기술만 물을 때 한 줄·정리 끝 종류 줄과 「닫기」·알림 머리 아래 3초·오금 밑줄. 다르면 실패
 node packages/judo-log/scripts/video-first-play.mjs [주소] [이름 …]   # 실제 YouTube: 첫 재생 시점·덮개 걷힐 때 영상 시점·반복 시점·건너뛰기 끔(r10-video-*.png). 잠들면 다시 잰다
 node packages/judo-log/scripts/shoot-browse.mjs [주소] [way|explain|video|compare|scenes]   # 스펙 7 기술 찾아보기(browse-*.png) + 375·320 넘침·44px + 저장값. 다르면 실패
 node packages/judo-log/scripts/shoot-try3.mjs [주소]      # 3차 써 보기 반영(try3-*.png): 안뒤축 상세·비교 시트(차이 없음 흉내)·「안뒷축」 검색·첫 홈·장심 풀이, 375·320

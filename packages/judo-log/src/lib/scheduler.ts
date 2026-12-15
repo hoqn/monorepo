@@ -10,6 +10,7 @@ export const DAILY_LIMIT = 20;
 /**
  * 내 카드가 있는 날, 기본 카드는 내 카드와 합쳐 이 장수까지만 채운다(스펙 6-3). 매일 10장이 기본 카드로 차 있으면
  * 내 카드가 앞에 있어도 「대부분 남의 카드」라서다. 못 본 기본 카드는 복습일이 지난 채로 다음 날로 넘어간다.
+ * 그날 기본 카드는 기본 카드가 아닌 카드 수도 넘지 않는다(절반 이하, 복습 흐름 3 PO 결정 2026-12-16, `buildQueue`).
  */
 export const SEED_FILL = 10;
 
@@ -148,7 +149,7 @@ function boostRule({ today, trainingWeekdays, recentTechniqueIds, reviewLog, res
 
 /**
  * 이 카드가 실제로 다음에 나오는 날. 복습 큐와 같은 조건으로 하루씩 넘겨 본다(하루 상한은 세지 않는다).
- * 정리 끝 화면의 「내일 복습에 먼저 나와요」(`organizedCopy`)와 복습 끝 「내 카드는 N일 뒤에」(`ownCardsBackInDays`)가 이 값을 쓴다.
+ * 정리 끝 화면의 「내일 복습에 먼저 나와요」(`firstReviewDate`)와 복습 끝 「내 카드는 12월 23일(수)에」(`ownCardsBackOn`)가 이 값을 쓴다.
  */
 export function nextReviewDate(card: Card, options: QueueOptions): DateString {
   let date = options.today;
@@ -160,8 +161,34 @@ export interface Queue {
   cards: Card[];
   /** 간격을 무시하고 앞당겨 넣은 카드 수 (화면에서 이유를 설명하기 위해) */
   boostedCount: number;
-  /** 상한에 걸려 오늘 큐에서 잘린 카드 수. 기본 카드 몫(`SEED_FILL`)으로 미룬 기본 카드는 세지 않는다(「밀린 카드」 문장을 띄우지 않게) */
+  /**
+   * 상한에 걸려 오늘 큐에서 잘린 카드 수. 기본 카드 몫(`seedRoomOf`)으로 미룬 기본 카드는 세지 않는다(「밀린 카드」 문장을 띄우지 않게).
+   * 오늘 몫을 이미 다 봤으면 큐는 비고 남은 것이 모두 여기 든다(내일 이어서 볼 카드)
+   */
   deferredCount: number;
+}
+
+/** 오늘 이미 본 카드(평가한 카드와 떠올린 계획 카드). 하루 상한과 기본 카드 몫은 그날 본 것과 합쳐 센다 */
+export function seenTodayIds(all: Card[], options: Pick<QueueOptions, 'today' | 'reviewLog'>): Set<string> {
+  // 저장값은 믿지 않는다. 깨진 줄이 섞여 있어도 넘어간다(`migrate.ts` 복구 방침).
+  const seen = new Set(options.reviewLog.filter((e) => e?.date === options.today).map((e) => e.cardId));
+  all.forEach((c) => {
+    if (c.rehearsedAt === options.today) seen.add(c.id);
+  });
+  return seen;
+}
+
+/**
+ * 그날 기본 카드를 몇 장 더 넣을지(스펙 6-3, 복습 흐름 3). 내 카드(`isOwnCard`)가 그날 있으면(이미 봤거나 지금 큐에 있거나)
+ * 기본 카드는 그날 기본 카드가 아닌 카드 수를 넘지 않고(한 번의 복습에서 절반 이하), 합쳐 `SEED_FILL`장도 넘지 않는다.
+ * 그날 이미 본 장수와 합쳐 세므로, 오늘 몫을 끝낸 뒤 내 카드가 내일로 넘어가도 기본 카드가 새로 차오르지 않는다.
+ */
+function seedRoomOf(head: Card[], seen: Card[], seedCount: number): number {
+  const seenSeeds = seen.filter((c) => c.isSeed === true).length;
+  const others = head.length + seen.length - seenSeeds;
+  const isOwnDay = head.some(isOwnCard) || seen.some(isOwnCard);
+  if (!isOwnDay) return seedCount;
+  return Math.max(0, Math.min(SEED_FILL - others, others) - seenSeeds);
 }
 
 /**
@@ -170,10 +197,11 @@ export interface Queue {
  * 0. 활성 계획 카드. 올릴 날이면 맨 앞(조건은 `planFirstRule`)
  * 1. 다음 수련이 1~2일 앞이면, 최근 배운 기술의 카드를 간격 무시하고 앞당겨 넣는다(조건은 `boostRule`)
  * 2. 이어서 dueDate가 오늘 이하인 카드. 기본 카드가 아닌 것(내 카드) 먼저, 기본 카드는 그 뒤(스펙 6-2).
- *    각 묶음 안은 연체가 오래된 것, 덜 익은 것 순
- * 3. 오늘 큐에 내 카드(`isOwnCard`)가 있으면 복습일이 된 기본 카드는 합쳐 `SEED_FILL`장까지만(스펙 6-3).
- *    앞당긴 카드와 계획 카드는 자르지 않고 장수에만 든다. 간격은 건드리지 않는다
- * 4. 20장에서 자름(복귀 중·복귀한 주는 `limit` 5장, 계획 카드 포함)
+ *    앞당긴 기본 카드도 내 카드 뒤, 복습일이 된 기본 카드 앞이다(복습 흐름 3). 각 묶음 안은 연체가 오래된 것, 덜 익은 것 순
+ * 3. 그날 내 카드(`isOwnCard`)가 있으면 기본 카드(앞당긴 것 포함)는 그날 기본 카드가 아닌 카드 수를 넘지 않고,
+ *    합쳐 `SEED_FILL`장까지만(`seedRoomOf`). 계획 카드는 자르지 않고 장수에만 든다. 간격은 건드리지 않는다
+ * 4. 20장에서 자름(복귀 중·복귀한 주는 `limit` 5장, 계획 카드 포함). **그날 이미 본 장수와 합쳐** 센다:
+ *    오늘 몫(20장)을 끝냈으면 남은 카드는 모두 내일로 넘어가고 「이번 주」도 오늘은 끝난 것으로 보인다(복습 흐름 1)
  * 첫 기록 전과 첫 기록한 날(`seeds: false`)에는 기본 카드를 아예 넣지 않는다(스펙 8-4)
  *
  * 앞당긴 카드를 앞에 두는 이유: 목적이 시험 통과가 아니라 매트 위에서의 수행이라
@@ -199,12 +227,12 @@ export function buildQueue(all: Card[], options: QueueOptions): Queue {
   const boosted = notDue.filter(boostRule(options)).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
 
   const isSeed = (c: Card) => c.isSeed === true;
-  const head = [...planFirst, ...boosted, ...due.filter((c) => !isSeed(c))];
-  const dueSeeds = due.filter(isSeed);
-  // 기본 카드 몫은 복습일이 된 기본 카드에만 건다. 앞당긴 기본 카드(기술이 있는 기본 카드)는 앞당김 규칙 그대로 남긴다
-  const seedRoom = head.some(isOwnCard) ? Math.max(0, SEED_FILL - head.length) : dueSeeds.length;
-  const combined = [...head, ...dueSeeds.slice(0, seedRoom)];
-  const cut = combined.slice(0, Math.max(0, options.limit ?? DAILY_LIMIT));
+  const head = [...planFirst, ...boosted.filter((c) => !isSeed(c)), ...due.filter((c) => !isSeed(c))];
+  const seedsInLine = [...boosted.filter(isSeed), ...due.filter(isSeed)];
+  const seenIds = seenTodayIds(all, options);
+  const seen = all.filter((c) => seenIds.has(c.id));
+  const combined = [...head, ...seedsInLine.slice(0, seedRoomOf(head, seen, seedsInLine.length))];
+  const cut = combined.slice(0, Math.max(0, (options.limit ?? DAILY_LIMIT) - seenIds.size));
 
   return {
     cards: cut,
