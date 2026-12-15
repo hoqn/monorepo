@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MARK_LABEL_MAX, SCENE_LABELS } from '../youtube';
+import { MARK_LABEL_MAX, SCENE_LABELS, VIDEO_SCENES } from '../youtube';
 
 /** `docs/content/video-scene-check.md` 「표」의 줄. 열: 영상 | 종류 | 라벨 | 앱 이름 | 시각 | 링크 | 캡처 | 직전 | 무엇이 보였나 | 바로 가기 | 확인 */
 interface SceneTableRow {
@@ -58,5 +58,34 @@ describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
       expect([...r.app].length, r.app).toBeLessThanOrEqual(MARK_LABEL_MAX);
       expect(r.at * 4, `${r.videoId} ${r.at}`).toBe(Math.round(r.at * 4));
     });
+  });
+
+  it('확인 칸은 「S씨 확인」 또는 「사람 확인 전」, 바로 가기 칸은 「바로 가기」「후보(달지 않음)」「-」', () => {
+    rows.forEach((r) => {
+      expect(['S씨 확인', '사람 확인 전'], `${r.videoId} ${r.at}`).toContain(r.check);
+      expect(['바로 가기', '후보(달지 않음)', '-'], `${r.videoId} ${r.at}`).toContain(r.shortcut);
+    });
+  });
+
+  it('VIDEO_SCENES는 「S씨 확인」 줄과 같다(빠진 줄도 더한 줄도 없음, isShortcut은 「바로 가기」 줄만)', () => {
+    const fromTable: Record<string, unknown[]> = {};
+    rows
+      .filter((r) => r.check === 'S씨 확인')
+      .forEach((r) => {
+        (fromTable[r.videoId] ??= []).push({
+          at: r.at,
+          label: r.app,
+          kind: r.kind === '장면' ? 'scene' : 'step',
+          ...(r.shortcut === '바로 가기' ? { isShortcut: true } : {}),
+        });
+      });
+    const fromData = Object.fromEntries(
+      Object.entries(VIDEO_SCENES).map(([id, marks]) => [id, [...marks].sort((a, b) => a.at - b.at)]),
+    );
+    expect(fromData).toEqual(fromTable);
+    // 「사람 확인 전」 줄은 하나도 싣지 않는다
+    rows
+      .filter((r) => r.check === '사람 확인 전')
+      .forEach((r) => expect(VIDEO_SCENES[r.videoId]?.some((m) => m.at === r.at) ?? false, `${r.videoId} ${r.at}`).toBe(false));
   });
 });

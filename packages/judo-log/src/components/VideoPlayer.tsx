@@ -50,7 +50,7 @@ interface VideoPlayerProps {
    */
   isSuspended?: boolean;
   /**
-   * 단계·장면 자리. 없으면 `VIDEO_SCENES`에서 찾는다(지금은 비어 있어 줄이 없다). 시험 데이터를 넣을 때만 넘긴다.
+   * 단계·장면 자리. 없으면 `VIDEO_SCENES`(표의 「S씨 확인」 줄)에서 찾는다. 시험 데이터를 넣을 때만 넘긴다.
    */
   marks?: readonly VideoMark[];
   /**

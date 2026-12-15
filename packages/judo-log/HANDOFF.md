@@ -95,7 +95,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/glance.ts` | 한 줄(`glance`) 규칙: 원문 어절을 지우기만 했는지(`isEojeolSubsequence`), 가이드 없는 기술의 첫 문장, 괄호 속 한자 숨기기, 낱말 풀이 칩 찾기(`termsIn`) |
 | `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
 | `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 초안 11개는 2026-12-14 「오너 확인」), 용어 데이터에 없어 풀지 못한 낱말 |
-| `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 4개: 안뒤축후리기·업어치기·밭다리후리기·안다리후리기, 모두 「사람 확인 전」, 「앱 이름」·바로 가기 후보 칸)와 캡처(`video-scene-check/`). `.html`은 S씨 확인 파일(파일로 열기, 줄마다 정수 초 YouTube 링크·「맞아요 / 고칠 시각」). 확인한 줄만 `VIDEO_SCENES`에 싣는다 |
+| `docs/content/video-scene-check.md` `.html` | 장면·단계 표(영상 4개 44줄: 「S씨 확인」 38, 다시 잰 단계 「사람 확인 전」 6, 「앱 이름」·「바로 가기」 칸, 맨 위 「장면 이름 기준」)와 캡처(`video-scene-check/`). `.html`은 S씨 확인 파일(`scripts/scene-check-html.mjs`가 표에서 만든다, 「사람 확인 전」 줄만 링크·「맞아요 / 고칠 시각」). 「S씨 확인」 줄만 `VIDEO_SCENES`에 싣고 `video-scene-table.test.ts`가 표와 데이터를 맞춘다 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 41개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
 | `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 목표」 카드(스펙 8-3 말): 문장(display-3)·힘 줄 곳·사다리 「4단계 중 2단계」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
@@ -157,7 +157,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/primary-action.ts` | **Dock 주 버튼 규칙**(설계 3-4). 상태 → `DockPlan` 순수 함수 |
 | `src/lib/scheduler.ts` | 간격 계산, 오늘 큐 만들기, 수련일 보정(`boostRule`), **계획 카드를 앞에 올릴지 정하는 단 하나의 판정(`planFirstRule`)**, 실제로 다음에 나오는 날(`nextReviewDate`), 하루 상한, 내 카드 판정(`isOwnCard`)과 기본 카드 몫(`SEED_FILL`) |
 | `src/lib/use-app-state.ts` | 상태 + 액션. 바뀔 때마다 저장, 실패하면 `saveFailed` |
-| `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키, 0.5배 `judo-log:video-half-speed`), 한 칸 이동(`stepFrom`), 장면·단계 자리(`VIDEO_SCENES`, 비어 있음), 최소 타입 |
+| `src/lib/youtube.ts` `src/youtube.d.ts` | IFrame API 로더, 영상 설정(judo와 같은 localStorage 키, 0.5배 `judo-log:video-half-speed`), 한 칸 이동(`stepFrom`), 장면·단계 자리(`VIDEO_SCENES`, 표의 「S씨 확인」 줄만), 장면 이름 목록(`SCENE_LABELS`), 최소 타입 |
 | `src/lib/date.ts` | 로컬 'YYYY-MM-DD' 기준 날짜 유틸 |
 | `src/**/__tests__/*.test.ts` | vitest |
 | `src/main.tsx` | reset.css → astryx.css 순서로 import. **이 순서 지킬 것.** 테마 CSS는 `src/theme.ts`를 `<Theme>`이 런타임에 주입한다 |
@@ -559,12 +559,17 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
   - 헷갈리는 기술: 묶음 4개(`confusables.ts`), 차이 문장은 원문 그대로 2개(업어치기 요약·핵심 포인트), 나머지 묶음은 「사범님께 물어봐요」(2026-12-15에 네 묶음 모두 채움, 아래). 시트 `#/tech/:id/vs`(시트 주소, 뒤에 그 기술 상세).
     **고르기는 SegmentedControl 대신 ToggleButton 칩**(SegmentedControl lg가 40px이라 스펙 완료 확인 10 「44px」과 부딪침). 영상은 하나, 시트가 떠 있는 동안 상세 영상은 멈췄다가 닫으면 이어 간다.
     질문은 연 기술 ID로 담는다. 「(고른 기술) 상세로 가기」는 시트 주소를 replace(뒤로 가면 처음 상세).
-  - 장면·단계 바로 가기: `VIDEO_SCENES`는 **비워서** 커밋한다(표 줄은 모두 「사람 확인 전」, 오너가 본 줄만 싣는다). 비어 있으면 줄이 없다. 단계는 그 자리로 가서 멈추고(덮개 걷음), 장면은 이어서 튼다.
+  - 장면·단계 바로 가기: `VIDEO_SCENES`에는 표의 **「S씨 확인」 줄만** 싣는다(2026-12-15, 아래 「S씨 확인 반영」). 자료가 없는 영상은 줄이 없다. 단계는 그 자리로 가서 멈추고(덮개 걷음), 장면은 이어서 튼다.
     줄은 **덮개가 한 번 걷힌 뒤에만** 보인다. 재생 시작 직후(YouTube 시작 표시가 있는 4초 안팎)에 멈추면 제목 바·큰 재생 단추·「동영상 더보기」가 프레임 위에 얼어붙은 채 남는다(헤드리스 8초까지 확인).
-    단계는 **멈춘 뒤 옮긴다**(재생 중에 옮기고 멈추면 같은 겹침이 남았다). 시험 데이터 확인은 `shoot-browse.mjs scenes`(개발 서버에서만 읽는 `window.__JUDO_TEST_SCENES__`).
+    단계는 **멈춘 뒤 옮긴다**(재생 중에 옮기고 멈추면 같은 겹침이 남았다). 화면 확인은 `shoot-browse.mjs scenes`(공개 데이터 기준. 확인 전 줄을 띄워 볼 때만 개발 서버의 `window.__JUDO_TEST_SCENES__`).
     시험(영상 3개: 업어치기·밭다리후리기·안다리후리기)은 `docs/content/video-scene-check.md`·`.html`(34줄: 장면 27, 단계 7, 모두 「사람 확인 전」, 캡처 `video-scene-check/`).
     세 영상 모두 느린 화면 구간이 있어(받는 사람이 공중에 있는 시간이 보통 0.5초 → 1~1.75초) 단계 줄은 접지 않았다. 업어치기·안다리후리기 무너뜨리기는 느린 화면 각도에서 보이지 않아 비웠다.
     **헤드리스 Chrome에서는 60초 남짓 뒤를 재생하지 못해** 영상 뒷부분(업어치기 60.5~79.9, 밭다리후리기 60.5~104.7, 안다리후리기 59.5~87.6)은 보지 못했다.
+  - **S씨 확인 반영(2026-12-15).** S씨 보고(44줄)와 Z씨 결정대로:
+    장면 이름 기준 하나(「뒤…」 = 거는 쪽 홍백 띠 등 쪽, 「앞…」 = 받는 쪽 검은 띠 등 쪽, 표 맨 위·`SCENE_LABELS`·`video-scene-table.test.ts`). 고친 이름 8줄(업어치기 46.00은 「비스듬히」, 9.00과 같은 방향).
+    단계는 그 동작이 보이는 판으로 다시 쟀다(밭다리후리기 발 가까이 12.00·12.50·12.75, 업어치기 옆 가까이 34.00·35.50, 안다리후리기 짓기 15.00, 모두 「사람 확인 전」이라 앱에 없음).
+    바로 가기: 안뒤축후리기 「반대쪽 발」 24.50, 업어치기 「옆 가까이」 31.00, 안다리후리기 「발 가까이」 36.50. 밭다리후리기는 장면 바로 가기를 달지 않는다(단계 세 개를 둘 자리, Z씨 결정).
+    지금 앱의 바로 가기 줄: 안뒤축후리기 「반대쪽 발 · 짓기 · 걸기」, 업어치기 「옆 가까이」, 밭다리후리기 없음(눈금 8·장면 이름만), 안다리후리기 「걸기 · 발 가까이」. 화면 `browse-scenes-{375,320}-<기술>.png`.
 - **스펙 7 완료 확인(2026-12-13).** 11개 모두 통과: 1~10은 `shoot-browse.mjs`(79개 확인, 375×812·320×568), 11은 `glance.test.ts`·`confusables.test.ts`·`recent-views.test.ts`·`migrate`.
   예외 두 가지: 7번의 「괄호 속 한자 없음」은 「출처 전체」의 원 제목은 빼고 본다(원문 그대로 둠), 10번의 44px은 글 속 출처 링크를 뺀다(예전부터 글자 높이, 10장 질문).
   새 클론에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(553)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
@@ -666,7 +671,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - 「봤어요」 기록(`reviewSeen`)은 아직 아무 화면·검증 숫자에도 쓰지 않는다. 검증 데이터에 셀지.
 - 실기기: 홈 화면 앱(iOS 독립 실행)에서 hidden 때 새 버전으로 바뀌는지, 바뀐 뒤 돌아오면 보던 주소에서 열리는지(헤드리스에서만 확인).
 
-**(스펙 7) 오너 확인.** 한눈에 한 줄 11개는 2026-12-14 확인됨(`glance-check.md` 「오너 확인」). 남은 것은 장면·단계 표(`docs/content/video-scene-check.md`, 모두 「사람 확인 전」, 본 줄만 `VIDEO_SCENES`로).
+**(스펙 7) 오너 확인.** 한눈에 한 줄 11개는 2026-12-14 확인됨(`glance-check.md` 「오너 확인」). 장면·단계 표는 2026-12-15 S씨가 38줄 확인(`VIDEO_SCENES`에 실음). 남은 것은 다시 잰 단계 6줄(`video-scene-check.html`, 「사람 확인 전」).
 
 **(스펙 7) 정해 주면 좋을 것.**
 - 글 속 출처 링크(높이 21 안팎)는 44 규칙 밖으로 두었다(예전부터 글자 높이). 바꿀지.

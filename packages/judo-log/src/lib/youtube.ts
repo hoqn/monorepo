@@ -310,11 +310,63 @@ export function stepMarkProblems(
 }
 
 /**
- * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). 표의 줄은 모두 「사람 확인 전」이고,
- * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다(스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다). 그래서 지금은 비어 있고,
- * 비어 있으면 화면에는 막대만 있다(바로 가기 줄·막대 눈금·장면 이름 없음). 확인 전 줄은 개발 서버 시험 자리(`window.__JUDO_TEST_SCENES__`)로만 띄운다.
+ * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). **표의 「확인」 칸이 「S씨 확인」인 줄만** 여기 싣는다
+ * (스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다. 2026-12-15 S씨 확인 38줄). `isShortcut`은 표 「바로 가기」 칸이 「바로 가기」인 장면만.
+ * 표와 어긋나면 `video-scene-table.test.ts`가 잡는다. 영상이 없으면 화면에는 막대만 있다(바로 가기 줄·막대 눈금·장면 이름 없음).
+ * 「사람 확인 전」 줄(새로 잰 단계)은 개발 서버 시험 자리(`window.__JUDO_TEST_SCENES__`)로만 띄운다.
  */
-export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {};
+export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {
+  // 안뒤축후리기
+  '3Jb3tZvr9Ng': [
+    { at: 5.5, label: '처음', kind: 'scene' },
+    { at: 11.5, label: '발 가까이', kind: 'scene' },
+    { at: 19.5, label: '반대쪽에서', kind: 'scene' },
+    { at: 24.5, label: '반대쪽 발', kind: 'scene', isShortcut: true },
+    { at: 27.5, label: '짓기', kind: 'step' },
+    { at: 28, label: '걸기', kind: 'step' },
+    { at: 32, label: '뒤에서', kind: 'scene' },
+    { at: 37.5, label: '뒤 가까이', kind: 'scene' },
+    { at: 47.5, label: '앞에서', kind: 'scene' },
+    { at: 52, label: '앞 가까이', kind: 'scene' },
+  ],
+  // 업어치기
+  'zIq0xI0ogxk': [
+    { at: 4.5, label: '처음', kind: 'scene' },
+    { at: 9, label: '비스듬히', kind: 'scene' },
+    { at: 14, label: '앞에서', kind: 'scene' },
+    { at: 18, label: '느린 화면', kind: 'scene' },
+    { at: 27, label: '옆에서', kind: 'scene' },
+    { at: 31, label: '옆 가까이', kind: 'scene', isShortcut: true },
+    { at: 42.5, label: '뒤 멀리', kind: 'scene' },
+    { at: 46, label: '비스듬히', kind: 'scene' },
+    { at: 51.5, label: '뒤에서', kind: 'scene' },
+    { at: 56.5, label: '뒤 가까이', kind: 'scene' },
+  ],
+  // 밭다리후리기
+  'c-A_nP7mKAc': [
+    { at: 5.5, label: '처음', kind: 'scene' },
+    { at: 11, label: '발 가까이', kind: 'scene' },
+    { at: 18.5, label: '옆에서', kind: 'scene' },
+    { at: 24, label: '느린 화면', kind: 'scene' },
+    { at: 37, label: '뒤에서', kind: 'scene' },
+    { at: 42, label: '발 가까이', kind: 'scene' },
+    { at: 49.5, label: '앞에서', kind: 'scene' },
+    { at: 55, label: '앞 가까이', kind: 'scene' },
+  ],
+  // 안다리후리기
+  '0itJFhV9pDQ': [
+    { at: 5.5, label: '처음', kind: 'scene' },
+    { at: 10.5, label: '느린 화면', kind: 'scene' },
+    { at: 15.75, label: '걸기', kind: 'step' },
+    { at: 21, label: '옆에서', kind: 'scene' },
+    { at: 26, label: '비스듬히', kind: 'scene' },
+    { at: 31.5, label: '앞에서', kind: 'scene' },
+    { at: 36.5, label: '발 가까이', kind: 'scene', isShortcut: true },
+    { at: 43.5, label: '뒤에서', kind: 'scene' },
+    { at: 48, label: '뒤 가까이', kind: 'scene' },
+    { at: 57.5, label: '옆에서', kind: 'scene' },
+  ],
+};
 
 /** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 바로 가기 줄·눈금·장면 이름을 숨긴다) */
 export function marksFor(
