@@ -8,7 +8,7 @@
 S씨가 고칠 시각을 준 줄은 이 6줄로 옮긴 옛 단계 줄(밭다리후리기 걸기 27.50, 안다리후리기 짓기 14.00)뿐이다. 장면 줄에 적힌 0.25초 차이(예: 안뒤축후리기 11.50은 11.25부터 선명)는 S씨가 「괜찮아요」로 봤다.
 
 **S씨 확인 파일**: 같은 폴더의 `video-scene-check.html`(개발 서버 없이 파일로 연다. 캡처는 옆 폴더 `video-scene-check/`를 상대 경로로 읽는다).
-「사람 확인 전」 줄만 그 시각에서 시작하는 YouTube 링크, 캡처 두 장, 「맞아요 / 고칠 시각」 칸이 있고, 「S씨 확인」 줄은 목록이다. 2026-12-16에 입문 기술 6개의 단계 10줄(아래 「입문 기술 6개 단계 재기」)을 더했고 S씨가 모두 확인했다. 같은 날 남은 입문 기술 5개 9줄(아래 「남은 입문 기술 5개 재기」)을 「사람 확인 전」으로 더해, 지금은 다시 볼 줄 9줄과 「확인된 줄」 53줄 목록이 있다.
+「사람 확인 전」 줄만 그 시각에서 시작하는 YouTube 링크, 캡처 두 장, 「맞아요 / 고칠 시각」 칸이 있고, 「S씨 확인」 줄은 목록이다. 2026-12-16에 입문 기술 6개의 단계 10줄(아래 「입문 기술 6개 단계 재기」)을 더했고 S씨가 모두 확인했다. 같은 날 남은 입문 기술 5개 9줄(아래 「남은 입문 기술 5개 재기」)도 더해 S씨가 모두 확인해, 지금은 다시 볼 줄이 없어 「확인된 줄」 62줄 목록만 있다.
 표 → 앱 데이터는 `node scripts/scene-data-from-table.mjs`(「S씨 확인」 줄만 `VIDEO_SCENES`로).
 적은 것은 그 브라우저에 남으며(`judo-log:video-scene-check:v2`) 「결과 글로 보기」로 한 번에 옮겨 적을 수 있다. 이 표를 고치면 `node scripts/scene-check-html.mjs`로 다시 만든다.
 
@@ -77,10 +77,10 @@ S씨 의견: 빗당겨치기는 허리 아래 판이라 22초(홍백 띠가 보�
 - 헤드리스에서 이번에는 53~56초에서 멈췄다(위 「한계」의 60초보다 이르다). 그 뒤 판은 보지 못했다.
 - 바로 가기는 영상마다 단계 1~2개라 3개를 넘지 않는다. 장면 바로 가기 후보는 이번에 고르지 않았다.
 
-## 남은 입문 기술 5개 재기 (2026-12-16, 사람 확인 전)
+## 남은 입문 기술 5개 재기 (2026-12-16, S씨 확인)
 
 입문(`isCore`) 기술 중 영상이 있고 `VIDEO_SCENES`에 줄이 없던 나머지 다섯(배대뒤치기·곁누르기·십자조르기·맨손조르기·팔가로누워꺾기)이다. 이로써 영상이 있는 입문 기술 16개 모두 표에 줄이 있다.
-같은 도구(`scripts/video-intro-check.mjs`, `INTRO_CLEAN=1`)로 4~60초를 0.5초 간격으로 찍어 판을 고르고, 배대뒤치기 단계 구간(22.00~26.50)은 0.25초 간격으로 다시 찍었다. **9줄 모두 「사람 확인 전」이라 `VIDEO_SCENES`에는 싣지 않았다.**
+같은 도구(`scripts/video-intro-check.mjs`, `INTRO_CLEAN=1`)로 4~60초를 0.5초 간격으로 찍어 판을 고르고, 배대뒤치기 단계 구간(22.00~26.50)은 0.25초 간격으로 다시 찍었다. 처음에는 9줄 모두 「사람 확인 전」으로 두었고, 2026-12-16 S씨가 9줄 모두 「맞음」(시각·이름 모두 화면과 맞음)으로 확인해 표 시각 그대로 `VIDEO_SCENES`에 실었다.
 다섯 영상 모두 거는 사람은 홍백 띠, 받는 사람은 검은 띠다.
 
 - **배대뒤치기**(누워메치기)는 가이드 단계가 있어(무너뜨리기·짓기·걸기) 그 머리말로 짓기·걸기를 쟀다. 무너뜨리기는 비움: 고른 판이 허리 아래 가까이(다리 가까이)라 상체를 앞으로 띄우는 모습이 화면 위로 잘린다.
@@ -224,12 +224,12 @@ S씨 의견: 빗당겨치기는 허리 아래 판이라 22초(홍백 띠가 보�
 | 발목받치기 (`699i--pvYmE`) | 단계 | 짓기 | 짓기 | 47.00 | [47초부터](https://www.youtube.com/watch?v=699i--pvYmE&t=47s) | [캡처](video-scene-check/699i--pvYmE-47.00.jpg) | [직전](video-scene-check/699i--pvYmE-46.75.jpg) | 거는 사람(홍백 띠) 왼발이 매트에서 떠 오른발 하나로 섬(46.75에는 두 발이 매트에). 받는 사람(검은 띠) 등이 비스듬히 카메라 쪽 | - | S씨 확인 |
 | 발목받치기 (`699i--pvYmE`) | 단계 | 걸기 | 걸기 | 47.25 | [47초부터](https://www.youtube.com/watch?v=699i--pvYmE&t=47s) | [캡처](video-scene-check/699i--pvYmE-47.25.jpg) | [직전](video-scene-check/699i--pvYmE-47.00.jpg) | 거는 사람 왼발바닥이 받는 사람 발목 앞에 닿음(47.50에 받는 사람 발이 뜨고 흐림). 카메라가 조금 따라 움직임. S씨 메모: 닿는 첫 순간은 47.125~47.25 사이(0.25초 칸이라 47.25로 둠) | - | S씨 확인 |
 | 허벅다리걸기 (`iUpSu5J-bgw`) | 단계 | 걸기 | 걸기 | 13.00 | [13초부터](https://www.youtube.com/watch?v=iUpSu5J-bgw&t=13s) | [캡처](video-scene-check/iUpSu5J-bgw-13.00.jpg) | [직전](video-scene-check/iUpSu5J-bgw-12.75.jpg) | 거는 사람(홍백 띠) 오른다리가 받는 사람 다리 사이로 후려 올라가 받는 사람 다리가 뜸(12.75는 다리를 넣는 중이라 가림). 카메라가 따라 움직이고 발끝이 조금 흐림 | - | S씨 확인 |
-| 배대뒤치기 (`880WbHvHv6A`) | 단계 | 짓기 | 짓기 | 24.50 | [24초부터](https://www.youtube.com/watch?v=880WbHvHv6A&t=24s) | [캡처](video-scene-check/880WbHvHv6A-24.50.jpg) | [직전](video-scene-check/880WbHvHv6A-24.25.jpg) | 거는 사람(홍백 띠)이 등을 바닥에 대며 누우면서 오른발 바닥을 받는 사람(검은 띠) 아랫배에 댐(24.25는 주저앉는 중이라 발이 흐림) | - | 사람 확인 전 |
-| 배대뒤치기 (`880WbHvHv6A`) | 단계 | 걸기 | 걸기 | 25.00 | [25초부터](https://www.youtube.com/watch?v=880WbHvHv6A&t=25s) | [캡처](video-scene-check/880WbHvHv6A-25.00.jpg) | [직전](video-scene-check/880WbHvHv6A-24.75.jpg) | 발로 밀어 올려 받는 사람 두 발이 매트에서 떠 거는 사람 머리 너머로 넘어가기 시작(24.75에는 받는 사람 한 발이 아직 매트에). 받는 사람 다리가 조금 흐림 | - | 사람 확인 전 |
-| 곁누르기 (`NDaQuJOFBYk`) | 장면 | 옆에서(받는 사람이 누운 쪽 옆, 거는 사람 정면이 보임) | 옆에서 | 19.00 | [19초부터](https://www.youtube.com/watch?v=NDaQuJOFBYk&t=19s) | [캡처](video-scene-check/NDaQuJOFBYk-19.00.jpg) | [직전](video-scene-check/NDaQuJOFBYk-18.50.jpg) | 거는 사람(홍백 띠)이 무릎 꿇고 자리 잡는 데서 시작해 26.00 무렵 누르기가 완성됨. 전신이 보임 | 바로 가기 | 사람 확인 전 |
-| 곁누르기 (`NDaQuJOFBYk`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 44.50 | [44초부터](https://www.youtube.com/watch?v=NDaQuJOFBYk&t=44s) | [캡처](video-scene-check/NDaQuJOFBYk-44.50.jpg) | [직전](video-scene-check/NDaQuJOFBYk-44.00.jpg) | 거는 사람 등 너머로 팔 끼기·목 감기가 가까이 보이고 51.50 무렵 누르기가 완성됨 | 바로 가기 | 사람 확인 전 |
-| 십자조르기 (`k2cHry9HByQ`) | 장면 | 뒤에서(거는 쪽 등, 앉은 자세) | 뒤에서 | 19.50 | [19초부터](https://www.youtube.com/watch?v=k2cHry9HByQ&t=19s) | [캡처](video-scene-check/k2cHry9HByQ-19.50.jpg) | [직전](video-scene-check/k2cHry9HByQ-19.00.jpg) | 거는 사람(홍백 띠) 등 너머로 두 손목을 엇갈려 깃을 잡는 손이 보임(19.00은 같은 시연을 비스듬히 찍은 판) | 바로 가기 | 사람 확인 전 |
-| 십자조르기 (`k2cHry9HByQ`) | 장면 | 옆에서 가까이(누운 받는 사람 위) | 옆 가까이 | 40.00 | [40초부터](https://www.youtube.com/watch?v=k2cHry9HByQ&t=40s) | [캡처](video-scene-check/k2cHry9HByQ-40.00.jpg) | [직전](video-scene-check/k2cHry9HByQ-39.50.jpg) | 누운 받는 사람(검은 띠) 위에서 엇갈려 잡은 두 손이 목 양옆에 닿는 것이 가까이 보임(39.50은 하얗게 넘어가는 장면 전환이라 40.00으로 둠) | 바로 가기 | 사람 확인 전 |
-| 맨손조르기 (`9f0n8jez7iA`) | 장면 | 옆에서 | 옆에서 | 41.00 | [41초부터](https://www.youtube.com/watch?v=9f0n8jez7iA&t=41s) | [캡처](video-scene-check/9f0n8jez7iA-41.00.jpg) | [직전](video-scene-check/9f0n8jez7iA-40.50.jpg) | 앉은 받는 사람(검은 띠) 뒤에 거는 사람(홍백 띠)이 자리 잡고 아래팔을 목 앞에 대 조르는 것이 옆에서 전신으로 보임(40.50은 얼굴 가까이 판) | 바로 가기 | 사람 확인 전 |
-| 팔가로누워꺾기 (`OWgSOlCuMXw`) | 장면 | 비스듬히(받는 사람 발 쪽에서, 29.00 무렵 옆으로 돌아감) | 비스듬히 | 26.00 | [26초부터](https://www.youtube.com/watch?v=OWgSOlCuMXw&t=26s) | [캡처](video-scene-check/OWgSOlCuMXw-26.00.jpg) | [직전](video-scene-check/OWgSOlCuMXw-25.50.jpg) | 거는 사람(홍백 띠)이 받는 사람 옆에 앉아 손목을 잡고 누우며 팔을 허벅지 사이에 끼우는 흐름이 전신으로 보임(31.00 무렵 꺾기 완성) | 바로 가기 | 사람 확인 전 |
-| 팔가로누워꺾기 (`OWgSOlCuMXw`) | 장면 | 옆에서 가까이(거는 사람 옆) | 옆 가까이 | 34.00 | [34초부터](https://www.youtube.com/watch?v=OWgSOlCuMXw&t=34s) | [캡처](video-scene-check/OWgSOlCuMXw-34.00.jpg) | [직전](video-scene-check/OWgSOlCuMXw-33.50.jpg) | 거는 사람이 손목을 잡고 누워 꺾는 것이 가까이 보임(38.00부터 완성된 꺾기가 가까이). 33.50은 하얗게 넘어가는 장면 전환 | 바로 가기 | 사람 확인 전 |
+| 배대뒤치기 (`880WbHvHv6A`) | 단계 | 짓기 | 짓기 | 24.50 | [24초부터](https://www.youtube.com/watch?v=880WbHvHv6A&t=24s) | [캡처](video-scene-check/880WbHvHv6A-24.50.jpg) | [직전](video-scene-check/880WbHvHv6A-24.25.jpg) | 거는 사람(홍백 띠)이 등을 바닥에 대며 누우면서 오른발 바닥을 받는 사람(검은 띠) 아랫배에 댐(24.25는 주저앉는 중이라 발이 흐림) | - | S씨 확인 |
+| 배대뒤치기 (`880WbHvHv6A`) | 단계 | 걸기 | 걸기 | 25.00 | [25초부터](https://www.youtube.com/watch?v=880WbHvHv6A&t=25s) | [캡처](video-scene-check/880WbHvHv6A-25.00.jpg) | [직전](video-scene-check/880WbHvHv6A-24.75.jpg) | 발로 밀어 올려 받는 사람 두 발이 매트에서 떠 거는 사람 머리 너머로 넘어가기 시작(24.75에는 받는 사람 한 발이 아직 매트에). 받는 사람 다리가 조금 흐림 | - | S씨 확인 |
+| 곁누르기 (`NDaQuJOFBYk`) | 장면 | 옆에서(받는 사람이 누운 쪽 옆, 거는 사람 정면이 보임) | 옆에서 | 19.00 | [19초부터](https://www.youtube.com/watch?v=NDaQuJOFBYk&t=19s) | [캡처](video-scene-check/NDaQuJOFBYk-19.00.jpg) | [직전](video-scene-check/NDaQuJOFBYk-18.50.jpg) | 거는 사람(홍백 띠)이 무릎 꿇고 자리 잡는 데서 시작해 26.00 무렵 누르기가 완성됨. 전신이 보임 | 바로 가기 | S씨 확인 |
+| 곁누르기 (`NDaQuJOFBYk`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 44.50 | [44초부터](https://www.youtube.com/watch?v=NDaQuJOFBYk&t=44s) | [캡처](video-scene-check/NDaQuJOFBYk-44.50.jpg) | [직전](video-scene-check/NDaQuJOFBYk-44.00.jpg) | 거는 사람 등 너머로 팔 끼기·목 감기가 가까이 보이고 51.50 무렵 누르기가 완성됨 | 바로 가기 | S씨 확인 |
+| 십자조르기 (`k2cHry9HByQ`) | 장면 | 뒤에서(거는 쪽 등, 앉은 자세) | 뒤에서 | 19.50 | [19초부터](https://www.youtube.com/watch?v=k2cHry9HByQ&t=19s) | [캡처](video-scene-check/k2cHry9HByQ-19.50.jpg) | [직전](video-scene-check/k2cHry9HByQ-19.00.jpg) | 거는 사람(홍백 띠) 등 너머로 두 손목을 엇갈려 깃을 잡는 손이 보임(19.00은 같은 시연을 비스듬히 찍은 판) | 바로 가기 | S씨 확인 |
+| 십자조르기 (`k2cHry9HByQ`) | 장면 | 옆에서 가까이(누운 받는 사람 위) | 옆 가까이 | 40.00 | [40초부터](https://www.youtube.com/watch?v=k2cHry9HByQ&t=40s) | [캡처](video-scene-check/k2cHry9HByQ-40.00.jpg) | [직전](video-scene-check/k2cHry9HByQ-39.50.jpg) | 누운 받는 사람(검은 띠) 위에서 엇갈려 잡은 두 손이 목 양옆에 닿는 것이 가까이 보임. S씨 메모: 두 손이 목에 닿는 것은 43.00쯤(39.50은 하얗게 넘어가는 장면 전환이라 40.00으로 둠) | 바로 가기 | S씨 확인 |
+| 맨손조르기 (`9f0n8jez7iA`) | 장면 | 옆에서 | 옆에서 | 41.00 | [41초부터](https://www.youtube.com/watch?v=9f0n8jez7iA&t=41s) | [캡처](video-scene-check/9f0n8jez7iA-41.00.jpg) | [직전](video-scene-check/9f0n8jez7iA-40.50.jpg) | 앉은 받는 사람(검은 띠) 뒤에 거는 사람(홍백 띠)이 자리 잡고 아래팔을 목 앞에 대 조르는 것이 옆에서 전신으로 보임(40.50은 얼굴 가까이 판) | 바로 가기 | S씨 확인 |
+| 팔가로누워꺾기 (`OWgSOlCuMXw`) | 장면 | 비스듬히(받는 사람 발 쪽에서, 29.00 무렵 옆으로 돌아감) | 비스듬히 | 26.00 | [26초부터](https://www.youtube.com/watch?v=OWgSOlCuMXw&t=26s) | [캡처](video-scene-check/OWgSOlCuMXw-26.00.jpg) | [직전](video-scene-check/OWgSOlCuMXw-25.50.jpg) | 거는 사람(홍백 띠)이 받는 사람 옆에 앉아 손목을 잡고 누우며 팔을 허벅지 사이에 끼우는 흐름이 전신으로 보임(31.00 무렵 꺾기 완성) | 바로 가기 | S씨 확인 |
+| 팔가로누워꺾기 (`OWgSOlCuMXw`) | 장면 | 옆에서 가까이(거는 사람 옆) | 옆 가까이 | 34.00 | [34초부터](https://www.youtube.com/watch?v=OWgSOlCuMXw&t=34s) | [캡처](video-scene-check/OWgSOlCuMXw-34.00.jpg) | [직전](video-scene-check/OWgSOlCuMXw-33.50.jpg) | 거는 사람이 손목을 잡고 누워 꺾는 것이 가까이 보임(38.00부터 완성된 꺾기가 가까이). 33.50은 장면 전환이 아니라 꺾기가 완성된 멀리 판(조금 흐림) | 바로 가기 | S씨 확인 |
