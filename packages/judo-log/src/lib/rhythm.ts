@@ -122,6 +122,16 @@ export function rhythmLabel(rhythm: Rhythm | null, isReturn: boolean): string | 
     : `도장 간 주 · 지금까지 ${rhythm.went}주`;
 }
 
+/**
+ * 리듬 줄을 눌러 시트를 열 만한가(S씨 써 보기 9). 복귀 중이거나, 쉬는 주로 정할 주가 있거나, 시트에 두 주 이상 보일 때.
+ * 처음 기록한 주(「지금까지 1주」)는 시트에 그 주 하나뿐이라 열 것이 없다. 그때 홈은 누를 수 없는 보조 글자로 둔다
+ */
+export function canOpenRhythm(rhythm: Rhythm | null, isReturn: boolean, candidates: readonly DateString[]): boolean {
+  if (isReturn) return true;
+  if (rhythm === null) return false;
+  return candidates.length > 0 || rhythm.weeks.length > 1;
+}
+
 /** 쉬는 주로 정할 수 있는 주: 이번 주와 기록 없는 지난 주(첫 기록 주부터, 리듬이 보는 범위). 최근 것부터 */
 export function restCandidates(sessionDates: DateString[], restWeeks: DateString[], today: DateString): DateString[] {
   const monday = startOfWeek(today);

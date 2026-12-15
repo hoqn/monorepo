@@ -17,7 +17,7 @@ import type { TokenName, TokenValue } from '@astryxdesign/core/theme';
 
 // ── 색 ────────────────────────────────────────────────────────────────
 // 바탕·글자·아이콘·테두리·남색 accent·붉은 포인트는 스펙 10 1-1. 밝음 카드·바는 2차 손질에서 #FFFFFF(바탕과 구분). 오류·성공·경고와 다른 분류 색은 neutral 그대로.
-// 붉은색(--color-*-red)은 「처음이에요」 띠, 「시합 금지」 토큰, 상세 안전 줄 아이콘 세 군데에만 쓴다.
+// 붉은색(--color-*-red)은 「시합 금지」 토큰과 상세 안전 줄 아이콘 두 군데에만 쓴다(「처음이에요」 띠는 S씨 써 보기 3에서 뺐다).
 const COLOR = {
   '--color-accent': ['#1F3A5F', '#A9C1E3'],
   '--color-accent-muted': ['#E2E8F0', '#26344A'],
@@ -287,10 +287,6 @@ export const APP_TOKENS = {
   /** 굳히기 분류 표식: 따뜻한 황토. 메치기는 남색 옅은 바탕 그대로 */
   groundMarkBg: 'light-dark(#F3E6CC, #3A2F1C)',
   groundMarkIcon: 'light-dark(#7A5418, #E6C58A)',
-  /** 「처음이에요」 카드 왼쪽 위 붉은 띠 표시: 폭 24 높이 4 모서리 2 */
-  pointMarkWidth: 'var(--spacing-6)',
-  pointMarkHeight: 'var(--spacing-1)',
-  pointMarkRadius: 'var(--spacing-0-5)',
   /** 목록 기술 카드 최소 높이 72px, 이름 18px 700 */
   techCardMinHeight: 'calc(var(--spacing-12) + var(--spacing-6))',
   techNameSize: '1.125rem',

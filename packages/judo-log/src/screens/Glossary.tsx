@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card } from '@astryxdesign/core/Card';
@@ -21,8 +21,28 @@ const CATEGORIES = Object.keys(TERM_CATEGORY_LABEL) as TermCategory[];
 /** 용어 이름 16px 700(스펙 10 2-5) */
 const TERM_NAME = { fontWeight: 'var(--font-weight-bold)' } as const;
 
+/** 다음에 용어 화면을 열 때 펼쳐 보일 용어(기술 검색의 용어 결과, S씨 써 보기 1). 한 번 쓰면 지운다. 화면 상태일 뿐 저장하지 않는다 */
+let focusNext: string | null = null;
+
+/** 검색 결과에서 용어를 누르면: 용어 화면을 그 용어가 펼쳐진 채로, 그 줄이 보이게 연다 */
+export function openTermNext(id: string): void {
+  focusNext = id;
+}
+
 export default function Glossary() {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [focusId] = useState(() => {
+    const id = focusNext;
+    focusNext = null;
+    return id;
+  });
+  const [openId, setOpenId] = useState<string | null>(focusId);
+  const focusRef = useRef<HTMLLIElement>(null);
+  // 화면을 옮기면 App이 본문을 맨 위로 올린다(useScreenScroll, 레이아웃 효과). 그 뒤 다음 프레임에 그 줄을 가운데로
+  useEffect(() => {
+    if (focusId === null) return undefined;
+    const frame = requestAnimationFrame(() => focusRef.current?.scrollIntoView({ block: 'center' }));
+    return () => cancelAnimationFrame(frame);
+  }, [focusId]);
 
   return (
     <VStack gap={8}>
@@ -49,6 +69,8 @@ export default function Glossary() {
                   return (
                     <ListItem
                       key={term.id}
+                      ref={term.id === focusId ? focusRef : undefined}
+                      data-term-id={term.id}
                       label={term.term}
                       labelStyle={TERM_NAME}
                       description={

@@ -252,6 +252,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   /** 막대 손잡이 자리(초)와 영상 길이(스펙 9-2-1). 길이는 메타데이터가 오면 채운다 */
   const [pos, setPos] = useState(0);
   const [duration, setDuration] = useState(0);
+  /**
+   * 방금 누른 바로 가기(S씨 써 보기 6). 그 칩은 눌린 표시(남색 채움)로 남고, 멈춘 프레임 위 장면 이름도 이 이름을 쓴다
+   * (「걸기」를 눌렀는데 그 자리 장면 「옆 가까이」가 뜨지 않게). ±0.2초·막대로 다른 곳으로 옮기면 풀린다.
+   */
+  const [activeMark, setActiveMark] = useState<VideoMark | null>(null);
   /** 막대를 끄는 중(손을 떼기 전). 그동안은 재생 위치를 읽어 손잡이를 옮기지 않는다 */
   const [isScrubbing, setIsScrubbing] = useState(false);
   const scrubbingRef = useRef(false);
@@ -300,6 +305,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     userPausedRef.current = false;
     setIsStepping(false);
     setIsHolding(false);
+    setActiveMark(null);
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     stepCursor.current = null;
@@ -539,6 +545,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     const player = playerRef.current;
     if (player === null) return;
     const from = stepCursor.current ?? player.getCurrentTime();
+    setActiveMark(null);
     holdFrame(player, stepFrom(from, delta));
   };
 
@@ -546,6 +553,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const jumpTo = (mark: VideoMark) => {
     const player = playerRef.current;
     if (player === null) return;
+    setActiveMark(mark);
     if (mark.kind === 'step') {
       // 멈춘 뒤에 옮긴다(‹ ›와 같은 순서). 재생 중에 옮기고 멈추면 YouTube 일시정지 화면(제목 바·큰 재생 단추)이 프레임을 덮은 채 남는다(헤드리스 확인)
       holdFrame(player, mark.at);
@@ -565,6 +573,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const scrub = (v: number) => {
     const player = playerRef.current;
     if (player === null) return;
+    setActiveMark(null);
     if (!scrubbingRef.current) {
       scrubbingRef.current = true;
       setIsScrubbing(true);
@@ -621,7 +630,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
   const shortcuts = shortcutsFor({ steps, scenes });
   /** 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다) */
-  const sceneName = isStepping || isScrubbing ? sceneAt(scenes, pos)?.label : undefined;
+  const sceneName = isStepping || isScrubbing ? (activeMark?.label ?? sceneAt(scenes, pos)?.label) : undefined;
+  /**
+   * 막대가 흐린 까닭 말풍선. 영상이 나오기 시작하면(재생 중이거나 한 번 걷혔으면) 내린다(S씨 써 보기 5). 비교 시트에서 영상이
+   * 이미 돌고 있는데 덮개 시간 동안 말풍선이 떠 있었다. 그 사이 막대는 흐린 채 말없이 기다린다
+   */
+  const sliderDisabledMessage = isPlaying || hasRevealed ? undefined : '영상이 나오면 옮길 수 있어요';
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
@@ -719,7 +733,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         step={FRAME_STEP_SECONDS}
         value={Math.min(pos, sliderMax)}
         isDisabled={!canStep || hasError}
-        disabledMessage="영상이 나오면 옮길 수 있어요"
+        disabledMessage={sliderDisabledMessage}
         marks={sliderMarks}
         valueDisplay="tooltip"
         formatValue={formatVideoTime}
@@ -730,7 +744,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 두고 덮개가 걷히기 전에는 흐리다
         (나중에 생기면 도구 줄이 밀린다).
       */}
-      {shortcuts.length > 0 ? <MarkRow label="바로 가기" marks={shortcuts} isDisabled={!canStep} onJump={jumpTo} /> : null}
+      {shortcuts.length > 0 ? (
+        <MarkRow label="바로 가기" marks={shortcuts} active={activeMark} isDisabled={!canStep} onJump={jumpTo} />
+      ) : null}
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
         켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
@@ -816,16 +832,27 @@ const MARK_CHIP: CSSProperties = {
   color: 'var(--color-text-accent)',
   fontWeight: 'var(--font-weight-semibold)',
 };
+/** 방금 누른 바로 가기: 칩 선택 규칙과 같은 남색 채움(테마 toggle-button 눌림과 같은 값, S씨 써 보기 6) */
+const MARK_CHIP_ACTIVE: CSSProperties = {
+  ...MARK_CHIP,
+  backgroundColor: 'var(--color-accent)',
+  borderColor: 'var(--color-accent)',
+  color: 'var(--color-on-accent)',
+};
+const isSameMark = (a: VideoMark | null, b: VideoMark) => a !== null && a.kind === b.kind && a.at === b.at;
 
 /** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
 function MarkRow({
   label,
   marks,
+  active,
   isDisabled,
   onJump,
 }: {
   label: string;
   marks: VideoMark[];
+  /** 방금 누른 바로 가기. 그 칩만 눌린 표시 */
+  active: VideoMark | null;
   isDisabled: boolean;
   onJump: (mark: VideoMark) => void;
 }) {
@@ -838,7 +865,8 @@ function MarkRow({
           label={m.label}
           variant="secondary"
           size="lg"
-          style={MARK_CHIP}
+          style={isSameMark(active, m) ? MARK_CHIP_ACTIVE : MARK_CHIP}
+          aria-pressed={isSameMark(active, m)}
           isDisabled={isDisabled}
           onClick={() => onJump(m)}
         />

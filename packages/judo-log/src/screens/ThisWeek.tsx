@@ -59,6 +59,8 @@ interface ThisWeekProps {
   isRestWeek: boolean;
   /** 밀린 카드 문장을 감출 때(쉬는 주·복귀 중·복귀한 주) */
   hideDeferred: boolean;
+  /** 리듬 시트에 볼 것이 있는가(`canOpenRhythm`). 없으면 「지난 기록」 옆 리듬은 누를 수 없는 보조 글자 */
+  canOpenRhythm: boolean;
   onOpenRhythm: () => void;
 }
 
@@ -154,6 +156,7 @@ export default function ThisWeek({
   isLastWeekOpen,
   isRestWeek,
   hideDeferred,
+  canOpenRhythm,
   onOpenRhythm,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
@@ -436,8 +439,19 @@ export default function ThisWeek({
         {/* 리듬은 지난 기록을 한 줄로 요약한 것이라 제목 오른쪽에 둔다. 올라와 있으면 여기서는 감춘다(스펙 4) */}
         <HStack hAlign="between" vAlign="center">
           <Heading level={3}>지난 기록</Heading>
+          {/* 누를 수 있으면 오른쪽 화살표, 없으면 보조 글자(S씨 써 보기 9: 글자 단추라 누를 수 있는지 몰랐다) */}
           {rhythmLabel !== null && !isLastWeekOpen ? (
-            <Button label={rhythmLabel} variant="ghost" size="lg" onClick={onOpenRhythm} />
+            canOpenRhythm ? (
+              <Button
+                label={rhythmLabel}
+                variant="ghost"
+                size="lg"
+                endContent={<Icon icon="chevronRight" color="secondary" />}
+                onClick={onOpenRhythm}
+              />
+            ) : (
+              <Text type="supporting">{rhythmLabel}</Text>
+            )
           ) : null}
         </HStack>
         {weeks.length === 0 ? (

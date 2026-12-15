@@ -189,7 +189,7 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     reviewLog: Array.isArray(raw.reviewLog) ? (raw.reviewLog as AppState['reviewLog']) : fallback.reviewLog,
     settings: {
       trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays),
-      autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : true,
+      autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : false,
     },
     reviewProgress: isRecord(raw.reviewProgress) ? sanitizeReviewProgress(raw.reviewProgress) : null,
     checkins: sanitizeCheckins(raw.checkins),
@@ -268,7 +268,7 @@ export interface MigrationSummary {
  * - 모르는 기술 ID는 버리지 않고 그대로 둔다(화면은 이름 대신 ID를 보여 준다)
  * - 기본 제공 카드 문구를 현재 문구(해요체)로 바꾼다. 복습 간격은 그대로
  * - 옛 ID와 새 ID로 나뉘어 있던 「순서」 카드가 같은 기술로 모이면 한 장만 남긴다
- * - 새 키(`checkins`, `questions`)는 빈 값으로, `settings.autoplayVideo`는 켬으로 시작한다
+ * - 새 키(`checkins`, `questions`)는 빈 값으로, `settings.autoplayVideo`는 끔으로 시작한다(S씨 써 보기 7)
  */
 export function migrateV1(raw: unknown, fallback: AppState): AppState {
   const base = reconcile(raw, fallback);

@@ -18,6 +18,7 @@ import {
   restCandidates,
   rhythmLabel,
   rhythmOf,
+  canOpenRhythm,
   toggleRestWeek,
 } from '../rhythm';
 import { buildQueue, nextReviewDate } from '../scheduler';
@@ -37,6 +38,16 @@ const weeksAgo = (n: number, day = 1) => {
 const monday = (n: number) => weeksAgo(n, 0);
 
 describe('리듬 세는 법', () => {
+  it('처음 기록한 주에는 리듬 줄을 눌러 열 것이 없다(S씨 써 보기 9)', () => {
+    const first = rhythmOf([TUE], [], TUE);
+    expect(rhythmLabel(first, false)).toBe('도장 간 주 · 지금까지 1주');
+    expect(canOpenRhythm(first, false, restCandidates([TUE], [], TUE))).toBe(false);
+    const twoWeeks = rhythmOf([weeksAgo(1), TUE], [], TUE);
+    expect(canOpenRhythm(twoWeeks, false, restCandidates([weeksAgo(1), TUE], [], TUE))).toBe(true);
+    expect(canOpenRhythm(null, true, [])).toBe(true);
+    expect(canOpenRhythm(null, false, [])).toBe(false);
+  });
+
   it('기록이 없으면 리듬 줄이 없다', () => {
     expect(rhythmOf([], [], TUE)).toBeNull();
     expect(rhythmLabel(null, false)).toBeNull();

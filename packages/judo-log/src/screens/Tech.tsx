@@ -40,6 +40,8 @@ interface TechProps {
   onOpenTechnique: (id: string) => void;
   onOpenBasics: () => void;
   onOpenGlossary: () => void;
+  /** 검색 결과의 용어. 용어 화면을 그 용어가 펼쳐진 채로 연다(S씨 써 보기 1) */
+  onOpenTerm: (id: string) => void;
   /** 목록 표식 비교용(3라운드). 기본은 픽토그램. */
   markKind?: MarkKind;
 }
@@ -183,6 +185,7 @@ export default function Tech({
   onOpenTechnique,
   onOpenBasics,
   onOpenGlossary,
+  onOpenTerm,
   markKind = 'pictogram',
 }: TechProps) {
   const needle = normalizeForSearch(query);
@@ -259,7 +262,7 @@ export default function Tech({
                     label={t.term}
                     description={t.shortDefinition}
                     endContent={<Icon icon="chevronRight" color="secondary" />}
-                    onClick={onOpenGlossary}
+                    onClick={() => onOpenTerm(t.id)}
                   />
                 ))}
               </List>
