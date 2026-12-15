@@ -314,7 +314,7 @@ export function stepMarkProblems(
 
 /**
  * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). **표의 「확인」 칸이 「S씨 확인」인 줄만** 여기 싣는다
- * (스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다. 2026-12-15 S씨 확인과 재확인으로 43줄 모두). 표에서 `scripts/scene-data-from-table.mjs`로 다시 쓴다. `isShortcut`은 표 「바로 가기」 칸이 「바로 가기」인 장면만.
+ * (스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다. 2026-12-15 S씨 확인과 재확인으로 43줄 모두, 2026-12-16 입문 기술 6개 단계 10줄 S씨 확인). 표에서 `scripts/scene-data-from-table.mjs`로 다시 쓴다. `isShortcut`은 표 「바로 가기」 칸이 「바로 가기」인 장면만.
  * 표와 어긋나면 `video-scene-table.test.ts`가 잡는다. 영상이 없으면 화면에는 막대만 있다(바로 가기 줄·막대 눈금·장면 이름 없음).
  * 「사람 확인 전」 줄(새로 잰 단계)은 개발 서버 시험 자리(`window.__JUDO_TEST_SCENES__`)로만 띄운다.
  */
@@ -373,6 +373,34 @@ export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {
     { at: 43.5, label: '뒤에서', kind: 'scene' },
     { at: 48, label: '뒤 가까이', kind: 'scene' },
     { at: 57.5, label: '옆에서', kind: 'scene' },
+  ],
+  // 빗당겨치기
+  '4x6S3Q-Ktv8': [
+    { at: 20.75, label: '걸기', kind: 'step' },
+  ],
+  // 허리띄기
+  'bPKwtB4lyOQ': [
+    { at: 12, label: '짓기', kind: 'step' },
+    { at: 13, label: '걸기', kind: 'step' },
+  ],
+  // 허리껴치기
+  'yhu1mfy2vJ4': [
+    { at: 12, label: '짓기', kind: 'step' },
+    { at: 12.75, label: '걸기', kind: 'step' },
+  ],
+  // 허리후리기
+  'qTo8HlAAkOo': [
+    { at: 11.75, label: '짓기', kind: 'step' },
+    { at: 12.25, label: '걸기', kind: 'step' },
+  ],
+  // 발목받치기
+  '699i--pvYmE': [
+    { at: 47, label: '짓기', kind: 'step' },
+    { at: 47.25, label: '걸기', kind: 'step' },
+  ],
+  // 허벅다리걸기
+  'iUpSu5J-bgw': [
+    { at: 13, label: '걸기', kind: 'step' },
   ],
 };
 
