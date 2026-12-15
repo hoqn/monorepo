@@ -71,7 +71,7 @@ function sanitizeQuestions(value: unknown): InstructorQuestion[] {
     const out: InstructorQuestion = {
       id: q.id,
       text: q.text,
-      origin: q.origin === 'template' ? 'template' : 'guide',
+      origin: q.origin === 'template' || q.origin === 'mine' ? q.origin : 'guide',
       addedAt: q.addedAt,
     };
     if (typeof q.techniqueId === 'string') out.techniqueId = q.techniqueId;

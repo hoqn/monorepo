@@ -90,3 +90,70 @@ export function addPlanQuestions(
   });
   return { list: next, ids: [...new Set(ids)] };
 }
+
+/** 내 질문 최대 길이(입력칸 `maxLength`, 스펙 12 1-2) */
+export const OWN_QUESTION_MAX = 200;
+
+/** 내 말로 적은 문장 다듬기: 앞뒤 공백을 빼고, 줄바꿈과 겹친 공백은 공백 하나로. 200자에서 자른다. */
+export function tidyQuestionText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, OWN_QUESTION_MAX);
+}
+
+/**
+ * 내 말로 적은 질문 담기(스펙 12 1-2). 같은 기술(없으면 기술 없음)의 같은 문장이 열려 있으면 담지 않는다.
+ * 답 들었던 같은 문장은 새 줄로 담는다(답 들은 기록은 지표라 남긴다). `planId`·`moment`는 붙이지 않는다.
+ */
+export function addOwnQuestion(
+  list: InstructorQuestion[],
+  text: string,
+  techniqueId: string | undefined,
+  today: string,
+  newId: () => string,
+): { list: InstructorQuestion[]; isAdded: boolean } {
+  const clean = tidyQuestionText(text);
+  if (clean === '') return { list, isAdded: false };
+  if (list.some((q) => same(q, techniqueId, clean) && q.answeredAt === undefined)) return { list, isAdded: false };
+  const q: InstructorQuestion = { id: newId(), text: clean, origin: 'mine', addedAt: today };
+  if (techniqueId !== undefined) q.techniqueId = techniqueId;
+  return { list: [...list, q], isAdded: true };
+}
+
+const isOpenMine = (q: InstructorQuestion) => q.origin === 'mine' && q.answeredAt === undefined;
+
+/** 내 질문 고치기. origin 'mine'이고 열린 것만. 문장이 비면 바꾸지 않는다. */
+export function editOwnQuestion(list: InstructorQuestion[], id: string, text: string): InstructorQuestion[] {
+  const clean = tidyQuestionText(text);
+  if (clean === '') return list;
+  const target = list.find((q) => q.id === id);
+  if (target === undefined || !isOpenMine(target) || target.text === clean) return list;
+  return list.map((q) => (q.id === id ? { ...q, text: clean } : q));
+}
+
+/** 내 질문 지우기. origin 'mine'이고 열린 것만(답 들은 기록은 지표라 남긴다). 되돌리기용으로 지운 것과 자리를 돌려준다. */
+export function deleteOwnQuestion(
+  list: InstructorQuestion[],
+  id: string,
+): { list: InstructorQuestion[]; removed: { question: InstructorQuestion; index: number } | null } {
+  const index = list.findIndex((q) => q.id === id);
+  const question = list[index];
+  if (question === undefined || !isOpenMine(question)) return { list, removed: null };
+  return { list: list.filter((_, i) => i !== index), removed: { question, index } };
+}
+
+/** 지운 질문 되돌리기. 같은 자리에 같은 `id`로. 이미 있으면 그대로. */
+export function restoreQuestion(
+  list: InstructorQuestion[],
+  removed: { question: InstructorQuestion; index: number },
+): InstructorQuestion[] {
+  if (list.some((q) => q.id === removed.question.id)) return list;
+  const at = Math.min(Math.max(removed.index, 0), list.length);
+  return [...list.slice(0, at), removed.question, ...list.slice(at)];
+}
+
+/** 홈에 보이는 순서: 새로 담은 것이 위(`addedAt` 내림차순, 같은 날이면 목록 뒤쪽 것이 위). 스펙 12 1-3 */
+export function newestFirst(list: InstructorQuestion[]): InstructorQuestion[] {
+  return list
+    .map((q, i) => ({ q, i }))
+    .sort((a, b) => (a.q.addedAt === b.q.addedAt ? b.i - a.i : a.q.addedAt < b.q.addedAt ? 1 : -1))
+    .map(({ q }) => q);
+}

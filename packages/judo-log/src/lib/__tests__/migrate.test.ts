@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { migrateV1, reconcile, summarize, upgrade } from '../migrate';
 import { createInitialState } from '../storage';
+import { createBackup, parseBackup } from '../backup';
 import { TECHNIQUES, byId } from '../../data/techniques';
 import { LEGACY_TECHNIQUE_ID_MAP } from '../../data/technique-id-map';
 import { v1Fixture } from './fixtures';
@@ -145,6 +146,19 @@ describe('v2에 더한 키(사범님께 물을 것 · 영상 자동 재생)', ()
     expect(out.questions.map((q) => q.id)).toEqual(['q1', 'q2', 'q3']);
     expect(out.questions[1]?.answeredAt).toBe('2026-12-09');
     expect(out.questions[2]?.answeredAt).toBeUndefined();
+  });
+
+  it('내 말로 적은 질문(origin mine)은 저장·불러오기와 백업 가져오기 뒤에도 mine이다(스펙 12 1-1)', () => {
+    const mine = { id: 'q1', text: '맞잡기 전에 발은 어디에 둬요?', origin: 'mine', addedAt: '2026-12-16' };
+    const withTech = { ...mine, id: 'q2', techniqueId: 'o-soto-gari' };
+    const saved = JSON.parse(JSON.stringify({ ...fallback(), questions: [mine, withTech] }));
+    const out = reconcile(saved, fallback());
+    expect(out.questions).toEqual([mine, withTech]);
+    const backup = parseBackup(JSON.stringify(createBackup(out)), fallback());
+    expect(backup.ok && backup.state.questions.map((q) => q.origin)).toEqual(['mine', 'mine']);
+    // 모르는 값은 여전히 guide로 읽는다
+    const odd = reconcile({ schemaVersion: 2, questions: [{ ...mine, origin: 'other' }] }, fallback());
+    expect(odd.questions[0]?.origin).toBe('guide');
   });
 });
 

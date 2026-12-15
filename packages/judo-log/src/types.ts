@@ -171,8 +171,9 @@ export interface InstructorQuestion {
    * 문장이 어디서 왔는지.
    * - guide: 가이드 원문 그대로(출처 있음)
    * - template: 가이드에 같은 뜻의 질문이 없어 앱이 쓴 질문 틀. 질문이라 기술 설명이 아니다(HANDOFF 4장)
+   * - mine: 사용자가 자기 말로 적은 질문(스펙 12). 고치기·지우기는 이것만
    */
-  origin: 'guide' | 'template';
+  origin: 'guide' | 'template' | 'mine';
   /** 대련 계획을 정하며 담겼으면 그 계획 */
   planId?: string;
   /** 대련의 어느 순간에 대한 질문인지(계획에서 담긴 것만) */

@@ -56,7 +56,7 @@ import {
 } from './lib/router';
 import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
-import { isQueued, openQuestions } from './lib/questions';
+import { isQueued, newestFirst, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
 import { FlowEntryContext, Reveal } from './components/Motion';
 import { useScreenScroll } from './components/ScrollMemory';
@@ -79,6 +79,7 @@ import FlowFrame, { FlowNoticeContext, type FlowNotice } from './screens/FlowFra
 import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
 import PlanReflect from './screens/PlanReflect';
+import QuestionSheet, { type QuestionSheetTarget } from './screens/QuestionSheet';
 import {
   BLANK,
   answerFor,
@@ -444,6 +445,56 @@ function Shell() {
       removeQuestion(techniqueId, text);
     }
   };
+  /**
+   * 내 말로 질문 적기·고치기 시트(스펙 12). 홈과 기술 상세가 같이 쓴다. 열 때마다 새로 그린다(key).
+   * 상세에서 담으면 「이번 주」에서 볼 수 있다고 덧붙인다(가이드 질문 담기와 같은 문장).
+   */
+  const [questionSheet, setQuestionSheet] = useState<{ key: number; isOpen: boolean; target: QuestionSheetTarget }>({
+    key: 0,
+    isOpen: false,
+    target: { kind: 'new' },
+  });
+  const openQuestionSheet = (target: QuestionSheetTarget) =>
+    setQuestionSheet((s) => ({ key: s.key + 1, isOpen: true, target }));
+  const closeQuestionSheet = () => setQuestionSheet((s) => ({ ...s, isOpen: false }));
+  const questionSheetEl = (
+    <QuestionSheet
+      key={questionSheet.key}
+      isOpen={questionSheet.isOpen}
+      target={questionSheet.target}
+      onClose={closeQuestionSheet}
+      onAdd={(text, techniqueId) => {
+        const isAdded = app.addOwnQuestion(text, techniqueId);
+        closeQuestionSheet();
+        notify({
+          body: !isAdded
+            ? '이미 물을 것에 있어요'
+            : techniqueId === undefined
+              ? '물을 것에 담았어요'
+              : '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요',
+        });
+      }}
+      onSave={(id, text) => {
+        app.editOwnQuestion(id, text);
+        closeQuestionSheet();
+        notify({ body: '고쳤어요' });
+      }}
+      onDelete={(id) => {
+        const removed = app.deleteOwnQuestion(id);
+        closeQuestionSheet();
+        if (removed === null) return;
+        notify(
+          {
+            body: '질문을 지웠어요',
+            endContent: (
+              <Button label="되돌리기" variant="secondary" size="lg" onClick={() => app.restoreQuestion(removed)} />
+            ),
+          },
+          'question-undo',
+        );
+      }}
+    />
+  );
   const backToTech = () => goBack(routeToPath({ name: 'tech' }));
   const closeOverlay = () => goBack(routeToPath(base));
   const exitFlow = () => goBack(routeToPath({ name: 'week' }));
@@ -651,6 +702,9 @@ function Shell() {
             }}
             isQueued={(techniqueId, text) => isQueued(state.questions, techniqueId, text)}
             onToggleQuestion={toggleQuestion}
+            ownQuestions={openQuestions(state.questions).filter((q) => q.origin === 'mine' && q.techniqueId === tech.id)}
+            onWriteQuestion={() => openQuestionSheet({ kind: 'new', techniqueId: tech.id })}
+            onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
           />
         );
       }
@@ -708,7 +762,9 @@ function Shell() {
                 />
               )
             }
-            questions={openQuestions(state.questions)}
+            questions={newestFirst(openQuestions(state.questions))}
+            onWriteQuestion={() => openQuestionSheet({ kind: 'new' })}
+            onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
             onAnswerQuestion={(id) => {
               answerQuestion(id);
               notify(
@@ -925,6 +981,8 @@ function Shell() {
           }}
         />
       ) : null}
+
+      {questionSheetEl}
 
       <CheckinSheet
         isOpen={route.name === 'checkin'}
