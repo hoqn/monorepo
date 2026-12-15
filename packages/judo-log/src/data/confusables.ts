@@ -3,6 +3,7 @@
  * **차이 문장(`differences`)은 가이드 원문에서 그대로** 가져오고 어느 가이드의 어느 칸인지 적는다
  * (`confusables.test.ts`가 원문에 그대로 있는지 본다). 출처 있는 차이 문장이 없으면 비워 두고 「사범님께 물어봐요」.
  * 가이드 없는 기술의 `description`은 출처가 달려 있지 않아 비교 칸에 쓰지 않는다.
+ * 출처가 두 기술을 한 문장으로 맞대지 않았으면 한 문서(강도관 정의) 안의 두 정의에서 다른 부분만 옮긴다(2026-12-15, 가이드 .md 5장 18번).
  *
  * 가이드 JSON을 import하지 않는다(상세 첫 화면이 묶음 여부만 알면 된다). 비교 시트 본문은 지연 로딩.
  */
@@ -46,8 +47,16 @@ export const CONFUSABLES: ConfusableGroup[] = [
         sourceIds: ['kodokan-seoi-nage'],
       },
       {
-        text: '무릎이 매트에 닿은 채 던지면 업어떨어뜨리기(背負落)로 분류해요.',
-        techniqueId: 'seoi-nage',
+        // 강도관 정의의 두 정의에서 다른 부분(오른팔)만
+        text: '업어치기는 오른 팔꿈치를 상대 오른겨드랑이 밑에 넣어 업고, 한팔업어치기는 오른팔로 상대 오른팔을 안쪽에서 감싸 안아 업어요.',
+        techniqueId: 'ippon-seoi-nage',
+        field: 'entry.keyPoints',
+        sourceIds: ['kodokan-definitions'],
+      },
+      {
+        // 강도관 해설이 직접 맞대어 말한 문장(Type 3). 예전의 「무릎이 매트에 닿은 채 던지면…」을 대신한다
+        text: '업어치기는 들어 올려 던지고, 업어떨어뜨리기는 끌어내려 던져요. 이때 한쪽 또는 두 무릎이 매트에 닿아야 해요.',
+        techniqueId: 'seoi-otoshi',
         field: 'entry.keyPoints',
         sourceIds: ['kodokan-seoi-otoshi'],
       },
@@ -55,21 +64,43 @@ export const CONFUSABLES: ConfusableGroup[] = [
     ask: '업어치기, 한팔업어치기, 업어떨어뜨리기는 언제 골라 써요?',
   },
   {
-    // 두 가이드의 무너뜨리기 방향·거는 곳은 비교 줄에 나온다. 「차이」로 따로 쓴 출처 문장은 없다.
     ids: ['o-uchi-gari', 'ko-uchi-gari'],
-    differences: [],
+    differences: [
+      {
+        // 강도관 정의의 두 정의에서 다른 부분(후리는 다리와 상대 다리)만
+        text: '안다리후리기는 오른다리로 상대 왼다리를, 안뒤축후리기는 오른발로 상대 오른발을 안쪽에서 후려요.',
+        techniqueId: 'ko-uchi-gari',
+        field: 'entry.keyPoints',
+        sourceIds: ['kodokan-definitions'],
+      },
+    ],
     ask: '안다리후리기와 안뒤축후리기는 언제 어느 쪽을 써요?',
   },
   {
-    // 밭다리걸기는 영상·설명·가이드가 모두 없다
+    // 밭다리걸기는 영상이 없다
     ids: ['o-soto-gari', 'o-soto-otoshi'],
-    differences: [],
+    differences: [
+      {
+        // IJF가 직접 맞대어 말한 문장
+        text: '밭다리후리기와 거의 같아 가려내기 어려워요. 다만 상대 다리를 후리지 않고, 다리를 위에서 내려 허벅지에 버팀목처럼 대요.',
+        techniqueId: 'o-soto-otoshi',
+        field: 'entry.keyPoints',
+        sourceIds: ['ijf-o-soto-otoshi'],
+      },
+    ],
     ask: '밭다리후리기와 밭다리걸기는 어떻게 달라요?',
   },
   {
-    // 고쳐곁누르기는 가이드가 없다
     ids: ['kesa-gatame', 'kuzure-kesa-gatame'],
-    differences: [],
+    differences: [
+      {
+        // 강도관 정의의 두 정의에서 다른 부분(오른팔)만
+        text: '곁누르기는 오른손으로 상대 목 뒤 깃을 잡고, 고쳐곁누르기는 오른팔을 상대 왼겨드랑이 밑으로 넣어요. 나머지는 같아요.',
+        techniqueId: 'kuzure-kesa-gatame',
+        field: 'entry.keyPoints',
+        sourceIds: ['kodokan-definitions'],
+      },
+    ],
     ask: '곁누르기와 고쳐곁누르기는 무엇이 달라요?',
   },
 ];

@@ -82,11 +82,21 @@ export const TERMS: Term[] = [
     japanese: '自然体',
     romaji: 'shizentai',
     category: 'stance-grip',
-    // 업어치기 가이드의 「자연본체」(2026-12-12 Z씨 결정, 스펙 7-2)
-    aliases: ['자연본체'],
     shortDefinition: '몸에 힘을 빼고 자연스럽게 선 기본 자세',
     longDefinition:
-      '발을 어깨너비로 벌리고 무릎을 살짝 굽힌, 어느 방향으로든 움직이기 편한 균형 잡힌 자세예요. 유도의 모든 동작이 시작되는 기본자세예요.',
+      '발을 어깨너비로 벌리고 무릎을 살짝 굽힌, 어느 방향으로든 움직이기 편한 균형 잡힌 자세예요. 유도의 모든 동작이 시작되는 기본자세예요. 자연본체, 오른쪽 자연체, 왼쪽 자연체 세 가지로 나뉘어요.',
+  },
+  {
+    // 2026-12-15 Z씨 결정: 자연체의 다른 이름이 아니라 자연체 세 가지 중 하나. 출처는 문부과학성
+    // 「柔道指導の手引(二訂版)」 4장 1절(https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-1.pdf)
+    id: 'shizen-hontai',
+    term: '자연본체',
+    japanese: '自然本体',
+    romaji: 'shizen-hontai',
+    category: 'stance-grip',
+    shortDefinition: '자연체 가운데 두 발을 나란히 하고 바로 선 기본 자세',
+    longDefinition:
+      '두 발을 옆으로 나란히 한 발 길이쯤 벌리고, 체중을 두 발에 고르게 실어 무릎을 굽히지 않고 탄력 있게 선 자세예요. 여기서 오른발을 한 발 길이 앞으로 내디디면 오른쪽 자연체, 왼발을 내디디면 왼쪽 자연체예요.',
   },
   {
     id: 'jigotai',
@@ -114,13 +124,15 @@ export const TERMS: Term[] = [
     japanese: '袖・襟',
     romaji: 'sode / eri',
     category: 'stance-grip',
+    // 「깃」은 한 글자라 이름 조각(두 글자 이상)으로는 찾지 않아 별칭으로 둔다(3차 써 보기 Z씨 결정 8). 「옆깃」처럼 앞에 한글이 붙으면 풀지 않는다
+    aliases: ['깃'],
     shortDefinition: '도복에서 가장 많이 잡는 두 부위',
     longDefinition:
       '소매(소데)는 팔 부분, 깃(에리)은 목 주변 옷깃 부분이에요. 대부분의 기술 이름과 설명에서 기준점으로 등장해요.',
   },
   // 아래 둘은 기술 가이드 원문에 출처와 함께 있는 말만 옮겼다(`docs/content/technique-guides.md` 「용어」, 업어치기 요령 2번
   // 「쓰리테(깃 잡은 오른손)」, 발목받치기 「끌어당기는 손(왼손)」, 빗당겨치기 힘 줄 곳, 밭다리후리기 마무리).
-  // 「자연본체」는 따로 넣지 않고 「자연체」의 다른 이름(aliases)으로 잇는다(스펙 7-2).
+  // 「자연본체」는 2026-12-15부터 자연체 아래 따로 된 용어다(Z씨 결정, 교본 4장).
   {
     id: 'tsurite',
     term: '깃 잡은 손',
@@ -139,6 +151,17 @@ export const TERMS: Term[] = [
     category: 'stance-grip',
     shortDefinition: '맞잡았을 때 상대의 소매를 잡은 손',
     longDefinition: '오른쪽으로 맞잡으면 왼손이에요. 밭다리후리기에서는 던진 뒤에도 이 손을 놓지 않아요.',
+  },
+  // 「장심」(3차 써 보기 Z씨 결정 4, 2026-12-15): 표준국어대사전 장심3(掌心) 「손바닥이나 발바닥의 한가운데」
+  // (https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=장심, 2026-12-15 열어 봄). 가이드 원문은 발바닥 쪽만 쓴다.
+  // 문부과학성 교본은 같은 곳을 土踏まず라고 적는다(technique-guides.md 5장 6번).
+  {
+    id: 'shoshin',
+    term: '장심',
+    japanese: '土踏まず',
+    category: 'stance-grip',
+    shortDefinition: '손바닥이나 발바닥의 한가운데',
+    longDefinition: '기술 설명에서는 발바닥의 한가운데를 말해요.',
   },
   // 아래 둘은 IJF 아카데미 교재 「IJF/Kodokan Classification of Judo」(강도관 『New Japanese-English Dictionary of Judo』를 따름,
   // https://www.britishjudo.org.uk/wp-content/uploads/2025/06/IJF-Kodokan-Classification-of-Judo.pdf, 2026-12-14 열어 봄)의
@@ -171,6 +194,8 @@ export const TERMS: Term[] = [
     japanese: '崩し',
     romaji: 'kuzushi',
     category: 'stance-grip',
+    // 가이드 단계 머리말 「무너뜨리기(구즈시)」(3차 써 보기 Z씨 결정 4). 로마자 읽기로도 찾지만 이름 정보로 밝혀 둔다
+    aliases: ['구즈시'],
     shortDefinition: '기술을 걸기 전, 상대의 균형을 무너뜨리는 동작',
     longDefinition:
       '"쿠즈시 → 츠쿠리(들어가기) → 카케(실행)"는 던지기 기술의 3단계로 불려요. 힘으로 미는 것이 아니라 상대가 스스로 중심을 잃도록 방향을 조절하는 것이 핵심이에요.',
@@ -181,6 +206,9 @@ export const TERMS: Term[] = [
     japanese: '作り・掛け',
     romaji: 'tsukuri / kake',
     category: 'stance-grip',
+    // 가이드 단계 머리말 「짓기(쓰쿠리)」·「걸기(가케)」(2026-12-15 Z씨 결정). 「가케」는 두 글자라 로마자 읽기로는
+    // 찾지 않아(MIN_READING) 별칭으로 둔다(3차 써 보기 Z씨 결정 4)
+    aliases: ['짓기', '걸기', '가케'],
     shortDefinition: '무너뜨린 상대에게 몸을 넣고(츠쿠리) 기술을 완성하는(카케) 단계',
     longDefinition:
       '무너뜨리기로 상대의 균형이 흐트러진 순간, 자신의 몸과 다리를 상대의 몸 아래·옆으로 재빠르게 밀어 넣는 과정이 츠쿠리, 그 상태에서 실제로 던지는 마무리 동작이 카케예요.',

@@ -7,20 +7,26 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
+import { Slider } from '@astryxdesign/core/Slider';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
   FRAME_STEP_SECONDS,
   HALF_SPEED_RATE,
+  POSITION_POLL_MS,
   REVEAL_AFTER_PLAYING_MS,
+  SCRUB_SEEK_MS,
   YOUTUBE_NOCOOKIE_HOST,
   firstPlayStart,
+  formatVideoTime,
   halfSpeedPreference,
   introSkipFor,
   introSkipPreference,
   loadYouTubeIframeApi,
   marksFor,
+  sceneAt,
+  shortcutsFor,
   mutePreference,
   playerVarsFor,
   stepFrom,
@@ -47,6 +53,12 @@ interface VideoPlayerProps {
    * 단계·장면 자리. 없으면 `VIDEO_SCENES`에서 찾는다(지금은 비어 있어 줄이 없다). 시험 데이터를 넣을 때만 넘긴다.
    */
   marks?: readonly VideoMark[];
+  /**
+   * 영상 칸 높이 상한(CSS 길이, 예 `'24svh'`). 폭을 높이 × 16/9로 줄여 가운데 둔다(16:9 그대로).
+   * 헷갈리는 기술 시트만 쓴다: 320×568에서 「무엇이 다른지」 첫 문장이 첫 화면에 들어오게(2026-12-15).
+   * 24svh는 375×812에서 195px라 그 폭의 영상(192px)은 줄지 않는다. 영상 도구 줄은 폭을 그대로 쓴다.
+   */
+  maxHeight?: string;
 }
 
 const YT_ENDED = 0;
@@ -145,6 +157,17 @@ function useIsNarrow(): boolean {
   return isNarrow;
 }
 
+/**
+ * 멈췄을 때 장면 이름 자리(스펙 9-2-3): 영상 왼쪽 위. 아래쪽은 발이 있어 비우고, 오른쪽 아래는 「눌러서 소리 켜기」「영상 준비 중」 자리다.
+ * 표시라 포인터를 받지 않는다.
+ */
+const SCENE_SLOT: CSSProperties = {
+  position: 'absolute',
+  top: 'var(--spacing-2)',
+  left: 'var(--spacing-2)',
+  pointerEvents: 'none',
+};
+
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
   padding: 'var(--spacing-3)',
@@ -176,7 +199,7 @@ function isOnline(): boolean {
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
-export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks }: VideoPlayerProps) {
+export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks, maxHeight }: VideoPlayerProps) {
   const [isRequested, setIsRequested] = useState(() => autoplay && isOnline());
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
@@ -221,6 +244,31 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   /** 멈춤을 눌렀지만 표시가 사라지길 기다리는 중. 그동안 덮개를 덮어 둔다 */
   const [isHolding, setIsHolding] = useState(false);
   const isNarrow = useIsNarrow();
+  /** 막대 손잡이 자리(초)와 영상 길이(스펙 9-2-1). 길이는 메타데이터가 오면 채운다 */
+  const [pos, setPos] = useState(0);
+  const [duration, setDuration] = useState(0);
+  /** 막대를 끄는 중(손을 떼기 전). 그동안은 재생 위치를 읽어 손잡이를 옮기지 않는다 */
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const scrubbingRef = useRef(false);
+  /** 끄는 동안 마지막으로 seekTo한 때(ms). `SCRUB_SEEK_MS`에 한 번만 옮긴다 */
+  const lastScrubSeek = useRef(0);
+
+  // 재생 위치를 읽어 손잡이를 옮긴다. 멈춰 옮긴 자리(stepCursor)가 있으면 그 값(멈춘 채 seekTo한 직후 getCurrentTime은 옛 값일 수 있다)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const player = playerRef.current;
+      if (player === null || scrubbingRef.current) return;
+      try {
+        const d = player.getDuration();
+        if (d > 0) setDuration((old) => (old === d ? old : d));
+        const t = stepCursor.current ?? player.getCurrentTime();
+        setPos((old) => (old === t ? old : t));
+      } catch {
+        // 플레이어가 아직 준비되지 않았다
+      }
+    }, POSITION_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [videoId]);
 
   useEffect(() => {
     suspendedRef.current = isSuspended;
@@ -250,6 +298,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     stepCursor.current = null;
+    scrubbingRef.current = false;
+    setIsScrubbing(false);
+    setPos(0);
+    setDuration(0);
     setHasError(false);
     setPosterFailed(false);
     // autoplay는 기술을 열 때의 값만 따른다. 보는 도중 설정을 바꿔도 지금 영상은 그대로 둔다.
@@ -430,6 +482,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     userPausedRef.current = true;
     setIsUserPaused(true);
     stepCursor.current = at;
+    setPos(at);
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     const wait = chromeUntil.current - Date.now();
@@ -500,6 +553,39 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     stepCursor.current = null;
     player.playVideo();
   };
+  /**
+   * 막대를 끄는 동안(스펙 9-2-1). 처음 움직일 때 그 자리에 멈추고(`holdFrame`, YouTube 표시가 떠 있으면 덮개를 덮은 채 기다린다),
+   * 그다음은 손잡이만 따라가며 `SCRUB_SEEK_MS`에 한 번 그 자리 프레임으로 옮긴다. 키보드 화살표도 같은 길(한 번 = 0.2초).
+   */
+  const scrub = (v: number) => {
+    const player = playerRef.current;
+    if (player === null) return;
+    if (!scrubbingRef.current) {
+      scrubbingRef.current = true;
+      setIsScrubbing(true);
+      lastScrubSeek.current = Date.now();
+      holdFrame(player, v);
+      return;
+    }
+    stepCursor.current = v;
+    setPos(v);
+    // 표시를 기다리는 중(아직 재생 중)에는 옮기지 않는다. 기다림이 끝나면 마지막 자리(stepCursor)로 간다
+    if (holdTimer.current !== null) return;
+    const now = Date.now();
+    if (now - lastScrubSeek.current >= SCRUB_SEEK_MS) {
+      lastScrubSeek.current = now;
+      player.seekTo(v, true);
+    }
+  };
+  /** 놓으면 그 자리에 멈춘 프레임. 이어서 ±0.2초는 이 자리부터(`stepCursor`) */
+  const scrubEnd = (v: number) => {
+    scrubbingRef.current = false;
+    setIsScrubbing(false);
+    const player = playerRef.current;
+    if (player === null) return;
+    holdFrame(player, v);
+  };
+
   // 개발 서버에서만: 화면 확인 스크립트가 넣은 시험 자리(`shoot-browse.mjs scenes`). 배포 빌드에서는 이 줄이 빠진다
   const testMarks = import.meta.env.DEV ? window.__JUDO_TEST_SCENES__?.[videoId] : undefined;
   const given = marks ?? testMarks;
@@ -525,84 +611,121 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const isLoading = isRequested && !isPlaying && !isRevealed && !isUserPaused && online && !posterFailed;
   /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
   const canStep = hasRevealed;
+  /** 길이를 모를 때(메타데이터 전)는 1초짜리로 둔다. 그때는 막대가 흐리다 */
+  const sliderMax = duration > 0 ? duration : 1;
+  /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
+  const shortcuts = shortcutsFor({ steps, scenes });
+  /** 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다) */
+  const sceneName = isStepping || isScrubbing ? sceneAt(scenes, pos)?.label : undefined;
+  const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
     <VStack gap={2}>
-      <AspectRatio ratio={16 / 9}>
-        <div style={STAGE} data-video-stage="">
-          {/* 플레이어 자리. iframe이 여기 들어온다. */}
-          <div ref={containerRef} style={LAYER} />
+      <div style={maxHeight === undefined ? undefined : { width: '100%', maxWidth: `calc(${maxHeight} * 16 / 9)`, marginInline: 'auto' }}>
+        <AspectRatio ratio={16 / 9}>
+          <div style={STAGE} data-video-stage="">
+            {/* 플레이어 자리. iframe이 여기 들어온다. */}
+            <div ref={containerRef} style={LAYER} />
 
-          {hasError ? (
-            <Card variant="muted" padding={0} height="100%" style={LAYER}>
-              <Center height="100%">
-                <EmptyState
-                  isCompact
-                  title="영상을 불러오지 못했어요"
-                  description="연결되면 다시 눌러 주세요"
-                  actions={<Button label="다시 시도" size="lg" onClick={play} />}
-                />
-              </Center>
-            </Card>
-          ) : (
-            <>
-              {isRevealed && !isUserPaused ? (
-                <button
-                  type="button"
-                  style={COVER}
-                  aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
-                  onClick={() => setSound(muted)}
-                >
-                  {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
-                </button>
-              ) : null}
-              <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
-                {posterFailed || !online ? (
-                  <Card variant="muted" padding={0} height="100%" style={LAYER}>
-                    <Center height="100%">
-                      <VStack gap={1} hAlign="center">
-                        <Text color="secondary">{title}</Text>
-                        <Text type="supporting">연결되면 영상이 나와요</Text>
-                      </VStack>
-                    </Center>
-                  </Card>
-                ) : (
-                  <img
-                    src={youtubeThumbnailUrl(videoId)}
-                    alt=""
-                    style={POSTER_IMAGE}
-                    onError={() => setPosterFailed(true)}
+            {hasError ? (
+              <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                <Center height="100%">
+                  <EmptyState
+                    isCompact
+                    title="영상을 불러오지 못했어요"
+                    description="연결되면 다시 눌러 주세요"
+                    actions={<Button label="다시 시도" size="lg" onClick={play} />}
                   />
-                )}
-                {/*
-                  재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
-                  보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
-                */}
-                {isLoading ? (
-                  <div style={STATUS_SLOT} role="status">
-                    <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
+                </Center>
+              </Card>
+            ) : (
+              <>
+                {isRevealed && !isUserPaused ? (
+                  <button
+                    type="button"
+                    style={COVER}
+                    aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
+                    onClick={() => setSound(muted)}
+                  >
+                    {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
+                  </button>
+                ) : null}
+                {sceneName !== undefined ? (
+                  <div style={SCENE_SLOT} data-scene-name="">
+                    <Token label={sceneName} />
                   </div>
                 ) : null}
-                {showPlayButton ? (
-                  <Center height="100%" style={LAYER}>
-                    <Button
-                      label={`재생 · ${title}`}
-                      variant="primary"
-                      size="lg"
-                      icon={<Icon icon={PlayIcon} />}
-                      onClick={play}
-                    >
-                      재생
-                    </Button>
-                  </Center>
-                ) : null}
-              </div>
-            </>
-          )}
-        </div>
-      </AspectRatio>
-      {hasRevealed && steps.length > 0 ? <MarkRow label="단계로" marks={steps} onJump={jumpTo} /> : null}
-      {hasRevealed && scenes.length > 0 ? <MarkRow label="장면" marks={scenes} onJump={jumpTo} /> : null}
+                <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
+                  {posterFailed || !online ? (
+                    <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                      <Center height="100%">
+                        <VStack gap={1} hAlign="center">
+                          <Text color="secondary">{title}</Text>
+                          <Text type="supporting">연결되면 영상이 나와요</Text>
+                        </VStack>
+                      </Center>
+                    </Card>
+                  ) : (
+                    <img
+                      src={youtubeThumbnailUrl(videoId)}
+                      alt=""
+                      style={POSTER_IMAGE}
+                      onError={() => setPosterFailed(true)}
+                    />
+                  )}
+                  {/*
+                    재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
+                    보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
+                  */}
+                  {isLoading ? (
+                    <div style={STATUS_SLOT} role="status">
+                      <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
+                    </div>
+                  ) : null}
+                  {showPlayButton ? (
+                    <Center height="100%" style={LAYER}>
+                      <Button
+                        label={`재생 · ${title}`}
+                        variant="primary"
+                        size="lg"
+                        icon={<Icon icon={PlayIcon} />}
+                        onClick={play}
+                      >
+                        재생
+                      </Button>
+                    </Center>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+        </AspectRatio>
+      </div>
+      {/*
+        영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
+        (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
+      */}
+      <Slider
+        label="영상 위치"
+        isLabelHidden
+        width="100%"
+        min={0}
+        max={sliderMax}
+        step={FRAME_STEP_SECONDS}
+        value={Math.min(pos, sliderMax)}
+        isDisabled={!canStep || hasError}
+        disabledMessage="영상이 나오면 옮길 수 있어요"
+        marks={sliderMarks}
+        valueDisplay="tooltip"
+        formatValue={formatVideoTime}
+        onChange={scrub}
+        onChangeEnd={scrubEnd}
+      />
+      {/*
+        「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 두고 덮개가 걷히기 전에는 흐리다
+        (나중에 생기면 도구 줄이 밀린다).
+      */}
+      {shortcuts.length > 0 ? <MarkRow label="바로 가기" marks={shortcuts} isDisabled={!canStep} onJump={jumpTo} /> : null}
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
         켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
@@ -676,13 +799,23 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   );
 }
 
-/** 「단계로: 무너뜨리기 · 짓기 · 걸기」 / 「장면: 처음 · 느린 화면 · 옆에서」(ghost lg) */
-function MarkRow({ label, marks, onJump }: { label: string; marks: VideoMark[]; onJump: (mark: VideoMark) => void }) {
+/** 「바로 가기: 짓기 · 걸기 · 느린 화면」(ghost lg). 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
+function MarkRow({
+  label,
+  marks,
+  isDisabled,
+  onJump,
+}: {
+  label: string;
+  marks: VideoMark[];
+  isDisabled: boolean;
+  onJump: (mark: VideoMark) => void;
+}) {
   return (
     <HStack gap={1} vAlign="center" wrap="wrap" role="group" aria-label={label}>
       <Text type="supporting">{label}</Text>
       {marks.map((m) => (
-        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" onClick={() => onJump(m)} />
+        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" isDisabled={isDisabled} onClick={() => onJump(m)} />
       ))}
     </HStack>
   );

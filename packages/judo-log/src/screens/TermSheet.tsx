@@ -6,7 +6,7 @@ import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import type { TermHit } from '../lib/glance';
 
 /**
- * 낱말 풀이 시트(스펙 7-2, `7-3` 그림). 제목 용어 이름 / (글의 낱말이 다르면) 「글에서는 「자연본체」」 /
+ * 낱말 풀이 시트(스펙 7-2, `7-3` 그림). 제목 용어 이름 / (글의 낱말이 다르면) 「글에서는 「짓기」」 /
  * 한자·로마자 / 짧은 뜻(large) / 긴 뜻 / 「용어 전체 보기」. 뜻은 용어 데이터 그대로(어미만 해요체).
  */
 export default function TermSheet({

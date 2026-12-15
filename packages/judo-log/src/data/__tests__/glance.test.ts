@@ -11,6 +11,7 @@ import {
   glanceFromTechnique,
   hideHanjaInParens,
   isEojeolSubsequence,
+  createTermMarker,
   termsIn,
   toHaeyoEnd,
 } from '../../lib/glance';
@@ -19,8 +20,8 @@ const guideIds = new Set(GUIDE_FILE.guides.map((g) => g.techniqueId));
 const CJK = /[぀-ヿ㐀-䶿一-鿿]/;
 
 describe('한눈에 한 줄은 원문 어절의 부분열이다', () => {
-  it('가이드 20개 모두 glance가 있고, summary 첫 문장 어절의 부분열이다(끝 어절의 어미만 예외)', () => {
-    expect(GUIDE_FILE.guides).toHaveLength(20);
+  it('가이드 24개 모두 glance가 있고, summary 첫 문장 어절의 부분열이다(끝 어절의 어미만 예외)', () => {
+    expect(GUIDE_FILE.guides).toHaveLength(24);
     const bad = GUIDE_FILE.guides
       .filter((g) => typeof g.glance !== 'string' || !isEojeolSubsequence(g.glance, firstSentence(g.summary)))
       .map((g) => `${g.techniqueId}: ${g.glance}`);
@@ -128,18 +129,19 @@ describe('낱말 풀이 칩', () => {
     return termsIn([g.glance, g.cue?.phrase ?? '', g.summary, ...g.entry.steps]);
   };
 
-  it('업어치기: 「자연본체」가 자연체 칩이 되고 글의 낱말로 보인다. 최대 4개, 처음 나온 순서', () => {
+  it('업어치기: 「자연본체」가 자연본체 칩이 된다(자연체와 따로, 2026-12-15). 최대 4개, 처음 나온 순서', () => {
     expect(seoi).toBeDefined();
     const hits = chips('seoi-nage');
     expect(hits.length).toBeLessThanOrEqual(4);
-    const shizen = hits.find((h) => h.term.id === 'shizentai');
+    const shizen = hits.find((h) => h.term.id === 'shizen-hontai');
     expect(shizen?.shown).toBe('자연본체');
+    expect(hits.map((h) => h.term.id)).not.toContain('shizentai');
     expect(hits.map((h) => h.term.id)).toContain('kuzushi');
   });
 
   it('심판 구호·점수·장비 같은 일상어는 칩이 되지 않는다(「시작해요」 → 시작 아님)', () => {
     expect(termsIn(['오른쪽 자연본체로 맞잡은 상태에서 시작해요. 그대로 띠를 잡아요.']).map((h) => h.term.id)).toEqual([
-      'shizentai',
+      'shizen-hontai',
     ]);
     for (const g of GUIDE_FILE.guides) {
       const cats = chips(g.techniqueId).map((h) => h.term.category);
@@ -152,12 +154,44 @@ describe('낱말 풀이 칩', () => {
     expect(termsIn(['누르는 누르기 기술']).map((h) => h.term.id)).toEqual(['osaekomi-waza']);
   });
 
-  it('용어 데이터의 다른 이름은 자연체 ← 자연본체, 아이요쓰·겐카요쓰 셋(이름 정보라 사람이 확인한 것만)', () => {
+  it('용어 데이터의 다른 이름은 소매·깃 ← 깃, 아이요쓰·겐카요쓰, 무너뜨리기 ← 구즈시, 들어가기·실행 ← 짓기·걸기·가케(이름 정보라 사람이 확인한 것만)', () => {
     expect(TERMS.filter((t) => (t.aliases ?? []).length > 0).map((t) => [t.id, t.aliases])).toEqual([
-      ['shizentai', ['자연본체']],
+      ['sode-eri', ['깃']],
       ['aiyotsu', ['아이요쓰']],
       ['kenka-yotsu', ['겐카요쓰']],
+      ['kuzushi', ['구즈시']],
+      ['tsukuri-kake', ['짓기', '걸기', '가케']],
     ]);
+  });
+
+  it('「구즈시」·「가케」·「장심」을 누르면 무너뜨리기·들어가기·실행·장심 풀이가 뜬다(3차 써 보기 Z씨 결정 4)', () => {
+    const shown = (text: string) =>
+      createTermMarker()(text).flatMap((s) => (typeof s === 'string' ? [] : [`${s.term.id}:${s.shown}`]));
+    expect(shown('걸기(가케): 오른발 장심을 대요')).toEqual(['tsukuri-kake:걸기', 'shoshin:장심']);
+    expect(shown('가케를 해요')).toEqual(['tsukuri-kake:가케']);
+    expect(shown('구즈시가 먼저예요')).toEqual(['kuzushi:구즈시']);
+    // 결정 8: 「깃」도 소매·깃 풀이로. 「옆깃」 속 깃은 낱말이 아니라 풀지 않는다
+    expect(shown('잡은 깃·소매를 놓아요')).toEqual(['sode-eri:깃']);
+    expect(shown('깃을 잡아요')).toEqual(['sode-eri:깃']);
+    expect(shown('왼쪽 옆깃을 잡아요')).toEqual([]);
+    expect(shown('오른발 바닥(장심)을 대어')).toEqual(['shoshin:장심']);
+    expect(TERMS.find((t) => t.id === 'shoshin')?.shortDefinition).toBe('손바닥이나 발바닥의 한가운데');
+  });
+
+  it('자연본체는 자연체의 다른 이름이 아니라 따로 된 용어이고, 자연체 풀이에 세 가지가 적혀 있다(2026-12-15 Z씨 결정)', () => {
+    const shizentai = TERMS.find((t) => t.id === 'shizentai');
+    const hontai = TERMS.find((t) => t.id === 'shizen-hontai');
+    expect(shizentai?.aliases ?? []).not.toContain('자연본체');
+    expect(hontai?.term).toBe('자연본체');
+    expect(hontai?.category).toBe(shizentai?.category);
+    expect(shizentai?.longDefinition).toContain('자연본체, 오른쪽 자연체, 왼쪽 자연체 세 가지');
+    expect(termsIn(['자연체로 서요']).map((h) => h.term.id)).toEqual(['shizentai']);
+  });
+
+  it('「짓기」·「걸기」는 들어가기·실행으로 풀고, 기술 이름 속 「걸기」는 풀지 않는다(2026-12-15 Z씨 결정)', () => {
+    expect(termsIn(['짓기(쓰쿠리): 왼발을 축으로 서요.']).map((h) => [h.term.id, h.shown])).toEqual([['tsukuri-kake', '짓기']]);
+    expect(termsIn(['걸기(가케): 오른다리를 휘둘러요.']).map((h) => [h.term.id, h.shown])).toEqual([['tsukuri-kake', '걸기']]);
+    expect(termsIn(['허벅다리걸기와 밭다리걸기, 발뒤축후리기·발뒤축걸기']).map((h) => h.term.id)).toEqual([]);
   });
 
   it('「오른쪽 맞잡기」(오른손잡이식으로 잡기)에는 같은 쪽 맞잡기 풀이가 붙지 않는다(2026-12-14 Z씨 결정)', () => {

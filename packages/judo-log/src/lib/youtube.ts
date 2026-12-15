@@ -6,6 +6,8 @@
  * 확실히 알 수 있어 음소거·탐색(seekTo)·반복재생 같은 제어가 안정적으로 먹힌다.
  */
 
+import type { TechniqueCategory } from '../types';
+
 /**
  * 제목 화면을 건너뛰는 공통 시작 지점(초). 앱의 영상 55개를 실제로 재생해 쟀다: 모두 4.25초까지는 제목 화면이거나 밝아지는 중이라
  * 4.5초로 시작해도 시연이 잘리지 않는다. 측정 방법과 영상별 근거는 `docs/content/video-intro-check.md`.
@@ -192,28 +194,123 @@ export function stepFrom(current: number, delta: number): number {
 }
 
 /**
- * 영상 안 장면·단계 자리(스펙 7-3 「장면·단계 바로 가기」).
- * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 이어서 튼다.
+ * 영상 막대(스펙 9-2-1). 재생 중 손잡이를 옮기는 간격과, 끄는 동안 프레임을 옮기는(seekTo) 간격(ms).
+ * 끄는 동안은 `seekTo(v, true)`를 이 간격에 한 번만 부른다: 헤드리스에서 `seekTo(v, false)`는 멈춘 프레임을 바꾸지 않았고,
+ * `true` + 250ms는 손가락을 따라 프레임이 바뀌었다.
+ */
+export const POSITION_POLL_MS = 250;
+export const SCRUB_SEEK_MS = 250;
+
+/** 막대 말풍선·읽기 값. 「0:22.0」(분:초.1자리) */
+export function formatVideoTime(seconds: number): string {
+  const tenths = Math.max(0, Math.round(seconds * 10));
+  const minutes = Math.floor(tenths / 600);
+  const rest = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return `${minutes}:${rest}`;
+}
+
+/**
+ * 영상 안 장면·단계 자리(스펙 7-3, 스펙 9-3-1).
+ * - `scene`: 카메라 방향이나 속도(느린 화면)가 바뀌는 첫 프레임. 누르면 이어서 튼다. 멈췄을 때 영상 왼쪽 위에 이름이 보인다.
  * - `step`: 느린 화면 구간에서 그 기술 가이드 단계 문장이 처음 보이는 프레임. 라벨은 단계 머리말(무너뜨리기·짓기·걸기)만.
- *   그 자리로 가서 멈춘다(뜯어보는 자리). 가이드가 없는 기술은 `scene`만.
+ *   누르면 그 자리로 가서 멈춘다(뜯어보는 자리). 가이드 단계가 없는 기술은 `stepMarkProblems`의 규칙(스펙 9-3-3).
  */
 export interface VideoMark {
+  /** 초. 0.25초 단위로 잰 값 */
   at: number;
+  /** 5글자 이하. 바로 가기 단추와 장면 이름 둘 다에 쓴다. 장면 표의 긴 이름(「느린 화면(뒤에서 가까이)」)이 아니라 짧은 이름 */
   label: string;
   kind: 'scene' | 'step';
+  /** 장면 중 「바로 가기」 줄에 올릴 것. 오너가 고른다. 영상당 1~2개 */
+  isShortcut?: boolean;
+}
+
+/** 「바로 가기」 줄에 올리는 최대 개수(스펙 9-2-2). 320폭 한 줄: 「바로 가기」 + 5글자 이하 단추 3개 */
+export const MAX_SHORTCUTS = 3;
+
+/**
+ * 「바로 가기」 한 줄(스펙 9-2-2). 단계 자리 전부 + 오너가 고른 장면(`isShortcut`). 최대 3개이고 넘치면 단계를 먼저 넣는다. 보여 주는 순서는 시간 순.
+ * 나머지 장면은 막대 눈금으로만 남는다(Z씨 결정 6: 「단계로」「장면」 두 줄을 이 한 줄로 합친다).
+ */
+export function shortcutsFor(marks: { steps: readonly VideoMark[]; scenes: readonly VideoMark[] }): VideoMark[] {
+  return [...marks.steps, ...marks.scenes.filter((m) => m.isShortcut === true)]
+    .slice(0, MAX_SHORTCUTS)
+    .sort((a, b) => a.at - b.at);
+}
+
+/** 가이드 단계가 없는 기술이 둘 수 있는 단계 자리 이름(스펙 9-3-3). 발기술은 발이 상대 발에 닿는 첫 프레임 */
+export const TOUCH_MOMENT_LABEL = '닿는 순간';
+/** 손·허리기술은 상대가 발에서 뜨기 시작하는 프레임 */
+export const LIFT_MOMENT_LABEL = '거는 순간';
+/** 장면·단계 이름 글자 수 상한(바로 가기 단추가 320폭 한 줄에 들어가게) */
+export const MARK_LABEL_MAX = 5;
+/** 영상 하나에 오너가 바로 가기로 고르는 장면 수 상한 */
+export const SHORTCUT_SCENES_MAX = 2;
+
+/**
+ * 한 영상 자리 목록의 규칙 위반(데이터 검사, 테스트가 `VIDEO_SCENES` 전체에 돌린다). 비어 있으면 통과.
+ * - 시각은 0.25초 단위, 이름은 5글자 이하, `isShortcut`은 장면에만, 영상당 2개 이하.
+ * - 가이드 단계가 있는 기술: 단계 이름은 그 가이드 단계 머리말(무너뜨리기·짓기·걸기). 글과 영상의 말을 같게 둔다.
+ * - 가이드 단계가 없는 기술(스펙 9-3-3, Z씨 결정 (나)): 단계 자리는 하나만, 이름은 발기술 「닿는 순간」, 손·허리기술 「거는 순간」.
+ *   누워메치기·굳히기는 단계 자리를 두지 않는다(장면만).
+ */
+export function stepMarkProblems(
+  marks: readonly VideoMark[],
+  technique: { category: TechniqueCategory; guideSteps: readonly string[] },
+): string[] {
+  const problems: string[] = [];
+  marks.forEach((m) => {
+    if (Math.round(m.at * 4) !== m.at * 4) problems.push(`${m.label} ${m.at}: 0.25초 단위가 아니에요`);
+    if ([...m.label].length > MARK_LABEL_MAX) problems.push(`${m.label}: ${MARK_LABEL_MAX}글자를 넘어요`);
+    if (m.isShortcut === true && m.kind !== 'scene') problems.push(`${m.label}: 바로 가기 표시는 장면에만 달아요`);
+  });
+  if (marks.filter((m) => m.isShortcut === true).length > SHORTCUT_SCENES_MAX) {
+    problems.push(`바로 가기 장면은 ${SHORTCUT_SCENES_MAX}개까지예요`);
+  }
+  const steps = marks.filter((m) => m.kind === 'step');
+  if (technique.guideSteps.length > 0) {
+    steps
+      .filter((m) => !technique.guideSteps.some((s) => s.startsWith(m.label)))
+      .forEach((m) => problems.push(`${m.label}: 가이드 단계 머리말이 아니에요`));
+    return problems;
+  }
+  const allowed =
+    technique.category === 'ashi-waza'
+      ? TOUCH_MOMENT_LABEL
+      : technique.category === 'te-waza' || technique.category === 'koshi-waza'
+        ? LIFT_MOMENT_LABEL
+        : undefined;
+  if (allowed === undefined) {
+    if (steps.length > 0) problems.push(`가이드 단계가 없는 ${technique.category}에는 단계 자리를 두지 않아요`);
+    return problems;
+  }
+  if (steps.length > 1) problems.push(`가이드 단계가 없는 기술은 단계 자리가 하나만이에요(${steps.length}개)`);
+  steps.filter((m) => m.label !== allowed).forEach((m) => problems.push(`${m.label}: 이 기술의 단계 자리는 「${allowed}」만이에요`));
+  return problems;
 }
 
 /**
  * 영상별 자리. 원본 표는 `docs/content/video-scene-check.md`(헤드리스 캡처 + 사람 판단). 표의 줄은 모두 「사람 확인 전」이고,
- * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다. 그래서 지금은 비어 있고, 비어 있으면 화면에 단계·장면 줄이 없다.
+ * **오너(유도 수련자)가 한 번 본 줄만** 여기 싣는다(스펙 9-3-2: 확인 전 줄을 「대략」으로 보이지 않는다). 그래서 지금은 비어 있고,
+ * 비어 있으면 화면에는 막대만 있다(바로 가기 줄·막대 눈금·장면 이름 없음). 확인 전 줄은 개발 서버 시험 자리(`window.__JUDO_TEST_SCENES__`)로만 띄운다.
  */
 export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {};
 
-/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 그 줄을 숨긴다) */
+/** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 바로 가기 줄·눈금·장면 이름을 숨긴다) */
 export function marksFor(
   videoId: string,
   scenes: Readonly<Record<string, readonly VideoMark[]>> = VIDEO_SCENES,
 ): { steps: VideoMark[]; scenes: VideoMark[] } {
   const list = [...(scenes[videoId] ?? [])].sort((a, b) => a.at - b.at);
   return { steps: list.filter((m) => m.kind === 'step'), scenes: list.filter((m) => m.kind === 'scene') };
+}
+
+/**
+ * 멈췄을 때 영상 왼쪽 위에 보이는 장면 이름(스펙 9-2-3). 지금 자리 이전(같은 자리 포함)의 마지막 장면.
+ * 0.25초 단위로 잰 자리와 0.2초 칸이 어긋나 보이지 않게 0.05초 여유를 둔다. 첫 장면보다 앞이면 없다.
+ */
+export function sceneAt(scenes: readonly VideoMark[], at: number): VideoMark | undefined {
+  let found: VideoMark | undefined;
+  for (const m of scenes) if (m.kind === 'scene' && m.at <= at + 0.05 && (found === undefined || m.at >= found.at)) found = m;
+  return found;
 }

@@ -25,3 +25,15 @@ export function missingNote(names: string[]): string | null {
   if (names.length === 0) return null;
   return `${josa(names.join(' · '), '은', '는')} 아직 자세한 설명이 없어요`;
 }
+
+/**
+ * 「무엇이 다른지」에 출처 있는 차이 문장이 없을 때의 한 줄(3차 써 보기 Z씨 결정 A, 2026-12-15).
+ * 아래 비교 줄에 두 기술 이상이 채워져 있으면 그 칸을 보라고 하고, 비교 줄이 없으면 차이를 모른다고 말한다.
+ * 「무엇이 다른지」는 영상 바로 아래, 비교 줄은 그 아래라 「아래 칸」이다.
+ */
+export const NO_DIFFERENCE_WITH_ROWS = '아래 칸을 나란히 비교해 보세요. 더 궁금하면 사범님께 물어봐요.';
+export const NO_DIFFERENCE = '출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.';
+
+export function noDifferenceNote(rowIds: string[]): string {
+  return rowIds.length >= 2 ? NO_DIFFERENCE_WITH_ROWS : NO_DIFFERENCE;
+}

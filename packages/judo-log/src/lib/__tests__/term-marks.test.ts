@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { TERMS } from '../../data/terms';
 import { GLOSS_CATEGORIES, createTermMarker, type TermSegment } from '../glance';
+import { GUIDE_FILE, guideFor } from '../../data/technique-guides';
+import { guideItems, markItem } from '../guide-items';
 
-// 기술 찾아보기 2차 3: 자세히 본문의 용어는 섹션마다 처음 나온 곳만 점선 밑줄 단추
+// 기술 찾아보기 2차 3: 자세히 본문의 용어는 점선 밑줄 단추. 표시기 하나 안에서는 처음 나온 곳만(화면은 항목마다 새 표시기, 아래)
 const ids = (segs: TermSegment[]) => segs.flatMap((s) => (typeof s === 'string' ? [] : [`${s.term.id}:${s.shown}`]));
 const joined = (segs: TermSegment[]) => segs.map((s) => (typeof s === 'string' ? s : s.shown)).join('');
 
@@ -47,5 +49,34 @@ describe('createTermMarker', () => {
 
   it('용어가 없으면 글 한 조각 그대로', () => {
     expect(createTermMarker()('발을 크게 내딛어요.')).toEqual(['발을 크게 내딛어요.']);
+  });
+});
+
+// 3차 써 보기 Z씨 결정 7: 자세히 본문의 밑줄은 항목(점 하나·단계 하나·한 줄)마다 처음 나온 곳
+describe('항목마다 처음 나온 곳에 밑줄', () => {
+  it('같은 칸이어도 다음 항목에서는 다시 밑줄(S씨: 「단계식 낙법」 · 「스스로 뒤로 낙법을 쳐요」)', () => {
+    const guide = guideFor('ko-uchi-gari')!;
+    const items = guideItems(guide).filter((i) => i.section === 'safety');
+    const withUkemi = items.filter((i) => i.texts.some((t) => t.includes('낙법')));
+    expect(withUkemi.length).toBeGreaterThanOrEqual(2);
+    for (const i of withUkemi) {
+      expect(markItem(i.texts).flat().some((s) => typeof s !== 'string' && s.term.id === 'ukemi')).toBe(true);
+    }
+  });
+
+  it('한 항목 안에서는 처음 한 번만(제목과 본문을 합쳐)', () => {
+    const segs = markItem(['낙법을 쳐요', '다시 낙법을 쳐요']);
+    expect(segs.flat().filter((s) => typeof s !== 'string').map((s) => (s as { shown: string }).shown)).toEqual(['낙법']);
+  });
+
+  it('모든 가이드: 용어가 나오는 항목마다 그 용어 밑줄이 하나씩 있다', () => {
+    for (const raw of GUIDE_FILE.guides) {
+      for (const it of guideItems(raw)) {
+        const marked = markItem(it.texts).flat().filter((s): s is Exclude<TermSegment, string> => typeof s !== 'string');
+        const perTerm = new Map<string, number>();
+        marked.forEach((m) => perTerm.set(m.term.id, (perTerm.get(m.term.id) ?? 0) + 1));
+        expect([...perTerm.values()].every((n) => n === 1), `${raw.techniqueId} ${it.texts.join(' / ')}`).toBe(true);
+      }
+    }
   });
 });

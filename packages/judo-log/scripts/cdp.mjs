@@ -151,6 +151,25 @@ export async function launch({ args = [] } = {}) {
         const { data } = await call('Page.captureScreenshot', { format: 'png' });
         writeFileSync(path, Buffer.from(data, 'base64'));
       },
+      /**
+       * 끌기(영상 막대 등). (x0,y0)에서 눌러 `points`의 x를 차례로 지나 마지막 자리에서 놓는다. `stepMs`마다 한 칸.
+       * `onMove(i)`를 주면 칸마다 부른다(끄는 중 캡처). 놓기 전에 멈추려면 `release: false`.
+       */
+      async drag({ x0, y, points, stepMs = 120, onMove, release = true }) {
+        await call('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y, button: 'left', buttons: 1, clickCount: 1 });
+        for (let i = 0; i < points.length; i += 1) {
+          await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: points[i], y, button: 'left', buttons: 1 });
+          await sleep(stepMs);
+          if (onMove) await onMove(i);
+        }
+        if (release) {
+          const x = points.length > 0 ? points[points.length - 1] : x0;
+          await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+        }
+      },
+      async release({ x, y }) {
+        await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+      },
       /** 가로 넘침. 넘치면 가장 오른쪽으로 튀어나간 요소 몇 개를 돌려준다. */
       async overflow() {
         return page.eval(`(() => {

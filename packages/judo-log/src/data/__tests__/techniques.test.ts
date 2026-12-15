@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORY_ORDER, TECHNIQUES, byId, searchTechniques } from '../techniques';
+import { CATEGORY_ORDER, TECHNIQUES, byId, dropSiotBatchim, searchTechniques } from '../techniques';
 import { createSeedCards } from '../seed-cards';
 import { addDays } from '../../lib/date';
 
@@ -90,3 +90,27 @@ describe('기본 카드', () => {
     createSeedCards('2026-12-06', addDays).forEach((c) => expect(c.front, c.id).not.toMatch(/해봐|떠올려봐|하지\?/));
   });
 });
+
+describe('사이시옷을 넣어 친 검색어(3차 써 보기 Z씨 결정 5)', () => {
+  it('「안뒷축」으로도 안뒤축후리기가 찾아진다(띄어 쓰거나 끝까지 쳐도)', () => {
+    expect(searchTechniques('안뒷축').map((t) => t.id)).toContain('ko-uchi-gari');
+    expect(searchTechniques('안뒷축 후리기').map((t) => t.id)).toContain('ko-uchi-gari');
+    expect(searchTechniques('안뒷축후리기').map((t) => t.id)[0]).toBe('ko-uchi-gari');
+  });
+
+  it('그대로 맞는 기술이 있으면 받침을 빼지 않는다', () => {
+    expect(searchTechniques('안뒤축').map((t) => t.id)).toEqual(searchTechniques('안뒤축').map((t) => t.id));
+    expect(searchTechniques('밭다리').length).toBeGreaterThan(0);
+  });
+
+  it('받침 ㅅ만 뺀다', () => {
+    expect(dropSiotBatchim('안뒷축')).toBe('안뒤축');
+    expect(dropSiotBatchim('뒷발 hiza')).toBe('뒤발 hiza');
+    expect(dropSiotBatchim('밭다리')).toBe('밭다리');
+  });
+
+  it('받침을 빼도 맞는 게 없으면 빈 목록', () => {
+    expect(searchTechniques('없는깃짓')).toEqual([]);
+  });
+});
+

@@ -35,7 +35,7 @@ describe('풀이 목록은 용어 데이터에서만 온다', () => {
     ['시도', '가타', '레이', '마테', '오비'].forEach((r) => expect(readings).not.toContain(r));
   });
 
-  it('쓰리테·히키테는 풀고, 용어 데이터에 없는 말(자연본체)은 풀지 않는다', () => {
+  it('쓰리테·히키테는 풀고, 한국어 이름(자연본체)은 일본어 읽기 풀이 대상이 아니다', () => {
     const glossOf = (reading: string) => TERM_GLOSSES.find((e) => e.reading === reading)?.gloss;
     expect(glossOf('쓰리테')).toBe('깃 잡은 손');
     expect(glossOf('히키테')).toBe('끌어당기는 손');

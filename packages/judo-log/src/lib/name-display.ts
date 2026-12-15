@@ -15,6 +15,19 @@ export function readingLine(item: { jp?: string }): string | null {
   return jp === undefined || jp === '' ? null : jp;
 }
 
+/**
+ * 상세 머리의 이름 밑 한 줄: 일본어 읽기 · 도장에서 부르는 이름(「코우치가리 · 도장에선 「코우치」」).
+ * 예전의 「도장에선 「…」」 꼬리표를 이 줄로 합쳤다(3차 써 보기 Z씨 결정 9). 도장 이름이 없으면 읽기만, 둘 다 없으면 null.
+ * 화면은 줄바꿈을 허용하고 말줄임하지 않는다.
+ */
+export function headerSubLine(item: { jp?: string; aliases?: string[] }): string | null {
+  const dojo = item.aliases?.[0]?.trim();
+  const parts = [readingLine(item), dojo !== undefined && dojo !== '' ? `도장에선 「${dojo}」` : null].filter(
+    (v): v is string => v !== null,
+  );
+  return parts.length === 0 ? null : parts.join(' · ');
+}
+
 /** 「다른 이름」 줄: 한자 · 로마자(「背負投 · Seoi-nage」). 둘 다 없으면 빈 글 */
 export function otherNamesLine(item: { kanji?: string; romaji?: string }): string {
   return [item.kanji, item.romaji].filter((v): v is string => v !== undefined && v.trim() !== '').join(' · ');

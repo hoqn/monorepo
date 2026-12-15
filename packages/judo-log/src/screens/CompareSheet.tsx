@@ -12,7 +12,7 @@ import { collectSources, guideFor } from '../data/technique-guides';
 import { byId } from '../data/techniques';
 import { hideHanjaInParens } from '../lib/glance';
 import { josa } from '../lib/josa';
-import { compareLayout, missingNote } from '../lib/compare';
+import { compareLayout, missingNote, noDifferenceNote } from '../lib/compare';
 import VideoPlayer from '../components/VideoPlayer';
 import SourceLinks from './SourceLinks';
 import type { AskProps } from './Guide';
@@ -100,6 +100,8 @@ export default function CompareSheet({
   const queued = isQueued(openedId, group.ask);
   const { rowIds, missingIds } = compareLayout(ids, hasSource);
   const missing = missingNote(missingIds.map((id) => byId(id)?.ko ?? id));
+  // 개발 서버 화면 확인용: 차이 문장이 없는 묶음을 흉내 낸다(`shoot-browse.mjs compare`, 공개 빌드에는 없다)
+  const differences = import.meta.env.DEV && window.__JUDO_TEST_NO_DIFFERENCES__ === true ? [] : group.differences;
 
   return (
     <VStack gap={5} padding={4}>
@@ -121,7 +123,14 @@ export default function CompareSheet({
       </HStack>
 
       {tech?.videoId !== undefined ? (
-        <VideoPlayer key={tech.videoId} videoId={tech.videoId} title={`${tech.ko} 시연 영상`} autoplay={autoplayVideo} />
+        // 높이 상한: 320×568에서 「무엇이 다른지」 첫 문장이 첫 화면에(375×812는 그대로, VideoPlayer `maxHeight`)
+        <VideoPlayer
+          key={tech.videoId}
+          videoId={tech.videoId}
+          title={`${tech.ko} 시연 영상`}
+          autoplay={autoplayVideo}
+          maxHeight="24svh"
+        />
       ) : (
         <Card variant="muted" padding={4}>
           <Text color="secondary">{josa(tech?.ko ?? selected, '은', '는')} 아직 영상이 없어요</Text>
@@ -131,8 +140,8 @@ export default function CompareSheet({
       {/* 무엇이 다른지는 고르기·영상 덩어리 바로 아래(Z씨 결정, 2차 2 후속). 375에서 시트를 열면 첫 문장까지 보인다 */}
       <VStack gap={2}>
         <Text type="label">무엇이 다른지</Text>
-        {group.differences.length > 0 ? (
-          group.differences.map((d) => (
+        {differences.length > 0 ? (
+          differences.map((d) => (
             <VStack key={d.text} gap={1}>
               <Text>{hideHanjaInParens(d.text)}</Text>
               <Text type="supporting">
@@ -142,7 +151,7 @@ export default function CompareSheet({
             </VStack>
           ))
         ) : (
-          <Text color="secondary">출처에서 확인한 차이가 아직 없어요. 사범님께 물어봐요.</Text>
+          <Text color="secondary">{noDifferenceNote(rowIds)}</Text>
         )}
       </VStack>
 

@@ -16,7 +16,7 @@ export interface Term {
   category: TermCategory;
   /**
    * 글에서 같은 뜻으로 쓰는 다른 한국어 이름(스펙 7-2 낱말 풀이). 이름 정보라 사람이 확인해 넣는다.
-   * 예: 자연체 ← 「자연본체」(업어치기 가이드)
+   * 예: 들어가기·실행 ← 「짓기」·「걸기」(가이드 단계 머리말)
    */
   aliases?: string[];
   shortDefinition: string;

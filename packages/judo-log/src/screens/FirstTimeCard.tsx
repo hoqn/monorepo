@@ -15,6 +15,8 @@ interface FirstTimeCardProps {
 /**
  * 「처음이에요」 카드(스펙 8-4, `8-1`). 기록이 0개일 때 이번 주 맨 위, 대련 목표 카드 자리.
  * 무엇을 하는 앱인지 세 줄로. 첫 행동(첫 기록)은 Dock이 맡고, 찾아보기는 여기 버튼 하나로 닿게 둔다(정할 것 1).
+ * 찾아보기는 보조(옅은 ghost, 폭은 글자만큼)라 Dock의 「첫 기록 남기기 · 30초」가 유일한 주 버튼으로 보인다(3차 써 보기 Z씨 결정 6).
+ * 누르는 높이는 lg(44) 그대로.
  */
 export default function FirstTimeCard({ onBrowse }: FirstTimeCardProps) {
   return (
@@ -31,7 +33,9 @@ export default function FirstTimeCard({ onBrowse }: FirstTimeCardProps) {
           <ListItem label="출퇴근길에 기억나는 대로 적어요" description="기술 하나에 2~3분" />
           <ListItem label="다음 날부터 내가 쓴 문장으로 복습해요" description="하루 몇 분" />
         </List>
-        <Button label="배운 기술 찾아보기" variant="secondary" size="lg" width="100%" onClick={onBrowse} />
+        <HStack>
+          <Button label="배운 기술 찾아보기" variant="ghost" size="lg" onClick={onBrowse} />
+        </HStack>
       </VStack>
     </Card>
   );

@@ -148,12 +148,12 @@ export function responseParts(techniqueId: string | undefined): PlanPart[] {
   return [...(own !== undefined ? [own] : []), ...commonResponseParts()];
 }
 
-/** 고른 대응의 근거 한 줄(원문 그대로) */
+/** 고른 대응의 근거 한 줄(원문 그대로). 원본이 비어 있으면 없음 */
 export function responseDetail(part: PlanPart | undefined): string | null {
   if (part?.origin.kind !== 'defense') return null;
   return part.origin.field === 'common'
     ? (DEFENSE_FILE.common[part.origin.index]?.rule ?? null)
-    : (defenseFor(part.origin.techniqueId)?.defenseCue?.detail ?? null);
+    : defenseFor(part.origin.techniqueId)?.defenseCue?.detail || null;
 }
 
 function defenseQuestions(techniqueId: string | undefined, kind: DefenseQuestionKind): string[] {
