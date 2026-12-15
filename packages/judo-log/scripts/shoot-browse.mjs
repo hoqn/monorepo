@@ -661,6 +661,12 @@ try {
     const toTop = (p) => p.eval(`(() => { const r = document.querySelector('[data-video-stage]').getBoundingClientRect(); scrollBy(0, r.top - 8); return true; })()`);
     const lineOk = (row, vw) => row !== null && row.rows === 1 && row.right <= vw && row.clipped.length === 0;
     /** 영상별 기대값(VIDEO_SCENES와 같다, video-scene-table.test.ts가 표와 맞춤) */
+    /** 멈췄을 때 장면 이름이 한 줄이고 잘리지 않는가(6글자 「다리 가까이」 포함) */
+    const NAME_FITS = `(() => { const n = document.querySelector('[data-scene-name]'); if (!n) return false;
+      const leaves = [...n.querySelectorAll('*'), n].filter((x) => x.children.length === 0 && x.textContent.trim() !== '');
+      const r = n.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(leaves[0]).lineHeight) || 24;
+      return leaves.every((x) => x.scrollWidth <= x.clientWidth + 0.5) && leaves[0].getBoundingClientRect().height < lh * 1.5
+        && r.right <= document.querySelector('[data-video-stage]').getBoundingClientRect().right; })()`;
     /** 막대 키보드(화살표 = 0.2초)로 멈춘 자리를 target 근처로 옮긴다(끌기는 1~2초 어긋난다) */
     const nudge = async (pg, target) => {
       const t = (await pg.eval(STATE)).t;
@@ -674,7 +680,7 @@ try {
       await sleep(900);
     };
     const VIDEOS = [
-      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '발 가까이·짓기·걸기', marks: 10, pauseAt: 26, scene: '발 가까이' },
+      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '발 가까이·짓기·걸기', marks: 10, pauseAt: 26, scene: '발 가까이', extra: { pauseAt: 15, scene: '다리 가까이', shot: 'leg' } },
       { id: 'seoi-nage', name: '업어치기', row: '옆 가까이·짓기·걸기', marks: 12, pauseAt: 33, scene: '옆 가까이' },
       { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 가까이' },
       { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 가까이', marks: 11, pauseAt: 13, scene: '느린 화면' },
@@ -724,9 +730,18 @@ try {
         expect(st.state !== 1 && st.scene === v.scene, `${w} ${v.name}: ${v.pauseAt}초 근처에서 멈추면 장면 이름 「${v.scene}」 (${JSON.stringify(st)})`);
         const qt = await q.eval(ROW('영상 도구'));
         expect(lineOk(qt, w) && (await q.overflow()).ok, `${w} ${v.name}: 도구 한 줄·넘침 없음 ${JSON.stringify(qt)}`);
+        expect(await q.eval(NAME_FITS), `${w} ${v.name}: 장면 이름 한 줄·말줄임 없음`);
         await toTop(q);
         await sleep(400);
         await q.screenshot(join(OUT, `browse-scenes-${w}-${v.id}.png`));
+        if (v.extra) {
+          await nudge(q, v.extra.pauseAt);
+          const ex = await q.eval(STATE);
+          expect(ex.state !== 1 && ex.scene === v.extra.scene && (await q.eval(NAME_FITS)), `${w} ${v.name}: ${v.extra.pauseAt}초 「${v.extra.scene}」 한 줄·말줄임 없음 (${JSON.stringify(ex)})`);
+          await toTop(q);
+          await sleep(400);
+          await q.screenshot(join(OUT, `browse-scenes-${w}-${v.id}-${v.extra.shot}.png`));
+        }
         await q.close();
       }
 
