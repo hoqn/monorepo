@@ -5,7 +5,7 @@
  *   node scripts/ui-check.mjs [기준 주소]      # 기본 http://localhost:5180 (dev 서버)
  *
  * 1. 가로 넘침: 폭 320·375·768·1280에서 주요 화면마다 `scrollWidth <= innerWidth`.
- * 2. 영상 상자: 같은 폭에서 재생 전(정지 화면)과 재생 후(iframe) 모두 높이 = 폭 × 9/16 (±2px),
+ * 2. 영상 상자: 같은 폭에서 재생 전(정지 화면)과 재생 후(iframe) 모두 높이 = max(폭 × 9/16, 200) (±2px, YouTube 최소 200×200),
  *    iframe이 상자와 같은 크기·같은 자리. 자동 재생 켬/끔 두 경우 모두.
  *    (4라운드 제보: iframe이 150px로 납작해져 2.75:1, 좌우 검은 띠, 아래 빈 칸)
  *
@@ -72,8 +72,9 @@ async function videoBox(page) {
 }
 
 function checkRatio(label, box) {
-  const want = (box.w * 9) / 16;
-  if (Math.abs(box.h - want) > TOLERANCE) fail(`${label}: ${Math.round(box.w)}×${Math.round(box.h)} (16:9면 높이 ${Math.round(want)})`);
+  // YouTube API 최소 크기 200×200(docs/content/youtube-policy-check.md). 16:9 높이가 모자라면 200
+  const want = Math.max((box.w * 9) / 16, 200);
+  if (Math.abs(box.h - want) > TOLERANCE) fail(`${label}: ${Math.round(box.w)}×${Math.round(box.h)} (기대 높이 ${Math.round(want)})`);
   else pass(`${label}: ${Math.round(box.w)}×${Math.round(box.h)}`);
 }
 
