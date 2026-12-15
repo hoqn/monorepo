@@ -46,7 +46,7 @@ export default function FlowFrame({ onExit, status, progress, actions, children 
       height="fill"
       padding={3}
       header={
-        <LayoutHeader label="흐름 머리" hasDivider={progress === undefined}>
+        <LayoutHeader label="흐름 머리" hasDivider={false}>
           <VStack gap={2}>
             <HStack hAlign="between" vAlign="center">
               <Button label="나중에" variant="ghost" size="lg" onClick={onExit} />

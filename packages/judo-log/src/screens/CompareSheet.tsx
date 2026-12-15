@@ -5,6 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Divider } from '@astryxdesign/core/Divider';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { DIFFERENCE_FIELD_LABEL, orderedFor, type ConfusableGroup } from '../data/confusables';
@@ -132,28 +133,34 @@ export default function CompareSheet({
           maxHeight="24svh"
         />
       ) : (
-        <Card padding={4}>
+        <Card elevation="low" padding={4}>
           <Text color="secondary">{josa(tech?.ko ?? selected, '은', '는')} 아직 영상이 없어요</Text>
         </Card>
       )}
 
       {/* 무엇이 다른지는 고르기·영상 덩어리 바로 아래(Z씨 결정, 2차 2 후속). 375에서 시트를 열면 첫 문장까지 보인다 */}
-      <VStack gap={2}>
-        <Text type="label">무엇이 다른지</Text>
-        {differences.length > 0 ? (
-          differences.map((d) => (
-            <VStack key={d.text} gap={1}>
-              <Text>{hideHanjaInParens(d.text)}</Text>
-              <Text type="supporting">
-                {byId(d.techniqueId)?.ko ?? d.techniqueId} 가이드 · {DIFFERENCE_FIELD_LABEL[d.field]}
-              </Text>
-              <SourceLinks sources={collectSources(d.sourceIds)} />
-            </VStack>
-          ))
-        ) : (
-          <Text color="secondary">{noDifferenceNote(rowIds)}</Text>
-        )}
-      </VStack>
+      {/* 흰 카드 하나, 다른 점 사이 나누는 줄(스펙 11 2-8) */}
+      <Card elevation="low" padding={4}>
+        <VStack gap={3}>
+          <Text weight="bold">무엇이 다른지</Text>
+          {differences.length > 0 ? (
+            differences.map((d, i) => (
+              <VStack key={d.text} gap={3}>
+                {i > 0 ? <Divider /> : null}
+                <VStack gap={1}>
+                  <Text>{hideHanjaInParens(d.text)}</Text>
+                  <Text type="supporting">
+                    {byId(d.techniqueId)?.ko ?? d.techniqueId} 가이드 · {DIFFERENCE_FIELD_LABEL[d.field]}
+                  </Text>
+                  <SourceLinks sources={collectSources(d.sourceIds)} />
+                </VStack>
+              </VStack>
+            ))
+          ) : (
+            <Text color="secondary">{noDifferenceNote(rowIds)}</Text>
+          )}
+        </VStack>
+      </Card>
 
       {rowIds.length > 0 ? (
         <>
@@ -164,7 +171,7 @@ export default function CompareSheet({
       ) : null}
       {missing !== null ? <Text color="secondary">{missing}</Text> : null}
 
-      <Card padding={3}>
+      <Card elevation="low" padding={3}>
         <VStack gap={2}>
           <Text type="label">사범님께 물어보기</Text>
           <Text>{group.ask}</Text>

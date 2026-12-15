@@ -3,6 +3,7 @@ import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
 import type { SparringPlan } from '../types';
 import type { PlanAnswer } from '../lib/plan';
 import FlowFrame from './FlowFrame';
@@ -47,12 +48,15 @@ export default function PlanReflect({ plan, status, progress, onDone, onExit }: 
     >
       <VStack gap={5}>
         {plan.kind === 'moment' ? (
-          <VStack gap={1}>
-            <Text type="supporting">그날 대련 목표</Text>
-            <Text type="large" textWrap="balance">
-              {plan.sentence}
-            </Text>
-          </VStack>
+          // 그날 목표 문장은 흰 카드 안(스펙 11 2-4)
+          <Card elevation="low" padding={4}>
+            <VStack gap={1}>
+              <Text type="supporting">그날 대련 목표</Text>
+              <Text type="large" textWrap="balance">
+                {plan.sentence}
+              </Text>
+            </VStack>
+          </Card>
         ) : null}
         <PlanAnswerChips plan={plan} value={chips} onChange={setChips} withOtherMoments />
         <Button label="건너뛰기" variant="ghost" size="lg" width="100%" onClick={() => onDone(null)} />

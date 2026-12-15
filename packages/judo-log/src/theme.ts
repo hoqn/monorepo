@@ -112,7 +112,42 @@ export const matbakTheme = defineTheme({
       'color:gray': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
       'color:blue': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
       'color:green': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:teal': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:purple': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
       'color:red': { backgroundColor: 'var(--color-background-red)', color: APP_TOKENS.onPoint },
+      // 「조심해서 봐요」(하지 말 것, 사범님 확인 전, 상대가 이어 거는 기술): 새 색 없이 회갈 테두리(스펙 11 1-3)
+      'color:orange': {
+        backgroundColor: 'transparent',
+        color: 'var(--color-text-primary)',
+        boxShadow: 'inset 0 0 0 var(--border-width) var(--color-border-emphasized)',
+      },
+    },
+    // 22. 적는 칸(TextArea): 미색 위 흰 종이, 강조 테두리, 모서리 12, 본문 행간(스펙 11 2-1·2-3·2-4)
+    'text-area': {
+      base: {
+        backgroundColor: 'var(--color-background-card)',
+        borderColor: 'var(--color-border-emphasized)',
+        borderRadius: 'var(--radius-element)',
+      },
+    },
+    'text-area-control': {
+      base: { lineHeight: 'var(--text-body-leading)' },
+    },
+    // 18. 진행 막대: 채움 남색, 바탕 나누는 줄 색(스펙 11 1-2). neutral이 채움 요소에서 --color-accent를 파랑(#0074e2)으로
+    //     다시 정해서, 같은 남색인 --color-icon-accent로 칠한다
+    'progress-bar-track': {
+      base: { backgroundColor: 'var(--color-border)' },
+    },
+    'progress-bar-fill': {
+      base: { backgroundColor: 'var(--color-icon-accent)' },
+      'variant:accent': { backgroundColor: 'var(--color-icon-accent)' },
+    },
+    // 19. 안내 상자(info)는 옅은 남색. 경고(warning)는 안전 문구라 노랑 그대로(스펙 11 1-4)
+    banner: {
+      'status:info': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+    },
+    'banner-icon': {
+      'status:info': { color: 'var(--color-icon-accent)' },
     },
     // 17. 영상 막대 손잡이: 영상이 나오기 전(누를 수 없을 때)도 남색. Astryx 기본은 --color-background-muted라
     //     미색 바탕에서 거의 안 보였다. 누를 수 없을 때 Astryx가 막대 줄을 반투명(0.5)으로 흐리는 것은 그대로 둔다
@@ -123,14 +158,40 @@ export const matbakTheme = defineTheme({
     'layout-footer': {
       base: {
         paddingBottom: 'max(0rem, calc(env(safe-area-inset-bottom, 0rem) - var(--spacing-3)))',
-        backgroundColor: 'var(--color-background-surface)',
+        // card = 시트 밖 surface와 같은 흰색. 시트 안(20번)에서도 흰 행동 줄로 남는다
+        backgroundColor: 'var(--color-background-card)',
       },
+    },
+    // 23. Layout 바탕은 흰색(surface)이라 빠른 기록 시트·흐름 화면 안이 흰 종이로 보였다. 화면·시트와 같은 미색(스펙 11 1-1·1-2).
+    //     아래 행동 줄(layout-footer)은 위에서 흰색으로 따로 칠한다
+    layout: {
+      base: { backgroundColor: 'var(--color-background-body)' },
     },
     'layout-content': {
       base: { overscrollBehaviorY: 'contain' },
     },
     'bottom-sheet': {
-      base: { transitionTimingFunction: 'var(--ease-standard)' },
+      // 20. 시트 바탕도 화면과 같은 미색: 시트 안 흰 카드가 보이게(스펙 11 1-1). 시트 안쪽 본문 상자는 테마 손잡이 없이
+      //     --color-background-surface로 칠해서, 시트 안에서만 그 변수를 미색으로 바꾼다. 같은 변수를 쓰는 입력칸·스위치 손잡이는
+      //     아래 24번에서 흰색(card, 시트 밖 surface와 같은 값)으로 되돌린다
+      base: {
+        transitionTimingFunction: 'var(--ease-standard)',
+        backgroundColor: 'var(--color-background-body)',
+        '--color-background-surface': 'var(--color-background-body)',
+      },
+    },
+    // 24. 시트 안에서도 입력칸·스위치 손잡이는 흰 종이(20번의 변수 바꿈을 되돌림). 시트 밖에서는 card = surface라 그대로다
+    'text-input': {
+      base: { '--color-background-surface': 'var(--color-background-card)' },
+    },
+    'date-input': {
+      base: { '--color-background-surface': 'var(--color-background-card)' },
+    },
+    'file-input': {
+      base: { '--color-background-surface': 'var(--color-background-card)' },
+    },
+    'switch-thumb': {
+      base: { '--color-background-surface': 'var(--color-background-card)' },
     },
     button: {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },
@@ -144,6 +205,8 @@ export const matbakTheme = defineTheme({
     },
     'segmented-control-item': {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },
+      // 21. 누르는 칸 40 → 44px. Astryx lg는 틀(44) 안에서 4px 줄인 높이라 칸이 작았다. 틀은 48px가 된다(스펙 11 3-1)
+      'size:lg': { height: 'var(--size-element-lg)' },
     },
     tab: {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },

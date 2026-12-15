@@ -296,6 +296,8 @@ export const APP_TOKENS = {
   techNameSize: '1.125rem',
   /** 기술 상세 단계 번호 원 24px */
   stepNumberSize: 'var(--spacing-6)',
+  /** 정리 끝 남색 체크 원 40px(스펙 11 2-1) */
+  doneMarkSize: 'var(--spacing-10)',
   /** 빠른 기록 날짜 입력 폭 */
   quickLogDateWidth: '11rem',
   /** 상세 화면 섹션을 불러오는 동안 자리(Skeleton) 높이 */

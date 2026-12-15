@@ -8,7 +8,7 @@ import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
-import { Divider } from '@astryxdesign/core/Divider';
+import StepList from '../components/StepList';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -55,7 +55,7 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
   const hits = searchTechniques(query).slice(0, 5);
 
   return (
-    <XCard variant="muted">
+    <XCard elevation="low" padding={4}>
       <VStack gap={3}>
         <VStack gap={1}>
           <Text type="supporting">이름 없이 적어 둔 것</Text>
@@ -80,6 +80,12 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
     </XCard>
   );
 }
+
+/** 펼친 표준 설명 왼쪽 2px 세로줄 + 12px 들여쓰기 */
+const FOLDED_INSIDE = {
+  paddingInlineStart: 'var(--spacing-3)',
+  borderInlineStart: 'calc(var(--border-width) * 2) solid var(--color-border)',
+} as const;
 
 /** 표준 설명. 기술마다 새로 그려져(key) 다음 기술에서는 다시 접힌 채로 시작한다. */
 function StandardGuide({
@@ -125,27 +131,17 @@ function StandardGuide({
     >
       <Reveal preset="drop" when="show">
         <VStack gap={2}>
-          <XCard variant="muted">
-            <VStack gap={3}>
-              {tech.steps.length > 0 ? (
-                <List listStyle="decimal" density="compact">
-                  {tech.steps.map((step) => (
-                    <ListItem key={step} label={step} />
-                  ))}
-                </List>
-              ) : null}
-              {tech.mistakes.length > 0 ? (
-                <>
-                  <Divider />
-                  <VStack gap={1}>
-                    <Text type="supporting">자주 하는 실수</Text>
-                    <Text size="sm">{tech.mistakes.join(' · ')}</Text>
-                  </VStack>
-                </>
-              ) : null}
-              {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
-            </VStack>
-          </XCard>
+          {/* 상자 없이 왼쪽 세로줄로 「접힌 안쪽」임만 보인다(스펙 11 2-3) */}
+          <VStack gap={4} style={FOLDED_INSIDE}>
+            {tech.steps.length > 0 ? <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} /> : null}
+            {tech.mistakes.length > 0 ? (
+              <VStack gap={1}>
+                <Text type="supporting">자주 하는 실수</Text>
+                <Text size="sm">{tech.mistakes.join(' · ')}</Text>
+              </VStack>
+            ) : null}
+            {tech.description !== undefined ? <Text size="sm">{tech.description}</Text> : null}
+          </VStack>
           {openDetail}
         </VStack>
       </Reveal>
