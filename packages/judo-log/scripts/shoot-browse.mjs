@@ -76,8 +76,8 @@ try {
     let text = await body(p);
     expect(!text.includes('최근 본 기술'), '처음에는 「최근 본 기술」 줄이 없다');
     const placeholder = await p.eval(`document.querySelector('input[aria-label="기술 검색"], input[placeholder]')?.placeholder`);
-    expect(placeholder === '기술 이름으로 찾기', `검색 입력칸 문구 「${placeholder}」`);
-    const hasIcon = await p.eval(`!!document.querySelector('input[placeholder="기술 이름으로 찾기"]')?.parentElement?.querySelector('svg')`);
+    expect(placeholder === '기술·용어 찾기', `검색 입력칸 문구 「${placeholder}」`);
+    const hasIcon = await p.eval(`!!document.querySelector('input[placeholder="기술·용어 찾기"]')?.parentElement?.querySelector('svg')`);
     expect(hasIcon, '검색 입력칸에 돋보기');
     for (const id of ['seoi-nage', 'o-soto-gari', 'o-uchi-gari', 'kesa-gatame', 'uchi-mata']) await p.hash(`#/tech/${id}`, 500);
     await p.hash('#/tech', 600);
@@ -522,7 +522,7 @@ try {
     expect((await p.eval('location.hash')) === '#/tech/seoi-nage/vs', '누르면 #/tech/seoi-nage/vs');
     text = await body(p);
     expect(text.includes("강도관에서 그냥 '세오이나게'라고 하면") && text.includes('업어치기 가이드 · 요약') && text.includes('한팔업어치기 가이드 · 핵심 포인트') && text.includes('업어떨어뜨리기 가이드 · 핵심 포인트'), '무엇이 다른지: 가이드 원문과 어느 가이드 어느 칸인지(세 문장)');
-    expect(text.includes('업어치기는 들어 올려 던지고, 업어떨어뜨리기는 끌어내려 던져요.') && text.includes('한팔업어치기는 오른팔로 상대 오른팔을 안쪽에서 감싸 안아 업어요.'), '차이 문장: 업어떨어뜨리기·한팔업어치기(2026-12-15)');
+    expect(text.includes('업어치기는 들어 올려 던지고, 업어떨어뜨리기는 끌어내려 던져요.') && text.includes('한팔업어치기는 깃을 놓고 오른팔 전체를 상대 오른겨드랑이 밑으로 넣어 상대 오른팔을 안쪽에서 끼워 안아요.'), '차이 문장: 업어떨어뜨리기·한팔업어치기(2026-12-15)');
     // 세 기술 모두 가이드가 있어 비교 줄이 보이고, 「아직 자세한 설명이 없어요」 줄은 없다(2026-12-15)
     expect(/\n거는 곳\n/.test(text) && text.includes('\n한 줄\n') && !text.includes('출처 있는 설명이 아직 없어요') && !text.includes('아직 자세한 설명이 없어요'), '세 기술 모두 비교 줄에, 빈 칸 없음');
     const tops = await p.eval(`(() => {
@@ -761,7 +761,9 @@ try {
       await p.click('걸기', 1500);
       const step = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 28) <= 0.1, 5000);
       const stepNow = await p.eval(STATE);
-      expect(step !== null && stepNow.poster < 0.1 && stepNow.scene === '발 가까이', `${w} 「걸기」 → 28초 ±0.1에 멈춤, 덮개 걷힘, 장면 「발 가까이」 (${JSON.stringify(stepNow)})`);
+      // 장면 이름은 방금 누른 바로 가기 이름(S씨 써 보기 6: 「걸기」를 눌렀는데 그 자리 장면 「발 가까이」가 떴다). 누른 칩은 눌린 표시
+      const pressed = await p.eval(`[...document.querySelectorAll('[aria-label="바로 가기"] button[aria-pressed="true"]')].map((b) => b.textContent.trim()).join('·')`);
+      expect(step !== null && stepNow.poster < 0.1 && stepNow.scene === '걸기' && pressed === '걸기', `${w} 「걸기」 → 28초 ±0.1에 멈춤, 덮개 걷힘, 장면 「걸기」, 칩 눌림 「${pressed}」 (${JSON.stringify(stepNow)})`);
       await toTop(p);
       await sleep(400);
       await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
@@ -779,7 +781,8 @@ try {
       await p.drag({ x0: xAt(18), y: s2.y, points: [xAt(19), xAt(21.4), xAt(22.6)], stepMs: 300, release: false });
       await sleep(400);
       const dragging = await p.eval(STATE);
-      expect(dragging.state !== 1 && dragging.scene === '반대쪽에서', `${w} 끄는 중: 멈추고 장면 이름 「반대쪽에서」 (${JSON.stringify(dragging)})`);
+      const pressedAfterDrag = await p.eval(`document.querySelectorAll('[aria-label="바로 가기"] button[aria-pressed="true"]').length`);
+      expect(dragging.state !== 1 && dragging.scene === '반대쪽에서' && pressedAfterDrag === 0, `${w} 끄는 중: 멈추고 장면 이름 「반대쪽에서」, 칩 눌림 풀림 (${JSON.stringify(dragging)})`);
       const dragTools = await p.eval(ROW('영상 도구'));
       expect(lineOk(dragTools, w) && (await p.overflow()).ok, `${w} 끄는 중: 도구 한 줄·넘침 없음`);
       await p.screenshot(join(OUT, `browse-scenes-${w}-drag.png`));

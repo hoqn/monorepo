@@ -47,11 +47,12 @@ export const CONFUSABLES: ConfusableGroup[] = [
         sourceIds: ['kodokan-seoi-nage'],
       },
       {
-        // 강도관 정의의 두 정의에서 다른 부분(오른팔)만
-        text: '업어치기는 오른 팔꿈치를 상대 오른겨드랑이 밑에 넣어 업고, 한팔업어치기는 오른팔로 상대 오른팔을 안쪽에서 감싸 안아 업어요.',
+        // 강도관 정의의 두 정의에서 다른 부분(오른손·오른팔)만. 두 기술 다 겨드랑이 밑으로 들어가서, 「겨드랑이 밑에 넣어」 대 「감싸 안아」로는
+        // 차이가 단계 설명과 부딪혔다(S씨 써 보기 10). 깃을 잡은 채인지(업어치기 쓰리테)와 깃을 놓고 팔 전체로 끼우는지(한팔 짓기 1·2)로 가른다
+        text: '업어치기는 오른손으로 깃을 잡은 채 오른 팔꿈치를 상대 오른겨드랑이 밑에 넣고, 한팔업어치기는 깃을 놓고 오른팔 전체를 상대 오른겨드랑이 밑으로 넣어 상대 오른팔을 안쪽에서 끼워 안아요.',
         techniqueId: 'ippon-seoi-nage',
         field: 'entry.keyPoints',
-        sourceIds: ['kodokan-definitions'],
+        sourceIds: ['kodokan-definitions', 'kodokan-ippon-seoi-nage'],
       },
       {
         // 강도관 해설이 직접 맞대어 말한 문장(Type 3). 예전의 「무릎이 매트에 닿은 채 던지면…」을 대신한다

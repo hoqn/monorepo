@@ -31,6 +31,7 @@ import { startOfWeek, todayISO } from './lib/date';
 import {
   isFirstBack,
   isLastWeekOpen,
+  canOpenRhythm,
   isRestWeek,
   isReturnMode,
   isReturnWeek,
@@ -66,7 +67,7 @@ import Tech, { openCoreViewNext } from './screens/Tech';
 import FirstTimeCard from './screens/FirstTimeCard';
 import Detail, { preloadGuide } from './screens/Detail';
 import Basics from './screens/Basics';
-import Glossary from './screens/Glossary';
+import Glossary, { openTermNext } from './screens/Glossary';
 import Review from './screens/Review';
 import Organize from './screens/Organize';
 import Handoff from './screens/Handoff';
@@ -606,14 +607,26 @@ function Shell() {
     switch (r.name) {
       case 'tech':
         return (
+          // 검색 결과를 눌러 옮기면 검색칸을 비운다(S씨 써 보기 1). 목록에서 누를 때는 이미 비어 있다
           <Tech
             query={query}
             recentViews={state.recentViews ?? []}
             reps={state.reps}
             notes={state.notes}
-            onOpenTechnique={openTechnique}
-            onOpenBasics={() => navigate(routeToPath({ name: 'basics' }))}
+            onOpenTechnique={(id) => {
+              setQuery('');
+              openTechnique(id);
+            }}
+            onOpenBasics={() => {
+              setQuery('');
+              navigate(routeToPath({ name: 'basics' }));
+            }}
             onOpenGlossary={() => navigate(routeToPath({ name: 'glossary' }))}
+            onOpenTerm={(id) => {
+              setQuery('');
+              openTermNext(id);
+              navigate(routeToPath({ name: 'glossary' }));
+            }}
           />
         );
       case 'tech-detail': {
@@ -663,6 +676,7 @@ function Shell() {
             isLastWeekOpen={isLastWeekOpen(sessionDates, state.restWeeks, today)}
             isRestWeek={isRest}
             hideDeferred={isRest || isLightWeek}
+            canOpenRhythm={canOpenRhythm(rhythm, isReturn, restCandidates(sessionDates, state.restWeeks, today))}
             onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
             planCard={
               stage === 'first' ? (
@@ -733,7 +747,7 @@ function Shell() {
       <TextInput
         label="기술 검색"
         isLabelHidden
-        placeholder="기술 이름으로 찾기"
+        placeholder="기술·용어 찾기"
         startIcon="search"
         size="lg"
         hasClear

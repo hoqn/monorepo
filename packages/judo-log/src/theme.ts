@@ -167,6 +167,19 @@ export const matbakTheme = defineTheme({
     layout: {
       base: { backgroundColor: 'var(--color-background-body)' },
     },
+    // 25. 저장 알림(토스트): 검은 상자 대신 남색 바탕 미색 글자, 모서리 12. 한 글자만 다음 줄로 넘어가지 않게 balance(S씨 써 보기 4).
+    //     Astryx는 바탕 밝기를 재서 안쪽 단추(닫기·되돌리기) 색을 정하므로 남색 위에서도 읽힌다
+    toast: {
+      base: {
+        backgroundColor: 'var(--color-accent)',
+        color: 'var(--color-on-accent)',
+        borderRadius: 'var(--radius-element)',
+        // 8번과 같은 어절 단위 줄바꿈(토스트는 Text가 아니라 테마 8번이 닿지 않는다. 없으면 「출/퇴근길」로 갈라졌다)
+        wordBreak: 'keep-all',
+        overflowWrap: 'break-word',
+        textWrap: 'balance',
+      },
+    },
     'layout-content': {
       base: { overscrollBehaviorY: 'contain' },
     },

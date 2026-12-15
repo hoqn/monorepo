@@ -173,15 +173,7 @@ export default function Detail({
         />
       ) : null}
 
-      {/* 안전 high: 한눈에 카드 바로 아래 노란 머리 + 한 줄 요약(스펙 7-2). 누르면 받는 쪽 단계.
-          하는 법(자세히 탭)보다는 위다. 자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤). */}
-      {level === 'high' ? (
-        <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonShort} />}>
-          <GuideSafetyTop tech={tech} />
-        </Suspense>
-      ) : null}
-
-      {/* 헷갈리는 기술(스펙 7-4): 안전 줄 아래, 탭 위. 묶음에 든 기술만 */}
+      {/* 헷갈리는 기술(스펙 7-4): 「한눈에」 카드 바로 아래(S씨 써 보기 8, 아래에 묻혀 못 찾았다). 묶음에 든 기술만 */}
       {confusable !== undefined ? (
         <Card padding={0} elevation="low">
           <List>
@@ -194,6 +186,14 @@ export default function Detail({
             />
           </List>
         </Card>
+      ) : null}
+
+      {/* 안전 high: 한눈에 카드(와 헷갈리는 기술 줄) 아래 노란 머리 + 한 줄 요약(스펙 7-2). 누르면 받는 쪽 단계.
+          하는 법(자세히 탭)보다는 위다. 자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤). */}
+      {level === 'high' ? (
+        <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonShort} />}>
+          <GuideSafetyTop tech={tech} />
+        </Suspense>
       ) : null}
 
       <TabList value={tab} onChange={setTab} layout="fill" size="lg">
