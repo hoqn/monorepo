@@ -185,8 +185,8 @@ describe('문장 조립(설계 2-1 꼴 10가지)', () => {
   });
 
   it('가이드 없는 기술은 이름 그대로 simple 꼴로 조립된다', () => {
-    expect(assembleSentence({ kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'ko-soto-gari' })).toBe(
-      `한 판에 한 번 ${byId('ko-soto-gari')!.ko} 걸어 보기`,
+    expect(assembleSentence({ kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'kata-guruma' })).toBe(
+      `한 판에 한 번 ${byId('kata-guruma')!.ko} 걸어 보기`,
     );
   });
 });

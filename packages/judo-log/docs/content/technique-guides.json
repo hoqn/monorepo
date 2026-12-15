@@ -1,8 +1,8 @@
 {
   "meta": {
     "version": 1,
-    "round": "정식본 1판 (입문 핵심 14개 + 2차 2개) + 3판 (입문 4개: 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기) + 4판 (헷갈리는 기술 묶음 4개: 한팔업어치기·업어떨어뜨리기·밭다리걸기·고쳐곁누르기)",
-    "accessed": "2026-12-06 ~ 2026-12-15",
+    "round": "정식본 1판 (입문 핵심 14개 + 2차 2개) + 3판 (입문 4개: 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기) + 4판 (헷갈리는 기술 묶음 4개: 한팔업어치기·업어떨어뜨리기·밭다리걸기·고쳐곁누르기) + 5판 (도장에서 자주 배우는 메치기 4개: 모두걸기·발뒤축후리기·허리튀기·허리돌리기)",
+    "accessed": "2026-12-06 ~ 2026-12-16",
     "conventions": [
       "모든 설명은 오른쪽 맞잡기(右組) 기준이다. 왼쪽 맞잡기는 좌우를 바꾼다.",
       "용어는 무너뜨리기·짓기·걸기로 통일한다. 기술마다 처음 한 번만 (구즈시)·(쓰쿠리)·(가케)를 붙인다.",
@@ -424,6 +424,38 @@
       "publisher": "International Judo Federation (judo.ijf.org)",
       "url": "https://judo.ijf.org/techniques/Kuzure-kesa-gatame",
       "accessed": "2026-12-15",
+      "kind": "web"
+    },
+    {
+      "id": "ijf-okuri-ashi-harai",
+      "title": "送足払 Okuri-ashi-harai (foot sweep)",
+      "publisher": "International Judo Federation (judo.ijf.org)",
+      "url": "https://judo.ijf.org/techniques/Okuri-ashi-harai",
+      "accessed": "2026-12-16",
+      "kind": "web"
+    },
+    {
+      "id": "ijf-ko-soto-gari",
+      "title": "小外刈 Ko-soto-gari (small outer reap)",
+      "publisher": "International Judo Federation (judo.ijf.org)",
+      "url": "https://judo.ijf.org/techniques/Ko-soto-gari",
+      "accessed": "2026-12-16",
+      "kind": "web"
+    },
+    {
+      "id": "ijf-hane-goshi",
+      "title": "跳腰 Hane-goshi (hip spring)",
+      "publisher": "International Judo Federation (judo.ijf.org)",
+      "url": "https://judo.ijf.org/techniques/Hane-goshi",
+      "accessed": "2026-12-16",
+      "kind": "web"
+    },
+    {
+      "id": "ijf-koshi-guruma",
+      "title": "腰車 Koshi-guruma (hip wheel)",
+      "publisher": "International Judo Federation (judo.ijf.org)",
+      "url": "https://judo.ijf.org/techniques/Koshi-guruma",
+      "accessed": "2026-12-16",
       "kind": "web"
     }
   ],
@@ -3095,6 +3127,368 @@
         "누르는 쪽 다리·엉덩이 위치, 받는 쪽 빠져나가기와 대비법: 출처 없음",
         "실전 상황·연결·흔한 실수·혼자 하는 연습: 출처 없음",
         "안전 항목은 누르기 일반 자료(곁누르기 가이드와 같은 출처)만 넣음"
+      ],
+      "status": "조사됨"
+    },
+    {
+      "techniqueId": "okuri-ashi-harai",
+      "summary": "상대가 옆으로 옮겨 가며 오른발을 왼발 쪽으로 옮길 때, 내 왼발로 그 발을 따라가며 쓸어 두 발을 모아 함께 넘기는 발기술. 나오는발차기와는 다른 기술이에요.",
+      "glance": "내 왼발로 그 발을 따라가며 쓸어 두 발을 모아 함께 넘기는 발기술",
+      "safety": {
+        "level": "normal",
+        "forUke": [
+          "받는 쪽이 공중에 뜨는 기술이라 늦게 배우는 편이에요(일본 학교에선 고등학교 단계). 공중에서 떨어지는 낙법이 몸에 밴 뒤 받아요",
+          "던져질 때 몸을 비틀거나 손을 짚지 않고 스스로 낙법을 쳐요"
+        ],
+        "forTori": [
+          "던질 때 내 자세를 무너뜨리지 않고, 끌어당기는 손을 놓지 않아 받는 쪽을 보호해요. 같이 쓰러지거나 감아 넣거나 머리를 처박지 않아요"
+        ],
+        "sourceIds": [
+          "mext-tebiki-ch2",
+          "ajjf-practice-step",
+          "mext-safety-2012-practice"
+        ]
+      },
+      "entry": {
+        "kuzushi": "오른쪽 옆. 상대가 왼쪽으로 옮겨 가는 동안.",
+        "steps": [
+          "무너뜨리기(구즈시): 상대가 왼쪽으로 옮겨 가게 하며 오른쪽 옆으로 기울여요.",
+          "짓기(쓰쿠리): 상대가 오른발을 왼발 쪽으로 옮길 때, 내 왼발로 그 발이 가는 쪽을 따라가요.",
+          "걸기(가케): 내 왼발로 상대 오른발을 쓸어 두 발을 모으고, 두 다리를 함께 쓸어 등으로 넘겨요."
+        ],
+        "keyPoints": [
+          "상대 발이 가는 쪽으로 따라가며 쓸어요. 거꾸로 막아 세우지 않아요.",
+          "상대 두 발이 한데 모이게 쓸어요.",
+          "나오는발차기는 앞으로 내디딘 한 발을 쓸고, 모두걸기는 옆으로 옮겨 가는 상대의 두 발을 모아 쓸어요.",
+          "나오는발차기 다음 단계로 같은 쓸기 계통인 모두걸기를 배워요."
+        ],
+        "sourceIds": [
+          "kodokan-definitions",
+          "ijf-okuri-ashi-harai",
+          "mext-tebiki-ch3"
+        ]
+      },
+      "cue": {
+        "phrase": "발 가는 쪽으로 따라 쓸기",
+        "detail": "상대 오른발이 왼쪽으로 옮겨 갈 때, 내 왼발로 그 방향을 따라가며 쓸어 두 발을 모아요.",
+        "sourceIds": [
+          "ijf-okuri-ashi-harai",
+          "kodokan-definitions"
+        ]
+      },
+      "triggers": [
+        {
+          "phrase": "옆으로 발을 모을 때",
+          "detail": "상대가 왼쪽으로 옮겨 가며 오른발을 왼발 쪽으로 옮기는 순간.",
+          "sourceIds": [
+            "ijf-okuri-ashi-harai",
+            "kodokan-definitions"
+          ]
+        }
+      ],
+      "situations": [
+        {
+          "when": "상대가 왼쪽으로 옮겨 가며 오른발을 왼발 쪽으로 옮길 때",
+          "why": "그 발이 가는 쪽으로 따라가며 쓸어 두 발을 모아 넘겨요.",
+          "sourceIds": [
+            "ijf-okuri-ashi-harai",
+            "kodokan-definitions"
+          ]
+        }
+      ],
+      "combinations": [],
+      "counters": [],
+      "mistakes": [],
+      "soloDrills": [],
+      "askInstructor": [
+        "모두걸기 할 때 두 손은 어느 쪽으로 움직여요?",
+        "대련에서 상대가 옆으로 움직이게 하려면 어떻게 해요?",
+        "모두걸기가 막히면 다음에 뭘로 이어 가요?",
+        "모두걸기 할 때 입문자가 자주 하는 실수가 뭐예요?",
+        "혼자 옆으로 따라가며 쓰는 타이밍을 연습하는 방법이 있어요?"
+      ],
+      "gaps": [
+        "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
+        "무너뜨리기에서 두 손을 쓰는 법: 출처 없음",
+        "쓰는 부위: 강도관 정의는 「왼발로 오른발을」, IJF는 「다리 전체로 두 다리를」이라 본문은 왼발로 오른발을 쓸어 두 발을 모은다로만 씀(.md 5장)",
+        "연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
+        "이 기술만의 안전 자료: 출처 없음. 나오는발차기와 같은 학교 단계 자료와 메치기 일반 지침만 넣음"
+      ],
+      "status": "조사됨"
+    },
+    {
+      "techniqueId": "ko-soto-gari",
+      "summary": "상대를 뒤나 오른쪽 뒤 모서리로 기울이고, 내 왼발 바닥으로 상대 오른발목을 바깥 뒤에서 후려 뒤로 넘기는 발기술. 안뒤축후리기와 달리 바깥쪽에서 후려요.",
+      "glance": "내 왼발 바닥으로 상대 오른발목을 바깥 뒤에서 후려 뒤로 넘기는 발기술",
+      "safety": {
+        "level": "normal",
+        "forUke": [
+          "뒤로 넘어지는 기술이라 밭다리후리기와 같은 단계식 낙법 확인을 거쳐요",
+          "몸을 낮추거나 허리를 빼며 버티지 않고, 손을 짚지 않아요. 스스로 뒤로 낙법을 쳐요"
+        ],
+        "forTori": [
+          "똑바로 서서 끌어당기는 손을 당겨 받는 쪽이 낙법을 치게 해요. 낮은 자세나 앞으로 숙인 자세로 걸지 않아요",
+          "내 자세를 무너뜨리지 않고, 끌어당기는 손을 놓지 않아 받는 쪽을 보호해요. 같이 쓰러지지 않아요"
+        ],
+        "sourceIds": [
+          "ajjf-safety-6",
+          "mext-safety-2012-practice",
+          "ajjf-practice-step"
+        ]
+      },
+      "entry": {
+        "kuzushi": "뒤 또는 오른쪽 뒤 모서리.",
+        "steps": [
+          "무너뜨리기(구즈시): 상대를 뒤나 오른쪽 뒤 모서리로 기울여요.",
+          "걸기(가케): 내 왼발 바닥으로 상대 오른발목을 뒤에서 후려 뒤로 던져요."
+        ],
+        "keyPoints": [
+          "후리는 곳은 상대 오른발목, 바깥 뒤에서. 내 왼발 바닥을 대요.",
+          "안뒤축후리기는 오른발로 상대 오른발을 안쪽에서, 발뒤축후리기는 왼발로 상대 오른발을 바깥쪽에서 후려요.",
+          "뒤로 바로 거는 공격으로 먼저 익히고, 그다음 빗당겨치기를 되치는 기술로 익혀요."
+        ],
+        "sourceIds": [
+          "kodokan-definitions",
+          "ijf-ko-soto-gari",
+          "bja-technical-frameworks"
+        ]
+      },
+      "cue": {
+        "phrase": "발바닥으로 발목 뒤를",
+        "detail": "내 왼발 바닥을 상대 오른발목 뒤에 대고 후려요.",
+        "sourceIds": [
+          "ijf-ko-soto-gari"
+        ]
+      },
+      "triggers": [
+        {
+          "phrase": "뒤로 기울면",
+          "detail": "상대가 뒤나 오른쪽 뒤 모서리로 기울었을 때.",
+          "sourceIds": [
+            "ijf-ko-soto-gari",
+            "kodokan-definitions"
+          ]
+        },
+        {
+          "phrase": "빗당겨치기 걸어 오면",
+          "detail": "상대가 빗당겨치기를 걸어 올 때 되받아 걸어요.",
+          "sourceIds": [
+            "bja-technical-frameworks"
+          ]
+        }
+      ],
+      "situations": [
+        {
+          "when": "상대가 뒤나 오른쪽 뒤 모서리로 기울었을 때",
+          "why": "뒤로 무너뜨린 뒤에 발목을 후려요.",
+          "sourceIds": [
+            "ijf-ko-soto-gari",
+            "kodokan-definitions"
+          ]
+        },
+        {
+          "when": "상대가 빗당겨치기를 걸어 올 때",
+          "why": "빗당겨치기를 되치는 기술로도 배워요.",
+          "sourceIds": [
+            "bja-technical-frameworks"
+          ]
+        }
+      ],
+      "combinations": [],
+      "counters": [],
+      "mistakes": [],
+      "soloDrills": [],
+      "askInstructor": [
+        "발뒤축후리기와 안뒤축후리기는 언제 골라 써요?",
+        "발뒤축후리기 할 때 두 손은 어느 쪽으로 당겨요?",
+        "발뒤축후리기가 막히면 다음에 뭘로 이어 가요?",
+        "빗당겨치기를 발뒤축후리기로 되칠 때는 어느 순간에 들어가요?",
+        "발뒤축후리기 할 때 입문자가 자주 하는 실수가 뭐예요?"
+      ],
+      "gaps": [
+        "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
+        "짓기(쓰쿠리) 단계(발 놓는 법)·두 손을 쓰는 법: 출처 없음",
+        "영국유도협회 자료는 같은 문서 안에서 빗당겨치기 되치기를 발뒤축후리기·걸기(본문)와 안뒤축후리기·걸기(요약표)로 다르게 적음. 빗당겨치기 가이드와 같이 본문 쪽을 씀(.md 5장)",
+        "연결·되치기 대비법·흔한 실수·혼자 하는 연습: 출처 없음",
+        "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침과 메치기 일반 지침만 넣음"
+      ],
+      "status": "조사됨"
+    },
+    {
+      "techniqueId": "hane-goshi",
+      "summary": "상대를 앞이나 오른쪽 앞으로 기울여 내 몸 오른쪽에 끌어붙이고, 오른허리 뒤쪽과 오른다리로 함께 튕겨 올려 던지는 허리기술. 받는 쪽이 공중에 높이 뜨고 거는 쪽이 한 다리로 서는 기술이라 학교 과정은 고등학교 단계에 둬요.",
+      "glance": "오른허리 뒤쪽과 오른다리로 함께 튕겨 올려 던지는 허리기술",
+      "safety": {
+        "level": "high",
+        "forUke": [
+          "받는 쪽이 공중에 높이 뜬 채 떨어져요. 다른 메치기의 낙법이 몸에 밴 뒤 받아요",
+          "던져질 때 몸을 비틀거나 손을 짚지 않고, 점수를 안 주려고 머리로 버티지 않아요. 스스로 낙법을 쳐요"
+        ],
+        "forTori": [
+          "머리부터 매트로 처박히듯 걸지 않아요. 목을 크게 다칠 수 있어요",
+          "감아 넣거나 같이 쓰러지지 않아요. 끌어당기는 손을 놓지 않아 받는 쪽을 보호해요",
+          "다른 메치기를 익힌 뒤에 배워요. 거는 쪽이 한 다리로 서므로 덜 안정적이에요"
+        ],
+        "sourceIds": [
+          "mext-tebiki-ch2",
+          "ajjf-safety-6",
+          "ajjf-practice-step",
+          "mext-safety-2012-practice"
+        ]
+      },
+      "entry": {
+        "kuzushi": "앞 또는 오른쪽 앞.",
+        "steps": [
+          "무너뜨리기(구즈시): 상대를 앞이나 오른쪽 앞으로 기울여요.",
+          "짓기(쓰쿠리): 상대를 내 몸 오른쪽에 끌어붙여요.",
+          "걸기(가케): 오른허리 뒤쪽과 오른다리를 함께 튕겨 올려 상대를 던져요."
+        ],
+        "keyPoints": [
+          "허리와 다리를 따로 쓰지 않고 한꺼번에 튕겨 올려요.",
+          "허리후리기 다음 단계로 허벅다리걸기·허리튀기를 배워요."
+        ],
+        "sourceIds": [
+          "kodokan-definitions",
+          "ijf-hane-goshi",
+          "mext-tebiki-ch3"
+        ]
+      },
+      "cue": {
+        "phrase": "허리와 다리 함께 튕기기",
+        "detail": "상대를 내 몸 오른쪽에 끌어붙인 채, 오른허리 뒤쪽과 오른다리를 한꺼번에 튕겨 올려요.",
+        "sourceIds": [
+          "ijf-hane-goshi",
+          "kodokan-definitions"
+        ]
+      },
+      "triggers": [
+        {
+          "phrase": "앞으로 쏠리면",
+          "detail": "상대가 앞이나 오른쪽 앞으로 기울었을 때.",
+          "sourceIds": [
+            "kodokan-definitions",
+            "ijf-hane-goshi"
+          ]
+        }
+      ],
+      "situations": [
+        {
+          "when": "상대가 앞이나 오른쪽 앞으로 기울었을 때",
+          "why": "앞으로 무너뜨린 뒤에 끌어붙여 튕겨 올려요.",
+          "sourceIds": [
+            "kodokan-definitions",
+            "ijf-hane-goshi"
+          ]
+        }
+      ],
+      "combinations": [],
+      "counters": [
+        {
+          "byTechniqueId": null,
+          "name": "허리튀기되치기 (跳腰返, 하네고시가에시)",
+          "howToAvoid": "",
+          "sourceIds": [
+            "kodokan-definitions"
+          ]
+        }
+      ],
+      "mistakes": [],
+      "soloDrills": [],
+      "askInstructor": [
+        "제가 허리튀기를 배워도 되는 단계인지 봐 주실 수 있어요?",
+        "허리후리기와 허리튀기는 어떻게 달라요?",
+        "허리튀기 할 때 오른다리는 상대 어디에 대요?",
+        "허리튀기를 걸 때 상대가 제 축발을 후려 되치면 어떻게 대비해요?",
+        "허리튀기가 막히면 다음에 뭘로 이어 가요?"
+      ],
+      "gaps": [
+        "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
+        "오른다리를 상대 어디에 대는지, 짓기에서 발 놓는 법: 출처 없음(정의와 IJF 모두 「오른다리로 튕겨」까지)",
+        "되치기 대비법: 정의만 확인",
+        "허리튀기감아치기(跳巻込): 강도관 정의는 있지만 통합 DB에 없는 기술이라 연결 칸에 넣지 않음",
+        "연결·흔한 실수·혼자 하는 연습: 출처 없음",
+        "이 기술만의 사고 자료: 출처 없음. 머리부터 처박히는 사고 자료는 허벅다리걸기·허리후리기를 들고, 이 기술에는 「허벅다리걸기 등」의 지침만 넣음"
+      ],
+      "status": "조사됨"
+    },
+    {
+      "techniqueId": "koshi-guruma",
+      "summary": "상대를 앞이나 오른쪽 앞으로 기울이고, 오른팔로 상대 목을 감아 안은 채 허리를 깊이 넣어 허리를 축으로 돌려 던지는 허리기술. 크게 돌리는 동작으로 상대를 허리 너머로 넘겨요.",
+      "glance": "오른팔로 상대 목을 감아 안은 채 허리를 깊이 넣어 허리를 축으로 돌려 던지는 허리기술",
+      "safety": {
+        "level": "normal",
+        "forUke": [
+          "던져질 때 몸을 낮추거나 허리를 빼며 버티지 않고, 손을 짚지 않아요. 스스로 낙법을 쳐요"
+        ],
+        "forTori": [
+          "똑바로 서서 끌어당기는 손을 당겨 받는 쪽이 낙법을 치게 해요. 낮은 자세나 앞으로 숙인 자세로 걸지 않아요",
+          "내 자세를 무너뜨리지 않고, 끌어당기는 손을 놓지 않아 받는 쪽을 보호해요. 같이 쓰러지거나 감아 넣거나 머리를 처박지 않아요"
+        ],
+        "sourceIds": [
+          "mext-safety-2012-practice",
+          "ajjf-practice-step"
+        ]
+      },
+      "entry": {
+        "kuzushi": "앞 또는 오른쪽 앞.",
+        "steps": [
+          "무너뜨리기(구즈시): 상대를 앞이나 오른쪽 앞으로 기울여요.",
+          "짓기(쓰쿠리): 오른팔로 상대 목을 감아 안고, 오른허리를 깊이 넣어 상대 몸에 단단히 붙여요.",
+          "걸기(가케): 상대를 끌어 올리며 허리를 축으로 크게 돌려 허리 너머로 던져요."
+        ],
+        "keyPoints": [
+          "허리를 깊이 넣어 상대 몸에 단단히 붙여요. 그 허리가 돌리는 축이에요.",
+          "허리껴치기는 오른팔을 상대 왼겨드랑이 밑으로 넣어 허리를 안고, 허리돌리기는 오른팔로 상대 목을 감아 안아요."
+        ],
+        "sourceIds": [
+          "kodokan-definitions",
+          "ijf-koshi-guruma"
+        ]
+      },
+      "cue": {
+        "phrase": "허리를 축으로 크게 돌리기",
+        "detail": "허리를 깊이 넣어 상대 몸에 붙인 채, 허리를 축으로 상대를 크게 돌려 넘겨요.",
+        "sourceIds": [
+          "kodokan-definitions",
+          "ijf-koshi-guruma"
+        ]
+      },
+      "triggers": [
+        {
+          "phrase": "앞으로 끌려 나오면",
+          "detail": "상대가 앞이나 오른쪽 앞으로 기울었을 때.",
+          "sourceIds": [
+            "kodokan-definitions",
+            "ijf-koshi-guruma"
+          ]
+        }
+      ],
+      "situations": [
+        {
+          "when": "상대가 앞이나 오른쪽 앞으로 기울었을 때",
+          "why": "앞으로 무너뜨린 뒤에 허리를 넣어요.",
+          "sourceIds": [
+            "kodokan-definitions",
+            "ijf-koshi-guruma"
+          ]
+        }
+      ],
+      "combinations": [],
+      "counters": [],
+      "mistakes": [],
+      "soloDrills": [],
+      "askInstructor": [
+        "허리껴치기와 허리돌리기는 언제 골라 써요?",
+        "허리돌리기 할 때 오른팔은 목을 감아요, 깃을 잡아요?",
+        "허리돌리기는 대련에서 어떤 순간에 들어가요?",
+        "허리돌리기가 막히면 다음에 뭘로 이어 가요?",
+        "허리돌리기 할 때 입문자가 자주 하는 실수가 뭐예요?"
+      ],
+      "gaps": [
+        "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
+        "오른팔: 강도관 정의는 「오른팔로 목을 감아」, IJF는 「깃을 계속 잡은 채」라 본문은 강도관 정의로만 씀(.md 5장). 사범님 질문으로 남김",
+        "되치기·연결·흔한 실수·혼자 하는 연습: 출처 없음",
+        "이 기술만의 안전 자료: 출처 없음. 메치기 일반 지침(문부과학성 2012, 전일본유도연맹 연습 단계)만 넣음"
       ],
       "status": "조사됨"
     }
