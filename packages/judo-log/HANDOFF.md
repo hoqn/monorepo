@@ -95,7 +95,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/glance.ts` | 한 줄(`glance`) 규칙: 원문 어절을 지우기만 했는지(`isEojeolSubsequence`), 가이드 없는 기술의 첫 문장, 괄호 속 한자 숨기기, 낱말 풀이 칩 찾기(`termsIn`) |
 | `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
 | `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 초안 11개는 2026-12-14 「오너 확인」), 용어 데이터에 없어 풀지 못한 낱말 |
-| `docs/content/video-scene-check.md` `.html` | 장면·단계 표(영상 4개 44줄: 「S씨 확인」 38, 다시 잰 단계 「사람 확인 전」 6, 「앱 이름」·「바로 가기」 칸, 맨 위 「장면 이름 기준」)와 캡처(`video-scene-check/`). `.html`은 S씨 확인 파일(`scripts/scene-check-html.mjs`가 표에서 만든다, 「사람 확인 전」 줄만 링크·「맞아요 / 고칠 시각」). 「S씨 확인」 줄만 `VIDEO_SCENES`에 싣고 `video-scene-table.test.ts`가 표와 데이터를 맞춘다 |
+| `docs/content/video-scene-check.md` `.html` | 장면·단계 표(영상 4개 43줄, 모두 「S씨 확인」, 「앱 이름」·「바로 가기」 칸, 맨 위 「장면 이름 기준」)와 캡처(`video-scene-check/`). `.html`은 S씨 확인 파일(`scripts/scene-check-html.mjs`가 표에서 만든다, 「사람 확인 전」 줄만 링크·「맞아요 / 고칠 시각」). 「S씨 확인」 줄만 `VIDEO_SCENES`에 싣고 `video-scene-table.test.ts`가 표와 데이터를 맞춘다 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 41개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
 | `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 목표」 카드(스펙 8-3 말): 문장(display-3)·힘 줄 곳·사다리 「4단계 중 2단계」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |
@@ -571,6 +571,16 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
     바로 가기: 안뒤축후리기 「반대쪽 발」 24.50, 업어치기 「옆 가까이」 31.00, 안다리후리기 「발 가까이」 36.50. 밭다리후리기는 장면 바로 가기를 달지 않는다(단계 세 개를 둘 자리, Z씨 결정).
     지금 앱의 바로 가기 줄: 안뒤축후리기 「반대쪽 발 · 짓기 · 걸기」, 업어치기 「옆 가까이」, 밭다리후리기 없음(눈금 8·장면 이름만), 안다리후리기 「걸기 · 발 가까이」. 화면 `browse-scenes-{375,320}-<기술>.png`.
     새 클론(`5afb93e`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(41파일 691)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과. `check-video-pause.mjs`(36 ok)·`shoot-browse.mjs scenes`(공개 데이터) 통과.
+  - **S씨 재확인·이름 두 개·캡처 고침(2026-12-15).** 위 줄의 「사람 확인 전」 6줄과 바로 가기는 이렇게 바뀌었다(위가 옛 기록).
+    S씨 재확인: 업어치기 짓기 34.00·걸기 35.50, 안다리후리기 짓기 15.00, 밭다리후리기 짓기 12.50(조금 확신 없음 메모) 확인, 밭다리후리기 걸기는 12.75 → 13.00(받는 쪽 다리가 뜸, S씨 시각).
+    밭다리후리기 무너뜨리기 12.00은 **뺐다**(허리 아래 판이라 기우는 모습이 안 보여 초보가 발동작으로 오해할 수 있음). 표 43줄 모두 「S씨 확인」, 확인 파일은 다시 볼 줄 없음.
+    이름(Z씨 결정): 안뒤축후리기 11.50 「다리 가까이」(허리 아래 다리 전체), 24.50 바로 가기 「발 가까이」(「반대쪽 발」은 쓰지 않음).
+    **글자 수 규칙을 나눴다**: 바로 가기 단추(단계·`isShortcut` 장면)는 5글자(`MARK_LABEL_MAX`), 바로 가기가 아닌 장면 이름은 6글자(`SCENE_LABEL_MAX`).
+    표 → 데이터는 `scripts/scene-data-from-table.mjs`, 표 → 확인 파일은 `scripts/scene-check-html.mjs`.
+    지금 바로 가기 줄: 안뒤축후리기 「발 가까이 · 짓기 · 걸기」, 업어치기 「옆 가까이 · 짓기 · 걸기」, 밭다리후리기 「짓기 · 걸기」, 안다리후리기 「짓기 · 걸기 · 발 가까이」(375·320 한 줄). 멈췄을 때 「다리 가까이」 캡처 `browse-scenes-{375,320}-ko-uchi-gari-leg.png`.
+    **헤드리스 캡처에서 영상이 상자 절반 크기로 그려지던 것**은 앱이 아니라 캡처 문제였다: Chrome이 2026-12-15 158 → 159로 자동 업데이트된 뒤 deviceScaleFactor 2에서 다른 프로세스 iframe을 절반으로 그렸다.
+    3eacb68 앱을 같은 Chrome으로 찍어도 같고, 상자·iframe·iframe 안 video는 모두 343×193(375)·288×162(320)로 꽉 찬다. `cdp.mjs`가 사이트 격리를 끄고 찍는다(웹 보안은 그대로, `CDP_SITE_ISOLATION=1`로 되돌림).
+    새 클론(`6b0ff4e`)에서 grep(비어 있음)·tsc·test(41파일 692)·두 빌드 통과, `check-video-pause.mjs`(36 ok)·`shoot-browse.mjs scenes` 통과.
 - **스펙 7 완료 확인(2026-12-13).** 11개 모두 통과: 1~10은 `shoot-browse.mjs`(79개 확인, 375×812·320×568), 11은 `glance.test.ts`·`confusables.test.ts`·`recent-views.test.ts`·`migrate`.
   예외 두 가지: 7번의 「괄호 속 한자 없음」은 「출처 전체」의 원 제목은 빼고 본다(원문 그대로 둠), 10번의 44px은 글 속 출처 링크를 뺀다(예전부터 글자 높이, 10장 질문).
   새 클론에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(553)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
@@ -672,7 +682,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
 - 「봤어요」 기록(`reviewSeen`)은 아직 아무 화면·검증 숫자에도 쓰지 않는다. 검증 데이터에 셀지.
 - 실기기: 홈 화면 앱(iOS 독립 실행)에서 hidden 때 새 버전으로 바뀌는지, 바뀐 뒤 돌아오면 보던 주소에서 열리는지(헤드리스에서만 확인).
 
-**(스펙 7) 오너 확인.** 한눈에 한 줄 11개는 2026-12-14 확인됨(`glance-check.md` 「오너 확인」). 장면·단계 표는 2026-12-15 S씨가 38줄 확인(`VIDEO_SCENES`에 실음). 남은 것은 다시 잰 단계 6줄(`video-scene-check.html`, 「사람 확인 전」).
+**(스펙 7) 오너 확인.** 한눈에 한 줄 11개는 2026-12-14 확인됨(`glance-check.md` 「오너 확인」). 장면·단계 표는 2026-12-15 S씨가 43줄 모두 확인(재확인 포함, `VIDEO_SCENES`에 실음).
 
 **(스펙 7) 정해 주면 좋을 것.**
 - 글 속 출처 링크(높이 21 안팎)는 44 규칙 밖으로 두었다(예전부터 글자 높이). 바꿀지.
