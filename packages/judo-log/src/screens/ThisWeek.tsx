@@ -460,7 +460,7 @@ export default function ThisWeek({
               />
             )}
           </List>
-          {queue.deferredCount > 0 && !plan.isAllDone && !hideDeferred ? (
+          {queue.deferredCount > 0 && queue.cards.length > 0 && !plan.isAllDone && !hideDeferred ? (
             <Text type="supporting">
               밀린 카드가 많아서 오늘은 중요한 것부터 {queue.cards.length}장만 볼게요. 나머지 {queue.deferredCount}장은
               내일 이어서 봐요.

@@ -1,5 +1,5 @@
 import type { AppState, Card, Grade, Session } from '../types';
-import { addDays, diffDays, startOfWeek, type DateString } from './date';
+import { addDays, formatNextDay, startOfWeek, type DateString } from './date';
 import { RETURN_LIMIT, isReturnMode, isReturnWeek } from './rhythm';
 import { applyPlans, rehearsalOf } from './plan-cards';
 import { seedsAllowed } from './first-week';
@@ -43,18 +43,10 @@ export function queueOptionsOf(state: AppState, today: DateString): QueueOptions
     // 다녀온 주는 쉬는 주로 표시돼 있어도 쉬는 주가 아니다
     restWeeks: state.restWeeks.filter((w) => !went.has(w)),
     isReturn,
-    ...(isReturn || isReturnWeek(state.sessions, today) ? { limit: Math.max(0, RETURN_LIMIT - seenToday(state, today)) } : {}),
+    // 하루 상한은 그날 이미 본 장수와 합쳐 센다(`buildQueue`). 복귀 때 5장을 끝냈으면 그날은 더 권하지 않는다
+    ...(isReturn || isReturnWeek(state.sessions, today) ? { limit: RETURN_LIMIT } : {}),
     ...(seedsAllowed(state, today) ? {} : { seeds: false }),
   };
-}
-
-/** 오늘 이미 본 장수(평가한 카드와 떠올린 계획 카드). 복귀 때 5장을 끝냈으면 그날은 더 권하지 않는다 */
-function seenToday(state: AppState, today: DateString): number {
-  const graded = new Set(state.reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
-  state.cards.forEach((c) => {
-    if (c.rehearsedAt === today) graded.add(c.id);
-  });
-  return graded.size;
 }
 
 interface Progress {
@@ -121,22 +113,42 @@ export function reviewNow(state: AppState, today: DateString): ReviewNow {
 }
 
 /**
- * 오늘 평가한 내 카드가 다시 나오는 날 중 가장 이른 날까지 며칠(복습 끝 「내 카드는 N일 뒤에 다시 나와요」, 스펙 6-4).
+ * 오늘 평가한 내 카드가 다시 나오는 날 중 가장 이른 날(복습 끝 「내 카드는 12월 23일(수)에 다시 나와요」, 스펙 6-4·복습 흐름 2).
  * 큐와 같은 조건(`queueOptionsOf` → `nextReviewDate`)이라 앞당김도 반영한다. 오늘 본 내 카드가 없으면 null.
  */
-export function ownCardsBackInDays(state: AppState, today: DateString): number | null {
+export function ownCardsBackOn(state: AppState, today: DateString): DateString | null {
   const graded = new Set(state.reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
   const options = queueOptionsOf(state, today);
-  const days = state.cards
+  const dates = state.cards
     .filter((c) => graded.has(c.id) && isOwnCard(c) && c.archivedAt === undefined)
-    .map((c) => diffDays(today, nextReviewDate(c, options)));
-  return days.length === 0 ? null : Math.min(...days);
+    .map((c) => nextReviewDate(c, options))
+    .sort();
+  return dates[0] ?? null;
 }
 
-/** 복습 끝 설명. 오늘 본 내 카드가 없으면 지금 그대로 */
-export function reviewDoneCopy(ownBackInDays: number | null): string {
-  if (ownBackInDays === null) return '내일 또 몇 장 꺼내 둘게요';
-  return `내 카드는 ${ownBackInDays <= 1 ? '내일' : `${ownBackInDays}일 뒤에`} 다시 나와요`;
+export interface ReviewDone {
+  /** 끝 화면 설명 */
+  description: string;
+  /** 지금 더 볼 수 있는 장수(「이번 주」의 「복습 N장」과 같은 값, `reviewNow().next`). 0이면 오늘은 끝 */
+  more: number;
+}
+
+/**
+ * 복습 끝 화면(복습 흐름 1·2). 「이번 주」와 같은 계산(`reviewNow`)을 써서, 오늘 몫을 끝냈으면 둘 다 끝으로 보이고
+ * 정말 더 볼 카드가 있으면 끝 화면도 그 장수를 말한다. 상한에 걸려 내일로 넘어간 카드가 있으면 그것도 말한다.
+ */
+export function reviewDone(state: AppState, today: DateString): ReviewDone {
+  const now = reviewNow(state, today);
+  const more = now.isResumable ? 0 : now.next.length;
+  const deferred = more === 0 ? now.queue.deferredCount : 0;
+  const backOn = ownCardsBackOn(state, today);
+  const when = backOn === null ? null : formatNextDay(today, backOn);
+  const parts = [
+    when !== null ? `내 카드는 ${when === '내일' ? when : `${when}에`} 다시 나와요` : null,
+    more > 0 ? `아직 ${more}장 더 볼 수 있어요` : null,
+    deferred > 0 ? `나머지 ${deferred}장은 내일 이어서 봐요` : null,
+  ].filter((p): p is string => p !== null);
+  return { description: parts.length > 0 ? parts.join(' · ') : '내일 또 몇 장 꺼내 둘게요', more };
 }
 
 /** 복습 큐를 고정해 둔다. 앱을 껐다 켜도 같은 순서로 그 자리부터 이어진다. 하던 것이 남았으면 그대로 둔다. */

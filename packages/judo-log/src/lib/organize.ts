@@ -1,8 +1,9 @@
-import type { AppState, Card, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
+import type { AppState, Card, CardType, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import { byId } from '../data/techniques';
-import { addDays, diffDays, type DateString } from './date';
+import { addDays, formatNextDay, type DateString } from './date';
 import { applyGrade, intervalDays, nextReviewDate, type QueueOptions } from './scheduler';
 import { hasStepCard } from './step-cards';
+import { withJosa } from './josa';
 
 /**
  * 정리로 새로 만든 카드의 첫 단계. 0이라 첫 복습은 다음 날, 그다음은 3 → 7 → 14 → 30일(스펙 6-1).
@@ -43,6 +44,28 @@ export function techniquesToOrganize(session: Session): string[] {
 export function organizeWork(session: Session): { techniqueIds: string[]; unknownNotes: number } {
   const wasOrganized = session.organizedAt !== undefined || session.organizedTechniqueIds !== undefined;
   return { techniqueIds: techniquesToOrganize(session), unknownNotes: wasOrganized ? 0 : session.unknownNotes.length };
+}
+
+/**
+ * 이번 정리에서 묻지 않는 이 기록의 기술을 알리는 줄(복습 흐름 5, PO 결정 2026-12-16). 보조 글자 한 줄씩.
+ * 개수 제한이 있는 것이 아니다: 정리한(또는 건너뛴) 기록에 기록 고치기로 기술을 더하면 더한 기술만 묻는다(스펙 8-5, `editRecord`).
+ * 그래서 「업어치기·안다리후리기」 기록인데 안다리후리기만 물으면 왜인지 몰랐다.
+ * - 이미 정리한 기술: 「업어치기는 전에 정리했어요」
+ * - 건너뛴 기술: 「업어치기는 건너뛰었어요 · 기록 고치기에서 적을 수 있어요」(「건너뛴 기술 적기」로 돌아온다)
+ * 기술이 여럿이면 「업어치기·밭다리후리기는 …」으로 묶는다. 「건너뛴 기술 적기」로 들어온 정리(`organizedAt`이 있음)에는 없다.
+ */
+export function notAskedLines(session: Session): string[] {
+  if (session.organizedAt !== undefined || session.organizedTechniqueIds === undefined) return [];
+  const asking = new Set(techniquesToOrganize(session));
+  const skipped = new Set(session.skippedTechniqueIds ?? []);
+  const others = [...new Set(session.techniqueIds)].filter((id) => !asking.has(id));
+  const names = (ids: string[]) => withJosa(ids.map((id) => byId(id)?.ko ?? id).join('·'), '는');
+  const done = others.filter((id) => !skipped.has(id));
+  const left = others.filter((id) => skipped.has(id));
+  return [
+    ...(done.length > 0 ? [`${names(done)} 전에 정리했어요`] : []),
+    ...(left.length > 0 ? [`${names(left)} 건너뛰었어요 · 기록 고치기에서 적을 수 있어요`] : []),
+  ];
 }
 
 /** 정리할 것이 남은 기록인가. 정리 전이거나, 정리했어도 건너뛴 기술이 남았다 */
@@ -220,7 +243,8 @@ function cardToPull(cards: Card[], tech: Technique): Card | undefined {
  *
  * 이 기록의 초안은 여기서 지운다.
  *
- * `made`는 실제로 만든 카드 수(당긴 카드는 빼고). 화면의 「카드 N장이 생겼어요」가 이 값을 쓴다.
+ * `made`는 실제로 만든 카드 수(당긴 카드는 빼고). 화면의 「카드 N장이 생겼어요」가 이 값을, 그 아래 종류 한 줄(`madeKindsLine`)이
+ * `madeCards`를 쓴다.
  */
 export function organizeState(
   prev: AppState,
@@ -228,7 +252,7 @@ export function organizeState(
   entries: OrganizeEntry[],
   today: DateString,
   createCardId: () => string,
-): { state: AppState; made: number } {
+): { state: AppState; made: number; madeCards: Card[] } {
   const cards: Card[] = [...prev.cards];
   const notes = { ...prev.notes };
   const skippedTechniqueIds: string[] = [];
@@ -295,6 +319,7 @@ export function organizeState(
       organizeDraft: prev.organizeDraft?.sessionId === sessionId ? keptDraft(prev.organizeDraft, left) : prev.organizeDraft,
     },
     made: cards.length - prev.cards.length,
+    madeCards: cards.slice(prev.cards.length),
   };
 }
 
@@ -321,15 +346,11 @@ function organizedSession(session: Session, entries: OrganizeEntry[], skipped: s
 }
 
 /**
- * 방금 메모를 쓴 기술의 새 카드가 며칠 뒤에 처음 나오는지. 날이 다르면 가장 이른 날.
+ * 방금 메모를 쓴 기술의 새 카드가 처음 나오는 날. 날이 다르면 가장 이른 날.
  * 건너뛴 기술은 세지 않으므로 모두 건너뛰었으면 null이다.
  */
-export function daysUntilFirstReview(
-  cards: Card[],
-  memoTechniqueIds: string[],
-  options: QueueOptions,
-): number | null {
-  const days = cards
+export function firstReviewDate(cards: Card[], memoTechniqueIds: string[], options: QueueOptions): DateString | null {
+  const dates = cards
     .filter(
       (c) =>
         c.type === '내 메모' &&
@@ -337,19 +358,34 @@ export function daysUntilFirstReview(
         c.techniqueId !== undefined &&
         memoTechniqueIds.includes(c.techniqueId),
     )
-    .map((c) => diffDays(options.today, nextReviewDate(c, options)));
-  return days.length === 0 ? null : Math.min(...days);
-}
-
-/** 「내일」 / 「N일 뒤」 */
-export function dayWord(days: number): string {
-  return days <= 1 ? '내일' : `${days}일 뒤`;
+    .map((c) => nextReviewDate(c, options))
+    .sort();
+  return dates[0] ?? null;
 }
 
 /**
- * 정리 끝 문구(스펙 6-4). `firstReviewDays`는 `daysUntilFirstReview` 값.
- * 정리 끝(`Handoff`) 제목 아래 설명이다. 메모를 쓴 카드가 없으면(모두 건너뜀) null
+ * 정리 끝 문구(스펙 6-4, 복습 흐름 2). `date`는 `firstReviewDate` 값. 복습 끝과 같은 날짜 말(`formatNextDay`)로
+ * 「내일 복습에 먼저 나와요」 / 「12월 23일(수) 복습에 먼저 나와요」. 메모를 쓴 카드가 없으면(모두 건너뜀) null
  */
-export function organizedCopy(firstReviewDays: number | null): string | null {
-  return firstReviewDays === null ? null : `${dayWord(firstReviewDays)} 복습에 먼저 나와요`;
+export function organizedCopy(date: DateString | null, today: DateString): string | null {
+  return date === null ? null : `${formatNextDay(today, date)} 복습에 먼저 나와요`;
+}
+
+/** 생긴 카드 종류의 화면 이름(정리 끝 「내 문장 1장 · 단계 1장」, 복습 흐름 6) */
+const MADE_KIND_LABEL: Record<CardType, string> = {
+  '내 메모': '내 문장',
+  순서: '단계',
+  명칭: '이름',
+  상황: '상황',
+  심상: '떠올리기',
+};
+
+/** 정리로 새로 생긴 카드를 종류별로 한 줄(「내 문장 1장 · 단계 1장」). 생긴 카드가 없으면 null */
+export function madeKindsLine(made: Card[]): string | null {
+  const order: CardType[] = ['내 메모', '순서', '명칭', '상황', '심상'];
+  const parts = order
+    .map((type) => ({ type, n: made.filter((c) => c.type === type).length }))
+    .filter(({ n }) => n > 0)
+    .map(({ type, n }) => `${MADE_KIND_LABEL[type]} ${n}장`);
+  return parts.length === 0 ? null : parts.join(' · ');
 }

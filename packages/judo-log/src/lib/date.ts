@@ -83,6 +83,16 @@ export function formatShortDate(date: DateString): string {
   return `${d.getMonth() + 1}/${d.getDate()} (${weekdayLabel(d.getDay())})`;
 }
 
+/**
+ * 다음에 다시 나오는 날(복습 흐름 2): 「내일」 / 「12월 23일(수)」. 정리 끝 「… 복습에 먼저 나와요」와
+ * 복습 끝 「내 카드는 … 다시 나와요」가 같은 말로 쓴다. 날짜는 `nextReviewDate`로 계산한 실제 날이다.
+ */
+export function formatNextDay(today: DateString, date: DateString): string {
+  if (diffDays(today, date) <= 1) return '내일';
+  const d = toDate(date);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일(${weekdayLabel(d.getDay())})`;
+}
+
 /** 앞으로 며칠 남았는지 해요체 문구 조각: "오늘" / "내일" / "3일 뒤" */
 export function formatDaysAhead(from: DateString, to: DateString): string {
   const gap = diffDays(from, to);

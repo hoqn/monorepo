@@ -4,8 +4,8 @@
  *
  *   node scripts/shoot-my-cards.mjs [기준 주소]   # docs/design-pass/my-cards-*.png
  *
- * 기대와 다르면 실패로 끝난다: 정리 끝 문구(계획 있을 때도 정리 끝으로 바로, 스펙 8-2), 이번 주 「내 카드 4장부터」, 다음 날 복습 10장 중 1~4번째가
- * 내 카드이고 기본 카드에만 「기본 카드」 표시, 복습 끝 「내 카드는 3일 뒤에 다시 나와요」, 이미 있던 카드의 복습일이 그대로인지.
+ * 기대와 다르면 실패로 끝난다: 정리 끝 문구(계획 있을 때도 정리 끝으로 바로, 스펙 8-2), 이번 주 「내 카드 4장부터」, 다음 날 복습 8장(기본 카드는 절반까지) 중 1~4번째가
+ * 내 카드이고 기본 카드에만 「기본 카드」 표시, 복습 끝 「내 카드는 12월 N일(요일)에 다시 나와요」(3일 뒤), 이미 있던 카드의 복습일이 그대로인지.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -184,15 +184,15 @@ try {
     const before = (await stored(p)).cards;
     const week = await body(p);
     expect(/약 \d+분 · 내 카드 4장부터/.test(week), '이번 주 할 일 줄 「약 N분 · 내 카드 4장부터」');
-    expect(week.includes('복습 10장'), '이번 주 「복습 10장」(내 카드 4 + 기본 카드 6)');
+    expect(week.includes('복습 8장'), '이번 주 「복습 8장」(내 카드 4 + 기본 카드 4, 절반까지)');
     await shot(p, 'week');
     await narrow('next-day', '#/', async () => {}, 'week');
 
-    await p.click('복습 10장', 1200);
+    await p.click('복습 8장', 1200);
     const s = await stored(p);
     const queue = s.reviewProgress?.queue ?? [];
     const own = new Set(['m-seoi', 'm-seoi-step', 'm-osoto', 'm-osoto-step']);
-    expect(queue.length === 10, `오늘 복습 10장 (${queue.length})`);
+    expect(queue.length === 8, `오늘 복습 8장 (${queue.length})`);
     expect(queue.slice(0, 4).every((id) => own.has(id)), `1~4번째가 내 카드 (${queue.slice(0, 4).join(', ')})`);
     expect(!(await body(p)).includes('기본 카드'), '내 카드에는 「기본 카드」 표시가 없다');
     await shot(p, 'review-own');
@@ -208,19 +208,21 @@ try {
         await q.click('기억나요', 600);
       }
     }, 'review-seed');
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       await p.click('답 확인', 500);
       await p.click('기억나요', 700);
     }
     const done = await body(p);
-    expect(done.includes('내 카드는 3일 뒤에 다시 나와요'), '복습 끝 「내 카드는 3일 뒤에 다시 나와요」');
+    const back = new Date(`${day(3)}T00:00:00`);
+    const backWord = `${back.getMonth() + 1}월 ${back.getDate()}일(${'일월화수목금토'[back.getDay()]})`;
+    expect(done.includes(`내 카드는 ${backWord}에 다시 나와요`), `복습 끝 「내 카드는 ${backWord}에 다시 나와요」(3일 뒤 날짜)`);
     await shot(p, 'review-done');
 
     const after = (await stored(p)).cards;
     const old = (cards) => cards.find((c) => c.id === 'm-old');
     expect(JSON.stringify(old(after)) === JSON.stringify(old(before)), '이미 있던 카드(m-old)의 복습일·단계가 그대로');
     const deferred = after.filter((c) => c.isSeed && c.dueDate <= TODAY).length;
-    expect(deferred === 8, `못 본 기본 카드 8장은 복습일이 지난 채 남는다 (${deferred})`);
+    expect(deferred === 10, `못 본 기본 카드 10장은 복습일이 지난 채 남는다 (${deferred})`);
     await p.close();
   }
 } finally {

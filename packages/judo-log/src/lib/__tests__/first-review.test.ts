@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState, Card, ReviewLogEntry } from '../../types';
-import { FIRST_STEP, daysUntilFirstReview, organizeState, undoSkipState } from '../organize';
+import { FIRST_STEP, firstReviewDate, organizeState, undoSkipState } from '../organize';
 import { INTERVALS, applyGrade, buildQueue, nextReviewDate, type QueueOptions } from '../scheduler';
-import { addDays } from '../date';
+import { addDays, diffDays } from '../date';
 import { reconcile } from '../migrate';
 import { createInitialState } from '../storage';
+
+/** 처음 나오는 날까지 며칠(`firstReviewDate`를 날 수로) */
+function daysUntilFirstReview(...args: Parameters<typeof firstReviewDate>): number | null {
+  const date = firstReviewDate(...args);
+  return date === null ? null : diffDays(args[2].today, date);
+}
 
 const FRI = '2026-12-11';
 const SAT = '2026-12-12';
@@ -167,5 +173,14 @@ describe('수련 전 앞당김', () => {
   it('복습 기록에 깨진 줄이 있어도 멈추지 않는다', () => {
     const broken = [null, 3] as unknown as ReviewLogEntry[];
     expect(queueIds(organize(['seoi-nage'], SUN), options(MON, TUE_THU, broken))).toHaveLength(2);
+  });
+});
+
+describe('다음에 나오는 날 말(복습 흐름 2)', () => {
+  it('하루 뒤는 「내일」, 그 뒤는 「12월 23일(수)」', async () => {
+    const { formatNextDay } = await import('../date');
+    expect(formatNextDay('2026-12-16', '2026-12-17')).toBe('내일');
+    expect(formatNextDay('2026-12-16', '2026-12-23')).toBe('12월 23일(수)');
+    expect(formatNextDay('2026-12-30', '2027-01-02')).toBe('1월 2일(토)');
   });
 });

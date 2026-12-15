@@ -20,7 +20,8 @@ import { confusableOf, orderedFor } from '../data/confusables';
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
 import { formatKoreanDate } from '../lib/date';
-import { glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import { createTermMarker, glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
+import TermText, { TermSegments } from '../components/TermText';
 import { headerSubLine, otherNamesLine, recordCountLabel } from '../lib/name-display';
 import VideoPlayer from '../components/VideoPlayer';
 import TechniqueMark from './TechniqueMark';
@@ -223,10 +224,18 @@ export default function Detail({
 
       {tab === '자세히' && !hasGuide ? (
         <VStack gap={4}>
-          {description !== undefined ? <Text>{description}</Text> : null}
+          {/* 가이드가 없는 기술의 표준 설명도 용어에 점선 밑줄(항목마다 처음, 복습 흐름 8) */}
+          {description !== undefined ? (
+            <TermText segments={createTermMarker()(description)} onOpenTerm={setTerm} />
+          ) : null}
           {tech.steps.length > 0 ? (
             <VStack gap={4}>
-              <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} />
+              <StepList
+                steps={tech.steps.map((step) => ({
+                  key: step,
+                  label: <TermSegments segments={createTermMarker()(step)} onOpenTerm={setTerm} />,
+                }))}
+              />
               <List hasDividers header={<Text type="label">자주 하는 실수</Text>}>
                 {tech.mistakes.map((mistake) => (
                   <ListItem key={mistake} label={mistake} />

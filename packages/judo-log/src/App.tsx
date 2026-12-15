@@ -13,18 +13,17 @@ import { LayerProvider } from '@astryxdesign/core/Layer';
 import { Theme } from '@astryxdesign/core/theme';
 import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 
-import type { OrganizeDraft, OrganizeEntry, Session, SparringPlan } from './types';
+import type { Card, OrganizeDraft, OrganizeEntry, Session, SparringPlan } from './types';
 import { useAppState } from './lib/use-app-state';
 import { reflectPlanOf } from './lib/plan-loop';
 import { firstWeekStage } from './lib/first-week';
-import { daysUntilFirstReview, organizedCopy, organizeWork } from './lib/organize';
+import { firstReviewDate, madeKindsLine, organizedCopy, organizeWork } from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import {
-  ownCardsBackInDays,
   planSavedToast,
   queueOptionsOf,
-  reviewDoneCopy,
   repeatInReview,
+  reviewDone,
   reviewNow,
 } from './lib/review-state';
 import { startOfWeek, todayISO } from './lib/date';
@@ -113,8 +112,17 @@ function completeSentence(content: PlanContent | undefined): string | null {
 
 const isTechnique = (id: string) => byId(id) !== undefined;
 
-/** 토스트는 Dock 위에 하나만(스펙 2). 새 토스트가 뜨면 앞의 것을 바꾼다 */
-const TOAST_LAYER = { maxVisible: 1, inset: { bottom: 64 } } as const;
+/**
+ * 토스트는 하나만(스펙 2). 새 토스트가 뜨면 앞의 것을 바꾼다.
+ * 화면 위쪽, 머리(제목 줄) 바로 아래에 띄운다(복습 흐름 7). 전에는 Dock 위였는데 아래쪽 「내 메모」 칸과 입력 중인 글을 가렸다.
+ * `TOAST_TOP`은 제목 줄 높이(375에서 60px)에서 Astryx 토스트 바깥 여백(16px)을 뺀 값이라 알림 위 끝이 머리 아래 4px에 선다
+ * (`scripts/shoot-review-flow.mjs`가 머리·「내 메모」 글과의 겹침을 잰다).
+ */
+const TOAST_TOP = 48;
+const TOAST_LAYER = { maxVisible: 1, position: 'topEnd', inset: { top: TOAST_TOP } } as const;
+/** 알림은 3초 뒤 저절로 사라진다(복습 흐름 7). 되돌리기가 붙은 토스트(종류가 notice가 아닌 것)는 8초 */
+const NOTICE_MS = 3000;
+const UNDO_MS = 8000;
 /** 기록 지우기·고치기 「되돌리기」 토스트. 같은 ID라 늘 하나 */
 const RECORD_UNDO_TOAST = 'record-undo';
 
@@ -183,6 +191,8 @@ function Shell() {
   const [organized, setOrganized] = useState<{
     session: Session;
     made: number;
+    /** 새로 생긴 카드(종류 한 줄 「내 문장 1장 · 단계 1장」) */
+    madeCards: Card[];
     /** 메모를 쓴 기술(건너뛴 것은 빼고) */
     memoTechniqueIds: string[];
     step: 'reflect' | 'after';
@@ -227,6 +237,7 @@ function Shell() {
     toastSeq.current += 1;
     const key = toastSeq.current;
     const shown = toast({
+      autoHideDuration: kind === 'notice' ? NOTICE_MS : UNDO_MS,
       ...options,
       onHide: (reason) => {
         openToasts.current.delete(key);
@@ -530,7 +541,8 @@ function Shell() {
           cards={review.cards}
           index={review.index}
           plans={state.plans}
-          doneDescription={reviewDoneCopy(ownCardsBackInDays(state, today))}
+          done={reviewDone(state, today)}
+          onMore={() => startReview()}
           repeatOf={(cardId) => repeatInReview(state, cardId, today)}
           onGrade={(card, grade) => app.gradeCard(card.id, grade)}
           onSeenAgain={(card) => app.seeAgain(card.id)}
@@ -566,13 +578,15 @@ function Shell() {
           />
         );
       }
-      // 새 카드가 언제 나오는지. 큐와 같은 판정(`queueOptionsOf` → `nextReviewDate`)이다(스펙 6-4)
+      // 새 카드가 언제 나오는지. 큐와 같은 판정(`queueOptionsOf` → `nextReviewDate`)이고 복습 끝과 같은 날짜 말이다(복습 흐름 2)
       const firstReview = organizedCopy(
-        daysUntilFirstReview(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
+        firstReviewDate(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
+        today,
       );
       return (
         <Handoff
           made={organized.made}
+          madeKinds={madeKindsLine(organized.madeCards)}
           firstReview={firstReview}
           due={dueCount}
           hasMore={!organized.isLater && pendingSessions.length > 0}
@@ -601,11 +615,12 @@ function Shell() {
     /** 정리 끝에 물을 대련 돌아보기. 「건너뛴 기술 적기」로 들어왔으면 묻지 않는다 */
     const reflectPlan = isLater ? undefined : reflectPlanOf(pending, state.plans, state.planChecks);
     const finishOrganize = (entries: OrganizeEntry[]) => {
-      const made = app.organizeSession(pending.id, entries);
+      const { made, madeCards } = app.organizeSession(pending.id, entries);
       const memoTechniqueIds = entries.filter((e) => e.memo !== null).map((e) => e.techniqueId);
       setOrganized({
         session: pending,
         made,
+        madeCards,
         memoTechniqueIds,
         step: reflectPlan === undefined ? 'after' : 'reflect',
         steps: entries.length,
@@ -770,6 +785,8 @@ function Shell() {
               notify(
                 {
                   body: '목록에서 뺐어요',
+                  // 되돌리기가 붙어 있어 알림(3초)보다 길게 둔다. 기록 되돌리기와 같은 8초
+                  autoHideDuration: 8000,
                   endContent: (
                     <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />
                   ),

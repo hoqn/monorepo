@@ -18,6 +18,8 @@ const DONE_MARK = {
 interface HandoffProps {
   /** 정리로 새로 생긴 카드 수. 건너뛰며 당긴 카드는 세지 않아 0일 수 있다 */
   made: number;
+  /** 생긴 카드 종류 한 줄(`madeKindsLine`, 「내 문장 1장 · 단계 1장」). 생긴 카드가 없으면 null(복습 흐름 6) */
+  madeKinds: string | null;
   /** 방금 메모를 쓴 카드가 언제 처음 나오는지(`organizedCopy`의 when, 「내일 복습에 먼저 나와요」). 모두 건너뛰었으면 null이고 그 문장을 비운다 */
   firstReview: string | null;
   due: number;
@@ -32,10 +34,12 @@ interface HandoffProps {
  * 정리 끝 → 복습으로 넘기는 자리. 정리 흐름은 늘 여기서 끝난다(스펙 8-2). 다음 대련 목표는 정리 흐름에서 고르지 않고
  * 이번 주 계획 카드와 Dock 순위 4에서 따로 고른다.
  */
-export default function Handoff({ made, firstReview, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
+export default function Handoff({ made, madeKinds, firstReview, due, hasMore, onNext, onReview, onExit }: HandoffProps) {
   return (
+    // 끝난 화면이라 왼쪽 위는 「나중에」가 아니라 「닫기」(복습 흐름 6)
     <FlowFrame
       onExit={onExit}
+      exitLabel="닫기"
       actions={
         <VStack gap={2}>
           {hasMore ? (
@@ -61,6 +65,11 @@ export default function Handoff({ made, firstReview, due, hasMore, onNext, onRev
         <Heading level={1} justify="center">
           {made > 0 ? `카드 ${made}장이 생겼어요` : '정리 끝났어요'}
         </Heading>
+        {made > 0 && madeKinds !== null ? (
+          <Text weight="bold" justify="center">
+            {madeKinds}
+          </Text>
+        ) : null}
         {firstReview !== null ? (
           <Text color="secondary" justify="center">
             {firstReview}

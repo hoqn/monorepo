@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_FILE } from '../technique-guides';
 import { TECHNIQUES } from '../techniques';
 import { TERMS } from '../terms';
+import { romajiToHangul } from '../../lib/term-gloss';
 import {
   firstSentence,
   glanceFromTechnique,
@@ -176,6 +177,24 @@ describe('낱말 풀이 칩', () => {
     expect(shown('왼쪽 옆깃을 잡아요')).toEqual([]);
     expect(shown('오른발 바닥(장심)을 대어')).toEqual(['shoshin:장심']);
     expect(TERMS.find((t) => t.id === 'shoshin')?.shortDefinition).toBe('손바닥이나 발바닥의 한가운데');
+  });
+
+  it('「오금」은 용어이고 표준 설명(안다리후리기 단계)에서 밑줄로 풀린다. 기술 이름 속 오금은 풀지 않는다(복습 흐름 8)', () => {
+    const shown = (text: string) =>
+      createTermMarker()(text).flatMap((s) => (typeof s === 'string' ? [] : [`${s.term.id}:${s.shown}`]));
+    const ouchi = TECHNIQUES.find((t) => t.id === 'o-uchi-gari');
+    expect(ouchi?.steps.flatMap(shown)).toEqual(['ogeum:오금']);
+    expect(shown('발등을 상대의 오금(무릎 뒤 오목한 곳)에 걸어')).toEqual(['ogeum:오금']);
+    expect(shown('안오금띄기')).toEqual([]);
+    expect(shown('오금대떨어뜨리기')).toEqual([]);
+    expect(TERMS.find((t) => t.id === 'ogeum')).toMatchObject({ term: '오금', shortDefinition: '무릎 뒤쪽 오목한 곳' });
+  });
+
+  it('「장심」 줄은 다른 줄처럼 일본어 뒤에 읽는 법이 있다(쓰치후마즈, 복습 흐름 8)', () => {
+    const shoshin = TERMS.find((t) => t.id === 'shoshin');
+    expect(shoshin).toMatchObject({ japanese: '土踏まず', romaji: 'tsuchifumazu' });
+    expect(romajiToHangul('tsuchifumazu')).toBe('쓰치후마즈');
+    expect(TERMS.filter((t) => t.japanese !== undefined && t.romaji === undefined).map((t) => t.id)).toEqual([]);
   });
 
   it('자연본체는 자연체의 다른 이름이 아니라 따로 된 용어이고, 자연체 풀이에 세 가지가 적혀 있다(2026-12-15 Z씨 결정)', () => {

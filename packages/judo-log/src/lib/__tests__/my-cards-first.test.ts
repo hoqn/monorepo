@@ -8,9 +8,9 @@ import { organizeState, organizedCopy } from '../organize';
 import { planDock, reviewDescription, type PrimaryActionInput } from '../primary-action';
 import {
   gradeState,
-  ownCardsBackInDays,
+  ownCardsBackOn,
   queueOptionsOf,
-  reviewDoneCopy,
+  reviewDone,
   reviewNow,
   startReviewState,
 } from '../review-state';
@@ -64,6 +64,12 @@ describe('복습 순서: 계획 카드 → 앞당긴 카드 → 내 카드 → �
     expect(ids(cards, opts(D0))).toEqual(['m-old', 'm-step0', 'm-step2', 's-old', 's-new']);
   });
 
+  it('앞당긴 기본 카드도 내 카드 뒤다: 기한이 된 내 카드가 기본 카드보다 먼저(복습 흐름 3)', () => {
+    const boostedSeed = seed('s-boost', day(5), 1, 'uki-goshi');
+    const o = opts(D0, { trainingWeekdays: [3], recentTechniqueIds: ['uki-goshi'] });
+    expect(ids([seed('s1', D0), own('m1', D0), boostedSeed], o)).toEqual(['m1', 's-boost']);
+  });
+
   it('계획 카드와 앞당긴 카드는 여전히 맨 앞이다', () => {
     const plan: Card = { id: 'plan', type: '심상', front: '?', step: 0, dueDate: D0, planId: 'p1' };
     // 수요일 수련, 월요일이면 이틀 전이라 최근 기술 카드를 앞당긴다
@@ -85,12 +91,19 @@ describe('복습 순서: 계획 카드 → 앞당긴 카드 → 내 카드 → �
   });
 });
 
-describe('내 카드가 있는 날, 기본 카드는 합쳐 10장까지 (스펙 6-3)', () => {
-  it('내 카드 4장 + 기본 14장 → 10장(내 카드 1~4번째). 미룬 기본 카드는 「밀린 카드」로 세지 않는다', () => {
+describe('내 카드가 있는 날, 기본 카드는 절반 이하·합쳐 10장까지 (스펙 6-3, 복습 흐름 3)', () => {
+  it('내 카드 4장 + 기본 14장 → 8장(내 카드 4 + 기본 4). 미룬 기본 카드는 「밀린 카드」로 세지 않는다', () => {
     const q = buildQueue([...seeds(14, D0), ...owns(4, D0)], opts(D0));
     expect(SEED_FILL).toBe(10);
-    expect(q.cards.map((c) => c.id)).toEqual(['m1', 'm2', 'm3', 'm4', 's1', 's2', 's3', 's4', 's5', 's6']);
+    expect(q.cards.map((c) => c.id)).toEqual(['m1', 'm2', 'm3', 'm4', 's1', 's2', 's3', 's4']);
     expect(q.deferredCount).toBe(0);
+  });
+
+  it.each([1, 2, 3, 5, 7, 10, 15])('내 카드 %i장: 기본 카드는 절반을 넘지 않는다', (n) => {
+    const q = buildQueue([...seeds(30, D0), ...owns(n, D0)], opts(D0));
+    const seedCount = q.cards.filter((c) => c.isSeed === true).length;
+    expect(seedCount * 2).toBeLessThanOrEqual(q.cards.length);
+    expect(q.cards.slice(0, n).every(isOwnCard)).toBe(true);
   });
 
   it('미룬 기본 카드는 복습일이 지난 채로 다음 날 나온다', () => {
@@ -120,10 +133,11 @@ describe('내 카드가 있는 날, 기본 카드는 합쳐 10장까지 (스펙 
     expect(ids([plan, ...seeds(14, D0)], o)).toHaveLength(15);
   });
 
-  it('계획 카드도 합쳐 10장에 든다', () => {
+  it('계획 카드도 합쳐 10장과 절반에 든다', () => {
     const plan: Card = { id: 'plan', type: '심상', front: '?', step: 0, dueDate: D0, planId: 'p1' };
     const o = opts(D0, { rehearsal: { planId: 'p1', madeOn: day(-3), leadDays: 1 } });
     expect(ids([plan, ...seeds(14, D0), ...owns(4, D0)], o)).toEqual(['plan', 'm1', 'm2', 'm3', 'm4', 's1', 's2', 's3', 's4', 's5']);
+    expect(ids([plan, ...seeds(14, D0), ...owns(6, D0)], o)).toHaveLength(10);
   });
 
   it('복귀 상한 5장은 그대로다(계획 카드 포함)', () => {
@@ -132,12 +146,12 @@ describe('내 카드가 있는 날, 기본 카드는 합쳐 10장까지 (스펙 
     expect(ids([plan, ...seeds(14, D0), ...owns(6, D0)], o)).toEqual(['plan', 'm1', 'm2', 'm3', 'm4']);
   });
 
-  it('앞당긴 기본 카드(기술이 있는 기본 카드)는 몫에 잘리지 않는다: 수련 전 앞당김 그대로', () => {
-    // 수요일 수련, 월요일. 내 카드만으로 10장이 넘어도 앞당긴 기본 카드는 남는다
+  it('앞당긴 기본 카드(기술이 있는 기본 카드)도 기본 카드 몫에 든다. 기본 카드 중에서는 먼저다(복습 흐름 3)', () => {
+    // 수요일 수련, 월요일. 내 카드 3장이면 기본 카드는 3장까지, 앞당긴 것부터
     const boostedSeed = seed('s-boost', day(5), 1, 'uki-goshi');
     const o = opts(D0, { trainingWeekdays: [3], recentTechniqueIds: ['uki-goshi'] });
-    const q = buildQueue([...seeds(3, D0), ...owns(12, D0), boostedSeed], o);
-    expect(q.cards.map((c) => c.id)).toEqual(['s-boost', ...owns(12, D0).map((c) => c.id)]);
+    const q = buildQueue([...seeds(5, D0), ...owns(3, D0), boostedSeed], o);
+    expect(q.cards.map((c) => c.id)).toEqual(['m1', 'm2', 'm3', 's-boost', 's1', 's2']);
     expect(q.boostedCount).toBe(1);
     expect(q.deferredCount).toBe(0);
   });
@@ -193,8 +207,8 @@ function reviewAll(prev: AppState, today: string, grade: Grade = 2): AppState {
 describe('시뮬레이션: 첫날 정리한 내 카드 4장 (완료 확인 1)', () => {
   const { queues } = simulate(4);
 
-  it('다음 날 첫 복습의 1~4번째가 내 카드이고 그날 복습은 10장이다', () => {
-    expect(queues[0]).toHaveLength(10);
+  it('다음 날 첫 복습의 1~4번째가 내 카드이고 그날 복습은 8장이다(기본 카드는 절반까지)', () => {
+    expect(queues[0]).toHaveLength(8);
     expect(queues[0]!.slice(0, 4).every(isOwnCard)).toBe(true);
     expect(queues[0]!.slice(4).some(isOwnCard)).toBe(false);
   });
@@ -205,6 +219,21 @@ describe('시뮬레이션: 첫날 정리한 내 카드 4장 (완료 확인 1)', 
     expect(queues[3]!.slice(0, 4).every(isOwnCard)).toBe(true);
   });
 });
+
+const dockBase: PrimaryActionInput = {
+  today: D0,
+  trainingWeekdays: [],
+  isRestWeek: false,
+  sessionDates: [day(-3)],
+  checkedDates: [],
+  pendingSessions: 0,
+  pendingTechniques: 0,
+  dueCards: 0,
+  resume: null,
+  hasActivePlan: true,
+  isPlanOffThisWeek: false,
+  isReturnMode: false,
+};
 
 describe('이번 주 할 일 줄 (완료 확인 3)', () => {
   const base: PrimaryActionInput = {
@@ -244,22 +273,23 @@ describe('이번 주 할 일 줄 (완료 확인 3)', () => {
   });
 });
 
-describe('정리 끝 문구 (완료 확인 2)', () => {
+describe('정리 끝 문구 (완료 확인 2, 복습 흐름 2: 실제 날짜)', () => {
   it('정리 끝 설명', () => {
-    expect(organizedCopy(1)).toBe('내일 복습에 먼저 나와요');
-    expect(organizedCopy(3)).toBe('3일 뒤 복습에 먼저 나와요');
+    expect(organizedCopy(day(1), D0)).toBe('내일 복습에 먼저 나와요');
+    // D0은 월요일, 3일 뒤는 12월 10일 목요일
+    expect(organizedCopy(day(3), D0)).toBe('12월 10일(목) 복습에 먼저 나와요');
   });
 
   it('모두 건너뛰었으면(건너뛴 카드는 늘 내일) 정리 끝 설명은 비운다', () => {
-    expect(organizedCopy(null)).toBeNull();
+    expect(organizedCopy(null, D0)).toBeNull();
   });
 });
 
-describe('복습 끝 (완료 확인 5)', () => {
-  it('내 카드를 「기억나요」로 넘기면 「내 카드는 3일 뒤에 다시 나와요」', () => {
+describe('복습 끝 (완료 확인 5, 복습 흐름 2: 실제 날짜)', () => {
+  it('내 카드를 「기억나요」로 넘기면 3일 뒤 날짜로 「내 카드는 12월 11일(금)에 다시 나와요」', () => {
     const { state } = simulate(1);
-    expect(ownCardsBackInDays(state, day(1))).toBe(3);
-    expect(reviewDoneCopy(ownCardsBackInDays(state, day(1)))).toBe('내 카드는 3일 뒤에 다시 나와요');
+    expect(ownCardsBackOn(state, day(1))).toBe(day(4));
+    expect(reviewDone(state, day(1)).description).toBe('내 카드는 12월 11일(금)에 다시 나와요');
   });
 
   it('그중 가장 이른 날, 내일이면 「내일」', () => {
@@ -268,13 +298,80 @@ describe('복습 끝 (완료 확인 5)', () => {
     const [first] = reviewNow(state, day(1)).next;
     state = gradeState(state, first!.id, 0, day(1));
     state = reviewAll(state, day(1));
-    expect(reviewDoneCopy(ownCardsBackInDays(state, day(1)))).toBe('내 카드는 내일 다시 나와요');
+    expect(reviewDone(state, day(1)).description).toBe('내 카드는 내일 다시 나와요');
   });
 
   it('오늘 본 내 카드가 없으면 지금 그대로', () => {
     const { state } = simulate(2);
-    expect(ownCardsBackInDays(state, day(2))).toBeNull();
-    expect(reviewDoneCopy(null)).toBe('내일 또 몇 장 꺼내 둘게요');
+    expect(ownCardsBackOn(state, day(2))).toBeNull();
+    expect(reviewDone(state, day(2))).toEqual({ description: '내일 또 몇 장 꺼내 둘게요', more: 0 });
+  });
+});
+
+describe('오늘 몫을 끝내면 「이번 주」도 오늘은 끝 (복습 흐름 1)', () => {
+  /** 기록은 있고(기본 카드가 나온다) 기본 카드 43장이 오늘 복습일인 사람 */
+  const backlog = (): AppState => ({
+    ...createInitialState(day(-3)),
+    sessions: [{ id: 's1', date: day(-3), techniqueIds: ['seoi-nage'], unknownNotes: [], organizedAt: day(-3) }],
+    cards: seeds(43, D0),
+  });
+
+  it('20장을 다 보면 「이번 주」의 복습 장수가 0이고 밀린 23장은 내일로 넘어간다', () => {
+    const before = reviewNow(backlog(), D0);
+    expect(before.next).toHaveLength(DAILY_LIMIT);
+    expect(before.queue.deferredCount).toBe(23);
+    const state = reviewAll(backlog(), D0);
+    const after = reviewNow(state, D0);
+    expect(after.next).toHaveLength(0);
+    expect(after.queue.deferredCount).toBe(23);
+    expect(planDock({ ...dockBase, dueCards: after.next.length }).primary.kind).not.toBe('review');
+  });
+
+  it('끝 화면과 「이번 주」가 같은 계산: 오늘은 더 없고, 밀린 장수를 끝 화면이 말한다', () => {
+    const state = reviewAll(backlog(), D0);
+    expect(reviewDone(state, D0)).toEqual({ description: '나머지 23장은 내일 이어서 봐요', more: 0 });
+  });
+
+  it('다음 날에는 남은 23장 중 20장이 다시 나온다', () => {
+    const state = reviewAll(backlog(), D0);
+    expect(reviewNow(state, day(1)).next).toHaveLength(DAILY_LIMIT);
+  });
+
+  it('중간에 그만두면 이어서 하기가 남는다(오늘 몫이 끝나지 않았다)', () => {
+    let state = startReviewState(backlog(), D0);
+    const [first] = reviewNow(state, D0).next;
+    state = gradeState(state, first!.id, 2, D0);
+    const now = reviewNow(state, D0);
+    expect(now.isResumable).toBe(true);
+    expect(now.next).toHaveLength(DAILY_LIMIT - 1);
+  });
+
+  it('정말 더 볼 카드가 있으면(오늘 몫을 다 못 채웠던 날 새로 복습일이 된 카드) 끝 화면도 그 장수를 말한다', () => {
+    // 기본 카드 5장을 다 보고, 그 뒤 기한이 된 내 카드 2장이 생겼다(예: 예전에 만든 카드를 백업에서 가져옴)
+    let state: AppState = { ...backlog(), cards: seeds(5, D0) };
+    state = reviewAll(state, D0);
+    expect(reviewNow(state, D0).next).toHaveLength(0);
+    state = { ...state, cards: [...state.cards, own('m1', D0), own('m2', D0)] };
+    const done = reviewDone(state, D0);
+    expect(done.more).toBe(reviewNow(state, D0).next.length);
+    expect(done.more).toBeGreaterThan(0);
+    expect(done.description).toBe(`아직 ${done.more}장 더 볼 수 있어요`);
+  });
+
+  it('내 카드가 있던 날: 내 카드를 다 보고 나도 기본 카드가 새로 차오르지 않는다', () => {
+    let state: AppState = { ...backlog(), cards: [...seeds(14, D0), ...owns(4, D0)] };
+    expect(reviewNow(state, D0).next).toHaveLength(8);
+    state = reviewAll(state, D0);
+    expect(reviewNow(state, D0).next).toHaveLength(0);
+  });
+
+  it('복귀 상한 5장도 그날 본 장수와 합쳐 센다', () => {
+    const away: AppState = {
+      ...backlog(),
+      sessions: [{ id: 'old', date: day(-40), techniqueIds: ['seoi-nage'], unknownNotes: [], organizedAt: day(-40) }],
+    };
+    expect(reviewNow(away, D0).next).toHaveLength(5);
+    expect(reviewNow(reviewAll(away, D0), D0).next).toHaveLength(0);
   });
 });
 
