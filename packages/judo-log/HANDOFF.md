@@ -570,6 +570,7 @@ R4 둘째 쉽게 후보가 빈 칸일 때 계획 만들기가 첫 후보로 열�
     단계는 그 동작이 보이는 판으로 다시 쟀다(밭다리후리기 발 가까이 12.00·12.50·12.75, 업어치기 옆 가까이 34.00·35.50, 안다리후리기 짓기 15.00, 모두 「사람 확인 전」이라 앱에 없음).
     바로 가기: 안뒤축후리기 「반대쪽 발」 24.50, 업어치기 「옆 가까이」 31.00, 안다리후리기 「발 가까이」 36.50. 밭다리후리기는 장면 바로 가기를 달지 않는다(단계 세 개를 둘 자리, Z씨 결정).
     지금 앱의 바로 가기 줄: 안뒤축후리기 「반대쪽 발 · 짓기 · 걸기」, 업어치기 「옆 가까이」, 밭다리후리기 없음(눈금 8·장면 이름만), 안다리후리기 「걸기 · 발 가까이」. 화면 `browse-scenes-{375,320}-<기술>.png`.
+    새 클론(`5afb93e`)에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(41파일 691)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과. `check-video-pause.mjs`(36 ok)·`shoot-browse.mjs scenes`(공개 데이터) 통과.
 - **스펙 7 완료 확인(2026-12-13).** 11개 모두 통과: 1~10은 `shoot-browse.mjs`(79개 확인, 375×812·320×568), 11은 `glance.test.ts`·`confusables.test.ts`·`recent-views.test.ts`·`migrate`.
   예외 두 가지: 7번의 「괄호 속 한자 없음」은 「출처 전체」의 원 제목은 빼고 본다(원문 그대로 둠), 10번의 44px은 글 속 출처 링크를 뺀다(예전부터 글자 높이, 10장 질문).
   새 클론에서 `pnpm install --frozen-lockfile` → 6장 grep(비어 있음)·tsc·test(553)·`BASE_PATH=/monorepo/judo-log/ pnpm run build`·`packages/judo` build 통과.
