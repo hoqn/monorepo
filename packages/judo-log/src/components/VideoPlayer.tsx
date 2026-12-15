@@ -34,6 +34,7 @@ import {
   type VideoMark,
 } from '../lib/youtube';
 import { PauseIcon, PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
+import { APP_TOKENS, NARROW_SCREEN_QUERY } from '../design-tokens';
 
 interface VideoPlayerProps {
   videoId: string;
@@ -85,7 +86,7 @@ function prefersReducedMotion(): boolean {
 const HOLD_MARGIN_MS = 300;
 
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
-const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: 'var(--radius-md)' };
+const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: APP_TOKENS.videoRadius };
 const POSTER_IMAGE: CSSProperties = { ...LAYER, objectFit: 'cover', display: 'block' };
 
 /**
@@ -117,7 +118,7 @@ const IFRAME_STYLE: Partial<CSSStyleDeclaration> = {
 const COVER: CSSProperties = {
   ...LAYER,
   margin: 0,
-  padding: 'var(--spacing-3)',
+  padding: APP_TOKENS.videoOverlayPadding,
   border: 0,
   background: 'transparent',
   cursor: 'pointer',
@@ -136,12 +137,16 @@ const COVER: CSSProperties = {
  * 영상 도구 한 줄의 단추. 안쪽 여백을 줄이고 남는 폭은 나눠 갖되 **줄어들지는 않는다**(줄면 글자가 말줄임된다, 2차 써 보기 후속).
  * 높이는 lg(44px) 그대로, 폭도 44px 밑으로 가지 않는다.
  */
-const TOOL: CSSProperties = { flex: '1 0 auto', minWidth: 'var(--spacing-11)', paddingInline: 'var(--spacing-1)' };
+const TOOL: CSSProperties = {
+  flex: '1 0 auto',
+  minWidth: APP_TOKENS.videoToolMinWidth,
+  paddingInline: APP_TOKENS.videoToolPaddingInline,
+};
 /**
  * 이보다 좁으면(Z씨 결정): 0.5배는 체크 없이 눌린 모양(primary)만, 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
  * ±0.2초는 글자를 남긴다.
  */
-const NARROW_QUERY = '(max-width: 359px)';
+const NARROW_QUERY = NARROW_SCREEN_QUERY;
 
 function useIsNarrow(): boolean {
   const [isNarrow, setIsNarrow] = useState(
@@ -163,14 +168,14 @@ function useIsNarrow(): boolean {
  */
 const SCENE_SLOT: CSSProperties = {
   position: 'absolute',
-  top: 'var(--spacing-2)',
-  left: 'var(--spacing-2)',
+  top: APP_TOKENS.videoSceneInset,
+  left: APP_TOKENS.videoSceneInset,
   pointerEvents: 'none',
 };
 
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
-  padding: 'var(--spacing-3)',
+  padding: APP_TOKENS.videoOverlayPadding,
   display: 'flex',
   alignItems: 'flex-end',
   justifyContent: 'flex-end',
@@ -628,7 +633,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             <div ref={containerRef} style={LAYER} />
 
             {hasError ? (
-              <Card variant="muted" padding={0} height="100%" style={LAYER}>
+              <Card padding={0} height="100%" style={LAYER}>
                 <Center height="100%">
                   <EmptyState
                     isCompact
@@ -657,7 +662,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 ) : null}
                 <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
                   {posterFailed || !online ? (
-                    <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                    <Card padding={0} height="100%" style={LAYER}>
                       <Center height="100%">
                         <VStack gap={1} hAlign="center">
                           <Text color="secondary">{title}</Text>
@@ -799,7 +804,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   );
 }
 
-/** 「바로 가기: 짓기 · 걸기 · 느린 화면」(ghost lg). 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
+/**
+ * 바로 가기 칩: 글자만 있으면 누를 수 있는지 몰라 테두리 있는 둥근 칩으로(2차 손질 4). 높이 lg(44), 글자 남색 600.
+ * 영상이 나오기 전에는 Astryx 비활성 흐림 그대로.
+ */
+const MARK_CHIP: CSSProperties = {
+  borderRadius: 'var(--radius-full)',
+  borderWidth: 'var(--border-width)',
+  borderStyle: 'solid',
+  borderColor: 'var(--color-border)',
+  color: 'var(--color-text-accent)',
+  fontWeight: 'var(--font-weight-semibold)',
+};
+
+/** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
 function MarkRow({
   label,
   marks,
@@ -812,10 +830,18 @@ function MarkRow({
   onJump: (mark: VideoMark) => void;
 }) {
   return (
-    <HStack gap={1} vAlign="center" wrap="wrap" role="group" aria-label={label}>
+    <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={label}>
       <Text type="supporting">{label}</Text>
       {marks.map((m) => (
-        <Button key={`${m.kind}-${m.at}`} label={m.label} variant="ghost" size="lg" isDisabled={isDisabled} onClick={() => onJump(m)} />
+        <Button
+          key={`${m.kind}-${m.at}`}
+          label={m.label}
+          variant="secondary"
+          size="lg"
+          style={MARK_CHIP}
+          isDisabled={isDisabled}
+          onClick={() => onJump(m)}
+        />
       ))}
     </HStack>
   );

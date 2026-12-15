@@ -32,7 +32,7 @@ export default function TermSheet({
       {hit !== null && term !== undefined ? (
         <VStack gap={3} padding={4}>
           <VStack gap={1}>
-            <Heading level={2}>{term.term}</Heading>
+            <Heading level={1}>{term.term}</Heading>
             {hit.shown !== term.term ? <Text type="supporting">글에서는 「{hit.shown}」</Text> : null}
             {term.japanese !== undefined ? (
               <Text type="supporting">{[term.japanese, term.romaji].filter((v) => v !== undefined).join(' · ')}</Text>

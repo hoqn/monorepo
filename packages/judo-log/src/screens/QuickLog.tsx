@@ -24,6 +24,7 @@ import type { Loss, MemoRef } from '../lib/records';
 import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, chipsFromAnswer, type PlanChipState } from './PlanChips';
 import ConfirmSheet from './ConfirmSheet';
 import MemoEditSheet from './MemoEditSheet';
+import { APP_TOKENS } from '../design-tokens';
 
 interface QuickLogProps {
   isOpen: boolean;
@@ -236,7 +237,7 @@ export default function QuickLog({
                   label="수련한 날"
                   isLabelHidden
                   size="lg"
-                  width="11rem"
+                  width={APP_TOKENS.quickLogDateWidth}
                   max={today as ISODateString}
                   weekStartsOn="mon"
                   format={formatKoreanDate}

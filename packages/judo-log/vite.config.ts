@@ -37,8 +37,8 @@ export default defineConfig(({ command }) => {
           start_url: '.',
           scope: '.',
           display: 'standalone',
-          background_color: '#ffffff',
-          theme_color: '#ffffff',
+          background_color: '#F6F1E7',
+          theme_color: '#F6F1E7',
           // 주소는 start_url과 같은 이유로 상대경로
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

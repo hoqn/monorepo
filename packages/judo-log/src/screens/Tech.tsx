@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -24,9 +24,9 @@ import {
 } from '../data/techniques';
 import { TERMS } from '../data/terms';
 import { FUNDAMENTALS } from '../data/fundamentals';
-import { Button } from '@astryxdesign/core/Button';
 import { RECENT_VIEWS_SHOWN } from '../lib/recent-views';
 import TechniqueMark, { type MarkKind } from './TechniqueMark';
+import { APP_TOKENS } from '../design-tokens';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
 import { recordCountLabel } from '../lib/name-display';
 
@@ -60,6 +60,29 @@ export function openCoreViewNext(): void {
   lastView = 'core';
 }
 
+/** 기술 카드(스펙 10 2-3): 이름 18px 700 남색, 줄 높이 최소 72px */
+const TECH_NAME = {
+  fontSize: APP_TOKENS.techNameSize,
+  fontWeight: 'var(--font-weight-bold)',
+  color: 'var(--color-text-accent)',
+} as const;
+const TECH_CARD_ROW = { minHeight: APP_TOKENS.techCardMinHeight } as const;
+
+/**
+ * 기술 하나 = 카드 하나(스펙 10 2-3). 카드 사이 12px, 그림자 low, 카드 전체가 한 단추(ListItem).
+ */
+function TechniqueCards({ children }: { children: ReactNode[] }) {
+  return (
+    <VStack gap={3}>
+      {children.map((row, i) => (
+        <Card key={i} padding={0} elevation="low">
+          <List>{row}</List>
+        </Card>
+      ))}
+    </VStack>
+  );
+}
+
 function TechniqueRow({
   tech,
   onOpen,
@@ -80,6 +103,8 @@ function TechniqueRow({
     <ListItem
       startContent={showMark ? <TechniqueMark tech={tech} kind={markKind} /> : undefined}
       label={tech.ko}
+      labelStyle={TECH_NAME}
+      style={TECH_CARD_ROW}
       description={`${tech.jp} · ${CATEGORY_LABEL[tech.category]}`}
       endContent={
         <HStack gap={2} vAlign="center">
@@ -119,29 +144,20 @@ function CategorySection({
 }) {
   if (list.length === 0) return null;
   return (
-    <VStack gap={2}>
+    <VStack gap={3}>
       <HStack hAlign="between" vAlign="center">
         <HStack gap={2} vAlign="center">
           {category !== undefined ? <Icon icon={CATEGORY_ICON[category]} color="secondary" /> : null}
-          <Heading level={4}>{title}</Heading>
+          <Heading level={3}>{title}</Heading>
         </HStack>
         <Text type="supporting">{list.length}개</Text>
       </HStack>
       {note !== undefined ? <Text type="supporting">{note}</Text> : null}
-      <Card padding={0}>
-        <List hasDividers>
-          {list.map((t) => (
-            <TechniqueRow
-              key={t.id}
-              tech={t}
-              onOpen={onOpen}
-              markKind={markKind}
-              showCore={showCore}
-              showMark={category === undefined || markKind === 'thumbnail'}
-            />
-          ))}
-        </List>
-      </Card>
+      <TechniqueCards>
+        {list.map((t) => (
+          <TechniqueRow key={t.id} tech={t} onOpen={onOpen} markKind={markKind} showCore={showCore} />
+        ))}
+      </TechniqueCards>
     </VStack>
   );
 }
@@ -203,23 +219,21 @@ export default function Tech({
       );
     }
     return (
-      <VStack gap={6}>
+      <VStack gap={8}>
         {results.techniques.length > 0 ? (
-          <VStack gap={2}>
-            <Heading level={4}>기술 {results.techniques.length}</Heading>
-            <Card padding={0}>
-              <List hasDividers>
-                {results.techniques.map((t) => (
-                  <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} markKind={markKind} />
-                ))}
-              </List>
-            </Card>
+          <VStack gap={3}>
+            <Heading level={3}>기술 {results.techniques.length}</Heading>
+            <TechniqueCards>
+              {results.techniques.map((t) => (
+                <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} markKind={markKind} />
+              ))}
+            </TechniqueCards>
           </VStack>
         ) : null}
         {results.basics.length > 0 ? (
-          <VStack gap={2}>
-            <Heading level={4}>기본기</Heading>
-            <Card padding={0}>
+          <VStack gap={3}>
+            <Heading level={3}>기본기</Heading>
+            <Card padding={0} elevation="low">
               <List hasDividers>
                 {results.basics.map((f) => (
                   <ListItem
@@ -235,9 +249,9 @@ export default function Tech({
           </VStack>
         ) : null}
         {results.terms.length > 0 ? (
-          <VStack gap={2}>
-            <Heading level={4}>용어</Heading>
-            <Card padding={0}>
+          <VStack gap={3}>
+            <Heading level={3}>용어</Heading>
+            <Card padding={0} elevation="low">
               <List hasDividers>
                 {results.terms.map((t) => (
                   <ListItem
@@ -265,26 +279,26 @@ export default function Tech({
     .slice(0, RECENT_VIEWS_SHOWN);
 
   return (
-    <VStack gap={6}>
-      {/* 최근 본 기술(스펙 7-1). 하나도 없으면 줄 자체가 없다 */}
+    <VStack gap={8}>
+      {/* 최근 본 기술(스펙 7-1). 하나도 없으면 줄 자체가 없다. 목록과 같은 카드를 세로로(스펙 10 2-3) */}
       {viewed.length > 0 ? (
-        <VStack gap={2}>
-          <Heading level={4}>최근 본 기술</Heading>
-          <HStack gap={2} wrap="wrap">
+        <VStack gap={3}>
+          <Heading level={3}>최근 본 기술</Heading>
+          <TechniqueCards>
             {viewed.map((t) => (
-              <Button key={t.id} label={t.ko} variant="secondary" size="lg" onClick={() => onOpenTechnique(t.id)} />
+              <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} markKind={markKind} showCore />
             ))}
-          </HStack>
+          </TechniqueCards>
         </VStack>
       ) : null}
       <Grid columns={2} gap={3}>
-        <ClickableCard label="기본기 보기" padding={4} onClick={onOpenBasics}>
+        <ClickableCard label="기본기 보기" padding={4} elevation="low" onClick={onOpenBasics}>
           <VStack gap={1}>
             <Heading level={4}>기본기</Heading>
             <Text type="supporting">낙법 · 예법 · 기본 움직임</Text>
           </VStack>
         </ClickableCard>
-        <ClickableCard label="용어 보기" padding={4} onClick={onOpenGlossary}>
+        <ClickableCard label="용어 보기" padding={4} elevation="low" onClick={onOpenGlossary}>
           <VStack gap={1}>
             <Heading level={4}>용어</Heading>
             <Text type="supporting">도장에서 듣는 말 {TERMS.length}개</Text>
@@ -302,30 +316,26 @@ export default function Tech({
 
         {view === 'mine' ? (
           mine.length > 0 ? (
-            <Card padding={0}>
-              <List hasDividers>
-                {mine.map((t) => (
-                  <TechniqueRow
-                    key={t.id}
-                    tech={t}
-                    onOpen={onOpenTechnique}
-                    end={recordCountLabel(reps[t.id], 'row') ?? undefined}
-                    markKind={markKind}
-                  />
-                ))}
-              </List>
-            </Card>
+            <TechniqueCards>
+              {mine.map((t) => (
+                <TechniqueRow
+                  key={t.id}
+                  tech={t}
+                  onOpen={onOpenTechnique}
+                  end={recordCountLabel(reps[t.id], 'row') ?? undefined}
+                  markKind={markKind}
+                />
+              ))}
+            </TechniqueCards>
           ) : (
-            <Card variant="muted" padding={4}>
-              <EmptyState
-                isCompact
-                title="아직 기록한 기술이 없어요"
-                description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문」부터 봐요."
-              />
-            </Card>
+            <EmptyState
+              isCompact
+              title="아직 기록한 기술이 없어요"
+              description="도장에 다녀와서 기록하면 배운 기술이 여기에 모여요. 그동안은 「입문」부터 봐요."
+            />
           )
         ) : (
-          <VStack gap={6}>
+          <VStack gap={8}>
             {view === 'core' ? (
               <Text type="supporting">처음 몇 달 동안 도장에서 먼저 배우는 기술이에요.</Text>
             ) : null}

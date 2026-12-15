@@ -23,14 +23,14 @@ export default function GlanceCard({
   onOpenTerm: (hit: TermHit) => void;
 }) {
   return (
-    <Card padding={4}>
+    <Card padding={5} elevation="low">
       <VStack gap={3}>
         <Text type="large" textWrap="pretty">
           {line}
         </Text>
         {cue !== undefined ? (
           <VStack gap={1}>
-            <Text type="label" color="secondary">
+            <Text type="supporting" weight="semibold">
               핵심 감각
             </Text>
             <Text weight="semibold">「{cue}」</Text>
@@ -38,7 +38,7 @@ export default function GlanceCard({
         ) : null}
         {terms.length > 0 ? (
           <VStack gap={2}>
-            <Text type="label" color="secondary">
+            <Text type="supporting" weight="semibold">
               낱말 풀이
             </Text>
             <HStack gap={2} wrap="wrap">

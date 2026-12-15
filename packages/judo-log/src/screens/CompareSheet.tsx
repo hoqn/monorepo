@@ -132,7 +132,7 @@ export default function CompareSheet({
           maxHeight="24svh"
         />
       ) : (
-        <Card variant="muted" padding={4}>
+        <Card padding={4}>
           <Text color="secondary">{josa(tech?.ko ?? selected, '은', '는')} 아직 영상이 없어요</Text>
         </Card>
       )}
@@ -164,7 +164,7 @@ export default function CompareSheet({
       ) : null}
       {missing !== null ? <Text color="secondary">{missing}</Text> : null}
 
-      <Card variant="muted" padding={3}>
+      <Card padding={3}>
         <VStack gap={2}>
           <Text type="label">사범님께 물어보기</Text>
           <Text>{group.ask}</Text>

@@ -59,7 +59,8 @@ const SCAN = `(() => {
     for (let a = el, i = 0; a !== null && i < 3 && !token; a = a.parentElement, i += 1) {
       const s = getComputedStyle(a);
       const bg = s.backgroundColor;
-      token = bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && s.borderRadius !== '0px' && a.getBoundingClientRect().height < 40;
+      // 테두리만 있는 꼬리표(상세 「내 기록 N번」, 2차 손질)도 토큰이다
+      token = a.classList.contains('astryx-token') || (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && s.borderRadius !== '0px' && a.getBoundingClientRect().height < 40);
     }
     // 출처 원 제목: 스펙 7-2(S씨)에서 「작은 글씨 한 줄 말줄임」으로 정한 자리. 바꾸지 않고 「애매」로 둔다(Guide.tsx 출처 전체)
     const sourceTitle = el.parentElement?.firstElementChild?.matches('a[target="_blank"]') === true;
@@ -123,7 +124,10 @@ function longNameState() {
   return s;
 }
 
-/** 기술 목록 「내 기술」에서 긴 이름 줄의 이름·설명·「기록 N번」이 잘리지 않는지. 글 요소마다 scrollWidth/clientWidth와 줄 수 */
+/**
+ * 기술 목록 「내 기술」에서 긴 이름 줄의 이름·설명·「기록 N번」이 잘리지 않는지. 글 요소마다 scrollWidth/clientWidth와 줄 수.
+ * 이름은 말줄임 없이 두 줄까지 된다(스펙 10 2-3: 이름 18px이라 320에서 여덟 글자 이름은 두 줄). 「기록 N번」은 한 줄.
+ */
 async function longRowFit(width, height) {
   const p = await browser.newPage({ width, height });
   await seed(p, BASE, longNameState());
@@ -149,6 +153,13 @@ async function longRowFit(width, height) {
         return { t: e.textContent.trim(), w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), lines: lines(e), inside: b.left >= rr.left - 0.5 && b.right <= rr.right + 0.5 };
       });
       const lab = parts.find((x) => x.t === name);
+      // 이름 글자부터 줄 상자까지 말줄임 스타일(text-overflow: ellipsis, line-clamp)이 걸린 곳이 있는지
+      let ellipsis = false;
+      for (let e = label; e !== null && e !== row.parentElement; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.textOverflow === 'ellipsis' || (cs.webkitLineClamp !== undefined && cs.webkitLineClamp !== 'none')) ellipsis = true;
+      }
+      if (lab) lab.ellipsis = ellipsis;
       const count = parts.find((x) => /^기록 \\d+번$/.test(x.t));
       return { name, over, gap: count && lab ? count.left - lab.right : null, parts };
     }));
@@ -213,9 +224,9 @@ try {
     console.log(`${segOk ? '  ok  ' : '실패  '}${w}×${h} 기술 고르기 칸 scrollWidth <= clientWidth ${seg.map((x) => `${x.t} ${x.sw}/${x.cw}${x.inner.map(([a, b]) => ` (글 ${a}/${b})`).join('')}`).join(' · ')}`);
     if (!segOk) failed += 1;
     const longRows = await longRowFit(w, h);
-    const longBad = longRows.filter((r) => r.missing || r.over > 0.5 || !(r.gap > 0) || r.parts.some((x) => !x.inside) || !r.parts.some((x) => x.t === r.name && x.lines === 1) || !r.parts.some((x) => x.t === '기록 12번' && x.lines === 1));
-    console.log(`${longBad.length === 0 ? '  ok  ' : '실패  '}${w}×${h} 긴 이름 + 「기록 12번」 줄: scrollWidth <= clientWidth, 이름·기록 수 한 줄, 겹치지 않음`);
-    for (const r of longRows) console.log(`        ${r.name}: 넘침 ${r.over} · 이름과 기록 수 사이 ${r.gap} · ${(r.parts ?? []).map((x) => `${x.t} ${x.w}px ${x.lines}줄`).join(' · ')}`);
+    const longBad = longRows.filter((r) => r.missing || r.over > 0.5 || !(r.gap > 0) || r.parts.some((x) => !x.inside) || !r.parts.some((x) => x.t === r.name && x.lines <= 2 && x.ellipsis === false) || !r.parts.some((x) => x.t === '기록 12번' && x.lines === 1));
+    console.log(`${longBad.length === 0 ? '  ok  ' : '실패  '}${w}×${h} 긴 이름 + 「기록 12번」 줄: scrollWidth <= clientWidth, 이름 말줄임 없이 두 줄까지·기록 수 한 줄, 겹치지 않음`);
+    for (const r of longRows) console.log(`        ${r.name}: 넘침 ${r.over} · 이름과 기록 수 사이 ${r.gap} · ${(r.parts ?? []).map((x) => `${x.t} ${x.w}px ${x.lines}줄${x.ellipsis ? ' 말줄임' : ''}`).join(' · ')}`);
     if (longBad.length > 0) failed += 1;
     const exempt = found.filter((f) => f.exempt !== null && f.exempt !== 'control' && f.cut);
     if (exempt.length > 0) console.log(`  정보 ${w} 한 줄로 둔 곳 중 잘리는 것: ${[...new Set(exempt.map((f) => `${f.exempt}:${f.text.slice(0, 20)}`))].join(', ')}`);

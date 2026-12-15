@@ -245,7 +245,7 @@ function AskBlock({
 }: AskProps & { tech: Technique; questions: string[] }) {
   if (questions.length === 0) return null;
   return (
-    <Card variant="muted" padding={3}>
+    <Card padding={3}>
       <VStack gap={3}>
         <Text type="label">사범님께 물어보기</Text>
         {questions.map((q) => {
@@ -426,7 +426,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
     entry: (
       <VStack gap={4}>
         {guide.cue !== null ? (
-          <Card variant="blue" padding={4}>
+          <Card padding={4}>
             <VStack gap={1}>
               <Text type="label">핵심 감각</Text>
               {cueText(`「${guide.cue.phrase}」`, { type: 'large', weight: 'bold' })}
@@ -435,7 +435,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
             </VStack>
           </Card>
         ) : (
-          <Card variant="muted" padding={4}>
+          <Card padding={4}>
             <VStack gap={1}>
               <Text type="label">핵심 감각</Text>
               <Empty />
@@ -492,7 +492,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
                     key={s.when}
                     title={say(rest, { weight: 'semibold' })}
                     tag={tag}
-                    tagColor={tag !== null && tag.includes('말아야') ? 'red' : 'gray'}
+                    tagColor="gray"
                     ids={s.sourceIds}
                   >
                     {/* 출처가 가르치는 문장으로 말하지 않은 칸은 원본에서 비워 두었다(빈 글은 그리지 않는다) */}
