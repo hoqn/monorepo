@@ -36,14 +36,16 @@ function sceneTableRows(): SceneTableRow[] {
 describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
   const rows = sceneTableRows();
 
-  it('53줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 10, 안다리후리기 11. 밭다리후리기 무너뜨리기는 뺌)', () => {
+  it('62줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 10, 안다리후리기 11. 밭다리후리기 무너뜨리기는 뺌)', () => {
     const count = (id: string) => rows.filter((r) => r.videoId === id).length;
     expect([count('3Jb3tZvr9Ng'), count('zIq0xI0ogxk'), count('c-A_nP7mKAc'), count('0itJFhV9pDQ')]).toEqual([10, 12, 10, 11]);
     // 입문 기술 6개 단계(2026-12-16): 빗당겨치기 1, 허리띄기 2, 허리껴치기 2, 허리후리기 2, 발목받치기 2, 허벅다리걸기 1
     expect(
       ['4x6S3Q-Ktv8', 'bPKwtB4lyOQ', 'yhu1mfy2vJ4', 'qTo8HlAAkOo', '699i--pvYmE', 'iUpSu5J-bgw'].map(count),
     ).toEqual([1, 2, 2, 2, 2, 1]);
-    expect(rows).toHaveLength(53);
+    // 남은 입문 기술 5개(2026-12-16, 사람 확인 전): 배대뒤치기 2, 곁누르기 2, 십자조르기 2, 맨손조르기 1, 팔가로누워꺾기 2
+    expect(['880WbHvHv6A', 'NDaQuJOFBYk', 'k2cHry9HByQ', '9f0n8jez7iA', 'OWgSOlCuMXw'].map(count)).toEqual([2, 2, 2, 1, 2]);
+    expect(rows).toHaveLength(62);
   });
 
   it('장면 이름 기준: 앱 이름은 SCENE_LABELS 안, 「뒤…」는 거는 쪽 등, 「앞…」은 받는 쪽 등', () => {
