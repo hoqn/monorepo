@@ -37,6 +37,13 @@ const firstDiffInView = (p) =>
     const visibleBottom = Math.min(box.bottom, innerHeight);
     return { firstTop: Math.round(r?.top ?? -1), firstBottom: Math.round(r?.bottom ?? -1), sheetTop: Math.round(box.top), visibleBottom: Math.round(visibleBottom), visibleHeight: Math.round(visibleBottom - Math.max(box.top, 0)), ok: r !== undefined && r.bottom <= visibleBottom };
   })()`);
+/** 비교 시트 안 고르기·영상(또는 「아직 영상이 없어요」 자리)·「무엇이 다른지」 위 끝 */
+const ORDER = `(() => {
+  const sheet = document.querySelector('.astryx-bottom-sheet');
+  const leaf = (re) => [...sheet.querySelectorAll('*')].find((x) => x.children.length === 0 && re.test(x.textContent.trim()));
+  const stage = sheet.querySelector('[data-video-stage]') ?? leaf(/아직 영상이 없어요$/);
+  return { pick: sheet.querySelector('[aria-label="비교할 기술"]')?.getBoundingClientRect().top ?? null, stage: stage?.getBoundingClientRect().top ?? null, diff: leaf(/^무엇이 다른지$/)?.getBoundingClientRect().top ?? null };
+})()`;
 const body = (p) => p.eval('document.body.innerText');
 const stored = (p) => p.eval(`JSON.parse(localStorage.getItem('judo-log:state:v2'))`);
 const shot = (p, name) => p.screenshot(join(OUT, `browse-${name}.png`));
@@ -616,11 +623,49 @@ try {
     expect(await waitState(1, 8000), '시트를 닫으면 상세 영상이 이어서 돈다');
     await v.close();
 
+    // 자동 재생을 켠 채 비교 주소로 바로 들어와도 영상은 하나만 돈다: 상세 영상은 시트가 내려간 뒤에 튼다(2026-12-16)
+    const d = await open('#/tech/o-uchi-gari/vs', { state: fixtureState({ autoplayVideo: true }) });
+    const BOTH = `(() => { const st = (f) => { try { return f ? YT.get(f.id).getPlayerState() : null; } catch { return null; } };
+      const frames = [...document.querySelectorAll('[data-video-stage] iframe')];
+      const inSheet = frames.find((f) => f.closest('.astryx-bottom-sheet'));
+      const detail = frames.find((f) => !f.closest('.astryx-bottom-sheet'));
+      return { sheet: st(inSheet), detail: st(detail) }; })()`;
+    const until = async (ok, ms) => {
+      const end = Date.now() + ms;
+      let last = null;
+      while (Date.now() < end) { last = await d.eval(BOTH); if (ok(last)) return { hit: true, last }; await sleep(150); }
+      return { hit: false, last };
+    };
+    const sheetOn = await until((x) => x.sheet === 1, 30000);
+    expect(sheetOn.hit, `비교 주소로 바로 열면 시트 영상 자동 재생 ${JSON.stringify(sheetOn.last)}`);
+    const both = await until((x) => x.detail === 1, 5000);
+    expect(!both.hit, `그동안 뒤 상세 영상은 돌지 않는다 ${JSON.stringify(both.last)}`);
+    await d.eval(`(document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    const resumed = await until((x) => x.detail === 1, 30000);
+    expect(resumed.hit && (await d.eval('location.hash')) === '#/tech/o-uchi-gari', `시트를 닫으면 그때 상세 영상이 돈다 ${JSON.stringify(resumed.last)}`);
+    await d.close();
+
+    // 390×844 어두움: 키 큰 화면은 순서 그대로(고르기 → 영상 → 무엇이 다른지), 첫 문장 보이고 넘침 없음
+    const dk = await browser.newPage({ width: 390, height: 844 });
+    await dk.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await seed(dk, BASE, fixtureState({ autoplayVideo: false }));
+    await dk.goto(`${BASE}/#/tech/seoi-nage/vs`, 2500);
+    const dkTops = await dk.eval(ORDER);
+    expect(dkTops.stage < dkTops.diff, `390×844 어두움 순서: 영상 → 「무엇이 다른지」 ${JSON.stringify(dkTops)}`);
+    const dkFirst = await firstDiffInView(dk);
+    expect(dkFirst.ok, `390×844 어두움 첫 문장 보임 ${JSON.stringify(dkFirst)}`);
+    const dkO = await dk.overflow();
+    expect(dkO.ok, `390×844 어두움 넘침 없음 ${dkO.ok ? '' : JSON.stringify(dkO.offenders)}`);
+    await shot(dk, 'compare-seoi-390-dark');
+    await dk.close();
+
     // 320×568에서도 열자마자 「무엇이 다른지」 첫 문장이 보인다(2026-12-15, 전에는 정보만 찍었다)
     for (const [id, label] of [['seoi-nage', 'compare-seoi'], ['o-uchi-gari', 'compare-ouchi'], ['o-soto-gari', 'compare-osoto'], ['kesa-gatame', 'compare-kesa']]) {
       await narrow(`#/tech/${id}/vs`, async (n) => {
         await sleep(1500);
         const f = await firstDiffInView(n);
+        const o = await n.eval(ORDER);
+        expect(o.pick < o.diff && o.diff < o.stage, `320×568 ${label}: 키 작은 화면은 「무엇이 다른지」를 영상 위로 ${JSON.stringify(o)}`);
         expect(f.ok, `320×568 ${label}: 열자마자 「무엇이 다른지」 첫 문장 아래 끝이 보이는 영역 안 ${JSON.stringify(f)}`);
         const stage = await n.eval(`(() => { const r = document.querySelector('.astryx-bottom-sheet [data-video-stage]')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()`);
         console.log(`  정보 320×568 ${label} 영상 상자: ${JSON.stringify(stage)}`);
