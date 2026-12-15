@@ -1,11 +1,11 @@
 import { defineTheme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral';
-
-const FAMILY_FALLBACKS =
-  '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+import { APP_TOKENS, FONT_FAMILY, THEME_TOKENS } from './design-tokens';
 
 /**
  * 매트밖 테마 = theme-neutral + 손잡이 두 개(3라운드 결정, HANDOFF 9장).
+ *
+ * 값(색·글자 크기·간격·모서리·그림자)은 모두 `src/design-tokens.ts`에 있다. 이 파일은 그 값을 어느 부품에 쓰는지만 정한다.
  *
  * 색·글꼴 정체성을 새로 입히는 테마가 아니다(8장 「커스텀 비주얼 아이덴티티」 반려는 그대로 유효).
  * Astryx 공식 확장 방식(`defineTheme({ extends })`)으로 neutral을 물려받고, 실제로 쓰기 불편했던
@@ -45,25 +45,24 @@ const FAMILY_FALLBACKS =
 export const matbakTheme = defineTheme({
   name: 'matbak',
   extends: neutralTheme,
-  tokens: {
-    '--size-element-lg': '2.75rem',
-  },
+  tokens: THEME_TOKENS,
   typography: {
+    // 크기·행간은 THEME_TOKENS의 --font-size-*·--text-*가 정한다(명시 토큰이 scale에서 만든 값보다 앞선다)
     scale: { base: 15, ratio: 1.2 },
-    body: { family: 'Figtree', fallbacks: FAMILY_FALLBACKS },
-    heading: { family: 'Figtree', fallbacks: FAMILY_FALLBACKS, weights: { 3: 'bold', 4: 'bold' } },
-    code: { family: 'ui-monospace', fallbacks: '"SF Mono", Monaco, Consolas, monospace' },
+    body: { family: FONT_FAMILY.sans, fallbacks: FONT_FAMILY.sansFallbacks },
+    heading: { family: FONT_FAMILY.sans, fallbacks: FONT_FAMILY.sansFallbacks, weights: { 3: 'bold', 4: 'bold' } },
+    code: { family: FONT_FAMILY.code, fallbacks: FONT_FAMILY.codeFallbacks },
   },
   components: {
     text: {
       base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
-      'type:display-3': { lineHeight: '1.25', letterSpacing: '-0.02em' },
+      'type:display-3': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
     },
     heading: {
       base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
-      'type:display-3': { lineHeight: '1.25', letterSpacing: '-0.02em' },
-      'level:1': { letterSpacing: '-0.01em' },
-      'level:2': { letterSpacing: '-0.01em' },
+      'type:display-3': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
+      'level:1': { letterSpacing: APP_TOKENS.headingTracking },
+      'level:2': { letterSpacing: APP_TOKENS.headingTracking },
     },
     'layout-footer': {
       base: {
@@ -96,7 +95,7 @@ export const matbakTheme = defineTheme({
         // 누르는 높이 44px(스펙 7 완료 확인 10). 「출처 전체」처럼 글 한 줄짜리 머리도 줄 전체가 단추다
         minBlockSize: 'var(--size-element-lg)',
       },
-      ':active': { opacity: '0.6' },
+      ':active': { opacity: APP_TOKENS.pressOpacity },
     },
     'toggle-button': {
       base: {
@@ -111,7 +110,7 @@ export const matbakTheme = defineTheme({
         transitionTimingFunction: 'var(--ease-standard)',
       },
       ':active': {
-        transform: 'scale(0.98)',
+        transform: APP_TOKENS.pressScale,
         backgroundImage: 'linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed))',
       },
       'isPressed:true': {

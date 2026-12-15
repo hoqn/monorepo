@@ -1,6 +1,7 @@
 import type { CSSProperties, ComponentProps } from 'react';
 import { Text } from '@astryxdesign/core/Text';
 import type { TermHit, TermSegment } from '../lib/glance';
+import { APP_TOKENS } from '../design-tokens';
 
 /**
  * 용어가 섞인 글(기술 찾아보기 2차 3). 용어는 점선 밑줄 단추로, 누르면 풀이 시트(`onOpenTerm`).
@@ -15,11 +16,11 @@ const TERM: CSSProperties = {
   margin: 0,
   paddingInline: 0,
   // (44px - 한 줄 높이) / 2: 글 크기가 달라도 누르는 높이가 44px
-  paddingBlock: 'calc((var(--spacing-11) - 1lh) / 2)',
-  marginBlock: 'calc((1lh - var(--spacing-11)) / 2)',
+  paddingBlock: `calc((${APP_TOKENS.termHitHeight} - 1lh) / 2)`,
+  marginBlock: `calc((1lh - ${APP_TOKENS.termHitHeight}) / 2)`,
   textDecorationLine: 'underline',
   textDecorationStyle: 'dotted',
-  textUnderlineOffset: 'var(--spacing-1)',
+  textUnderlineOffset: APP_TOKENS.termUnderlineOffset,
   cursor: 'pointer',
 };
 

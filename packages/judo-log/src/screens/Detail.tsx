@@ -28,6 +28,7 @@ import TermSheet from './TermSheet';
 import MemoEditSheet from './MemoEditSheet';
 import { Button } from '@astryxdesign/core/Button';
 import type { AskProps } from './Guide';
+import { APP_TOKENS } from '../design-tokens';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
 const loadGuide = () => import('./Guide');
@@ -151,7 +152,7 @@ export default function Detail({
 
       {/* 한눈에 카드. 가이드가 있으면 가이드 덩어리에서(기술 목록에서 미리 받아 둔다). 자리표시는 카드 높이쯤 */}
       {hasGuide ? (
-        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
+        <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonMedium} />}>
           <GuideGlance tech={tech} onOpenTerm={setTerm} />
         </Suspense>
       ) : plainGlance !== undefined ? (
@@ -165,7 +166,7 @@ export default function Detail({
       {/* 안전 high: 한눈에 카드 바로 아래 노란 머리 + 한 줄 요약(스펙 7-2). 누르면 받는 쪽 단계.
           하는 법(자세히 탭)보다는 위다. 자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤). */}
       {level === 'high' ? (
-        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 2.5)" />}>
+        <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonShort} />}>
           <GuideSafetyTop tech={tech} />
         </Suspense>
       ) : null}
@@ -193,7 +194,7 @@ export default function Detail({
 
       {/* 자세히: 첫 문단이 요약(가이드) 또는 설명, 그 아래 가이드 본문(들어가는 법만 펼침) 또는 표준 단계 */}
       {tab === '자세히' && hasGuide ? (
-        <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 4)" />}>
+        <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonMedium} />}>
           <VStack gap={4}>
             <GuideSummary tech={tech} />
             <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} onOpenTerm={setTerm} {...ask} />
@@ -301,7 +302,7 @@ export default function Detail({
           purpose="info"
         >
           {isCompareOpen ? (
-            <Suspense fallback={<Skeleton height="calc(var(--size-element-lg) * 6)" />}>
+            <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonTall} />}>
               <CompareSheet
                 group={confusable}
                 openedId={tech.id}

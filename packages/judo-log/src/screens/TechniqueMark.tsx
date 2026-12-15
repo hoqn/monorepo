@@ -5,6 +5,7 @@ import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import type { Technique } from '../types';
 import { groupOf } from '../data/techniques';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
+import { APP_TOKENS } from '../design-tokens';
 
 /**
  * 기술 목록·상세 앞에 붙는 표식(3라운드).
@@ -15,8 +16,8 @@ import { CATEGORY_ICON } from '../components/CategoryIcons';
 export type MarkKind = 'pictogram' | 'thumbnail';
 
 /** 표식 한 변. 버튼 lg 높이 + 간격 한 칸(약 마흔여덟 픽셀). 토큰으로만 정한다. */
-const MARK_SIZE = 'calc(var(--size-element-lg) + var(--spacing-3))';
-const MARK_SIZE_LARGE = 'calc(var(--size-element-lg) * 2)';
+const MARK_SIZE = APP_TOKENS.techniqueMark;
+const MARK_SIZE_LARGE = APP_TOKENS.techniqueMarkLarge;
 
 export default function TechniqueMark({
   tech,

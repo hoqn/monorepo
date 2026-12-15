@@ -34,6 +34,7 @@ import {
   type VideoMark,
 } from '../lib/youtube';
 import { PauseIcon, PlayIcon, SpeakerOffIcon, SpeakerOnIcon } from './MediaIcons';
+import { APP_TOKENS, NARROW_SCREEN_QUERY } from '../design-tokens';
 
 interface VideoPlayerProps {
   videoId: string;
@@ -85,7 +86,7 @@ function prefersReducedMotion(): boolean {
 const HOLD_MARGIN_MS = 300;
 
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
-const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: 'var(--radius-md)' };
+const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: APP_TOKENS.videoRadius };
 const POSTER_IMAGE: CSSProperties = { ...LAYER, objectFit: 'cover', display: 'block' };
 
 /**
@@ -117,7 +118,7 @@ const IFRAME_STYLE: Partial<CSSStyleDeclaration> = {
 const COVER: CSSProperties = {
   ...LAYER,
   margin: 0,
-  padding: 'var(--spacing-3)',
+  padding: APP_TOKENS.videoOverlayPadding,
   border: 0,
   background: 'transparent',
   cursor: 'pointer',
@@ -136,12 +137,16 @@ const COVER: CSSProperties = {
  * 영상 도구 한 줄의 단추. 안쪽 여백을 줄이고 남는 폭은 나눠 갖되 **줄어들지는 않는다**(줄면 글자가 말줄임된다, 2차 써 보기 후속).
  * 높이는 lg(44px) 그대로, 폭도 44px 밑으로 가지 않는다.
  */
-const TOOL: CSSProperties = { flex: '1 0 auto', minWidth: 'var(--spacing-11)', paddingInline: 'var(--spacing-1)' };
+const TOOL: CSSProperties = {
+  flex: '1 0 auto',
+  minWidth: APP_TOKENS.videoToolMinWidth,
+  paddingInline: APP_TOKENS.videoToolPaddingInline,
+};
 /**
  * 이보다 좁으면(Z씨 결정): 0.5배는 체크 없이 눌린 모양(primary)만, 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
  * ±0.2초는 글자를 남긴다.
  */
-const NARROW_QUERY = '(max-width: 359px)';
+const NARROW_QUERY = NARROW_SCREEN_QUERY;
 
 function useIsNarrow(): boolean {
   const [isNarrow, setIsNarrow] = useState(
@@ -163,14 +168,14 @@ function useIsNarrow(): boolean {
  */
 const SCENE_SLOT: CSSProperties = {
   position: 'absolute',
-  top: 'var(--spacing-2)',
-  left: 'var(--spacing-2)',
+  top: APP_TOKENS.videoSceneInset,
+  left: APP_TOKENS.videoSceneInset,
   pointerEvents: 'none',
 };
 
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
-  padding: 'var(--spacing-3)',
+  padding: APP_TOKENS.videoOverlayPadding,
   display: 'flex',
   alignItems: 'flex-end',
   justifyContent: 'flex-end',
