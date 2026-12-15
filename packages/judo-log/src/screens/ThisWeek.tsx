@@ -46,9 +46,13 @@ interface ThisWeekProps {
   onEditRecord: (sessionId: string) => void;
   onOpenSettings: () => void;
   onDownloadBackup: () => void;
-  /** 「사범님께 물을 것」 중 답을 아직 못 들은 것 */
+  /** 「사범님께 물을 것」 중 답을 아직 못 들은 것. 새로 담은 것이 위(`newestFirst`) */
   questions: InstructorQuestion[];
   onAnswerQuestion: (id: string) => void;
+  /** 「질문 적기」: 내 말로 적는 시트를 연다(스펙 12) */
+  onWriteQuestion: () => void;
+  /** 내 질문(origin 'mine')의 「고치기」 */
+  onEditQuestion: (question: InstructorQuestion) => void;
   /** 맨 위 「대련 계획」 카드(`PlanCard`) */
   planCard: ReactNode;
   /** 리듬 자리 문구(`rhythmLabel`). 기록이 없으면 null(스펙 4) */
@@ -151,6 +155,8 @@ export default function ThisWeek({
   onDownloadBackup,
   questions,
   onAnswerQuestion,
+  onWriteQuestion,
+  onEditQuestion,
   planCard,
   rhythmLabel,
   isLastWeekOpen,
@@ -203,10 +209,18 @@ export default function ThisWeek({
           <Link href={`#/tech/${q.techniqueId}`} size="sm" color="secondary" hasUnderline>
             {byId(q.techniqueId)?.ko ?? q.techniqueId}
           </Link>
+        ) : q.origin === 'mine' ? (
+          <Text type="supporting">내 질문</Text>
         ) : (
           <Text type="supporting">{q.moment !== undefined ? `대련 목표 · ${MOMENT_LABEL[q.moment]}` : '대련 목표'}</Text>
         )}
-        <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
+        {/* 「고치기」는 내 말로 적은 질문만. 가이드·대련 목표 질문은 출처 있는 원문이라 고치지 않는다(스펙 12 3-2) */}
+        <HStack gap={2} vAlign="center">
+          {q.origin === 'mine' ? (
+            <Button label="고치기" variant="ghost" size="lg" onClick={() => onEditQuestion(q)} />
+          ) : null}
+          <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
+        </HStack>
       </HStack>
     </VStack>
   );
@@ -224,7 +238,7 @@ export default function ThisWeek({
    * 나머지 날은 「사범님께 물을 것 N개」 한 줄로 접는다(디자인 라운드 6, 3-1). 그날인지는 열 때의 값만 따른다(key).
    * 접힌 날에 「답 들었어요」를 누르려면 한 번 더 눌러야 한다(+1탭). 그런 날은 답을 들은 직후가 아니라서 받아들였다.
    */
-  const questionSection = (
+  const questionList = (
     <Collapsible
       key={isQuestionDay ? 'open' : 'closed'}
       defaultIsOpen={isQuestionDay}
@@ -256,6 +270,28 @@ export default function ThisWeek({
         </Card>
       </Reveal>
     </Collapsible>
+  );
+
+  /**
+   * 묶음은 늘 있다(스펙 12 3-1). 「질문 적기」는 접기 밖이라 접힌 날에도 한 번에 닿는다
+   * (접기 트리거는 줄 전체가 하나의 단추라 그 안에 넣으면 단추 안 단추가 된다).
+   */
+  const questionSection = (
+    <VStack gap={3}>
+      {questions.length > 0 ? (
+        questionList
+      ) : (
+        <>
+          <HStack gap={2} vAlign="center">
+            <Heading level={3}>사범님께 물을 것</Heading>
+          </HStack>
+          <Text type="supporting">도장에서 물어볼 걸 적어 두면 수련일에 여기 펼쳐져요.</Text>
+        </>
+      )}
+      <HStack>
+        <Button label="질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
+      </HStack>
+    </VStack>
   );
 
   /**
@@ -433,7 +469,7 @@ export default function ThisWeek({
         </VStack>
       </Card>
 
-      {questions.length > 0 ? questionSection : null}
+      {questionSection}
 
       <VStack gap={3}>
         {/* 리듬은 지난 기록을 한 줄로 요약한 것이라 제목 오른쪽에 둔다. 올라와 있으면 여기서는 감춘다(스펙 4) */}

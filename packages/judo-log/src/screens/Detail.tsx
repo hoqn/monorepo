@@ -11,8 +11,9 @@ import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { Token } from '@astryxdesign/core/Token';
 import { Card } from '@astryxdesign/core/Card';
 import { Icon } from '@astryxdesign/core/Icon';
+import { Divider } from '@astryxdesign/core/Divider';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
-import type { Technique, TechniqueNote } from '../types';
+import type { InstructorQuestion, Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
 import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import { confusableOf, orderedFor } from '../data/confusables';
@@ -61,6 +62,11 @@ interface DetailProps extends AskProps {
   onSwitchTechnique: (id: string) => void;
   /** 최근 메모 고치기(스펙 8-5). 그 「내 메모」 카드 뒷면도 바뀐다 */
   onEditMemo: (note: TechniqueNote, memo: string) => void;
+  /** 이 기술의 열린 내 질문(origin 'mine', 스펙 12 4장). 가이드 질문은 각 묶음의 담김 표시로 이미 보인다 */
+  ownQuestions: InstructorQuestion[];
+  /** 「내 말로 질문 적기」: 이 기술의 질문으로 담는 시트 */
+  onWriteQuestion: () => void;
+  onEditQuestion: (question: InstructorQuestion) => void;
 }
 
 /**
@@ -104,6 +110,9 @@ export default function Detail({
   onEditMemo,
   isQueued,
   onToggleQuestion,
+  ownQuestions,
+  onWriteQuestion,
+  onEditQuestion,
 }: DetailProps) {
   const level = GUIDE_SAFETY_LEVEL[tech.id];
   const hasGuide = level !== undefined;
@@ -234,6 +243,28 @@ export default function Detail({
             </VStack>
           )}
         </VStack>
+      ) : null}
+
+      {/* 내가 물어볼 것(스펙 12 4장): 본문 아래, 다른 이름 위. 가이드가 있든 없든 모든 기술에 있다.
+          「답 들었어요」는 홈에서만(답은 도장 다녀와서 홈에서 뺀다) */}
+      {tab === '자세히' ? (
+        <Card elevation="low" padding={4}>
+          <VStack gap={3}>
+            <Text type="label">내가 물어볼 것</Text>
+            {ownQuestions.map((q, i) => (
+              <VStack key={q.id} gap={3}>
+                {i > 0 ? <Divider /> : null}
+                <Text>{q.text}</Text>
+                <HStack hAlign="end">
+                  <Button label="고치기" variant="ghost" size="lg" onClick={() => onEditQuestion(q)} />
+                </HStack>
+              </VStack>
+            ))}
+            <HStack>
+              <Button label="내 말로 질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
+            </HStack>
+          </VStack>
+        </Card>
       ) : null}
 
       {/* 다른 이름: 한자 · 로마자. 찾기는 이 이름으로도 된다(기술 찾아보기 2차 4) */}

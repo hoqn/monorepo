@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AppState, Checkin, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
+import type { AppState, Checkin, InstructorQuestion, Grade, OrganizeDraft, OrganizeEntry, PlanContent, PlanOrigin, Session, SparringPlan } from '../types';
 import { pushRecentView } from './recent-views';
 import { clearAllState, createId, createInitialState, loadState, saveState } from './storage';
 import type { MigrationSummary } from './migrate';
@@ -207,6 +207,46 @@ export function useAppState() {
   }, []);
 
   /**
+   * 내 말로 적은 질문 담기(스펙 12). 같은 문장이 열려 있으면 담지 않고 false를 돌려준다(토스트 문구가 갈린다).
+   * 판단은 지금 값으로, 쓰기는 앞 값 위에 한다(`savePlan`과 같은 꼴).
+   */
+  const addOwnQuestion = useCallback(
+    (text: string, techniqueId: string | undefined): boolean => {
+      const id = createId('question');
+      const today = todayISO();
+      const { isAdded } = questions.addOwnQuestion(state.questions, text, techniqueId, today, () => id);
+      if (isAdded) {
+        setState((prev) => ({
+          ...prev,
+          questions: questions.addOwnQuestion(prev.questions, text, techniqueId, today, () => id).list,
+        }));
+      }
+      return isAdded;
+    },
+    [state.questions],
+  );
+
+  const editOwnQuestion = useCallback((id: string, text: string) => {
+    setState((prev) => ({ ...prev, questions: questions.editOwnQuestion(prev.questions, id, text) }));
+  }, []);
+
+  /** 내 질문 지우기. 되돌리기용으로 지운 것과 자리를 돌려준다(없으면 null) */
+  const deleteOwnQuestion = useCallback(
+    (id: string) => {
+      const { removed } = questions.deleteOwnQuestion(state.questions, id);
+      if (removed !== null) {
+        setState((prev) => ({ ...prev, questions: questions.deleteOwnQuestion(prev.questions, id).list }));
+      }
+      return removed;
+    },
+    [state.questions],
+  );
+
+  const restoreQuestion = useCallback((removed: { question: InstructorQuestion; index: number }) => {
+    setState((prev) => ({ ...prev, questions: questions.restoreQuestion(prev.questions, removed) }));
+  }, []);
+
+  /**
    * 대련 계획 확정(설계 5-5). 앞 활성 계획을 끝내고 새 계획을 활성으로, 질문을 담아 계획에 잇는다.
    * 심상 카드는 `applyPlans`가 계획에 맞춘다(9장).
    */
@@ -324,6 +364,10 @@ export function useAppState() {
     removeQuestion,
     answerQuestion,
     unanswerQuestion,
+    addOwnQuestion,
+    editOwnQuestion,
+    deleteOwnQuestion,
+    restoreQuestion,
     savePlan,
     dismissPlanSuggestion,
     editPlanSentence,
