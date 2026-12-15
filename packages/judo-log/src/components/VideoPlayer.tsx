@@ -205,7 +205,9 @@ function isOnline(): boolean {
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
 export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks, maxHeight }: VideoPlayerProps) {
-  const [isRequested, setIsRequested] = useState(() => autoplay && isOnline());
+  // 시트가 떠 있는 채로 열리면(#/tech/:id/vs로 바로 들어오면) 자동 재생을 미룬다. `autoplay: 1`이라 플레이어를 만들면
+  // onReady 전에 이미 돌기 시작해, 시트 영상과 상세 영상이 함께 재생됐다. 시트가 내려가면 그때 만든다(deferredBySuspend)
+  const [isRequested, setIsRequested] = useState(() => autoplay && isOnline() && !isSuspended);
   /** 사용자가 직접 「재생」을 눌렀는지. 눌렀으면 소리 설정을 따르고, 자동이면 늘 무음으로 시작한다. */
   const [isManual, setIsManual] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -234,6 +236,18 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const suspendedRef = useRef(isSuspended);
   /** 시트 때문에 우리가 멈췄는지. 풀리면 이것만 다시 튼다 */
   const pausedBySuspend = useRef(false);
+  /** 시트 때문에 자동 재생(플레이어 만들기)을 미뤘는지. 풀리면 그때 요청한다 */
+  const deferredBySuspend = useRef(isSuspended && autoplay);
+  /** 자동 재생 요청. 시트가 떠 있으면 미뤄 두고 플레이어를 만들지 않는다 */
+  const requestAutoplay = () => {
+    if (suspendedRef.current) {
+      deferredBySuspend.current = true;
+      setIsRequested(false);
+    } else {
+      deferredBySuspend.current = false;
+      setIsRequested(true);
+    }
+  };
   /**
    * 사용자가 「멈춤」·‹ ›로 멈췄는지(onStateChange가 읽는다). 이때는 덮개를 다시 덮지 않는다: 덮개는 YouTube 정지 화면
    * (mqdefault, 대개 던지기 전 첫 장면)이라 덮으면 멈춘 프레임 대신 처음 장면이 보였다(2차 써 보기 1번 버그).
@@ -282,6 +296,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
 
   useEffect(() => {
     suspendedRef.current = isSuspended;
+    if (!isSuspended && deferredBySuspend.current) {
+      deferredBySuspend.current = false;
+      setIsRequested(true);
+      return;
+    }
     const player = playerRef.current;
     if (player === null) return;
     if (isSuspended) {
@@ -297,7 +316,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
 
   // 다른 기술로 옮겨 가면 처음 상태로 돌린다.
   useEffect(() => {
-    setIsRequested(autoplay && isOnline());
+    deferredBySuspend.current = false;
+    if (autoplay && isOnline()) requestAutoplay();
+    else setIsRequested(false);
     setIsManual(false);
     setIsPlaying(false);
     setIsRevealed(false);
@@ -324,7 +345,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     const up = () => {
       setOnline(true);
       setPosterFailed(false);
-      if (autoplay) setIsRequested(true);
+      if (autoplay) requestAutoplay();
     };
     const down = () => setOnline(false);
     window.addEventListener('online', up);
@@ -400,6 +421,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
               observer.observe(container);
             },
             onStateChange: (event) => {
+              if (event.data === YT_PLAYING && suspendedRef.current) {
+                // 시트가 떠 있는 동안에는 돌지 않는다(한 번에 영상 하나). 시트가 내려가면 이어서 튼다
+                pausedBySuspend.current = true;
+                event.target.pauseVideo();
+                return;
+              }
               if (event.data === YT_PLAYING) {
                 setIsPlaying(true);
                 chromeUntil.current = Date.now() + REVEAL_AFTER_PLAYING_MS;
