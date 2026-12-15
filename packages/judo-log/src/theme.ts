@@ -113,6 +113,12 @@ export const matbakTheme = defineTheme({
       'color:green': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
       'color:red': { backgroundColor: 'var(--color-background-red)', color: APP_TOKENS.onPoint },
     },
+    // 17. 영상 막대 손잡이: 영상이 나오기 전(누를 수 없을 때)도 남색. Astryx 기본은 --color-background-muted라
+    //     미색 바탕에서 거의 안 보였다. 누를 수 없을 때 Astryx가 막대 줄을 반투명(0.5)으로 흐리는 것은 그대로 둔다
+    //     (테마 손잡이가 없는 안쪽 상자). 지나온 막대는 원래 accent(남색)
+    'slider-thumb': {
+      'disabled:disabled': { backgroundColor: 'var(--color-accent)' },
+    },
     'layout-footer': {
       base: {
         paddingBottom: 'max(0rem, calc(env(safe-area-inset-bottom, 0rem) - var(--spacing-3)))',
