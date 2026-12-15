@@ -675,9 +675,9 @@ try {
     };
     const VIDEOS = [
       { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '반대쪽 발·짓기·걸기', marks: 10, pauseAt: 26, scene: '반대쪽 발' },
-      { id: 'seoi-nage', name: '업어치기', row: '옆 가까이', marks: 10, pauseAt: 33, scene: '옆 가까이' },
-      { id: 'o-soto-gari', name: '밭다리후리기', row: null, marks: 8, pauseAt: 13, scene: '발 가까이' },
-      { id: 'o-uchi-gari', name: '안다리후리기', row: '걸기·발 가까이', marks: 10, pauseAt: 13, scene: '느린 화면' },
+      { id: 'seoi-nage', name: '업어치기', row: '옆 가까이·짓기·걸기', marks: 12, pauseAt: 33, scene: '옆 가까이' },
+      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 가까이' },
+      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 가까이', marks: 11, pauseAt: 13, scene: '느린 화면' },
     ];
     for (const [w, h] of [
       [375, 812],

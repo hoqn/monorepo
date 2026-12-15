@@ -28,11 +28,10 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
   it('확인된 줄만 싣는다(스펙 9-3-2). 표와 같은지는 video-scene-table.test.ts, 여기서는 영상별 바로 가기 줄', () => {
     const row = (id: string) => shortcutsFor(marksFor(id)).map((m) => `${m.label} ${m.at}`);
     expect(row('3Jb3tZvr9Ng')).toEqual(['반대쪽 발 24.5', '짓기 27.5', '걸기 28']);
-    expect(row('zIq0xI0ogxk')).toEqual(['옆 가까이 31']);
-    // 밭다리후리기: 단계는 다시 재서 확인 전, 장면 바로 가기는 달지 않는다(Z씨 결정). 줄은 없고 눈금·장면 이름만
-    expect(row('c-A_nP7mKAc')).toEqual([]);
-    expect(marksFor('c-A_nP7mKAc').steps).toEqual([]);
-    expect(row('0itJFhV9pDQ')).toEqual(['걸기 15.75', '발 가까이 36.5']);
+    expect(row('zIq0xI0ogxk')).toEqual(['옆 가까이 31', '짓기 34', '걸기 35.5']);
+    // 밭다리후리기: 무너뜨리기는 뺐고(허리 아래 판), 장면 바로 가기는 달지 않는다(Z씨 결정)
+    expect(row('c-A_nP7mKAc')).toEqual(['짓기 12.5', '걸기 13']);
+    expect(row('0itJFhV9pDQ')).toEqual(['짓기 15', '걸기 15.75', '발 가까이 36.5']);
     expect(marksFor('no-such-video')).toEqual({ steps: [], scenes: [] });
   });
 

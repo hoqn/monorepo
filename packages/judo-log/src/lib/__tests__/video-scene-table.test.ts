@@ -36,9 +36,9 @@ function sceneTableRows(): SceneTableRow[] {
 describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
   const rows = sceneTableRows();
 
-  it('44줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 11, 안다리후리기 11)', () => {
+  it('43줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 10, 안다리후리기 11. 밭다리후리기 무너뜨리기는 뺌)', () => {
     const count = (id: string) => rows.filter((r) => r.videoId === id).length;
-    expect([count('3Jb3tZvr9Ng'), count('zIq0xI0ogxk'), count('c-A_nP7mKAc'), count('0itJFhV9pDQ')]).toEqual([10, 12, 11, 11]);
+    expect([count('3Jb3tZvr9Ng'), count('zIq0xI0ogxk'), count('c-A_nP7mKAc'), count('0itJFhV9pDQ')]).toEqual([10, 12, 10, 11]);
   });
 
   it('장면 이름 기준: 앱 이름은 SCENE_LABELS 안, 「뒤…」는 거는 쪽 등, 「앞…」은 받는 쪽 등', () => {
