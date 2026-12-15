@@ -271,6 +271,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * (「걸기」를 눌렀는데 그 자리 장면 「옆 가까이」가 뜨지 않게). ±0.2초·막대로 다른 곳으로 옮기면 풀린다.
    */
   const [activeMark, setActiveMark] = useState<VideoMark | null>(null);
+  /**
+   * 영상이 준비되기 전에 누른 바로 가기(2026-12-16 PO 결정). 재생이 시작되면(PLAYING) 그 자리로 가서 멈춘다(`holdFrame`).
+   * 그 사이 칩은 눌린 표시(`activeMark`)로 남는다. 다른 칩을 누르면 바뀌고, 다른 기술로 옮기면 비운다.
+   */
+  const pendingMark = useRef<VideoMark | null>(null);
   /** 막대를 끄는 중(손을 떼기 전). 그동안은 재생 위치를 읽어 손잡이를 옮기지 않는다 */
   const [isScrubbing, setIsScrubbing] = useState(false);
   const scrubbingRef = useRef(false);
@@ -327,6 +332,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setIsStepping(false);
     setIsHolding(false);
     setActiveMark(null);
+    pendingMark.current = null;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     stepCursor.current = null;
@@ -437,6 +443,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                     // 0.5배는 덮개가 걷힌 뒤에(덮개 동안 1배라야 걷히는 순간 첫 시연)
                     if (halfSpeedPreference.get()) event.target.setPlaybackRate(HALF_SPEED_RATE);
                   }, REVEAL_AFTER_PLAYING_MS);
+                }
+                // 준비 중에 누른 바로 가기: 이제 그 자리로 간다. YouTube 시작 표시가 사라질 때까지는 덮개를 둔 채 기다린다
+                const pending = pendingMark.current;
+                if (pending !== null) {
+                  pendingMark.current = null;
+                  holdFrame(event.target, pending.at);
                 }
               }
               if (event.data === YT_PAUSED && !userPausedRef.current) {
@@ -550,6 +562,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   };
 
   const resume = () => {
+    pendingMark.current = null;
     const wasHolding = holdTimer.current !== null;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
@@ -576,22 +589,23 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     holdFrame(player, stepFrom(from, delta));
   };
 
-  /** 단계: 그 자리로 가서 멈춘다(프레임이 보이게 덮개를 걷는다). 장면: 그 자리부터 이어서 튼다 */
+  /**
+   * 바로 가기: 단계·장면 모두 그 자리로 가서 멈춘다(2026-12-16 PO 결정. 전에는 장면은 이어서 틀어서, 누른 직후 YouTube 제목 바·
+   * 가운데 단추와 「눌러서 소리 켜기」가 장면을 덮었다). 멈춘 뒤에 옮긴다(‹ ›와 같은 순서). 재생 중에 옮기고 멈추면 YouTube 일시정지
+   * 화면이 프레임을 덮은 채 남는다(헤드리스 확인).
+   * 영상이 아직 준비 전(재생이 한 번도 시작되지 않음)이면 기억해 뒀다가 재생이 시작되자마자 간다(`pendingMark`). 재생 요청 전이면
+   * (자동 재생을 껐거나 막혔다) 재생을 시작한다.
+   */
   const jumpTo = (mark: VideoMark) => {
-    const player = playerRef.current;
-    if (player === null) return;
     setActiveMark(mark);
-    if (mark.kind === 'step') {
-      // 멈춘 뒤에 옮긴다(‹ ›와 같은 순서). 재생 중에 옮기고 멈추면 YouTube 일시정지 화면(제목 바·큰 재생 단추)이 프레임을 덮은 채 남는다(헤드리스 확인)
-      holdFrame(player, mark.at);
+    const player = playerRef.current;
+    if (player === null || !isPlaying) {
+      pendingMark.current = mark;
+      if (!isRequested) play();
       return;
     }
-    player.seekTo(mark.at, true);
-    userPausedRef.current = false;
-    setIsUserPaused(false);
-    setIsStepping(false);
-    stepCursor.current = null;
-    player.playVideo();
+    pendingMark.current = null;
+    holdFrame(player, mark.at);
   };
   /**
    * 막대를 끄는 동안(스펙 9-2-1). 처음 움직일 때 그 자리에 멈추고(`holdFrame`, YouTube 표시가 떠 있으면 덮개를 덮은 채 기다린다),
@@ -649,7 +663,9 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   // 표시가 사라지길 기다리는 동안은 큰 「재생」을 띄우지 않는다(곧 멈춘 프레임이 나온다)
   const showPlayButton = (!isRequested && canPlay) || (isUserPaused && !isHolding);
   // 재생이 시작되면(PLAYING) 「영상 준비 중」은 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다
-  const isLoading = isRequested && !isPlaying && !isRevealed && !isUserPaused && online && !posterFailed;
+  // 준비 중에 누른 바로 가기로 덮개를 둔 채 기다리는 동안(처음 걷히기 전)도 준비 중이다
+  const isLoading =
+    isRequested && online && !posterFailed && ((!isPlaying && !isRevealed && !isUserPaused) || (isHolding && !hasRevealed));
   /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
   const canStep = hasRevealed;
   /** 길이를 모를 때(메타데이터 전)는 1초짜리로 둔다. 그때는 막대가 흐리다 */
@@ -663,6 +679,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * 이미 돌고 있는데 덮개 시간 동안 말풍선이 떠 있었다. 그 사이 막대는 흐린 채 말없이 기다린다
    */
   const sliderDisabledMessage = isPlaying || hasRevealed ? undefined : '영상이 나오면 옮길 수 있어요';
+  /**
+   * 바로 가기 줄 머리말 자리에 보이는 「준비 중…」(2026-12-16 PO 결정. 「영상 준비 중…」은 320폭 한 줄에 안 들어가고, 영상 위에는 이미 「영상 준비 중」이 있다). 덮개가 처음 걷힐 때까지(±0.2초·막대가 흐린 동안).
+   * 줄 옆에 따로 두면 320폭에서 둘째 줄로 내려가 도구 줄이 밀려서, 「바로 가기」 머리말과 같은 칸에서 바꿔 보인다.
+   */
+  const isPreparing = isRequested && !hasRevealed && online && !hasError;
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
   return (
@@ -768,11 +789,19 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         onChangeEnd={scrubEnd}
       />
       {/*
-        「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 두고 덮개가 걷히기 전에는 흐리다
-        (나중에 생기면 도구 줄이 밀린다).
+        「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 둔다(나중에 생기면 도구 줄이 밀린다).
+        준비 중에도 누를 수 있다: 누른 자리를 기억했다가 준비되면 간다(`jumpTo`). 그동안 머리말 자리에 「준비 중…」.
       */}
       {shortcuts.length > 0 ? (
-        <MarkRow label="바로 가기" marks={shortcuts} active={activeMark} isDisabled={!canStep} onJump={jumpTo} />
+        <MarkRow
+          label="바로 가기"
+          status="준비 중…"
+          isStatusShown={isPreparing}
+          marks={shortcuts}
+          active={activeMark}
+          isDisabled={!canPlay || hasError}
+          onJump={jumpTo}
+        />
       ) : null}
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
@@ -868,15 +897,26 @@ const MARK_CHIP_ACTIVE: CSSProperties = {
 };
 const isSameMark = (a: VideoMark | null, b: VideoMark) => a !== null && a.kind === b.kind && a.at === b.at;
 
-/** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 단계는 그 자리에 멈추고, 장면은 그 자리부터 이어서 튼다 */
+/**
+ * 머리말 칸. 「바로 가기」와 준비 중 상태 글을 같은 칸에 겹쳐 두고 하나만 보인다. 칸 폭은 둘 중 넓은 쪽이라 글이 바뀌어도 칩이 옆으로 밀리지 않는다.
+ */
+const MARK_HEAD: CSSProperties = { display: 'inline-grid', alignItems: 'center' };
+const MARK_HEAD_CELL: CSSProperties = { gridArea: '1 / 1', whiteSpace: 'nowrap' };
+
+/** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 누르면 그 자리로 가서 멈춘다(단계·장면 모두) */
 function MarkRow({
   label,
+  status,
+  isStatusShown,
   marks,
   active,
   isDisabled,
   onJump,
 }: {
   label: string;
+  /** 머리말 자리의 상태 글. 보이지 않을 때도 칸 폭을 잡아 둔다 */
+  status: string;
+  isStatusShown: boolean;
   marks: VideoMark[];
   /** 방금 누른 바로 가기. 그 칩만 눌린 표시 */
   active: VideoMark | null;
@@ -885,7 +925,14 @@ function MarkRow({
 }) {
   return (
     <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={label}>
-      <Text type="supporting">{label}</Text>
+      <span style={MARK_HEAD}>
+        <span style={{ ...MARK_HEAD_CELL, visibility: isStatusShown ? 'hidden' : 'visible' }} aria-hidden={isStatusShown}>
+          <Text type="supporting">{label}</Text>
+        </span>
+        <span style={{ ...MARK_HEAD_CELL, visibility: isStatusShown ? 'visible' : 'hidden' }} data-mark-status="" aria-hidden={!isStatusShown}>
+          <Text type="supporting">{status}</Text>
+        </span>
+      </span>
       {marks.map((m) => (
         <Button
           key={`${m.kind}-${m.at}`}
