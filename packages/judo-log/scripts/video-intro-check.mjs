@@ -7,6 +7,7 @@
  *   INTRO_TIMES=2,4,4.5,8 INTRO_OUT=<폴더> node scripts/…         # 볼 시점과 저장할 곳 바꾸기
  *   INTRO_EVERY=0.5 node scripts/…                                 # 영상 전체를 0.5초 간격으로(장면 찾기, 스펙 7-3)
  *   INTRO_EVERY=0.25 INTRO_FROM=30 INTRO_TO=40 node scripts/…      # 느린 화면 구간만 0.25초 간격으로(단계 찾기)
+ *   INTRO_CLEAN=1 …                                                # 멈춤 화면의 YouTube 표시(재생 단추·제목·「동영상 더보기」)를 숨기고 영상 프레임만 찍기(발이 가려질 때)
  * 간격 모드는 낱장 이름이 `<id>-<초 소수 둘째 자리>.png`이고, 접촉 시트는 10열 격자(`grid-<id>.png`)다.
  *
  * 영상마다 플레이어를 새로 만들고(무음·controls=0, 앱과 같은 playerVars), 재생을 한 번 시작한 뒤 멈춘 채 각 시점으로
@@ -33,9 +34,25 @@ function timesFor(duration) {
   return out;
 }
 const OUT = process.env.INTRO_OUT ?? '/tmp/judo-intro';
+/**
+ * 멈춤 화면 위 YouTube 표시가 영상 아래쪽(발)을 가릴 때만 쓴다. 측정용 헤드리스 Chrome에서만 웹 보안을 꺼 iframe 문서에 닿아
+ * 표시 층을 숨긴다(찍는 프레임만 보려는 것. 앱 화면은 그대로다). 이때 낱장은 영상이 화면 전체(960×540)를 채운다.
+ */
+const CLEAN = process.env.INTRO_CLEAN === '1';
+const HIDE_YT_UI = `(() => {
+  const d = document.querySelector('#stage iframe')?.contentDocument;
+  if (!d) return false;
+  if (!d.getElementById('judo-clean')) {
+    const st = d.createElement('style');
+    st.id = 'judo-clean';
+    st.textContent = '*{visibility:hidden!important} video{visibility:visible!important}';
+    d.head.appendChild(st);
+  }
+  return true;
+})()`;
 mkdirSync(OUT, { recursive: true });
 
-const browser = await launch();
+const browser = await launch(CLEAN ? { args: ['--disable-web-security', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process'] } : {});
 try {
   const p = await browser.newPage({ width: 480, height: 270 });
   for (const id of ids) {
@@ -77,6 +94,8 @@ try {
         await sleep(30);
       }
       await sleep(900);
+      if (CLEAN && !(await p.eval(HIDE_YT_UI))) throw new Error('YouTube 표시를 숨기지 못했어요(INTRO_CLEAN)');
+      if (CLEAN) await sleep(150);
       const at = await p.eval('window.__pl.getCurrentTime()');
       const file = join(OUT, EVERY === null ? `${id}-${t}s.png` : `${id}-${t.toFixed(2)}.png`);
       await p.screenshot(file);

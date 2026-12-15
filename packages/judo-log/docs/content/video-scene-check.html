@@ -1,47 +1,132 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>영상 장면·단계 시험 (사람 확인 전)</title>
+<title>영상 장면·단계 확인 (S씨, 다시 볼 줄 0)</title>
 <style>
-body{font-family:system-ui,-apple-system,sans-serif;margin:16px;color:#222}
-table{border-collapse:collapse;width:100%} th,td{border:1px solid #ccc;padding:6px;vertical-align:top;font-size:14px}
-th{background:#f4f4f4;position:sticky;top:0} img{width:240px;height:auto;display:block}
+body{font-family:system-ui,-apple-system,sans-serif;margin:16px;color:#222;line-height:1.5}
+table{border-collapse:collapse;width:100%;margin-bottom:24px} th,td{border:1px solid #ccc;padding:6px;vertical-align:top;font-size:14px}
+th{background:#f4f4f4;position:sticky;top:0;z-index:1} img{width:240px;height:auto;display:block}
+tr.step td{background:#fffbe8} td.t{white-space:nowrap} td.ok{white-space:nowrap}
+tr.done-ok td.ok{background:#e8f6e8} tr.done-fix td.ok{background:#fdecec}
+nav a{margin-right:12px} textarea{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+.note{background:#f6f6f6;padding:8px 12px;border-radius:6px}
 </style></head><body>
-<h1>영상 장면·단계 시험</h1>
-<p>모든 줄이 「사람 확인 전」이다. 방법·한계·느린 화면 판단은 <code>video-scene-check.md</code>. 캡처는 이 파일 옆 <code>video-scene-check/</code> 폴더(상대 경로)에서 불러온다. 34줄.</p>
-<table><thead><tr><th>영상</th><th>종류</th><th>라벨</th><th>시각(초)</th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
-<tbody>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>처음</td><td>4.50</td><td><img src="video-scene-check/zIq0xI0ogxk-4.50.jpg" alt="업어치기 4.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-4.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>비스듬히 가까이</td><td>9.00</td><td><img src="video-scene-check/zIq0xI0ogxk-9.00.jpg" alt="업어치기 9.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-8.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서</td><td>14.00</td><td><img src="video-scene-check/zIq0xI0ogxk-14.00.jpg" alt="업어치기 14.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-13.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>느린 화면(뒤에서 가까이)</td><td>18.00</td><td><img src="video-scene-check/zIq0xI0ogxk-18.00.jpg" alt="업어치기 18.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-17.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서</td><td>27.00</td><td><img src="video-scene-check/zIq0xI0ogxk-27.00.jpg" alt="업어치기 27.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-26.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서 가까이(느린 화면 후보)</td><td>31.00</td><td><img src="video-scene-check/zIq0xI0ogxk-31.00.jpg" alt="업어치기 31.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-30.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서 멀리</td><td>42.50</td><td><img src="video-scene-check/zIq0xI0ogxk-42.50.jpg" alt="업어치기 42.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-42.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서 가까이</td><td>46.00</td><td><img src="video-scene-check/zIq0xI0ogxk-46.00.jpg" alt="업어치기 46.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-45.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서</td><td>51.50</td><td><img src="video-scene-check/zIq0xI0ogxk-51.50.jpg" alt="업어치기 51.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-51.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>앞에서 가까이</td><td>56.50</td><td><img src="video-scene-check/zIq0xI0ogxk-56.50.jpg" alt="업어치기 56.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-56.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>단계</td><td>짓기</td><td>21.50</td><td><img src="video-scene-check/zIq0xI0ogxk-21.50.jpg" alt="업어치기 21.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-21.25.jpg" alt="직전 프레임" loading="lazy"></td><td>다리가 돌며 허리가 낮아지기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>단계</td><td>걸기</td><td>22.00</td><td><img src="video-scene-check/zIq0xI0ogxk-22.00.jpg" alt="업어치기 22.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-21.75.jpg" alt="직전 프레임" loading="lazy"></td><td>받는 사람이 어깨 위로 들림</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>처음</td><td>5.50</td><td><img src="video-scene-check/c-A_nP7mKAc-5.50.jpg" alt="밭다리후리기 5.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-5.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>발 가까이</td><td>11.00</td><td><img src="video-scene-check/c-A_nP7mKAc-11.00.jpg" alt="밭다리후리기 11.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-10.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>옆에서</td><td>18.50</td><td><img src="video-scene-check/c-A_nP7mKAc-18.50.jpg" alt="밭다리후리기 18.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-18.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>느린 화면(가까이)</td><td>24.00</td><td><img src="video-scene-check/c-A_nP7mKAc-24.00.jpg" alt="밭다리후리기 24.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-23.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서</td><td>37.00</td><td><img src="video-scene-check/c-A_nP7mKAc-37.00.jpg" alt="밭다리후리기 37.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-36.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>발 가까이</td><td>42.00</td><td><img src="video-scene-check/c-A_nP7mKAc-42.00.jpg" alt="밭다리후리기 42.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-41.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서</td><td>49.50</td><td><img src="video-scene-check/c-A_nP7mKAc-49.50.jpg" alt="밭다리후리기 49.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-49.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서 가까이</td><td>55.00</td><td><img src="video-scene-check/c-A_nP7mKAc-55.00.jpg" alt="밭다리후리기 55.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-54.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>무너뜨리기</td><td>25.50</td><td><img src="video-scene-check/c-A_nP7mKAc-25.50.jpg" alt="밭다리후리기 25.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-25.25.jpg" alt="직전 프레임" loading="lazy"></td><td>받는 사람 상체가 뒤로 기울기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>짓기</td><td>26.00</td><td><img src="video-scene-check/c-A_nP7mKAc-26.00.jpg" alt="밭다리후리기 26.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-25.75.jpg" alt="직전 프레임" loading="lazy"></td><td>왼발로 서고 오른다리가 뜨기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>걸기</td><td>27.50</td><td><img src="video-scene-check/c-A_nP7mKAc-27.50.jpg" alt="밭다리후리기 27.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-27.25.jpg" alt="직전 프레임" loading="lazy"></td><td>오른다리로 뒤에서 후려 올림</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>처음</td><td>5.50</td><td><img src="video-scene-check/0itJFhV9pDQ-5.50.jpg" alt="안다리후리기 5.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-5.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>느린 화면(발 가까이)</td><td>10.50</td><td><img src="video-scene-check/0itJFhV9pDQ-10.50.jpg" alt="안다리후리기 10.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-10.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>옆에서</td><td>21.00</td><td><img src="video-scene-check/0itJFhV9pDQ-21.00.jpg" alt="안다리후리기 21.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-20.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>비스듬히 가까이</td><td>26.00</td><td><img src="video-scene-check/0itJFhV9pDQ-26.00.jpg" alt="안다리후리기 26.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-25.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>뒤에서</td><td>31.50</td><td><img src="video-scene-check/0itJFhV9pDQ-31.50.jpg" alt="안다리후리기 31.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-31.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>발 가까이</td><td>36.50</td><td><img src="video-scene-check/0itJFhV9pDQ-36.50.jpg" alt="안다리후리기 36.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-36.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>뒤에서</td><td>43.50</td><td><img src="video-scene-check/0itJFhV9pDQ-43.50.jpg" alt="안다리후리기 43.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-43.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>앞에서 가까이</td><td>48.00</td><td><img src="video-scene-check/0itJFhV9pDQ-48.00.jpg" alt="안다리후리기 48.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-47.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>옆에서</td><td>57.50</td><td><img src="video-scene-check/0itJFhV9pDQ-57.50.jpg" alt="안다리후리기 57.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-57.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>단계</td><td>짓기</td><td>14.00</td><td><img src="video-scene-check/0itJFhV9pDQ-14.00.jpg" alt="안다리후리기 14.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-13.75.jpg" alt="직전 프레임" loading="lazy"></td><td>오른발이 상대 두 다리 사이로 들어와 디딤</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>단계</td><td>걸기</td><td>15.75</td><td><img src="video-scene-check/0itJFhV9pDQ-15.75.jpg" alt="안다리후리기 15.75초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-15.50.jpg" alt="직전 프레임" loading="lazy"></td><td>오른다리로 상대 왼다리를 안쪽에서 후림</td><td>사람 확인 전</td></tr>
-</tbody></table></body></html>
+<h1>영상 장면·단계 확인</h1>
+<p class="note"><b>지금 다시 볼 줄이 없어요.</b> 모든 줄이 확인됐어요(아래 「확인된 줄」). 표가 바뀌어 「사람 확인 전」 줄이 생기면 이 자리에 다시 나와요.</p>
+<p class="note" hidden>지난번 확인 고마워요. 그때 「다리가 안 보여요」 「조금 일러요」라고 해 주신 단계를 <b>그 동작이 보이는 판으로 옮겨 다시 쟀어요</b>. 이번에는 이 0줄만 봐 주세요.
+줄마다 <b>YouTube 링크</b>를 눌러 그 시각 근처를 보고, 「맞아요」 또는 「고칠 시각」(초, 소수 가능)을 적어 주세요.
+<b>링크는 정수 초부터 시작해요</b>(예: 12.75 → 12초). 그래서 표 시각보다 최대 0.75초 앞에서 시작해요. 새 캡처는 YouTube 표시 없이 영상 프레임만 찍었어요.
+적은 것은 이 브라우저에 남아요. 다 적으면 맨 아래 「결과 글로 보기」를 눌러 나온 글을 보내 주세요.</p>
+<p><small>방법·근거는 같은 폴더의 <code>video-scene-check.md</code> 「단계 다시 재기」. 캡처는 옆 폴더 <code>video-scene-check/</code>(상대 경로). 이 파일은 <code>scripts/scene-check-html.mjs</code>가 표에서 만들어요.</small></p>
+<nav><a href="#confirmed">확인된 줄</a></nav>
+
+<h2 id="confirmed">확인된 줄 (43줄)</h2>
+<details open><summary>「맞아요」와 이름만 고친 줄, 재확인한 줄. 다시 볼 필요는 없어요</summary>
+<p><small>이름 기준: 「뒤…」 = 거는 쪽(홍백 띠) 등 쪽, 「앞…」 = 받는 쪽(검은 띠) 등 쪽.</small></p>
+<ul>
+<li>안뒤축후리기 장면 <b>처음</b> 5.50 <small>처음</small></li>
+<li>안뒤축후리기 장면 <b>다리 가까이</b> 11.50 <small>다리 가까이(허리 아래 다리 전체, 느린 화면 후보)</small></li>
+<li>안뒤축후리기 장면 <b>반대쪽에서</b> 19.50 <small>반대쪽 옆에서</small></li>
+<li>안뒤축후리기 장면 <b>발 가까이</b> 24.50 (바로 가기) <small>반대쪽 발 가까이(느린 화면 후보)</small></li>
+<li>안뒤축후리기 단계 <b>짓기</b> 27.50 <small>짓기</small></li>
+<li>안뒤축후리기 단계 <b>걸기</b> 28.00 <small>걸기</small></li>
+<li>안뒤축후리기 장면 <b>뒤에서</b> 32.00 <small>뒤에서(거는 쪽 등)</small></li>
+<li>안뒤축후리기 장면 <b>뒤 가까이</b> 37.50 <small>뒤에서 가까이(거는 쪽 등)</small></li>
+<li>안뒤축후리기 장면 <b>앞에서</b> 47.50 <small>앞에서(받는 쪽 등)</small></li>
+<li>안뒤축후리기 장면 <b>앞 가까이</b> 52.00 <small>앞에서 가까이(받는 쪽 등)</small></li>
+<li>업어치기 장면 <b>처음</b> 4.50 <small>처음</small></li>
+<li>업어치기 장면 <b>비스듬히</b> 9.00 <small>비스듬히 가까이</small></li>
+<li>업어치기 장면 <b>앞에서</b> 14.00 <small>앞에서(받는 쪽 등)</small></li>
+<li>업어치기 장면 <b>느린 화면</b> 18.00 <small>느린 화면(앞에서 가까이, 받는 쪽 등)</small></li>
+<li>업어치기 장면 <b>옆에서</b> 27.00 <small>옆에서</small></li>
+<li>업어치기 장면 <b>옆 가까이</b> 31.00 (바로 가기) <small>옆에서 가까이(느린 화면 후보)</small></li>
+<li>업어치기 단계 <b>짓기</b> 34.00 <small>짓기</small></li>
+<li>업어치기 단계 <b>걸기</b> 35.50 <small>걸기</small></li>
+<li>업어치기 장면 <b>뒤 멀리</b> 42.50 <small>뒤에서 멀리(거는 쪽 등)</small></li>
+<li>업어치기 장면 <b>비스듬히</b> 46.00 <small>비스듬히 가까이(거는 쪽 등 뒤 비스듬히)</small></li>
+<li>업어치기 장면 <b>뒤에서</b> 51.50 <small>뒤에서(거는 쪽 등)</small></li>
+<li>업어치기 장면 <b>뒤 가까이</b> 56.50 <small>뒤에서 가까이(거는 쪽 등)</small></li>
+<li>밭다리후리기 장면 <b>처음</b> 5.50 <small>처음</small></li>
+<li>밭다리후리기 장면 <b>발 가까이</b> 11.00 <small>발 가까이</small></li>
+<li>밭다리후리기 단계 <b>짓기</b> 12.50 <small>짓기</small></li>
+<li>밭다리후리기 단계 <b>걸기</b> 13.00 <small>걸기</small></li>
+<li>밭다리후리기 장면 <b>옆에서</b> 18.50 <small>옆에서</small></li>
+<li>밭다리후리기 장면 <b>느린 화면</b> 24.00 <small>느린 화면(가까이)</small></li>
+<li>밭다리후리기 장면 <b>뒤에서</b> 37.00 <small>뒤에서(거는 쪽 등)</small></li>
+<li>밭다리후리기 장면 <b>발 가까이</b> 42.00 <small>발 가까이</small></li>
+<li>밭다리후리기 장면 <b>앞에서</b> 49.50 <small>앞에서(받는 쪽 등)</small></li>
+<li>밭다리후리기 장면 <b>앞 가까이</b> 55.00 <small>앞에서 가까이(받는 쪽 등)</small></li>
+<li>안다리후리기 장면 <b>처음</b> 5.50 <small>처음</small></li>
+<li>안다리후리기 장면 <b>느린 화면</b> 10.50 <small>느린 화면(발 가까이)</small></li>
+<li>안다리후리기 단계 <b>짓기</b> 15.00 <small>짓기</small></li>
+<li>안다리후리기 단계 <b>걸기</b> 15.75 <small>걸기</small></li>
+<li>안다리후리기 장면 <b>옆에서</b> 21.00 <small>옆에서</small></li>
+<li>안다리후리기 장면 <b>비스듬히</b> 26.00 <small>비스듬히 가까이</small></li>
+<li>안다리후리기 장면 <b>앞에서</b> 31.50 <small>앞에서(받는 쪽 등)</small></li>
+<li>안다리후리기 장면 <b>발 가까이</b> 36.50 (바로 가기) <small>발 가까이</small></li>
+<li>안다리후리기 장면 <b>뒤에서</b> 43.50 <small>뒤에서(거는 쪽 등)</small></li>
+<li>안다리후리기 장면 <b>뒤 가까이</b> 48.00 <small>뒤에서 가까이(거는 쪽 등)</small></li>
+<li>안다리후리기 장면 <b>옆에서</b> 57.50 <small>옆에서</small></li>
+</ul></details>
+<section hidden>
+<h2 id="result">결과</h2>
+<p><button type="button" id="show">결과 글로 보기</button> <button type="button" id="clear">적은 것 모두 지우기</button></p>
+<textarea id="out" rows="10" readonly placeholder="「결과 글로 보기」를 누르면 여기에 나와요. 전부 골라 복사해 보내 주세요."></textarea>
+</section>
+<script>
+(function () {
+  var STORE = 'judo-log:video-scene-check:v2';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { saved = {}; }
+  var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-key]'));
+  function parts(tr) {
+    var radios = tr.querySelectorAll('input[type=radio]');
+    var texts = tr.querySelectorAll('td.ok input[type=text]');
+    return { ok: radios[0], fix: radios[1], at: texts[0], memo: texts[1] };
+  }
+  function paint(tr) {
+    var p = parts(tr);
+    tr.classList.toggle('done-ok', p.ok.checked);
+    tr.classList.toggle('done-fix', p.fix.checked);
+  }
+  function save() {
+    var out = {};
+    rows.forEach(function (tr) {
+      var p = parts(tr);
+      var v = p.ok.checked ? 'ok' : p.fix.checked ? 'fix' : '';
+      if (v || p.at.value || p.memo.value) out[tr.dataset.key] = { v: v, at: p.at.value, memo: p.memo.value };
+      paint(tr);
+    });
+    try { localStorage.setItem(STORE, JSON.stringify(out)); } catch (e) { /* 파일로 열 때 저장이 막힌 브라우저면 결과 글만 쓴다 */ }
+  }
+  rows.forEach(function (tr) {
+    var p = parts(tr);
+    var s = saved[tr.dataset.key];
+    if (s) { p.ok.checked = s.v === 'ok'; p.fix.checked = s.v === 'fix'; p.at.value = s.at || ''; p.memo.value = s.memo || ''; }
+    p.at.addEventListener('input', function () { if (p.at.value) p.fix.checked = true; save(); });
+    [p.ok, p.fix, p.memo].forEach(function (el) { el.addEventListener('input', save); el.addEventListener('change', save); });
+    paint(tr);
+  });
+  document.getElementById('show').addEventListener('click', function () {
+    var lines = ['영상 | 종류 | 앱 이름 | 표 시각 | 확인 | 메모'];
+    var left = 0;
+    rows.forEach(function (tr) {
+      var k = tr.dataset.key.split('|');
+      var p = parts(tr);
+      var tech = tr.closest('table').previousElementSibling.textContent.trim();
+      var app = tr.querySelector('td:nth-child(2) b').textContent;
+      var v = p.ok.checked ? '맞아요' : p.fix.checked ? ('고칠 시각 ' + (p.at.value || '(빈칸)')) : '아직';
+      if (v === '아직') left += 1;
+      lines.push([tech, k[1], app, k[3], v, p.memo.value].join(' | '));
+    });
+    lines.unshift('남은 줄 ' + left + '개 / ' + rows.length + '개');
+    document.getElementById('out').value = lines.join('\n');
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!confirm('적은 것을 모두 지울까요?')) return;
+    try { localStorage.removeItem(STORE); } catch (e) { /* 없음 */ }
+    rows.forEach(function (tr) { var p = parts(tr); p.ok.checked = false; p.fix.checked = false; p.at.value = ''; p.memo.value = ''; paint(tr); });
+    document.getElementById('out').value = '';
+  });
+})();
+</script>
+</body></html>

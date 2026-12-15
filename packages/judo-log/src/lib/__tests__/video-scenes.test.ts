@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIFT_MOMENT_LABEL,
   MAX_SHORTCUTS,
+  SCENE_LABELS,
   TOUCH_MOMENT_LABEL,
   VIDEO_SCENES,
   marksFor,
@@ -24,9 +25,14 @@ const SAMPLE: Record<string, VideoMark[]> = {
 };
 
 describe('장면·단계 바로 가기(스펙 7-3)', () => {
-  it('지금은 싣지 않는다: 오너가 본 줄만 싣는다(스펙 9-3-2, 공개 빌드는 막대만)', () => {
-    expect(Object.keys(VIDEO_SCENES)).toHaveLength(0);
-    expect(marksFor('c-A_nP7mKAc')).toEqual({ steps: [], scenes: [] });
+  it('확인된 줄만 싣는다(스펙 9-3-2). 표와 같은지는 video-scene-table.test.ts, 여기서는 영상별 바로 가기 줄', () => {
+    const row = (id: string) => shortcutsFor(marksFor(id)).map((m) => `${m.label} ${m.at}`);
+    expect(row('3Jb3tZvr9Ng')).toEqual(['발 가까이 24.5', '짓기 27.5', '걸기 28']);
+    expect(row('zIq0xI0ogxk')).toEqual(['옆 가까이 31', '짓기 34', '걸기 35.5']);
+    // 밭다리후리기: 무너뜨리기는 뺐고(허리 아래 판), 장면 바로 가기는 달지 않는다(Z씨 결정)
+    expect(row('c-A_nP7mKAc')).toEqual(['짓기 12.5', '걸기 13']);
+    expect(row('0itJFhV9pDQ')).toEqual(['짓기 15', '걸기 15.75', '발 가까이 36.5']);
+    expect(marksFor('no-such-video')).toEqual({ steps: [], scenes: [] });
   });
 
   it('시험 데이터: 단계와 장면을 나누고 시간 순으로', () => {
@@ -116,14 +122,27 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
       }
     });
 
-    it('데이터 형식: 0.25초 단위, 5글자 이하, 바로 가기는 장면에만 2개까지', () => {
+    it('데이터 형식: 0.25초 단위, 글자 수, 바로 가기는 장면에만 2개까지', () => {
       const bare = { category: 'ashi-waza' as const, guideSteps: [] };
       expect(stepMarkProblems([{ at: 20.1, label: '처음', kind: 'scene' }], bare)).toHaveLength(1);
-      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare).join()).toContain('6글자를 넘어요');
       expect(stepMarkProblems([{ at: 20, label: '닿는 순간', kind: 'step', isShortcut: true }], bare)).toHaveLength(1);
       const three: VideoMark[] = [5, 10, 15].map((at) => ({ at, label: '옆에서', kind: 'scene', isShortcut: true }));
       expect(stepMarkProblems(three, bare)).toHaveLength(1);
       expect(stepMarkProblems(three.slice(0, 2), bare)).toEqual([]);
+    });
+
+    it('장면 이름은 SCENE_LABELS 안에서만(장면 이름 기준: 뒤 = 거는 쪽 등, 앞 = 받는 쪽 등)', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      SCENE_LABELS.forEach((label) => expect(stepMarkProblems([{ at: 20, label, kind: 'scene' }], bare), label).toEqual([]));
+      expect(stepMarkProblems([{ at: 20, label: '뒤쪽', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '앞 멀리', kind: 'scene' }], bare)).toHaveLength(1);
+    });
+
+    it('글자 수: 바로 가기 단추는 5글자, 바로 가기가 아닌 장면은 6글자까지(「다리 가까이」)', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      expect(stepMarkProblems([{ at: 20, label: '다리 가까이', kind: 'scene' }], bare)).toEqual([]);
+      expect(stepMarkProblems([{ at: 20, label: '다리 가까이', kind: 'scene', isShortcut: true }], bare).join()).toContain('5글자를 넘어요');
     });
   });
 });

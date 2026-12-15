@@ -27,6 +27,10 @@ export async function launch({ args = [] } = {}) {
       '--no-first-run',
       '--no-default-browser-check',
       '--hide-scrollbars',
+      // YouTube iframe을 같은 프로세스에서 그린다. Chrome 159(2026-12-15 자동 업데이트)부터 헤드리스에서 deviceScaleFactor 2로 찍으면
+      // 다른 프로세스 iframe(사이트 격리)이 상자의 절반 크기로 그려졌다(DOM의 video는 상자를 꽉 채운다. 앱이 아니라 캡처 문제).
+      // 웹 보안은 그대로 켜 둔다. CDP_SITE_ISOLATION=1이면 이 두 플래그를 빼고 실제 브라우저처럼 격리한다.
+      ...(process.env.CDP_SITE_ISOLATION === '1' ? [] : ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process']),
       ...args,
       'about:blank',
     ],
