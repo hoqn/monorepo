@@ -64,11 +64,11 @@ nav a{margin-right:12px} textarea{width:100%;font-family:ui-monospace,monospace;
 .note{background:#f6f6f6;padding:8px 12px;border-radius:6px}
 </style></head><body>
 <h1>영상 장면·단계 확인</h1>
-${todo.length === 0 ? '<p class="note"><b>지금 다시 볼 줄이 없어요.</b> 모든 줄이 확인됐어요(아래 「확인된 줄」). 표가 바뀌어 「사람 확인 전」 줄이 생기면 이 자리에 다시 나와요.</p>\n' : ''}<p class="note"${todo.length === 0 ? ' hidden' : ''}>지난번 확인 고마워요. 그때 「다리가 안 보여요」 「조금 일러요」라고 해 주신 단계를 <b>그 동작이 보이는 판으로 옮겨 다시 쟀어요</b>. 이번에는 이 ${todo.length}줄만 봐 주세요.
+${todo.length === 0 ? '<p class="note"><b>지금 다시 볼 줄이 없어요.</b> 모든 줄이 확인됐어요(아래 「확인된 줄」). 표가 바뀌어 「사람 확인 전」 줄이 생기면 이 자리에 다시 나와요.</p>\n' : ''}<p class="note"${todo.length === 0 ? ' hidden' : ''}>이번에는 <b>새로 바로 가기를 달 입문 기술 6개</b>(빗당겨치기·허리띄기·허리껴치기·허리후리기·발목받치기·허벅다리걸기)의 단계 자리예요. 이 ${todo.length}줄만 봐 주세요.
 줄마다 <b>YouTube 링크</b>를 눌러 그 시각 근처를 보고, 「맞아요」 또는 「고칠 시각」(초, 소수 가능)을 적어 주세요.
 <b>링크는 정수 초부터 시작해요</b>(예: 12.75 → 12초). 그래서 표 시각보다 최대 0.75초 앞에서 시작해요. 새 캡처는 YouTube 표시 없이 영상 프레임만 찍었어요.
 적은 것은 이 브라우저에 남아요. 다 적으면 맨 아래 「결과 글로 보기」를 눌러 나온 글을 보내 주세요.</p>
-<p><small>방법·근거는 같은 폴더의 <code>video-scene-check.md</code> 「단계 다시 재기」. 캡처는 옆 폴더 <code>video-scene-check/</code>(상대 경로). 이 파일은 <code>scripts/scene-check-html.mjs</code>가 표에서 만들어요.</small></p>
+<p><small>방법·근거는 같은 폴더의 <code>video-scene-check.md</code> 「입문 기술 6개 단계 재기」. 캡처는 옆 폴더 <code>video-scene-check/</code>(상대 경로). 이 파일은 <code>scripts/scene-check-html.mjs</code>가 표에서 만들어요.</small></p>
 <nav>${techs.map((t) => `<a href="#v-${todo.find((r) => r.tech === t).id}">${esc(t)}</a>`).join('')}<a href="#confirmed">확인된 줄</a>${todo.length === 0 ? '' : '<a href="#result">결과</a>'}</nav>
 ${techs
   .map((t) => {
