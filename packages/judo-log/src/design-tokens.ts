@@ -271,9 +271,12 @@ export const APP_TOKENS = {
   /** 영상 도구 줄 단추: 최소 폭(누르는 폭 44px)과 좌우 안쪽 여백 */
   videoToolMinWidth: 'var(--spacing-11)',
   videoToolPaddingInline: 'var(--spacing-1)',
-  /** 영상 위 덮개·상태 자리 안쪽 여백, 장면 이름 자리 위치 */
-  videoOverlayPadding: 'var(--spacing-3)',
-  videoSceneInset: 'var(--spacing-2)',
+  /**
+   * YouTube 플레이어가 차지할 최소 크기(가로·세로 모두). YouTube API 「Required Minimum Functionality」의
+   * 「Embedded players must have a viewport that is at least 200px by 200px」(docs/content/youtube-policy-check.md).
+   * 정책 값이라 토큰 대신 px로 둔다. 320 폭 16:9(180px)는 세로가 모자라 위아래를 YouTube가 검은 띠로 채운다.
+   */
+  videoMinSize: '200px',
   /** 본문 속 용어 단추: 누르는 높이(줄 높이는 그대로)와 밑줄 간격 */
   termHitHeight: 'var(--spacing-11)',
   termUnderlineOffset: 'var(--spacing-1)',

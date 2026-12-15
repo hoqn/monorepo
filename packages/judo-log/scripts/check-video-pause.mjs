@@ -135,11 +135,12 @@ try {
   const revealedAgain = await p.eval(PROBE);
   await shotStage(p, '5-resume');
   expect(
-    resumed !== null && coveredOnResume.poster > 0.9 && revealedAgain.state === 1 && revealedAgain.poster < 0.1,
-    `「재생」으로 이어서 틀고, YouTube 표시가 뜨는 동안만 덮었다가 걷는다 (${coveredOnResume.poster} → ${revealedAgain.poster})`,
+    // YouTube API 정책(RMF 「Overlays and frames」): 이어 틀 때도 플레이어 앞을 덮지 않는다(docs/content/youtube-policy-check.md)
+    resumed !== null && coveredOnResume.poster < 0.1 && revealedAgain.state === 1 && revealedAgain.poster < 0.1,
+    `「재생」으로 이어서 틀고, 플레이어 앞을 덮지 않는다 (${coveredOnResume.poster} → ${revealedAgain.poster})`,
   );
 
-  // 이어서 튼 직후(YouTube 표시가 떠 있을 때) 멈추면: 덮개를 덮은 채 표시가 사라지길 기다렸다가 누른 자리에 선다
+  // 이어서 튼 직후(YouTube 표시가 떠 있을 때) 멈추면: 표시가 사라지길 기다렸다가 누른 자리에 선다
   await sleep(1000);
   const pressedAt = (await p.eval(PROBE)).t;
   await p.click('멈춤', 0);

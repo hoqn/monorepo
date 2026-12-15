@@ -88,10 +88,16 @@ const HOLD_MARGIN_MS = 300;
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: APP_TOKENS.videoRadius };
 const POSTER_IMAGE: CSSProperties = { ...LAYER, objectFit: 'cover', display: 'block' };
+/**
+ * 영상 상자 최소 크기(YouTube RMF 「200px by 200px」). 16:9 비율은 그대로 두고 세로가 모자라면 늘린다(YouTube가 위아래 검은 띠).
+ * aspect-ratio는 폭이 정해진 상자에서 min-height를 따른다.
+ */
+const STAGE_BOX: CSSProperties = { minWidth: APP_TOKENS.videoMinSize, minHeight: APP_TOKENS.videoMinSize };
 
 /**
- * 정지 화면 덮개. 재생이 시작돼도 YouTube 시작 표시(제목·채널 바, 가운데 일시정지)가 사라질 때까지
- * (`REVEAL_AFTER_PLAYING_MS`) 덮고 있다가 페이드로 걷는다. 5라운드 모션 토큰(225ms, --ease-standard),
+ * 정지 화면(YouTube 썸네일). **플레이어 뒤**(아래 층)에 깐다. YouTube API 정책(RMF 「Overlays and frames」)상 플레이어 앞에는
+ * 아무것도 겹치지 않는다(docs/content/youtube-policy-check.md). 플레이어를 만들기 전(재생 요청 전)에는 이것과 「재생」만 보이고,
+ * 플레이어가 생기면 그 뒤에서 불러오는 동안 비치다가 재생이 시작되면 페이드로 내린다. 5라운드 모션 토큰(225ms, --ease-standard),
  * 동작 줄이기 설정이면 바로.
  */
 function posterLayer(isShown: boolean): CSSProperties {
@@ -110,29 +116,9 @@ const IFRAME_STYLE: Partial<CSSStyleDeclaration> = {
   maxWidth: '100%',
   border: '0',
   display: 'block',
-  // YouTube 자체 단추(일시정지 화면의 추천 영상, 「동영상 더보기」, 공유)가 뜨지 않게 iframe은 누를 수 없게 둔다.
-  // 소리·멈춤은 우리 덮개와 아래 단추가 맡는다(7라운드 제보).
-  pointerEvents: 'none',
+  // iframe은 누를 수 있게 둔다(YouTube 로고·제목 링크·눌러서 멈춤). 전에는 pointer-events: none으로 막고 투명 덮개를 씌웠는데
+  // YouTube API 정책(「block any portion or functionality of a YouTube player」, RMF 「Overlays and frames」)에 어긋났다.
 };
-/** 재생 중 영상 위를 덮는 투명 버튼. 누르면 소리를 켜고 끈다. */
-const COVER: CSSProperties = {
-  ...LAYER,
-  margin: 0,
-  padding: APP_TOKENS.videoOverlayPadding,
-  border: 0,
-  background: 'transparent',
-  cursor: 'pointer',
-  display: 'flex',
-  // 아래 오른쪽: 위 양쪽은 강도관·IJF 로고, 아래 왼쪽은 영상 제목 자막이 있는 자리다.
-  alignItems: 'flex-end',
-  justifyContent: 'flex-end',
-  WebkitTapHighlightColor: 'transparent',
-};
-
-/**
- * 덮개 위 상태 자리(오른쪽 아래). 준비 중에는 「영상 준비 중」, 덮개가 걷히면 같은 자리에 「눌러서 소리 켜기」(COVER)가 온다.
- * 상태 표시가 한 자리에서 바뀌게 둔다(디자인 라운드 6, 3-3). 누르는 것이 아니라 표시라 포인터를 받지 않는다.
- */
 /**
  * 영상 도구 한 줄의 단추. 안쪽 여백을 줄이고 남는 폭은 나눠 갖되 **줄어들지는 않는다**(줄면 글자가 말줄임된다, 2차 써 보기 후속).
  * 높이는 lg(44px) 그대로, 폭도 44px 밑으로 가지 않는다.
@@ -162,25 +148,27 @@ function useIsNarrow(): boolean {
   return isNarrow;
 }
 
-/**
- * 멈췄을 때 장면 이름 자리(스펙 9-2-3): 영상 왼쪽 위. 아래쪽은 발이 있어 비우고, 오른쪽 아래는 「눌러서 소리 켜기」「영상 준비 중」 자리다.
- * 표시라 포인터를 받지 않는다.
- */
-const SCENE_SLOT: CSSProperties = {
-  position: 'absolute',
-  top: APP_TOKENS.videoSceneInset,
-  left: APP_TOKENS.videoSceneInset,
-  pointerEvents: 'none',
-};
-
+/** 재생 요청 전 「재생」·준비 중 표시 자리(정지 화면 위, 플레이어가 아직 없을 때만) */
 const STATUS_SLOT: CSSProperties = {
   ...LAYER,
-  padding: APP_TOKENS.videoOverlayPadding,
+  padding: 'var(--spacing-3)',
   display: 'flex',
   alignItems: 'flex-end',
   justifyContent: 'flex-end',
   pointerEvents: 'none',
 };
+
+/** 자동 재생은 플레이어가 절반 넘게 보일 때만 시작·재개한다(RMF 「more than half of the player is visible」) */
+const AUTOPLAY_VISIBLE_RATIO = 0.5;
+/** 이보다 덜 보이면 멈춘다(전부터 쓰던 값) */
+const PAUSE_HIDDEN_RATIO = 0.25;
+const OBSERVER_THRESHOLDS = [0, PAUSE_HIDDEN_RATIO, AUTOPLAY_VISIBLE_RATIO, 0.51, 0.75, 1];
+
+/**
+ * 한 화면에 저절로 도는 영상은 하나(RMF 「must not have more than one YouTube player that automatically plays content simultaneously」).
+ * 영상이 재생을 시작하면 다른 플레이어는 쉬게 한다. 쉬게 된 쪽은 화면 밖에 나갔다 들어오면 다시 돈다.
+ */
+const players = new Set<{ restFor: () => void }>();
 
 function isOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -189,8 +177,11 @@ function isOnline(): boolean {
 /**
  * YouTube 영상. judo 사전 앱의 `VideoEmbed`를 옮겼다(설계 9-7 커스텀 목록).
  *
- * - 자동 재생(기본): 화면에 들어오면 **소리 없이** 재생한다. 덮개가 걷힐 때 첫 시연이 보이도록 인트로 건너뛰기 지점보다
- *   덮개 시간만큼 앞에서 틀고(`firstPlayStart`), 끝나면 건너뛰기 지점으로 돌아가 핵심 구간을 반복한다. 영상을 누르면 소리가 켜진다. 화면 밖으로 나가면 멈추고 돌아오면 이어 간다.
+ * - **YouTube API 정책(docs/content/youtube-policy-check.md)**: 플레이어 앞에는 아무것도 겹치지 않고, iframe을 누를 수 있게 두며,
+ *   상자는 200×200px 이상이다. 장면 이름은 영상 아래 줄, 「영상 준비 중」·큰 「재생」·정지 화면은 플레이어 뒤(또는 플레이어가 없을 때)만.
+ * - 자동 재생(기본): 플레이어가 **절반 넘게 보이면** 소리 없이 재생한다. YouTube 시작 표시(제목 바)가 사라질 즈음 첫 시연이 나오도록
+ *   인트로 건너뛰기 지점보다 표시 시간만큼 앞에서 틀고(`firstPlayStart`), 끝나면 건너뛰기 지점으로 돌아가 핵심 구간을 반복한다.
+ *   4분의 1 밑으로 보이면 멈추고 절반 넘게 다시 보이면 이어 간다. 한 화면에 도는 영상은 하나다(다른 영상이 돌면 쉰다).
  * - 재생 전과 불러오는 동안에는 YouTube 정지 화면(`mqdefault`)을 깐다. 오프라인이면 깨진 그림 대신 차분한 자리 표시.
  * - iOS 저전력 모드처럼 무음 자동 재생까지 막히면 정지 화면 위 「재생」 버튼으로 돌아간다.
  * - 영상 도구(스펙 7-3, 2차 써 보기): 한 줄 고정 「0.5배」(기기 설정, 기술을 옮겨도 유지) · 「−0.2초」 · 「멈춤」↔「재생」 · 「+0.2초」 · 「소리」.
@@ -199,7 +190,8 @@ function isOnline(): boolean {
  *   0.5배는 덮개가 걷힌 뒤에 건다. 덮개 동안은 1배라야 걷히는 순간 첫 시연이 나온다(`firstPlayStart`).
  *   멈추면 그 프레임에 선다: 멈춘 시각으로 다시 seekTo해 YouTube 일시정지 표시를 지우고, 정지 화면 덮개는 다시 덮지 않는다
  *   (덮으면 썸네일, 곧 던지기 전 첫 장면이 멈춘 프레임을 가렸다. 2차 써 보기 1번 버그, scripts/check-video-pause.mjs).
- * - 「영상 준비 중」은 재생이 시작되면(PLAYING) 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다.
+ * - 「영상 준비 중」은 재생이 시작되면(PLAYING) 내린다. 「덮개가 걷혔다」(isRevealed·hasRevealed)는 이제 그림을 덮는다는 뜻이 아니라
+ *   YouTube 시작 표시가 사라질 시간이 지났다는 뜻이다. ±0.2초·막대·바로 가기는 그 뒤에 멈춰야 표시가 프레임에 남지 않는다.
  *
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
@@ -253,6 +245,10 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * (mqdefault, 대개 던지기 전 첫 장면)이라 덮으면 멈춘 프레임 대신 처음 장면이 보였다(2차 써 보기 1번 버그).
    */
   const userPausedRef = useRef(false);
+  /** 우리 「재생」으로 이어 트는 중. 그 PLAYING을 「YouTube를 직접 눌러 이어 틀었다」로 읽지 않는다 */
+  const resumingRef = useRef(false);
+  /** 자동 재생이 화면에 절반 넘게 보이길 기다리는 중이면 false. 그때 누른 바로 가기는 직접 재생으로 시작한다 */
+  const autoplayGatePassed = useRef(false);
   /**
    * YouTube 표시(제목 바·가운데 단추·아래 영상 띠)가 떠 있을 수 있는 때까지(ms). 재생이 시작되거나 이어질 때마다 그 뒤
    * `REVEAL_AFTER_PLAYING_MS` 동안 뜬다. 이 사이에 멈추면 표시가 멈춘 프레임 위에 그대로 남고, 옮겨도(seek) 지워지지 않는다(헤드리스 확인).
@@ -260,8 +256,6 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const chromeUntil = useRef(0);
   /** 표시가 사라지길 기다렸다 멈추는 타이머(`holdFrame`) */
   const holdTimer = useRef<number | null>(null);
-  /** 멈춤을 눌렀지만 표시가 사라지길 기다리는 중. 그동안 덮개를 덮어 둔다 */
-  const [isHolding, setIsHolding] = useState(false);
   const isNarrow = useIsNarrow();
   /** 막대 손잡이 자리(초)와 영상 길이(스펙 9-2-1). 길이는 메타데이터가 오면 채운다 */
   const [pos, setPos] = useState(0);
@@ -330,7 +324,6 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setIsUserPaused(false);
     userPausedRef.current = false;
     setIsStepping(false);
-    setIsHolding(false);
     setActiveMark(null);
     pendingMark.current = null;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
@@ -371,8 +364,39 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     let pausedByScroll = false;
     const container = containerRef.current;
     const startMuted = !isManual || mutePreference.get();
+    /** 다른 영상이 재생을 시작해 우리가 쉬게 했다(한 화면에 하나). 화면 밖에 나갔다 들어오면 다시 돈다 */
+    const self = {
+      restFor: () => {
+        if (player !== null && player.getPlayerState() === YT_PLAYING) {
+          pausedByScroll = true;
+          player.pauseVideo();
+        }
+      },
+    };
+    players.add(self);
+    /** 자동 재생이면 플레이어가 절반 넘게 보일 때까지 만들지 않는다(RMF). 직접 누른 재생은 바로 */
+    let gate: IntersectionObserver | null = null;
+    autoplayGatePassed.current = isManual;
+    const whenVisible = (start: () => void) => {
+      if (isManual || container === null || typeof IntersectionObserver === 'undefined') {
+        autoplayGatePassed.current = true;
+        start();
+        return;
+      }
+      gate = new IntersectionObserver(
+        ([entry]) => {
+          if (entry === undefined || entry.intersectionRatio <= AUTOPLAY_VISIBLE_RATIO || cancelled) return;
+          gate?.disconnect();
+          gate = null;
+          autoplayGatePassed.current = true;
+          start();
+        },
+        { threshold: OBSERVER_THRESHOLDS },
+      );
+      gate.observe(container);
+    };
 
-    loadYouTubeIframeApi()
+    whenVisible(() => loadYouTubeIframeApi()
       .then((api) => {
         if (cancelled || container === null) return;
         const skipTo = introSkipFor(videoId);
@@ -411,18 +435,19 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
               if (startSeconds > 0) event.target.seekTo(startSeconds, true);
               if (suspendedRef.current) pausedBySuspend.current = true;
               else event.target.playVideo();
+              // 4분의 1 밑으로 보이면 멈추고, 절반 넘게 보이면 이어 간다(저절로 다시 트는 것도 자동 재생이라 RMF 조건을 따른다)
               observer = new IntersectionObserver(
                 ([entry]) => {
                   if (entry === undefined) return;
-                  if (!entry.isIntersecting && event.target.getPlayerState() === YT_PLAYING) {
+                  if (entry.intersectionRatio < PAUSE_HIDDEN_RATIO && event.target.getPlayerState() === YT_PLAYING) {
                     pausedByScroll = true;
                     event.target.pauseVideo();
-                  } else if (entry.isIntersecting && pausedByScroll && !suspendedRef.current) {
+                  } else if (entry.intersectionRatio > AUTOPLAY_VISIBLE_RATIO && pausedByScroll && !suspendedRef.current) {
                     pausedByScroll = false;
                     event.target.playVideo();
                   }
                 },
-                { threshold: 0.25 },
+                { threshold: OBSERVER_THRESHOLDS },
               );
               observer.observe(container);
             },
@@ -434,6 +459,18 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 return;
               }
               if (event.data === YT_PLAYING) {
+                // 한 화면에 도는 영상은 하나: 다른 플레이어는 쉬게 한다
+                players.forEach((other) => {
+                  if (other !== self) other.restFor();
+                });
+                // YouTube 플레이어를 직접 눌러 이어 틀었다(우리 「재생」이 아니다). 멈춘 상태를 푼다
+                if (userPausedRef.current && holdTimer.current === null && !resumingRef.current) {
+                  userPausedRef.current = false;
+                  setIsUserPaused(false);
+                  setIsStepping(false);
+                  stepCursor.current = null;
+                }
+                resumingRef.current = false;
                 setIsPlaying(true);
                 chromeUntil.current = Date.now() + REVEAL_AFTER_PLAYING_MS;
                 if (revealTimer.current === null) {
@@ -452,10 +489,16 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 }
               }
               if (event.data === YT_PAUSED && !userPausedRef.current) {
-                // 화면 밖·시트 때문에 멈추면 덮개를 다시 덮는다. 다시 틀면 YouTube 표시가 또 뜨므로 같은 시간을 기다린다.
-                // 사용자가 멈춘 것은 덮지 않는다(멈춘 그 프레임이 보여야 한다)
+                // 다시 틀면 YouTube 표시가 또 뜨므로 같은 시간을 기다린다(그동안 ±0.2초·막대로 멈추면 표시가 프레임에 남는다)
                 clearReveal();
                 setIsRevealed(false);
+                if (!pausedByScroll && !pausedBySuspend.current) {
+                  // 우리가 멈춘 것이 아니다: YouTube 플레이어를 직접 눌러 멈췄다. 우리 「멈춤」과 같은 상태로 둔다
+                  userPausedRef.current = true;
+                  setIsUserPaused(true);
+                  setIsStepping(true);
+                  setActiveMark(null);
+                }
               }
               // 반복재생: `loop` 파라미터는 다시 돌 때 `start`를 무시하고 0초부터 튼다. 그래서 끝나면 직접 인트로
               // 건너뛰기 지점으로 돌아간다(덮개는 그대로 걷힌 채).
@@ -464,7 +507,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 event.target.playVideo();
               }
             },
-            onError: () => setHasError(true),
+            // 플레이어 위에 오류 카드를 겹치지 않게 플레이어를 걷는다(정지 화면 자리에 카드)
+            onError: () => {
+              setHasError(true);
+              setIsRequested(false);
+            },
             onAutoplayBlocked: (event) => {
               if (!event.target.getIframe().isConnected) return;
               if (isManual) {
@@ -482,11 +529,16 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         playerRef.current = player;
       })
       .catch(() => {
-        if (!cancelled) setHasError(true);
-      });
+        if (!cancelled) {
+          setHasError(true);
+          setIsRequested(false);
+        }
+      }));
 
     return () => {
       cancelled = true;
+      players.delete(self);
+      gate?.disconnect();
       if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
       revealTimer.current = null;
       if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
@@ -537,19 +589,16 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     holdTimer.current = null;
     const wait = chromeUntil.current - Date.now();
     if (wait > 0 && player.getPlayerState() === YT_PLAYING) {
-      // YouTube 표시가 떠 있다. 지금 멈추면 표시가 프레임에 남으니, 덮개를 덮은 채 표시가 사라지면 누른 자리로 가서 멈춘다
-      setIsHolding(true);
+      // YouTube 표시가 떠 있다. 지금 멈추면 표시가 프레임에 남으니, 표시가 사라지면 누른 자리로 가서 멈춘다(그동안은 그대로 돈다)
       setIsStepping(false);
       holdTimer.current = window.setTimeout(() => {
         holdTimer.current = null;
         player.pauseVideo();
         player.seekTo(stepCursor.current ?? at, true);
-        setIsHolding(false);
         setIsStepping(true);
       }, wait + HOLD_MARGIN_MS);
       return;
     }
-    setIsHolding(false);
     player.pauseVideo();
     player.seekTo(at, true);
     setIsStepping(true);
@@ -569,14 +618,14 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     userPausedRef.current = false;
     setIsUserPaused(false);
     setIsStepping(false);
-    setIsHolding(false);
     stepCursor.current = null;
     // 아직 멈추기 전(표시를 기다리던 중)이면 그대로 돌고 있다
     if (wasHolding) return;
-    // 이어서 틀면 YouTube 표시가 또 뜬다. 처음 재생처럼 표시가 사라질 때까지 덮는다
+    // 이어서 틀면 YouTube 표시가 또 뜬다. 처음 재생처럼 표시가 사라질 때까지 기다린다(그동안 ±0.2초·막대는 표시가 사라진 뒤 멈춘다)
     if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
     revealTimer.current = null;
     setIsRevealed(false);
+    resumingRef.current = true;
     playerRef.current?.playVideo();
   };
 
@@ -601,7 +650,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     const player = playerRef.current;
     if (player === null || !isPlaying) {
       pendingMark.current = mark;
-      if (!isRequested) play();
+      // 재생 요청 전이거나, 자동 재생이 화면에 보이길 기다리는 중이면 직접 누른 것으로 시작한다
+      if (!isRequested || !autoplayGatePassed.current) play();
       return;
     }
     pendingMark.current = null;
@@ -658,21 +708,24 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setAttempt((n) => n + 1);
   };
 
-  const showPoster = (!isRevealed || isHolding) && !isStepping;
+  // 정지 화면은 플레이어 뒤에 깔려 있다. 재생 요청 전에는 그것만 보이고, 재생이 시작되면 내린다(플레이어 앞에는 아무것도 없다)
+  const showPoster = !isRequested || hasError || !isPlaying;
   const canPlay = online || isRequested;
-  // 표시가 사라지길 기다리는 동안은 큰 「재생」을 띄우지 않는다(곧 멈춘 프레임이 나온다)
-  const showPlayButton = (!isRequested && canPlay) || (isUserPaused && !isHolding);
-  // 재생이 시작되면(PLAYING) 「영상 준비 중」은 내린다. 덮개는 YouTube 시작 표시가 사라질 때까지 조금 더 덮는다
-  // 준비 중에 누른 바로 가기로 덮개를 둔 채 기다리는 동안(처음 걷히기 전)도 준비 중이다
-  const isLoading =
-    isRequested && online && !posterFailed && ((!isPlaying && !isRevealed && !isUserPaused) || (isHolding && !hasRevealed));
+  // 큰 「재생」은 플레이어가 없을 때만(플레이어 위에 겹치지 않는다). 멈춘 뒤 이어 틀기는 아래 도구 줄 「재생」
+  const showPlayButton = !isRequested && canPlay;
+  // 플레이어 뒤(정지 화면 위)라 iframe이 그려지기 전까지만 비친다. 바로 가기가 있는 영상은 줄 머리말 「준비 중…」도 함께
+  const isLoading = isRequested && online && !posterFailed && !isPlaying;
   /** ‹ ›는 덮개가 한 번 걷힌 뒤에 누를 수 있다(그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다) */
   const canStep = hasRevealed;
   /** 길이를 모를 때(메타데이터 전)는 1초짜리로 둔다. 그때는 막대가 흐리다 */
   const sliderMax = duration > 0 ? duration : 1;
   /** 막대 눈금: 확인된 장면·단계 자리(라벨 없이). 자료 없는 영상은 눈금도 없다 */
   const shortcuts = shortcutsFor({ steps, scenes });
-  /** 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다) */
+  /**
+   * 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다).
+   * 영상 위가 아니라 **영상 바로 아래 줄**에 보인다(YouTube RMF 「Overlays and frames」). 줄 자리는 바로 가기가 있는 영상에 늘 잡아 둔다
+   * (멈출 때 아래 도구 줄이 밀리지 않게)
+   */
   const sceneName = isStepping || isScrubbing ? (activeMark?.label ?? sceneAt(scenes, pos)?.label) : undefined;
   /**
    * 막대가 흐린 까닭 말풍선. 영상이 나오기 시작하면(재생 중이거나 한 번 걷혔으면) 내린다(S씨 써 보기 5). 비교 시트에서 영상이
@@ -688,12 +741,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
 
   return (
     <VStack gap={2}>
-      <div style={maxHeight === undefined ? undefined : { width: '100%', maxWidth: `calc(${maxHeight} * 16 / 9)`, marginInline: 'auto' }}>
-        <AspectRatio ratio={16 / 9}>
+      {/* 높이 상한으로 폭을 줄여도 플레이어 세로가 최소 크기(200px) 밑으로 가지 않게 폭 하한을 둔다 */}
+      <div
+        style={
+          maxHeight === undefined
+            ? undefined
+            : { width: '100%', maxWidth: `max(calc(${maxHeight} * 16 / 9), calc(${APP_TOKENS.videoMinSize} * 16 / 9))`, marginInline: 'auto' }
+        }
+      >
+        <AspectRatio ratio={16 / 9} style={STAGE_BOX}>
           <div style={STAGE} data-video-stage="">
-            {/* 플레이어 자리. iframe이 여기 들어온다. */}
-            <div ref={containerRef} style={LAYER} />
-
+            {/*
+              층 순서: 정지 화면(아래) → 플레이어(위). 플레이어 앞에는 아무것도 겹치지 않는다(YouTube RMF 「Overlays and frames」,
+              docs/content/youtube-policy-check.md). 정지 화면·「재생」·오류 카드는 플레이어가 없을 때만 보인다.
+            */}
             {hasError ? (
               <Card padding={0} height="100%" style={LAYER}>
                 <Center height="100%">
@@ -706,68 +767,59 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 </Center>
               </Card>
             ) : (
-              <>
-                {isRevealed && !isUserPaused ? (
-                  <button
-                    type="button"
-                    style={COVER}
-                    aria-label={muted ? `소리 켜기 · ${title}` : `소리 끄기 · ${title}`}
-                    onClick={() => setSound(muted)}
-                  >
-                    {muted ? <Token label="눌러서 소리 켜기" icon={<Icon icon={SpeakerOffIcon} />} /> : null}
-                  </button>
-                ) : null}
-                {sceneName !== undefined ? (
-                  <div style={SCENE_SLOT} data-scene-name="">
-                    <Token label={sceneName} />
+              <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
+                {posterFailed || !online ? (
+                  <Card padding={0} height="100%" style={LAYER}>
+                    <Center height="100%">
+                      <VStack gap={1} hAlign="center">
+                        <Text color="secondary">{title}</Text>
+                        <Text type="supporting">연결되면 영상이 나와요</Text>
+                      </VStack>
+                    </Center>
+                  </Card>
+                ) : (
+                  <img
+                    src={youtubeThumbnailUrl(videoId)}
+                    alt=""
+                    style={POSTER_IMAGE}
+                    onError={() => setPosterFailed(true)}
+                  />
+                )}
+                {/* 재생을 요청하고 iframe이 그려지기 전까지(플레이어 뒤라 그 뒤로는 가려진다) */}
+                {isLoading ? (
+                  <div style={STATUS_SLOT} role="status">
+                    <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
                   </div>
                 ) : null}
-                <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
-                  {posterFailed || !online ? (
-                    <Card padding={0} height="100%" style={LAYER}>
-                      <Center height="100%">
-                        <VStack gap={1} hAlign="center">
-                          <Text color="secondary">{title}</Text>
-                          <Text type="supporting">연결되면 영상이 나와요</Text>
-                        </VStack>
-                      </Center>
-                    </Card>
-                  ) : (
-                    <img
-                      src={youtubeThumbnailUrl(videoId)}
-                      alt=""
-                      style={POSTER_IMAGE}
-                      onError={() => setPosterFailed(true)}
-                    />
-                  )}
-                  {/*
-                    재생을 요청했고 덮개가 아직 덮여 있는 동안(불러오기 + YouTube 표시 가리기 4.5초). 이 표시가 없으면 멈춘 그림으로
-                    보였다(그 사이 「멈춤」 단추까지 생겨 「얼었다」로 읽혔다). 덮개 시간은 그대로다.
-                  */}
-                  {isLoading ? (
-                    <div style={STATUS_SLOT} role="status">
-                      <Token label="영상 준비 중" icon={<Spinner size="sm" shade="inherit" aria-label="영상 준비 중" />} />
-                    </div>
-                  ) : null}
-                  {showPlayButton ? (
-                    <Center height="100%" style={LAYER}>
-                      <Button
-                        label={`재생 · ${title}`}
-                        variant="primary"
-                        size="lg"
-                        icon={<Icon icon={PlayIcon} />}
-                        onClick={play}
-                      >
-                        재생
-                      </Button>
-                    </Center>
-                  ) : null}
-                </div>
-              </>
+                {showPlayButton ? (
+                  <Center height="100%" style={LAYER}>
+                    <Button
+                      label={`재생 · ${title}`}
+                      variant="primary"
+                      size="lg"
+                      icon={<Icon icon={PlayIcon} />}
+                      onClick={play}
+                    >
+                      재생
+                    </Button>
+                  </Center>
+                ) : null}
+              </div>
             )}
+            {/* 플레이어 자리. iframe이 여기 들어온다. 플레이어가 없을 때는 아래 「재생」을 가리지 않게 포인터를 넘긴다 */}
+            <div ref={containerRef} style={isRequested ? LAYER : { ...LAYER, pointerEvents: 'none' }} />
           </div>
         </AspectRatio>
       </div>
+      {shortcuts.length > 0 ? (
+        <HStack gap={2} vAlign="center" style={{ minHeight: 'var(--spacing-6)' }}>
+          {sceneName !== undefined ? (
+            <span data-scene-name="">
+              <Token label={sceneName} />
+            </span>
+          ) : null}
+        </HStack>
+      ) : null}
       {/*
         영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
         (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
