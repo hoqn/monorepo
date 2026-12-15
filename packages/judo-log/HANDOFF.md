@@ -49,7 +49,7 @@ node packages/judo-log/scripts/check-scroll.mjs [주소]   # 화면을 옮기면
 node packages/judo-log/scripts/build-sw-pair.mjs <옛> <새> && node packages/judo-log/scripts/check-sw-update.mjs <옛> <새>   # 서비스 워커 갱신(첫 실행부터 새 버전, 손댄 뒤엔 hidden에, 저장 안 한 입력이 있으면 기다림)
 node packages/judo-log/scripts/check-video-pause.mjs [주소]   # 실제 YouTube: 멈춤이 그 프레임에 서는지, 이어 튼 직후 멈춤(video-pause-*.png)
 node packages/judo-log/scripts/measure-video-ready.mjs [주소] [반복]   # 「영상 준비 중」 시간 측정(모바일 흉내·Fast 3G/와이파이·캐시·IFrame API 미리 불러오기). 결과는 9장 「측정」
-INTRO_EVERY=0.5 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 영상 전체를 0.5초 간격으로(장면 찾기). INTRO_EVERY=0.25 INTRO_FROM= INTRO_TO=로 구간만
+INTRO_EVERY=0.5 node packages/judo-log/scripts/video-intro-check.mjs [주소] [영상ID …]   # 영상 전체를 0.5초 간격으로(장면 찾기). INTRO_EVERY=0.25 INTRO_FROM= INTRO_TO=로 구간만. INTRO_CLEAN=1이면 멈춤 화면 YouTube 표시를 숨기고 찍는다(발이 가려질 때)
 node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 뒤 Astryx 한국어 문구(src/data/astryx-ko.ts) 다시 뽑기
 ```
 
@@ -95,7 +95,7 @@ node packages/judo-log/scripts/astryx-ko.mjs     # @astryxdesign/core를 올린 
 | `src/lib/glance.ts` | 한 줄(`glance`) 규칙: 원문 어절을 지우기만 했는지(`isEojeolSubsequence`), 가이드 없는 기술의 첫 문장, 괄호 속 한자 숨기기, 낱말 풀이 칩 찾기(`termsIn`) |
 | `src/lib/recent-views.ts` | 최근 본 기술(최대 6, 화면 4) 쌓기·복구 |
 | `docs/content/glance-check.md` `unglossed-words.md` | 한 줄 16개(원문 요약과 나란히, 초안 11개는 2026-12-14 「오너 확인」), 용어 데이터에 없어 풀지 못한 낱말 |
-| `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 3개, 모두 「사람 확인 전」)와 캡처(`video-scene-check/`). 오너가 본 줄만 `VIDEO_SCENES`에 싣는다 |
+| `docs/content/video-scene-check.md` `.html` | 장면·단계 시험 표(영상 4개: 안뒤축후리기·업어치기·밭다리후리기·안다리후리기, 모두 「사람 확인 전」, 「앱 이름」·바로 가기 후보 칸)와 캡처(`video-scene-check/`). `.html`은 S씨 확인 파일(파일로 열기, 줄마다 정수 초 YouTube 링크·「맞아요 / 고칠 시각」). 확인한 줄만 `VIDEO_SCENES`에 싣는다 |
 | `src/screens/Basics.tsx` `Glossary.tsx` | 기본기(낙법·예법·기본 움직임), 용어 41개. judo 사전 앱에서 옮김(쓰리테·히키테만 가이드 원문에서) |
 | `src/screens/PlanCard.tsx` | 이번 주 맨 위 「대련 목표」 카드(스펙 8-3 말): 문장(display-3)·힘 줄 곳·사다리 「4단계 중 2단계」·지난 회고 한 줄·제안 배너(수락/「한 번 더」)·「바꾸기」 |
 | `src/screens/PlanChangeSheet.tsx` | 「바꾸기」 시트: 다음 순간으로 / 한 단계 쉽게 / 처음부터 다시 / 문장만 고치기 / 이번 주는 계획 없이 |

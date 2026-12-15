@@ -1,47 +1,580 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>영상 장면·단계 시험 (사람 확인 전)</title>
+<title>영상 장면·단계 확인 (S씨, 사람 확인 전)</title>
 <style>
-body{font-family:system-ui,-apple-system,sans-serif;margin:16px;color:#222}
-table{border-collapse:collapse;width:100%} th,td{border:1px solid #ccc;padding:6px;vertical-align:top;font-size:14px}
-th{background:#f4f4f4;position:sticky;top:0} img{width:240px;height:auto;display:block}
+body{font-family:system-ui,-apple-system,sans-serif;margin:16px;color:#222;line-height:1.5}
+table{border-collapse:collapse;width:100%;margin-bottom:24px} th,td{border:1px solid #ccc;padding:6px;vertical-align:top;font-size:14px}
+th{background:#f4f4f4;position:sticky;top:0;z-index:1} img{width:240px;height:auto;display:block}
+tr.step td{background:#fffbe8} td.t{white-space:nowrap} td.ok{white-space:nowrap}
+tr.done-ok td.ok{background:#e8f6e8} tr.done-fix td.ok{background:#fdecec}
+nav a{margin-right:12px} textarea{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+.note{background:#f6f6f6;padding:8px 12px;border-radius:6px}
 </style></head><body>
-<h1>영상 장면·단계 시험</h1>
-<p>모든 줄이 「사람 확인 전」이다. 방법·한계·느린 화면 판단은 <code>video-scene-check.md</code>. 캡처는 이 파일 옆 <code>video-scene-check/</code> 폴더(상대 경로)에서 불러온다. 34줄.</p>
-<table><thead><tr><th>영상</th><th>종류</th><th>라벨</th><th>시각(초)</th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
+<h1>영상 장면·단계 확인</h1>
+<p class="note">모든 줄이 「사람 확인 전」이에요. 줄마다 <b>YouTube 링크</b>를 눌러 그 시각 근처를 보고, 「맞아요」 또는 「고칠 시각」(초, 소수 가능)을 적어 주세요.
+<b>링크는 정수 초부터 시작해요</b>(YouTube 주소가 소수 초를 받지 않아 표 시각을 내림했어요. 예: 28.00 → 28초, 15.75 → 15초). 그래서 표 시각보다 최대 0.75초 앞에서 시작해요.
+노란 줄은 단계(누르면 그 자리에 멈추는 단추), 흰 줄은 장면(카메라 방향·속도가 바뀌는 첫 프레임)이에요. 「바로 가기 후보」는 영상당 하나 고른 장면이에요.
+적은 것은 이 브라우저에 남아요. 다 적으면 맨 아래 「결과 글로 보기」를 눌러 나온 글을 보내 주세요.</p>
+<p><small>방법·한계·판단 근거는 같은 폴더의 <code>video-scene-check.md</code>. 캡처는 이 파일 옆 <code>video-scene-check/</code> 폴더(상대 경로). 영상은 60초 남짓까지만 쟀어요. 44줄: 안뒤축후리기 10, 업어치기 12, 밭다리후리기 11, 안다리후리기 11.</small></p>
+<nav><a href="#v-3Jb3tZvr9Ng">안뒤축후리기</a><a href="#v-zIq0xI0ogxk">업어치기</a><a href="#v-c-A_nP7mKAc">밭다리후리기</a><a href="#v-0itJFhV9pDQ">안다리후리기</a><a href="#result">결과</a></nav>
+<h2 id="v-3Jb3tZvr9Ng">안뒤축후리기 <code>3Jb3tZvr9Ng</code></h2>
+<table><thead><tr><th>종류</th><th>앱 이름<br><small>긴 이름</small></th><th>시각(초)<br><small>링크</small></th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
 <tbody>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>처음</td><td>4.50</td><td><img src="video-scene-check/zIq0xI0ogxk-4.50.jpg" alt="업어치기 4.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-4.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>비스듬히 가까이</td><td>9.00</td><td><img src="video-scene-check/zIq0xI0ogxk-9.00.jpg" alt="업어치기 9.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-8.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서</td><td>14.00</td><td><img src="video-scene-check/zIq0xI0ogxk-14.00.jpg" alt="업어치기 14.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-13.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>느린 화면(뒤에서 가까이)</td><td>18.00</td><td><img src="video-scene-check/zIq0xI0ogxk-18.00.jpg" alt="업어치기 18.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-17.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서</td><td>27.00</td><td><img src="video-scene-check/zIq0xI0ogxk-27.00.jpg" alt="업어치기 27.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-26.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서 가까이(느린 화면 후보)</td><td>31.00</td><td><img src="video-scene-check/zIq0xI0ogxk-31.00.jpg" alt="업어치기 31.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-30.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서 멀리</td><td>42.50</td><td><img src="video-scene-check/zIq0xI0ogxk-42.50.jpg" alt="업어치기 42.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-42.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>옆에서 가까이</td><td>46.00</td><td><img src="video-scene-check/zIq0xI0ogxk-46.00.jpg" alt="업어치기 46.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-45.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>뒤에서</td><td>51.50</td><td><img src="video-scene-check/zIq0xI0ogxk-51.50.jpg" alt="업어치기 51.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-51.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>장면</td><td>앞에서 가까이</td><td>56.50</td><td><img src="video-scene-check/zIq0xI0ogxk-56.50.jpg" alt="업어치기 56.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-56.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>단계</td><td>짓기</td><td>21.50</td><td><img src="video-scene-check/zIq0xI0ogxk-21.50.jpg" alt="업어치기 21.50초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-21.25.jpg" alt="직전 프레임" loading="lazy"></td><td>다리가 돌며 허리가 낮아지기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>업어치기<br><code>zIq0xI0ogxk</code></td><td>단계</td><td>걸기</td><td>22.00</td><td><img src="video-scene-check/zIq0xI0ogxk-22.00.jpg" alt="업어치기 22.00초" loading="lazy"></td><td><img src="video-scene-check/zIq0xI0ogxk-21.75.jpg" alt="직전 프레임" loading="lazy"></td><td>받는 사람이 어깨 위로 들림</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>처음</td><td>5.50</td><td><img src="video-scene-check/c-A_nP7mKAc-5.50.jpg" alt="밭다리후리기 5.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-5.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>발 가까이</td><td>11.00</td><td><img src="video-scene-check/c-A_nP7mKAc-11.00.jpg" alt="밭다리후리기 11.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-10.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>옆에서</td><td>18.50</td><td><img src="video-scene-check/c-A_nP7mKAc-18.50.jpg" alt="밭다리후리기 18.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-18.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>느린 화면(가까이)</td><td>24.00</td><td><img src="video-scene-check/c-A_nP7mKAc-24.00.jpg" alt="밭다리후리기 24.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-23.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서</td><td>37.00</td><td><img src="video-scene-check/c-A_nP7mKAc-37.00.jpg" alt="밭다리후리기 37.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-36.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>발 가까이</td><td>42.00</td><td><img src="video-scene-check/c-A_nP7mKAc-42.00.jpg" alt="밭다리후리기 42.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-41.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서</td><td>49.50</td><td><img src="video-scene-check/c-A_nP7mKAc-49.50.jpg" alt="밭다리후리기 49.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-49.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>장면</td><td>뒤에서 가까이</td><td>55.00</td><td><img src="video-scene-check/c-A_nP7mKAc-55.00.jpg" alt="밭다리후리기 55.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-54.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>무너뜨리기</td><td>25.50</td><td><img src="video-scene-check/c-A_nP7mKAc-25.50.jpg" alt="밭다리후리기 25.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-25.25.jpg" alt="직전 프레임" loading="lazy"></td><td>받는 사람 상체가 뒤로 기울기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>짓기</td><td>26.00</td><td><img src="video-scene-check/c-A_nP7mKAc-26.00.jpg" alt="밭다리후리기 26.00초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-25.75.jpg" alt="직전 프레임" loading="lazy"></td><td>왼발로 서고 오른다리가 뜨기 시작</td><td>사람 확인 전</td></tr>
-<tr><td>밭다리후리기<br><code>c-A_nP7mKAc</code></td><td>단계</td><td>걸기</td><td>27.50</td><td><img src="video-scene-check/c-A_nP7mKAc-27.50.jpg" alt="밭다리후리기 27.50초" loading="lazy"></td><td><img src="video-scene-check/c-A_nP7mKAc-27.25.jpg" alt="직전 프레임" loading="lazy"></td><td>오른다리로 뒤에서 후려 올림</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>처음</td><td>5.50</td><td><img src="video-scene-check/0itJFhV9pDQ-5.50.jpg" alt="안다리후리기 5.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-5.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>느린 화면(발 가까이)</td><td>10.50</td><td><img src="video-scene-check/0itJFhV9pDQ-10.50.jpg" alt="안다리후리기 10.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-10.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>옆에서</td><td>21.00</td><td><img src="video-scene-check/0itJFhV9pDQ-21.00.jpg" alt="안다리후리기 21.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-20.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>비스듬히 가까이</td><td>26.00</td><td><img src="video-scene-check/0itJFhV9pDQ-26.00.jpg" alt="안다리후리기 26.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-25.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>뒤에서</td><td>31.50</td><td><img src="video-scene-check/0itJFhV9pDQ-31.50.jpg" alt="안다리후리기 31.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-31.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>발 가까이</td><td>36.50</td><td><img src="video-scene-check/0itJFhV9pDQ-36.50.jpg" alt="안다리후리기 36.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-36.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>뒤에서</td><td>43.50</td><td><img src="video-scene-check/0itJFhV9pDQ-43.50.jpg" alt="안다리후리기 43.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-43.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>앞에서 가까이</td><td>48.00</td><td><img src="video-scene-check/0itJFhV9pDQ-48.00.jpg" alt="안다리후리기 48.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-47.50.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>장면</td><td>옆에서</td><td>57.50</td><td><img src="video-scene-check/0itJFhV9pDQ-57.50.jpg" alt="안다리후리기 57.50초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-57.00.jpg" alt="직전 프레임" loading="lazy"></td><td>-</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>단계</td><td>짓기</td><td>14.00</td><td><img src="video-scene-check/0itJFhV9pDQ-14.00.jpg" alt="안다리후리기 14.00초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-13.75.jpg" alt="직전 프레임" loading="lazy"></td><td>오른발이 상대 두 다리 사이로 들어와 디딤</td><td>사람 확인 전</td></tr>
-<tr><td>안다리후리기<br><code>0itJFhV9pDQ</code></td><td>단계</td><td>걸기</td><td>15.75</td><td><img src="video-scene-check/0itJFhV9pDQ-15.75.jpg" alt="안다리후리기 15.75초" loading="lazy"></td><td><img src="video-scene-check/0itJFhV9pDQ-15.50.jpg" alt="직전 프레임" loading="lazy"></td><td>오른다리로 상대 왼다리를 안쪽에서 후림</td><td>사람 확인 전</td></tr>
-</tbody></table></body></html>
+<tr data-key="3Jb3tZvr9Ng|장면|처음|5.50">
+<td>장면</td>
+<td><b>처음</b><br><small>처음</small></td>
+<td class="t"><b>5.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=5s" target="_blank" rel="noopener">YouTube 5초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-5.50.jpg" alt="안뒤축후리기 5.50초" loading="lazy"><small>5.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-5.00.jpg" alt="직전 5.00초" loading="lazy"><small>직전 5.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|처음|5.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|처음|5.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|발 가까이(느린 화면 후보)|11.50">
+<td>장면<br><b>바로 가기 후보</b></td>
+<td><b>발 가까이</b><br><small>발 가까이(느린 화면 후보)</small></td>
+<td class="t"><b>11.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=11s" target="_blank" rel="noopener">YouTube 11초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-11.50.jpg" alt="안뒤축후리기 11.50초" loading="lazy"><small>11.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-11.00.jpg" alt="직전 11.00초" loading="lazy"><small>직전 11.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|발 가까이(느린 화면 후보)|11.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|발 가까이(느린 화면 후보)|11.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|반대쪽 옆에서|19.50">
+<td>장면</td>
+<td><b>반대쪽에서</b><br><small>반대쪽 옆에서</small></td>
+<td class="t"><b>19.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=19s" target="_blank" rel="noopener">YouTube 19초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-19.50.jpg" alt="안뒤축후리기 19.50초" loading="lazy"><small>19.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-19.00.jpg" alt="직전 19.00초" loading="lazy"><small>직전 19.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|반대쪽 옆에서|19.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|반대쪽 옆에서|19.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|반대쪽 발 가까이(느린 화면 후보)|24.50">
+<td>장면</td>
+<td><b>발 가까이</b><br><small>반대쪽 발 가까이(느린 화면 후보)</small></td>
+<td class="t"><b>24.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=24s" target="_blank" rel="noopener">YouTube 24초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-24.50.jpg" alt="안뒤축후리기 24.50초" loading="lazy"><small>24.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-24.00.jpg" alt="직전 24.00초" loading="lazy"><small>직전 24.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|반대쪽 발 가까이(느린 화면 후보)|24.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|반대쪽 발 가까이(느린 화면 후보)|24.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|단계|짓기|27.50" class="step">
+<td>단계</td>
+<td><b>짓기</b><br><small>짓기</small></td>
+<td class="t"><b>27.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=27s" target="_blank" rel="noopener">YouTube 27초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-27.50.jpg" alt="안뒤축후리기 27.50초" loading="lazy"><small>27.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-27.25.jpg" alt="직전 27.25초" loading="lazy"><small>직전 27.25초</small></td>
+<td>거는 사람(홍백 띠)이 왼발 하나로 서고 오른발이 매트에서 뜸</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|단계|짓기|27.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|단계|짓기|27.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|단계|걸기|28.00" class="step">
+<td>단계</td>
+<td><b>걸기</b><br><small>걸기</small></td>
+<td class="t"><b>28.00</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=28s" target="_blank" rel="noopener">YouTube 28초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-28.00.jpg" alt="안뒤축후리기 28.00초" loading="lazy"><small>28.00초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-27.75.jpg" alt="직전 27.75초" loading="lazy"><small>직전 27.75초</small></td>
+<td>거는 사람 오른발바닥이 받는 사람 발 뒤꿈치 뒤에 닿음(28.25에 그 발이 쓸려 뜸)</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|단계|걸기|28.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|단계|걸기|28.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|뒤에서(거는 사람 등 쪽)|32.00">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서(거는 사람 등 쪽)</small></td>
+<td class="t"><b>32.00</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=32s" target="_blank" rel="noopener">YouTube 32초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-32.00.jpg" alt="안뒤축후리기 32.00초" loading="lazy"><small>32.00초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-31.50.jpg" alt="직전 31.50초" loading="lazy"><small>직전 31.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|뒤에서(거는 사람 등 쪽)|32.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|뒤에서(거는 사람 등 쪽)|32.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|뒤에서 가까이|37.50">
+<td>장면</td>
+<td><b>뒤 가까이</b><br><small>뒤에서 가까이</small></td>
+<td class="t"><b>37.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=37s" target="_blank" rel="noopener">YouTube 37초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-37.50.jpg" alt="안뒤축후리기 37.50초" loading="lazy"><small>37.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-37.00.jpg" alt="직전 37.00초" loading="lazy"><small>직전 37.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|뒤에서 가까이|37.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|뒤에서 가까이|37.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|앞에서(받는 사람 등 너머)|47.50">
+<td>장면</td>
+<td><b>앞에서</b><br><small>앞에서(받는 사람 등 너머)</small></td>
+<td class="t"><b>47.50</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=47s" target="_blank" rel="noopener">YouTube 47초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-47.50.jpg" alt="안뒤축후리기 47.50초" loading="lazy"><small>47.50초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-47.00.jpg" alt="직전 47.00초" loading="lazy"><small>직전 47.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|앞에서(받는 사람 등 너머)|47.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|앞에서(받는 사람 등 너머)|47.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="3Jb3tZvr9Ng|장면|앞에서 가까이|52.00">
+<td>장면</td>
+<td><b>앞 가까이</b><br><small>앞에서 가까이</small></td>
+<td class="t"><b>52.00</b><br><a href="https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=52s" target="_blank" rel="noopener">YouTube 52초부터</a></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-52.00.jpg" alt="안뒤축후리기 52.00초" loading="lazy"><small>52.00초</small></td>
+<td><img src="video-scene-check/3Jb3tZvr9Ng-51.50.jpg" alt="직전 51.50초" loading="lazy"><small>직전 51.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="3Jb3tZvr9Ng|장면|앞에서 가까이|52.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="3Jb3tZvr9Ng|장면|앞에서 가까이|52.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+</tbody></table>
+<h2 id="v-zIq0xI0ogxk">업어치기 <code>zIq0xI0ogxk</code></h2>
+<table><thead><tr><th>종류</th><th>앱 이름<br><small>긴 이름</small></th><th>시각(초)<br><small>링크</small></th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
+<tbody>
+<tr data-key="zIq0xI0ogxk|장면|처음|4.50">
+<td>장면</td>
+<td><b>처음</b><br><small>처음</small></td>
+<td class="t"><b>4.50</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=4s" target="_blank" rel="noopener">YouTube 4초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-4.50.jpg" alt="업어치기 4.50초" loading="lazy"><small>4.50초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-4.00.jpg" alt="직전 4.00초" loading="lazy"><small>직전 4.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|처음|4.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|처음|4.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|비스듬히 가까이|9.00">
+<td>장면</td>
+<td><b>비스듬히</b><br><small>비스듬히 가까이</small></td>
+<td class="t"><b>9.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=9s" target="_blank" rel="noopener">YouTube 9초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-9.00.jpg" alt="업어치기 9.00초" loading="lazy"><small>9.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-8.50.jpg" alt="직전 8.50초" loading="lazy"><small>직전 8.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|비스듬히 가까이|9.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|비스듬히 가까이|9.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|뒤에서|14.00">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>14.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=14s" target="_blank" rel="noopener">YouTube 14초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-14.00.jpg" alt="업어치기 14.00초" loading="lazy"><small>14.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-13.50.jpg" alt="직전 13.50초" loading="lazy"><small>직전 13.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서|14.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서|14.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|느린 화면(뒤에서 가까이)|18.00">
+<td>장면</td>
+<td><b>느린 화면</b><br><small>느린 화면(뒤에서 가까이)</small></td>
+<td class="t"><b>18.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=18s" target="_blank" rel="noopener">YouTube 18초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-18.00.jpg" alt="업어치기 18.00초" loading="lazy"><small>18.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-17.50.jpg" alt="직전 17.50초" loading="lazy"><small>직전 17.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|느린 화면(뒤에서 가까이)|18.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|느린 화면(뒤에서 가까이)|18.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|단계|짓기|21.50" class="step">
+<td>단계</td>
+<td><b>짓기</b><br><small>짓기</small></td>
+<td class="t"><b>21.50</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=21s" target="_blank" rel="noopener">YouTube 21초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-21.50.jpg" alt="업어치기 21.50초" loading="lazy"><small>21.50초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-21.25.jpg" alt="직전 21.25초" loading="lazy"><small>직전 21.25초</small></td>
+<td>다리가 돌며 허리가 낮아지기 시작</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|단계|짓기|21.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|단계|짓기|21.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|단계|걸기|22.00" class="step">
+<td>단계</td>
+<td><b>걸기</b><br><small>걸기</small></td>
+<td class="t"><b>22.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=22s" target="_blank" rel="noopener">YouTube 22초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-22.00.jpg" alt="업어치기 22.00초" loading="lazy"><small>22.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-21.75.jpg" alt="직전 21.75초" loading="lazy"><small>직전 21.75초</small></td>
+<td>받는 사람이 어깨 위로 들림</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|단계|걸기|22.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|단계|걸기|22.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|옆에서|27.00">
+<td>장면</td>
+<td><b>옆에서</b><br><small>옆에서</small></td>
+<td class="t"><b>27.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=27s" target="_blank" rel="noopener">YouTube 27초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-27.00.jpg" alt="업어치기 27.00초" loading="lazy"><small>27.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-26.50.jpg" alt="직전 26.50초" loading="lazy"><small>직전 26.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|옆에서|27.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|옆에서|27.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|옆에서 가까이(느린 화면 후보)|31.00">
+<td>장면<br><b>바로 가기 후보</b></td>
+<td><b>옆 가까이</b><br><small>옆에서 가까이(느린 화면 후보)</small></td>
+<td class="t"><b>31.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=31s" target="_blank" rel="noopener">YouTube 31초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-31.00.jpg" alt="업어치기 31.00초" loading="lazy"><small>31.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-30.50.jpg" alt="직전 30.50초" loading="lazy"><small>직전 30.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|옆에서 가까이(느린 화면 후보)|31.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|옆에서 가까이(느린 화면 후보)|31.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|뒤에서 멀리|42.50">
+<td>장면</td>
+<td><b>뒤 멀리</b><br><small>뒤에서 멀리</small></td>
+<td class="t"><b>42.50</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=42s" target="_blank" rel="noopener">YouTube 42초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-42.50.jpg" alt="업어치기 42.50초" loading="lazy"><small>42.50초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-42.00.jpg" alt="직전 42.00초" loading="lazy"><small>직전 42.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서 멀리|42.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서 멀리|42.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|옆에서 가까이|46.00">
+<td>장면</td>
+<td><b>옆 가까이</b><br><small>옆에서 가까이</small></td>
+<td class="t"><b>46.00</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=46s" target="_blank" rel="noopener">YouTube 46초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-46.00.jpg" alt="업어치기 46.00초" loading="lazy"><small>46.00초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-45.50.jpg" alt="직전 45.50초" loading="lazy"><small>직전 45.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|옆에서 가까이|46.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|옆에서 가까이|46.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|뒤에서|51.50">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>51.50</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=51s" target="_blank" rel="noopener">YouTube 51초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-51.50.jpg" alt="업어치기 51.50초" loading="lazy"><small>51.50초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-51.00.jpg" alt="직전 51.00초" loading="lazy"><small>직전 51.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서|51.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|뒤에서|51.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="zIq0xI0ogxk|장면|앞에서 가까이|56.50">
+<td>장면</td>
+<td><b>앞 가까이</b><br><small>앞에서 가까이</small></td>
+<td class="t"><b>56.50</b><br><a href="https://www.youtube.com/watch?v=zIq0xI0ogxk&t=56s" target="_blank" rel="noopener">YouTube 56초부터</a></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-56.50.jpg" alt="업어치기 56.50초" loading="lazy"><small>56.50초</small></td>
+<td><img src="video-scene-check/zIq0xI0ogxk-56.00.jpg" alt="직전 56.00초" loading="lazy"><small>직전 56.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="zIq0xI0ogxk|장면|앞에서 가까이|56.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="zIq0xI0ogxk|장면|앞에서 가까이|56.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+</tbody></table>
+<h2 id="v-c-A_nP7mKAc">밭다리후리기 <code>c-A_nP7mKAc</code></h2>
+<table><thead><tr><th>종류</th><th>앱 이름<br><small>긴 이름</small></th><th>시각(초)<br><small>링크</small></th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
+<tbody>
+<tr data-key="c-A_nP7mKAc|장면|처음|5.50">
+<td>장면</td>
+<td><b>처음</b><br><small>처음</small></td>
+<td class="t"><b>5.50</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=5s" target="_blank" rel="noopener">YouTube 5초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-5.50.jpg" alt="밭다리후리기 5.50초" loading="lazy"><small>5.50초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-5.00.jpg" alt="직전 5.00초" loading="lazy"><small>직전 5.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|처음|5.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|처음|5.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|발 가까이|11.00">
+<td>장면<br><b>바로 가기 후보</b></td>
+<td><b>발 가까이</b><br><small>발 가까이</small></td>
+<td class="t"><b>11.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=11s" target="_blank" rel="noopener">YouTube 11초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-11.00.jpg" alt="밭다리후리기 11.00초" loading="lazy"><small>11.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-10.50.jpg" alt="직전 10.50초" loading="lazy"><small>직전 10.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|발 가까이|11.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|발 가까이|11.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|옆에서|18.50">
+<td>장면</td>
+<td><b>옆에서</b><br><small>옆에서</small></td>
+<td class="t"><b>18.50</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=18s" target="_blank" rel="noopener">YouTube 18초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-18.50.jpg" alt="밭다리후리기 18.50초" loading="lazy"><small>18.50초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-18.00.jpg" alt="직전 18.00초" loading="lazy"><small>직전 18.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|옆에서|18.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|옆에서|18.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|느린 화면(가까이)|24.00">
+<td>장면</td>
+<td><b>느린 화면</b><br><small>느린 화면(가까이)</small></td>
+<td class="t"><b>24.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=24s" target="_blank" rel="noopener">YouTube 24초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-24.00.jpg" alt="밭다리후리기 24.00초" loading="lazy"><small>24.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-23.50.jpg" alt="직전 23.50초" loading="lazy"><small>직전 23.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|느린 화면(가까이)|24.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|느린 화면(가까이)|24.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|단계|무너뜨리기|25.50" class="step">
+<td>단계</td>
+<td><b>무너뜨리기</b><br><small>무너뜨리기</small></td>
+<td class="t"><b>25.50</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=25s" target="_blank" rel="noopener">YouTube 25초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-25.50.jpg" alt="밭다리후리기 25.50초" loading="lazy"><small>25.50초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-25.25.jpg" alt="직전 25.25초" loading="lazy"><small>직전 25.25초</small></td>
+<td>받는 사람 상체가 뒤로 기울기 시작</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|단계|무너뜨리기|25.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|단계|무너뜨리기|25.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|단계|짓기|26.00" class="step">
+<td>단계</td>
+<td><b>짓기</b><br><small>짓기</small></td>
+<td class="t"><b>26.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=26s" target="_blank" rel="noopener">YouTube 26초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-26.00.jpg" alt="밭다리후리기 26.00초" loading="lazy"><small>26.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-25.75.jpg" alt="직전 25.75초" loading="lazy"><small>직전 25.75초</small></td>
+<td>왼발로 서고 오른다리가 뜨기 시작</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|단계|짓기|26.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|단계|짓기|26.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|단계|걸기|27.50" class="step">
+<td>단계</td>
+<td><b>걸기</b><br><small>걸기</small></td>
+<td class="t"><b>27.50</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=27s" target="_blank" rel="noopener">YouTube 27초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-27.50.jpg" alt="밭다리후리기 27.50초" loading="lazy"><small>27.50초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-27.25.jpg" alt="직전 27.25초" loading="lazy"><small>직전 27.25초</small></td>
+<td>오른다리로 뒤에서 후려 올림</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|단계|걸기|27.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|단계|걸기|27.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|뒤에서|37.00">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>37.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=37s" target="_blank" rel="noopener">YouTube 37초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-37.00.jpg" alt="밭다리후리기 37.00초" loading="lazy"><small>37.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-36.50.jpg" alt="직전 36.50초" loading="lazy"><small>직전 36.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서|37.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서|37.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|발 가까이|42.00">
+<td>장면</td>
+<td><b>발 가까이</b><br><small>발 가까이</small></td>
+<td class="t"><b>42.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=42s" target="_blank" rel="noopener">YouTube 42초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-42.00.jpg" alt="밭다리후리기 42.00초" loading="lazy"><small>42.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-41.50.jpg" alt="직전 41.50초" loading="lazy"><small>직전 41.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|발 가까이|42.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|발 가까이|42.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|뒤에서|49.50">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>49.50</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=49s" target="_blank" rel="noopener">YouTube 49초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-49.50.jpg" alt="밭다리후리기 49.50초" loading="lazy"><small>49.50초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-49.00.jpg" alt="직전 49.00초" loading="lazy"><small>직전 49.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서|49.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서|49.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="c-A_nP7mKAc|장면|뒤에서 가까이|55.00">
+<td>장면</td>
+<td><b>뒤 가까이</b><br><small>뒤에서 가까이</small></td>
+<td class="t"><b>55.00</b><br><a href="https://www.youtube.com/watch?v=c-A_nP7mKAc&t=55s" target="_blank" rel="noopener">YouTube 55초부터</a></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-55.00.jpg" alt="밭다리후리기 55.00초" loading="lazy"><small>55.00초</small></td>
+<td><img src="video-scene-check/c-A_nP7mKAc-54.50.jpg" alt="직전 54.50초" loading="lazy"><small>직전 54.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서 가까이|55.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="c-A_nP7mKAc|장면|뒤에서 가까이|55.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+</tbody></table>
+<h2 id="v-0itJFhV9pDQ">안다리후리기 <code>0itJFhV9pDQ</code></h2>
+<table><thead><tr><th>종류</th><th>앱 이름<br><small>긴 이름</small></th><th>시각(초)<br><small>링크</small></th><th>캡처</th><th>직전 캡처</th><th>무엇이 보였나</th><th>확인</th></tr></thead>
+<tbody>
+<tr data-key="0itJFhV9pDQ|장면|처음|5.50">
+<td>장면</td>
+<td><b>처음</b><br><small>처음</small></td>
+<td class="t"><b>5.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=5s" target="_blank" rel="noopener">YouTube 5초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-5.50.jpg" alt="안다리후리기 5.50초" loading="lazy"><small>5.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-5.00.jpg" alt="직전 5.00초" loading="lazy"><small>직전 5.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|처음|5.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|처음|5.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|느린 화면(발 가까이)|10.50">
+<td>장면</td>
+<td><b>느린 화면</b><br><small>느린 화면(발 가까이)</small></td>
+<td class="t"><b>10.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=10s" target="_blank" rel="noopener">YouTube 10초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-10.50.jpg" alt="안다리후리기 10.50초" loading="lazy"><small>10.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-10.00.jpg" alt="직전 10.00초" loading="lazy"><small>직전 10.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|느린 화면(발 가까이)|10.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|느린 화면(발 가까이)|10.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|단계|짓기|14.00" class="step">
+<td>단계</td>
+<td><b>짓기</b><br><small>짓기</small></td>
+<td class="t"><b>14.00</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=14s" target="_blank" rel="noopener">YouTube 14초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-14.00.jpg" alt="안다리후리기 14.00초" loading="lazy"><small>14.00초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-13.75.jpg" alt="직전 13.75초" loading="lazy"><small>직전 13.75초</small></td>
+<td>오른발이 상대 두 다리 사이로 들어와 디딤</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|단계|짓기|14.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|단계|짓기|14.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|단계|걸기|15.75" class="step">
+<td>단계</td>
+<td><b>걸기</b><br><small>걸기</small></td>
+<td class="t"><b>15.75</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=15s" target="_blank" rel="noopener">YouTube 15초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-15.75.jpg" alt="안다리후리기 15.75초" loading="lazy"><small>15.75초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-15.50.jpg" alt="직전 15.50초" loading="lazy"><small>직전 15.50초</small></td>
+<td>오른다리로 상대 왼다리를 안쪽에서 후림</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|단계|걸기|15.75" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|단계|걸기|15.75" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|옆에서|21.00">
+<td>장면</td>
+<td><b>옆에서</b><br><small>옆에서</small></td>
+<td class="t"><b>21.00</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=21s" target="_blank" rel="noopener">YouTube 21초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-21.00.jpg" alt="안다리후리기 21.00초" loading="lazy"><small>21.00초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-20.50.jpg" alt="직전 20.50초" loading="lazy"><small>직전 20.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|옆에서|21.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|옆에서|21.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|비스듬히 가까이|26.00">
+<td>장면</td>
+<td><b>비스듬히</b><br><small>비스듬히 가까이</small></td>
+<td class="t"><b>26.00</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=26s" target="_blank" rel="noopener">YouTube 26초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-26.00.jpg" alt="안다리후리기 26.00초" loading="lazy"><small>26.00초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-25.50.jpg" alt="직전 25.50초" loading="lazy"><small>직전 25.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|비스듬히 가까이|26.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|비스듬히 가까이|26.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|뒤에서|31.50">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>31.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=31s" target="_blank" rel="noopener">YouTube 31초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-31.50.jpg" alt="안다리후리기 31.50초" loading="lazy"><small>31.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-31.00.jpg" alt="직전 31.00초" loading="lazy"><small>직전 31.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|뒤에서|31.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|뒤에서|31.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|발 가까이|36.50">
+<td>장면<br><b>바로 가기 후보</b></td>
+<td><b>발 가까이</b><br><small>발 가까이</small></td>
+<td class="t"><b>36.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=36s" target="_blank" rel="noopener">YouTube 36초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-36.50.jpg" alt="안다리후리기 36.50초" loading="lazy"><small>36.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-36.00.jpg" alt="직전 36.00초" loading="lazy"><small>직전 36.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|발 가까이|36.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|발 가까이|36.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|뒤에서|43.50">
+<td>장면</td>
+<td><b>뒤에서</b><br><small>뒤에서</small></td>
+<td class="t"><b>43.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=43s" target="_blank" rel="noopener">YouTube 43초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-43.50.jpg" alt="안다리후리기 43.50초" loading="lazy"><small>43.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-43.00.jpg" alt="직전 43.00초" loading="lazy"><small>직전 43.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|뒤에서|43.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|뒤에서|43.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|앞에서 가까이|48.00">
+<td>장면</td>
+<td><b>앞 가까이</b><br><small>앞에서 가까이</small></td>
+<td class="t"><b>48.00</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=48s" target="_blank" rel="noopener">YouTube 48초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-48.00.jpg" alt="안다리후리기 48.00초" loading="lazy"><small>48.00초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-47.50.jpg" alt="직전 47.50초" loading="lazy"><small>직전 47.50초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|앞에서 가까이|48.00" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|앞에서 가까이|48.00" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+<tr data-key="0itJFhV9pDQ|장면|옆에서|57.50">
+<td>장면</td>
+<td><b>옆에서</b><br><small>옆에서</small></td>
+<td class="t"><b>57.50</b><br><a href="https://www.youtube.com/watch?v=0itJFhV9pDQ&t=57s" target="_blank" rel="noopener">YouTube 57초부터</a></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-57.50.jpg" alt="안다리후리기 57.50초" loading="lazy"><small>57.50초</small></td>
+<td><img src="video-scene-check/0itJFhV9pDQ-57.00.jpg" alt="직전 57.00초" loading="lazy"><small>직전 57.00초</small></td>
+<td>-</td>
+<td class="ok"><label><input type="radio" name="0itJFhV9pDQ|장면|옆에서|57.50" value="ok"> 맞아요</label><br>
+<label><input type="radio" name="0itJFhV9pDQ|장면|옆에서|57.50" value="fix"> 고칠 시각</label> <input type="text" inputmode="decimal" size="7" placeholder="예: 28.25" aria-label="고칠 시각(초)"><br>
+<input type="text" class="memo" size="18" placeholder="메모(선택)" aria-label="메모"></td>
+</tr>
+</tbody></table>
+<h2 id="result">결과</h2>
+<p><button type="button" id="show">결과 글로 보기</button> <button type="button" id="clear">적은 것 모두 지우기</button></p>
+<textarea id="out" rows="14" readonly placeholder="「결과 글로 보기」를 누르면 여기에 나와요. 전부 골라 복사해 보내 주세요."></textarea>
+<script>
+(function () {
+  var STORE = 'judo-log:video-scene-check:v1';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { saved = {}; }
+  var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-key]'));
+  function parts(tr) {
+    var radios = tr.querySelectorAll('input[type=radio]');
+    var texts = tr.querySelectorAll('td.ok input[type=text]');
+    return { ok: radios[0], fix: radios[1], at: texts[0], memo: texts[1] };
+  }
+  function paint(tr) {
+    var p = parts(tr);
+    tr.classList.toggle('done-ok', p.ok.checked);
+    tr.classList.toggle('done-fix', p.fix.checked);
+  }
+  function save() {
+    var out = {};
+    rows.forEach(function (tr) {
+      var p = parts(tr);
+      var v = p.ok.checked ? 'ok' : p.fix.checked ? 'fix' : '';
+      if (v || p.at.value || p.memo.value) out[tr.dataset.key] = { v: v, at: p.at.value, memo: p.memo.value };
+      paint(tr);
+    });
+    try { localStorage.setItem(STORE, JSON.stringify(out)); } catch (e) { /* 파일로 열 때 저장이 막힌 브라우저면 결과 글만 쓴다 */ }
+  }
+  rows.forEach(function (tr) {
+    var p = parts(tr);
+    var s = saved[tr.dataset.key];
+    if (s) { p.ok.checked = s.v === 'ok'; p.fix.checked = s.v === 'fix'; p.at.value = s.at || ''; p.memo.value = s.memo || ''; }
+    p.at.addEventListener('input', function () { if (p.at.value) p.fix.checked = true; save(); });
+    [p.ok, p.fix, p.memo].forEach(function (el) { el.addEventListener('input', save); el.addEventListener('change', save); });
+    paint(tr);
+  });
+  document.getElementById('show').addEventListener('click', function () {
+    var lines = ['영상 | 종류 | 앱 이름 | 표 시각 | 확인 | 메모'];
+    var left = 0;
+    rows.forEach(function (tr) {
+      var k = tr.dataset.key.split('|');
+      var p = parts(tr);
+      var tech = tr.closest('table').previousElementSibling.textContent.trim();
+      var app = tr.querySelector('td:nth-child(2) b').textContent;
+      var v = p.ok.checked ? '맞아요' : p.fix.checked ? ('고칠 시각 ' + (p.at.value || '(빈칸)')) : '아직';
+      if (v === '아직') left += 1;
+      lines.push([tech, k[1], app, k[3], v, p.memo.value].join(' | '));
+    });
+    lines.unshift('남은 줄 ' + left + '개 / ' + rows.length + '개');
+    document.getElementById('out').value = lines.join('\n');
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!confirm('적은 것을 모두 지울까요?')) return;
+    try { localStorage.removeItem(STORE); } catch (e) { /* 없음 */ }
+    rows.forEach(function (tr) { var p = parts(tr); p.ok.checked = false; p.fix.checked = false; p.at.value = ''; p.memo.value = ''; paint(tr); });
+    document.getElementById('out').value = '';
+  });
+})();
+</script>
+</body></html>
