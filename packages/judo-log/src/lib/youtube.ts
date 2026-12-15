@@ -95,6 +95,15 @@ export function youtubeThumbnailUrl(videoId: string): string {
 /**
  * IFrame API에 넘길 playerVars. iOS Safari에서 소리 없는 자동 재생이 되려면 `mute=1`과 `playsinline=1`이
  * 둘 다 있어야 한다(없으면 전체 화면으로 튀거나 재생이 막힌다). 사용자가 직접 누른 재생은 소리 설정을 따른다.
+ *
+ * 영상 위 YouTube 표시를 줄이는 값(2026-12-16 PO 결정 「바로 가기로 멈춘 장면에 YouTube 덮개가 안 보이게」):
+ * - `controls=0`: 아래 조작 막대·진행 막대를 감춘다. `disablekb=1`·`fs=0`: 키보드·전체 화면 단추 없음.
+ * - `rel=0`: 멈추거나 끝났을 때 추천 영상을 같은 채널 것으로만(완전히 끌 수는 없다. 그래서 끝나면 직접 되감는다).
+ * - `iv_load_policy=3`: 특수효과(카드·주석)를 끈다.
+ * - `modestbranding=1`: 2023-08부터 YouTube가 무시한다(로고는 늘 보인다). 무해해서 남겨 둔다.
+ * - **끌 수 없는 것**: 재생이 시작되거나 이어질 때 위에 뜨는 제목·채널 바(`showinfo`는 2018년에 없어졌다)와 가운데 큰 단추,
+ *   YouTube 로고. 앱은 이것을 지우지 못한다. 떠 있는 동안(`REVEAL_AFTER_PLAYING_MS`)은 정지 화면 덮개를 둔 채 기다렸다가 멈춘다(`holdFrame`).
+ *   멈춘 뒤 그 시각으로 한 번 더 seekTo하면 YouTube가 일시정지 표시를 스스로 지운다.
  */
 export function playerVarsFor(options: { auto: boolean; muted: boolean; start: number; origin: string }) {
   return {
@@ -106,6 +115,7 @@ export function playerVarsFor(options: { auto: boolean; muted: boolean; start: n
     fs: 0,
     rel: 0,
     iv_load_policy: 3,
+    modestbranding: 1,
     // `start`는 정수만 받는다. 정확한 지점은 준비된 뒤 seekTo로 맞춘다(`VideoPlayer.tsx`).
     start: Math.floor(options.start),
     origin: options.origin,

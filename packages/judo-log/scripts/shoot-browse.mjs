@@ -743,8 +743,8 @@ try {
       [375, 812],
       [320, 568],
     ]) {
-      // 자료 없는 영상(한팔업어치기, 스펙 9 확인 6): 막대만. 바로 가기 줄·눈금·장면 이름이 없다
-      const n = await open('#/tech/ippon-seoi-nage', { state: fixtureState({ autoplayVideo: true }), width: w, height: h });
+      // 자료 없는 영상(누우면서던지기, 스펙 9 확인 6. 한팔업어치기는 #48에서 바로 가기가 생겼다): 막대만. 바로 가기 줄·눈금·장면 이름이 없다
+      const n = await open('#/tech/ura-nage', { state: fixtureState({ autoplayVideo: true }), width: w, height: h });
       expect((await until(n, (v) => v.state === 1, 30000)) !== null, `${w} 자료 없는 영상: 자동 재생`);
       await sleep(5200);
       await toTop(n);
@@ -799,21 +799,50 @@ try {
         await q.close();
       }
 
+      /** 「눌러서 소리 켜기」(앱 덮개)가 영상 위에 있는가 */
+      const SOUND_HINT = `[...document.querySelectorAll('[data-video-stage] *')].some((x) => x.children.length === 0 && x.textContent.trim() === '눌러서 소리 켜기')`;
+      /** 바로 가기 줄 머리말 자리의 「준비 중…」이 보이는가 */
+      const PREP = `(() => { const n = document.querySelector('[aria-label="바로 가기"] [data-mark-status]'); return n !== null && getComputedStyle(n).visibility === 'visible' ? n.innerText.trim() : null; })()`;
+      const PRESSED = `[...document.querySelectorAll('[aria-label="바로 가기"] button[aria-pressed="true"]')].map((b) => b.textContent.trim()).join('·')`;
+
+      // 준비 중에 누른 바로 가기(2026-12-16 PO 결정): 칩은 눌린 표시로 남고, 준비되자마자 그 자리로 가서 멈춘다
+      {
+        const e = await browser.newPage({ width: w, height: h });
+        await seed(e, BASE, fixtureState({ autoplayVideo: true }));
+        await e.goto(`${BASE}/#/tech/ko-uchi-gari`, 600);
+        const prepText = await e.eval(PREP);
+        const early = await e.eval(ROW('바로 가기'));
+        expect(prepText === '준비 중…' && early !== null && early.disabled.every((d) => !d) && lineOk(early, w), `${w} 준비 중: 머리말 「${prepText}」, 바로 가기는 누를 수 있고 한 줄 ${JSON.stringify(early)}`);
+        await e.click('걸기', 300);
+        const earlyPressed = await e.eval(PRESSED);
+        expect(earlyPressed === '걸기', `${w} 준비 중에 누른 「걸기」는 눌린 표시 (${earlyPressed})`);
+        await toTop(e);
+        await e.screenshot(join(OUT, `browse-scenes-${w}-pending.png`));
+        const landed = await until(e, (x) => x.state !== 1 && x.state !== -1 && Math.abs(x.t - 28) <= 0.1 && x.poster < 0.1, 40000);
+        const landedNow = await e.eval(STATE);
+        expect(landed !== null && landedNow.scene === '걸기' && (await e.eval(PREP)) === null && !(await e.eval(SOUND_HINT)), `${w} 준비되면 28초 ±0.1에 멈춤, 장면 「걸기」, 「준비 중…」 내림 (${JSON.stringify(landedNow)})`);
+        await toTop(e);
+        await sleep(400);
+        await e.screenshot(join(OUT, `browse-scenes-${w}-pending-landed.png`));
+        await e.close();
+      }
+
       // 안뒤축후리기로 동작 확인(스펙 9 확인 2·3·5)
       const p = await browser.newPage({ width: w, height: h });
       await seed(p, BASE, fixtureState({ autoplayVideo: true }));
       await p.goto(`${BASE}/#/tech/ko-uchi-gari`, 1500);
       expect((await until(p, (v) => v.state === 1, 30000)) !== null, `${w} 안뒤축후리기: 자동 재생`);
-      // 확인 2: 덮개 전에는 단추·막대가 흐리고, 걷힌 뒤 살아난다. 자리는 처음부터라 도구 줄이 밀리지 않는다
-      const before = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER) };
+      // 확인 2: 덮개 전에는 ±0.2초·막대가 흐리고 바로 가기 머리말이 「준비 중…」, 걷힌 뒤 살아난다. 자리는 처음부터라 도구 줄·칩이 밀리지 않는다
+      const before = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER), prep: await p.eval(PREP) };
       await sleep(5200);
-      const after = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER) };
+      const after = { row: await p.eval(ROW('바로 가기')), tools: await p.eval(ROW('영상 도구')), sl: await p.eval(SLIDER), prep: await p.eval(PREP) };
+      const chipLefts = (pg) => pg.eval(`[...document.querySelectorAll('[aria-label="바로 가기"] button')].map((b) => Math.round(b.getBoundingClientRect().left)).join(',')`);
       expect(
-        before.row !== null && before.row.disabled.every(Boolean) && before.sl.disabled,
-        `${w} 덮개 전: 바로 가기 자리는 있고 단추·막대가 흐리다 (${before.row?.names.join('·')})`,
+        before.row !== null && before.row.disabled.every((d) => !d) && before.sl.disabled && before.tools.disabled[1] && before.prep === '준비 중…',
+        `${w} 덮개 전: 바로 가기는 누를 수 있고 머리말 「${before.prep}」, ±0.2초·막대는 흐리다 (${before.row?.names.join('·')})`,
       );
-      expect(after.row.disabled.every((d) => !d) && !after.sl.disabled, `${w} 덮개가 걷히면 단추·막대가 살아난다`);
-      expect(before.tools.top === after.tools.top && before.row.top === after.row.top, `${w} 레이아웃이 밀리지 않는다 (도구 줄 ${before.tools.top} → ${after.tools.top})`);
+      expect(after.row.disabled.every((d) => !d) && !after.sl.disabled && !after.tools.disabled[1] && after.prep === null, `${w} 덮개가 걷히면 ±0.2초·막대가 살아나고 머리말은 「바로 가기」`);
+      expect(before.tools.top === after.tools.top && before.row.top === after.row.top && before.row.right === after.row.right, `${w} 레이아웃이 밀리지 않는다 (도구 줄 ${before.tools.top} → ${after.tools.top}, 칩 끝 ${before.row.right} → ${after.row.right}, 칩 ${await chipLefts(p)})`);
       expect((await p.eval(STATE)).scene === null, `${w} 재생 중에는 장면 이름이 없다`);
 
       // 확인 3: 단계 단추 → 그 시각 ±0.1초에 멈춤, 덮개 걷힘, 왼쪽 위 장면 이름
@@ -828,11 +857,17 @@ try {
       await sleep(400);
       await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
 
-      // 장면 단추 → 그 자리부터 이어서 튼다
+      // 장면 단추도 단계와 같다(2026-12-16 PO 결정): 그 자리로 가서 멈춘다. 「눌러서 소리 켜기」는 덮지 않는다
       await p.click('발 가까이', 1500);
-      const play = await until(p, (x) => x.state === 1 && x.t >= 24.5 && x.t < 27.5, 6000);
-      expect(play !== null, `${w} 장면 「발 가까이」 → 24.5초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
-      await sleep(5200);
+      const sceneStop = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 24.5) <= 0.1 && x.poster < 0.1, 6000);
+      const scenePressed = await p.eval(PRESSED);
+      expect(
+        sceneStop !== null && sceneStop.scene === '발 가까이' && scenePressed === '발 가까이' && !(await p.eval(SOUND_HINT)),
+        `${w} 장면 「발 가까이」 → 24.5초 ±0.1에 멈춤, 소리 덮개 없음, 칩 눌림 「${scenePressed}」 (${JSON.stringify(await p.eval(STATE))})`,
+      );
+      await toTop(p);
+      await sleep(400);
+      await p.screenshot(join(OUT, `browse-scenes-${w}-scene-stop.png`));
 
       // 끄는 중: 장면 이름이 따라 바뀐다. 손을 떼기 전 캡처
       await toTop(p);
