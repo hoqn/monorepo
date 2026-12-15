@@ -3,8 +3,6 @@ import { useScrollTopOn } from '../components/ScrollMemory';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Card as XCard } from '@astryxdesign/core/Card';
-import { List } from '@astryxdesign/core/List';
-import ListItem from '../components/ListItem';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
@@ -20,6 +18,14 @@ import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
 import { hideKanji } from '../lib/name-display';
+import StepList from '../components/StepList';
+import { MINE_TAG } from '../components/tag-styles';
+import { APP_TOKENS } from '../design-tokens';
+
+/** 앞면 문장: 홈 첫 카드 제목과 같은 크기(26px, 320에서 24px) */
+const FRONT = { fontSize: APP_TOKENS.homeTitleSize } as const;
+/** 떠올리기 남은 초: 크기 그대로, 남색 */
+const TIMER = { color: 'var(--color-text-accent)' } as const;
 
 /** 기획서 5장 — 심상 카드는 30초. 프로토타입의 10초는 데모용이었다. */
 const MENTAL_SECONDS = 30;
@@ -167,7 +173,11 @@ export default function Review({
         <VStack gap={4}>
           <HStack justify="between" vAlign="center">
             <HStack gap={1} vAlign="center">
-              <Token color={CARD_TONE[card.type]} label={plan !== undefined ? '대련 목표' : CARD_TYPE_LABEL[card.type]} />
+              {/* 모두 옅은 남색, 「내 메모」만 「내 것」 테두리 꼴(스펙 11 2-2) */}
+              <Token
+                label={plan !== undefined ? '대련 목표' : CARD_TYPE_LABEL[card.type]}
+                style={plan === undefined && CARD_TONE[card.type] === 'mine' ? MINE_TAG : undefined}
+              />
               {/* 기본 카드에만 표시한다. 내 카드가 기본이라 표시가 없다(스펙 6-4) */}
               {card.isSeed === true ? <Token color="gray" size="sm" label="기본 카드" /> : null}
             </HStack>
@@ -184,11 +194,11 @@ export default function Review({
                   <Text justify="center">판이 시작되는 장면부터 세 번 그려 보세요</Text>
                 </VStack>
               ) : (
-                <Heading level={2} justify="center">
+                <Heading level={1} justify="center" style={FRONT}>
                   {card.front}
                 </Heading>
               )}
-              <Heading level={1} type="display-2">
+              <Heading level={1} type="display-2" style={TIMER}>
                 {seconds}초
               </Heading>
               <Text color="secondary" justify="center">
@@ -197,17 +207,17 @@ export default function Review({
             </VStack>
           ) : (
             <VStack gap={5}>
-              <Heading level={2}>{card.front}</Heading>
+              {/* 앞면 문장이 복습 화면의 주인공: 카드 큰 문장 크기(스펙 11 2-2) */}
+              <Heading level={1} style={FRONT}>
+                {card.front}
+              </Heading>
 
               {isRevealed ? (
                 <Reveal preset="drop">
-                  <XCard variant="muted">
+                  {/* 뒤집은 카드: 미색 위 흰 카드(스펙 11 2-2) */}
+                  <XCard elevation="low" padding={5}>
                     {card.type === '순서' && tech !== undefined ? (
-                      <List listStyle="decimal" density="compact">
-                        {tech.steps.map((step) => (
-                          <ListItem key={step} label={step} />
-                        ))}
-                      </List>
+                      <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} />
                     ) : plan !== undefined ? (
                       <PlanBack plan={plan} isRehearsal={isRehearsal} />
                     ) : card.type === '심상' ? (

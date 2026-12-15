@@ -9,12 +9,17 @@
  *    iframe이 상자와 같은 크기·같은 자리. 자동 재생 켬/끔 두 경우 모두.
  *    (4라운드 제보: iframe이 150px로 납작해져 2.75:1, 좌우 검은 띠, 아래 빈 칸)
  *
- * 3. 7라운드 회고 연결: 계획이 있는 빠른 기록 시트, 정리 「계획 돌아보기」(RP), 「다음 계획」(R4)도 1과 같이 잰다.
+ * 3. 7라운드 회고 연결: 계획이 있는 빠른 기록 시트, 정리 「계획 돌아보기」(RP), 정리 끝도 1과 같이 잰다.
+ *
+ * 4. 누르는 것 높이(스펙 11 3장): 폭 320·375에서 주요 화면과 설정 확인 시트의 단추·탭·라디오가 모두 44px 이상.
+ *    ClickableCard의 보이지 않는 1px 단추는 카드 전체를 재고 건너뛴다(`small-targets.mjs`). 건너뛴 목록은 따로 찍고,
+ *    「기본기 보기」「용어 보기」 말고 다른 것이 끼면 실패.
  *
  * 실패가 하나라도 있으면 종료 코드 1. YouTube에 닿지 못하면(오프라인) 재생 후 검사는 건너뛴다고 알린다.
  */
 import { launch, sleep } from './cdp.mjs';
 import { fixtureState, seed } from './fixture-state.mjs';
+import { smallTargets } from './small-targets.mjs';
 
 const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
 const WIDTHS = [320, 375, 768, 1280];
@@ -38,6 +43,11 @@ const ROUTES = [
   '#/log',
 ];
 const TOLERANCE = 2;
+/** 누르는 높이를 재는 폭 */
+const TARGET_WIDTHS = [320, 375];
+/** 건너뛰어도 되는 1px 단추(ClickableCard). 다른 것이 생기면 실패 */
+const KNOWN_PROXIES = ['ClickableCard: 기본기 보기 ', 'ClickableCard: 용어 보기 ', 'DateInput: 달력 열기 '];
+const skippedProxies = new Set();
 
 const failures = [];
 const notes = [];
@@ -124,7 +134,36 @@ async function checkOverflow(browser, width) {
       const o = await page.overflow();
       if (o.ok) pass(`${width}px ${route} 가로 넘침 없음`);
       else fail(`${width}px ${route} 가로 넘침 ${o.sw} > ${o.vw}: ${o.offenders.join(', ')}`);
+      if (TARGET_WIDTHS.includes(width)) await checkTargets(page, `${width}px ${route}`);
     }
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkTargets(page, label) {
+  const { small, skipped } = await smallTargets(page);
+  skipped.forEach((s) => skippedProxies.add(s.replace(/ \d+×\d+$/, '')));
+  const unknown = skipped.filter((s) => !KNOWN_PROXIES.some((k) => s.startsWith(k)));
+  if (small.length === 0 && unknown.length === 0) pass(`${label} 누르는 것 44px 이상`);
+  else fail(`${label} 작은 단추 ${JSON.stringify([...small, ...unknown])}`);
+}
+
+/** 설정의 두 확인(백업 가져오기는 파일이 있어야 떠서 지우기만): 시트로 뜨고 단추 44px(스펙 11 3-3) */
+async function checkSettingsConfirm(browser, width) {
+  const page = await browser.newPage({ width, height: 812 });
+  try {
+    await seed(page, BASE, fixtureState({ autoplayVideo: false }));
+    await page.goto(`${BASE}/#/settings`, 900);
+    await page.click('모든 데이터 지우기', 700);
+    const sheet = await page.eval(`(() => {
+      const d = [...document.querySelectorAll('[role="alertdialog"]')].find((n) => n.textContent.includes('모든 데이터를 지울까요?'));
+      if (!d) return null;
+      return [...d.querySelectorAll('button')].map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height)]);
+    })()`);
+    if (sheet === null) fail(`${width}px 설정 지우기 확인이 안 떴어요`);
+    else if (sheet.every(([, h]) => h >= 44)) pass(`${width}px 설정 지우기 확인 단추 ${JSON.stringify(sheet)}`);
+    else fail(`${width}px 설정 지우기 확인 단추가 작아요 ${JSON.stringify(sheet)}`);
   } finally {
     await page.close();
   }
@@ -189,10 +228,10 @@ async function checkPlanFlows(browser, width) {
     await sleep(300);
     await page.click('정리 끝내기', 900);
     await check('정리 계획 돌아보기');
-    await page.click('다음', 1200);
-    const r4 = await page.eval(`document.body.innerText.includes('다음 계획')`);
-    if (!r4) fail(`${width}px 다음 계획 화면이 안 나왔어요`);
-    await check('정리 다음 계획');
+    // 정리는 늘 「정리 끝」(Handoff)에서 끝난다. 다음 계획(R4)은 정리 흐름에서 뺐다(스펙 8-2)
+    const done = await page.eval(`document.body.innerText.includes('이번 주로')`);
+    if (!done) fail(`${width}px 정리 끝 화면이 안 나왔어요`);
+    await check('정리 끝');
   } finally {
     await page.close();
   }
@@ -204,6 +243,7 @@ try {
     console.log(`\n[${width}px]`);
     await checkOverflow(browser, width);
     await checkPlanFlows(browser, width);
+    if (TARGET_WIDTHS.includes(width)) await checkSettingsConfirm(browser, width);
     await checkVideo(browser, width, true);
     await checkVideo(browser, width, false);
   }
@@ -211,6 +251,7 @@ try {
   await browser.close();
 }
 
+console.log(`\n건너뛴 덧단추(부모를 잼): ${[...skippedProxies].join(', ') || '없음'}`);
 notes.forEach((n) => console.log(`  · ${n}`));
 console.log(failures.length === 0 ? '\n통과' : `\n실패 ${failures.length}건`);
 process.exit(failures.length === 0 ? 0 : 1);

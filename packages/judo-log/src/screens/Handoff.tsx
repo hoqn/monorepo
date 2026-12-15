@@ -3,8 +3,17 @@ import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Center } from '@astryxdesign/core/Center';
 import FlowFrame from './FlowFrame';
+import { APP_TOKENS } from '../design-tokens';
+
+const DONE_MARK = {
+  width: APP_TOKENS.doneMarkSize,
+  height: APP_TOKENS.doneMarkSize,
+  borderRadius: 'var(--radius-full)',
+  backgroundColor: 'var(--color-accent)',
+  color: 'var(--color-on-accent)',
+} as const;
 
 interface HandoffProps {
   /** 정리로 새로 생긴 카드 수. 건너뛰며 당긴 카드는 세지 않아 0일 수 있다 */
@@ -45,7 +54,10 @@ export default function Handoff({ made, firstReview, due, hasMore, onNext, onRev
       }
     >
       <VStack gap={3} hAlign="center" paddingBlock={10}>
-        <StatusDot variant="success" label="정리 끝" icon={<Icon icon="check" size="xsm" />} />
+        {/* 남색 체크 원(스펙 11 2-1). 초록은 앱에서 여기뿐이라 튀었다 */}
+        <Center style={DONE_MARK} role="img" aria-label="정리 끝">
+          <Icon icon="check" size="md" color="inherit" />
+        </Center>
         <Heading level={1} justify="center">
           {made > 0 ? `카드 ${made}장이 생겼어요` : '정리 끝났어요'}
         </Heading>

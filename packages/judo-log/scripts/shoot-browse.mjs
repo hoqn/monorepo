@@ -10,6 +10,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { smallTargets } from './small-targets.mjs';
 import { launch, sleep } from './cdp.mjs';
 import { seed, fixtureState } from './fixture-state.mjs';
 
@@ -58,13 +59,6 @@ async function open(hash, { state = fixtureState({ autoplayVideo: false }), widt
   await p.goto(`${BASE}/${hash}`, 1500);
   return p;
 }
-
-/** 누르는 것(버튼·탭) 중 높이 44px 미만. 글 속 출처 링크는 예전부터 글자 높이라 뺀다(스펙 7-2 「버린 안」의 이유와 같다) */
-const smallTargets = (p) =>
-  p.eval(`(() => [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="radio"]')]
-    .filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; })
-    .filter((n) => n.getBoundingClientRect().height < 43.5)
-    .map((n) => (n.getAttribute('aria-label') || n.textContent.trim()).slice(0, 20) + ' ' + Math.round(n.getBoundingClientRect().height)))()`);
 
 async function narrow(hash, act, label, state) {
   const p = await open(hash, { width: 320, height: 568, state });
@@ -180,7 +174,7 @@ try {
     expect(long.length === 0 && sourceRows.some((t) => t.includes('강도관')), `출처 줄 제목은 짧은 이름 ${long.length ? JSON.stringify(long) : ''}`);
     await p.scrollTo('출처 전체', 400);
     await shot(p, 'seoi-sources');
-    const small = await smallTargets(p);
+    const { small } = await smallTargets(p);
     expect(small.length === 0, `업어치기 상세 누르는 것 44px 이상 ${small.length ? JSON.stringify(small.slice(0, 6)) : ''}`);
     await p.close();
 
@@ -254,7 +248,7 @@ try {
     expect(coverOpacity < 0.5, `한 칸씩 볼 때 덮개가 걷혀 프레임이 보인다 (opacity ${coverOpacity})`);
     await sleep(400);
     await shot(p, 'video-step');
-    const small = await smallTargets(p);
+    const { small } = await smallTargets(p);
     expect(small.length === 0, `영상 도구 44px 이상 ${small.length ? JSON.stringify(small) : ''}`);
     await p.click('재생', 1200);
     v = await until(p, (x) => x.state === 1, 5000);
@@ -542,7 +536,7 @@ try {
     const segs = await p.eval(`[...document.querySelectorAll('[aria-label="비교할 기술"] button')].map((n) => n.getAttribute('aria-label') ?? n.textContent.trim())`);
     expect(JSON.stringify(segs) === JSON.stringify(['업어치기', '한팔업어치기', '업어떨어뜨리기']), `고르기: 연 기술 먼저 (${segs.join(' | ')})`);
     await shot(p, 'compare-seoi');
-    const small = await smallTargets(p);
+    const { small } = await smallTargets(p);
     expect(small.length === 0, `비교 시트 누르는 것 44px 이상 ${small.length ? JSON.stringify(small.slice(0, 6)) : ''}`);
     await p.click('물어볼 목록에 담기', 700);
     const q = (await stored(p)).questions ?? [];

@@ -1,15 +1,16 @@
 import type { CardType } from '../types';
 
 /**
- * 카드 유형별 Token 색(설계 9-4). AGENTS.md 규칙상 Badge는 개수 전용이라 Token으로 옮겼다.
- * 학습 평가와 헷갈리지 않도록 red는 쓰지 않는다.
+ * 카드 유형별 꼬리표 꼴(설계 9-4 → 스펙 11 2-2). 예전엔 유형마다 다섯 색이었는데 앱에서 가장 시끄러웠다.
+ * 지금은 모두 옅은 남색(`default`)이고, 「내 메모」만 「내 것」 꼴(`mine`: 남색 테두리, 상세 「내 기록 N번」과 같다).
+ * 종류는 글자로 구분한다.
  */
-export const CARD_TONE: Record<CardType, 'gray' | 'teal' | 'orange' | 'purple' | 'blue'> = {
-  명칭: 'gray',
-  순서: 'teal',
-  상황: 'orange',
-  심상: 'purple',
-  '내 메모': 'blue',
+export const CARD_TONE: Record<CardType, 'default' | 'mine'> = {
+  명칭: 'default',
+  순서: 'default',
+  상황: 'default',
+  심상: 'default',
+  '내 메모': 'mine',
 };
 
 /**

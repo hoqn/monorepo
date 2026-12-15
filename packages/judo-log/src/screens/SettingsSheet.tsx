@@ -8,7 +8,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Card } from '@astryxdesign/core/Card';
 import { FileInput } from '@astryxdesign/core/FileInput';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
@@ -21,6 +21,7 @@ import { createInitialState } from '../lib/storage';
 import { summarize } from '../lib/migrate';
 import { introSkipPreference } from '../lib/youtube';
 import { weekdayLabel } from '../lib/date';
+import ConfirmSheet from './ConfirmSheet';
 
 interface SettingsSheetProps {
   isOpen: boolean;
@@ -101,105 +102,117 @@ export default function SettingsSheet({
       height="hug"
       purpose="info"
     >
-      <VStack gap={6} padding={4}>
+      {/* 묶음마다 흰 카드 하나, 카드 사이 12px: 미색 시트에서 어디까지가 한 묶음인지 보인다(스펙 11 2-6) */}
+      <VStack gap={4} padding={4}>
         <Heading level={2}>설정</Heading>
 
-        <VStack gap={2}>
-          <Heading level={4}>도장 가는 요일</Heading>
-          <ToggleButtonGroup
-            type="multiple"
-            label="도장 가는 요일"
-            size="lg"
-            value={trainingWeekdays.map(String)}
-            onChange={(value) => {
-              const list = Array.isArray(value) ? value : value === null ? [] : [value];
-              onChangeWeekdays(list.map(Number).sort((a, b) => a - b));
-            }}
-          >
-            {WEEKDAYS.map((day) => (
-              <ToggleButton key={day} value={String(day)} label={weekdayLabel(day)} size="lg" />
-            ))}
-          </ToggleButtonGroup>
-          <Text type="supporting">
-            수련 1~2일 전에 그날 나올 만한 기술 카드를 앞당겨 드려요. 요일이 매번 다르면 비워 두세요.
-          </Text>
-          <List>
-            <ListItem
-              label="쉬는 주"
-              description={isRestWeek ? '이번 주는 쉬는 주예요' : '부상이나 출장이 있는 주를 정해요'}
-              endContent={<Icon icon="chevronRight" color="secondary" />}
-              onClick={onOpenRestWeeks}
-            />
-          </List>
-        </VStack>
+        <VStack gap={3}>
+          <Card elevation="low" padding={4}>
+            <VStack gap={2}>
+              <Heading level={4}>도장 가는 요일</Heading>
+              <ToggleButtonGroup
+                type="multiple"
+                label="도장 가는 요일"
+                size="lg"
+                value={trainingWeekdays.map(String)}
+                onChange={(value) => {
+                  const list = Array.isArray(value) ? value : value === null ? [] : [value];
+                  onChangeWeekdays(list.map(Number).sort((a, b) => a - b));
+                }}
+              >
+                {WEEKDAYS.map((day) => (
+                  <ToggleButton key={day} value={String(day)} label={weekdayLabel(day)} size="lg" />
+                ))}
+              </ToggleButtonGroup>
+              <Text type="supporting">
+                수련 1~2일 전에 그날 나올 만한 기술 카드를 앞당겨 드려요. 요일이 매번 다르면 비워 두세요.
+              </Text>
+              <List>
+                <ListItem
+                  label="쉬는 주"
+                  description={isRestWeek ? '이번 주는 쉬는 주예요' : '부상이나 출장이 있는 주를 정해요'}
+                  endContent={<Icon icon="chevronRight" color="secondary" />}
+                  onClick={onOpenRestWeeks}
+                />
+              </List>
+            </VStack>
+          </Card>
 
-        <VStack gap={2}>
-          <Heading level={4}>영상</Heading>
-          <Switch
-            label="영상 자동 재생"
-            description="기술을 열면 소리 없이 핵심 구간을 반복해요. 끄면 눌러야 재생돼요."
-            value={autoplayVideo}
-            onChange={onChangeAutoplayVideo}
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-          />
-          {/* 늘 켜 두는 설정이라 영상 아래가 아니라 여기(스펙 7-3). 기기 설정(localStorage, judo 사전 앱과 같은 키) */}
-          <Switch
-            label="인트로 건너뛰기"
-            description="제목 화면을 건너뛰고 시연부터 봐요. 끄면 처음부터 나와요."
-            value={introSkip}
-            onChange={(next) => {
-              setIntroSkip(next);
-              introSkipPreference.set(next);
-            }}
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-          />
-        </VStack>
-
-        <VStack gap={2}>
-          <Heading level={4}>백업</Heading>
-          <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
-          <List hasDividers>
-            <ListItem
-              label="백업 내려받기"
-              description="기록·카드·물어볼 것·설정을 파일 하나로 저장해요"
-              endContent={<Icon icon="arrowDown" />}
-              onClick={() => {
-                onDownloadBackup();
-                notify({ body: '백업 파일을 내려받았어요' });
-              }}
-            />
-          </List>
-          <FileInput
-            label="백업에서 가져오기"
-            placeholder="백업 파일 고르기"
-            accept=".json,application/json"
-            value={file}
-            onChange={(selected) => {
-              void readFile(selected);
-            }}
-          />
-        </VStack>
-
-        {loopClosedSessions === null ? null : (
-          <Collapsible
-            isOpen={isMetricsOpen}
-            onOpenChange={setIsMetricsOpen}
-            trigger={<Heading level={4}>검증 데이터</Heading>}
-          >
-            <List hasDividers>
-              <ListItem
-                label="루프가 닫힌 수련"
-                description="계획이 있던 수련에서 회고 칩을 고른 수"
-                endContent={<Text hasTabularNumbers>{loopClosedSessions}번</Text>}
+          <Card elevation="low" padding={4}>
+            <VStack gap={2}>
+              <Heading level={4}>영상</Heading>
+              <Switch
+                label="영상 자동 재생"
+                description="기술을 열면 소리 없이 핵심 구간을 반복해요. 끄면 눌러야 재생돼요."
+                value={autoplayVideo}
+                onChange={onChangeAutoplayVideo}
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
               />
-            </List>
-          </Collapsible>
-        )}
+              {/* 늘 켜 두는 설정이라 영상 아래가 아니라 여기(스펙 7-3). 기기 설정(localStorage, judo 사전 앱과 같은 키) */}
+              <Switch
+                label="인트로 건너뛰기"
+                description="제목 화면을 건너뛰고 시연부터 봐요. 끄면 처음부터 나와요."
+                value={introSkip}
+                onChange={(next) => {
+                  setIntroSkip(next);
+                  introSkipPreference.set(next);
+                }}
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
+              />
+            </VStack>
+          </Card>
 
+          <Card elevation="low" padding={4}>
+            <VStack gap={2}>
+              <Heading level={4}>백업</Heading>
+              <Text type="supporting">기록은 이 브라우저에만 저장돼요. 서버로 보내지 않아요.</Text>
+              <List hasDividers>
+                <ListItem
+                  label="백업 내려받기"
+                  description="기록·카드·물어볼 것·설정을 파일 하나로 저장해요"
+                  endContent={<Icon icon="arrowDown" />}
+                  onClick={() => {
+                    onDownloadBackup();
+                    notify({ body: '백업 파일을 내려받았어요' });
+                  }}
+                />
+              </List>
+              <FileInput
+                label="백업에서 가져오기"
+                placeholder="백업 파일 고르기"
+                accept=".json,application/json"
+                value={file}
+                onChange={(selected) => {
+                  void readFile(selected);
+                }}
+              />
+            </VStack>
+          </Card>
+
+          {loopClosedSessions === null ? null : (
+            <Card elevation="low" padding={4}>
+              <Collapsible
+                isOpen={isMetricsOpen}
+                onOpenChange={setIsMetricsOpen}
+                trigger={<Heading level={4}>검증 데이터</Heading>}
+              >
+                <List hasDividers>
+                  <ListItem
+                    label="루프가 닫힌 수련"
+                    description="계획이 있던 수련에서 회고 칩을 고른 수"
+                    endContent={<Text hasTabularNumbers>{loopClosedSessions}번</Text>}
+                  />
+                </List>
+              </Collapsible>
+            </Card>
+          )}
+        </VStack>
+
+        {/* 「모든 데이터 지우기」는 맨 아래 카드 밖 */}
         <VStack gap={2}>
           <Heading level={4}>데이터</Heading>
           {/* 시트에서 가장 큰 덩어리가 되돌릴 수 없는 버튼이면 안 된다. 글자 폭만 차지하게 둔다(5라운드). */}
@@ -209,24 +222,22 @@ export default function SettingsSheet({
         </VStack>
       </VStack>
 
-      <AlertDialog
+      {/* 확인은 단추 44px인 확인 시트로(스펙 11 3-3). 닫으면 설정 시트로 돌아온다 */}
+      <ConfirmSheet
         isOpen={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setPending(null);
-            setFile(null);
-          }
-        }}
         title="지금 기록을 이 백업으로 바꿀까요?"
-        description={
+        body={
           pendingSummary === null
             ? ''
             : `백업에는 기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장이 있어요. 지금 기록은 사라지니, 필요하면 먼저 백업을 내려받아 두세요.`
         }
-        actionLabel="바꾸기"
-        actionVariant="primary"
-        cancelLabel="그대로 둘게요"
-        onAction={() => {
+        confirmLabel="바꾸기"
+        confirmVariant="primary"
+        onCancel={() => {
+          setPending(null);
+          setFile(null);
+        }}
+        onConfirm={() => {
           if (pending !== null && pendingSummary !== null) {
             onImport(pending);
             notify({ body: `기록 ${pendingSummary.sessions}개, 카드 ${pendingSummary.cards}장을 가져왔어요` });
@@ -236,14 +247,13 @@ export default function SettingsSheet({
         }}
       />
 
-      <AlertDialog
+      <ConfirmSheet
         isOpen={isResetOpen}
-        onOpenChange={setIsResetOpen}
         title="모든 데이터를 지울까요?"
-        description="기록, 메모, 카드가 모두 사라지고 되돌릴 수 없어요."
-        actionLabel="지우기"
-        cancelLabel="그대로 둘게요"
-        onAction={() => {
+        body="기록, 메모, 카드가 모두 사라지고 되돌릴 수 없어요."
+        confirmLabel="지우기"
+        onCancel={() => setIsResetOpen(false)}
+        onConfirm={() => {
           onReset();
           setIsResetOpen(false);
           notify({ body: '모든 데이터를 지웠어요' });

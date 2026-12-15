@@ -30,6 +30,7 @@ import { Button } from '@astryxdesign/core/Button';
 import type { AskProps } from './Guide';
 import { APP_TOKENS } from '../design-tokens';
 import StepList from '../components/StepList';
+import { MINE_TAG } from '../components/tag-styles';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
 const loadGuide = () => import('./Guide');
@@ -74,11 +75,7 @@ interface DetailProps extends AskProps {
  */
 /** 상세 꼬리표(2차 손질 3): 분류·입문은 옅은 바탕에 보조 글자, 「내 기록 N번」만 남색 글자 + 남색 1px 테두리(다른 종류로 보이게) */
 const INFO_TAG = { backgroundColor: 'var(--color-background-muted)', color: 'var(--color-text-secondary)' } as const;
-const RECORD_TAG = {
-  backgroundColor: 'transparent',
-  color: 'var(--color-text-accent)',
-  boxShadow: 'inset 0 0 0 var(--border-width) var(--color-accent)',
-} as const;
+const RECORD_TAG = MINE_TAG;
 
 /** 안전 줄(시합 금지·관절기). 붉은 아이콘이 이 화면의 유일한 포인트 색이다 */
 function SafetyLine({ title, description }: { title: string; description: string }) {

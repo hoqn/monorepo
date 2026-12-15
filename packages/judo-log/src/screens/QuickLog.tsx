@@ -14,7 +14,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { Divider } from '@astryxdesign/core/Divider';
+import { Card } from '@astryxdesign/core/Card';
 import { Banner } from '@astryxdesign/core/Banner';
 import type { Session, SparringPlan, Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
@@ -253,8 +253,11 @@ export default function QuickLog({
               {isEdit ? (
                 <Heading level={2}>{`${formatKoreanDate(date)} 기록`}</Heading>
               ) : (
-                <VStack gap={1}>
-                  <Heading level={2}>{isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}</Heading>
+                <VStack gap={2}>
+                  {/* 흐름의 첫 질문이 화면 주인공: 홈 첫 카드 제목과 같은 크기(스펙 11 2-1) */}
+                  <Heading level={1} style={{ fontSize: APP_TOKENS.homeTitleSize }}>
+                    {isToday ? '오늘 뭐 배웠어요?' : `${formatKoreanDate(date)}에 뭐 배웠어요?`}
+                  </Heading>
                   <Text color="secondary">기억나는 기술만 눌러요. 없어도 남길 수 있어요.</Text>
                 </VStack>
               )}
@@ -346,8 +349,8 @@ export default function QuickLog({
               ) : null}
 
               {plan !== undefined ? (
-                <>
-                  <Divider />
+                // 대련 묶음은 흰 카드 하나(스펙 11 2-1)
+                <Card elevation="low" padding={4}>
                   {/* 고치기의 대련 칩은 그날 목표의 답이다. 다음 대련 목표로 읽히지 않게 「그날 대련」(스펙 8-5) */}
                   {isEdit && !isAnswerOpen ? (
                     <VStack gap={1}>
@@ -384,7 +387,7 @@ export default function QuickLog({
                       )}
                     </VStack>
                   )}
-                </>
+                </Card>
               ) : null}
 
               {isEdit && skipped.length > 0 ? (

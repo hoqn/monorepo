@@ -62,6 +62,7 @@ import { originLine } from '../lib/origin-line';
 import { createGlosser } from '../lib/term-gloss';
 import DefenseNotes, { UnconfirmedToken } from './DefenseNotes';
 import FlowFrame from './FlowFrame';
+import { APP_TOKENS } from '../design-tokens';
 
 interface PlanBuilderProps {
   /** 주소의 순간. 있으면 P2부터 */
@@ -598,23 +599,26 @@ export default function PlanBuilder({ moment, from, today, state, onExit, onObse
       }
     >
       <VStack gap={4}>
-        <Card variant="muted" padding={4}>
-          <VStack gap={1}>
+        {/* 홈 계획 카드와 똑같은 꼴: 이 문장이 그대로 홈에 걸린다(스펙 11 2-4) */}
+        <Card elevation="med" padding={5}>
+          <VStack gap={3}>
             <HStack>
               <Token label="내 목표" size="sm" />
             </HStack>
-            <Text type="display-3" textWrap="balance">
-              {shownSentence}
-            </Text>
-            <Text type="supporting" hasTabularNumbers>
-              {missing ?? (length <= ONE_BREATH ? '짧아서 외우기 좋아요' : '조금 길어요. 더 줄여 볼까요?')}
-            </Text>
-            {caveats.map((c) => (
-              <Text key={c} type="supporting">
-                {c}
+            <VStack gap={1}>
+              <Text type="display-3" textWrap="balance" style={{ fontSize: APP_TOKENS.homeTitleSize }}>
+                {shownSentence}
               </Text>
-            ))}
-            {edited !== null ? <Text type="supporting">내 말로 고침</Text> : null}
+              <Text type="supporting" hasTabularNumbers>
+                {missing ?? (length <= ONE_BREATH ? '짧아서 외우기 좋아요' : '조금 길어요. 더 줄여 볼까요?')}
+              </Text>
+              {caveats.map((c) => (
+                <Text key={c} type="supporting">
+                  {c}
+                </Text>
+              ))}
+              {edited !== null ? <Text type="supporting">내 말로 고침</Text> : null}
+            </VStack>
           </VStack>
         </Card>
 
