@@ -5,7 +5,7 @@
  *   node scripts/shoot-my-cards.mjs [기준 주소]   # docs/design-pass/my-cards-*.png
  *
  * 기대와 다르면 실패로 끝난다: 정리 끝 문구(계획 있을 때도 정리 끝으로 바로, 스펙 8-2), 이번 주 「내 카드 4장부터」, 다음 날 복습 8장(기본 카드는 절반까지) 중 1~4번째가
- * 내 카드이고 기본 카드에만 「기본 카드」 표시, 복습 끝 「내 카드는 12월 N일(요일)에 다시 나와요」(3일 뒤), 이미 있던 카드의 복습일이 그대로인지.
+ * 내 카드이고 기본 카드에만 「기본 카드」 표시, 복습 끝 「… 복습 N장이 기다려요」(가장 가까운 다음 복습), 이미 있던 카드의 복습일이 그대로인지.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -215,7 +215,8 @@ try {
     const done = await body(p);
     const back = new Date(`${day(3)}T00:00:00`);
     const backWord = `${back.getMonth() + 1}월 ${back.getDate()}일(${'일월화수목금토'[back.getDay()]})`;
-    expect(done.includes(`내 카드는 ${backWord}에 다시 나와요`), `복습 끝 「내 카드는 ${backWord}에 다시 나와요」(3일 뒤 날짜)`);
+    // 복습 끝은 가장 가까운 다음 복습을 말한다(6차 써 보기). 내 카드만 남았으면 3일 뒤 날짜, 그 전에 다른 카드가 있으면 그날
+    expect(/(내일|\d+월 \d+일\([일월화수목금토]\)) 복습 \d+장이 기다려요/.test(done) && !done.includes('내 카드는'), `복습 끝 「… 복습 N장이 기다려요」 (${done.split('\n').find((l) => l.includes('기다려요')) ?? '없음'}, 내 카드는 ${backWord})`);
     await shot(p, 'review-done');
 
     const after = (await stored(p)).cards;

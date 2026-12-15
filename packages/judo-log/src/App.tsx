@@ -468,6 +468,8 @@ function Shell() {
   const openQuestionSheet = (target: QuestionSheetTarget) =>
     setQuestionSheet((s) => ({ key: s.key + 1, isOpen: true, target }));
   const closeQuestionSheet = () => setQuestionSheet((s) => ({ ...s, isOpen: false }));
+  /** 질문을 담거나 고칠 때마다 는다. 「이번 주」가 접힌 물을 것을 펼쳐 방금 적은 질문을 보인다 */
+  const [questionReveal, setQuestionReveal] = useState(0);
   const questionSheetEl = (
     <QuestionSheet
       key={questionSheet.key}
@@ -477,6 +479,7 @@ function Shell() {
       onAdd={(text, techniqueId) => {
         const isAdded = app.addOwnQuestion(text, techniqueId);
         closeQuestionSheet();
+        setQuestionReveal((n) => n + 1);
         notify({
           body: !isAdded
             ? '이미 물을 것에 있어요'
@@ -488,6 +491,7 @@ function Shell() {
       onSave={(id, text) => {
         app.editOwnQuestion(id, text);
         closeQuestionSheet();
+        setQuestionReveal((n) => n + 1);
         notify({ body: '고쳤어요' });
       }}
       onDelete={(id) => {
@@ -779,6 +783,7 @@ function Shell() {
             }
             questions={newestFirst(openQuestions(state.questions))}
             onWriteQuestion={() => openQuestionSheet({ kind: 'new' })}
+            questionRevealSignal={questionReveal}
             onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
             onAnswerQuestion={(id) => {
               answerQuestion(id);

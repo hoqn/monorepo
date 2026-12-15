@@ -43,7 +43,7 @@ interface ReviewProps {
   /** 대련 계획 카드의 뒷면(힘 줄 곳·출처)은 계획에서 읽는다 */
   plans: SparringPlan[];
   /**
-   * 다 봤을 때(`reviewDone`). 설명은 오늘 본 내 카드가 있으면 「내 카드는 12월 23일(수)에 다시 나와요」.
+   * 다 봤을 때(`reviewDone`). 설명은 가장 가까운 다음 복습(`nextReviewDay`) 「내일 복습 N장이 기다려요」.
    * 「이번 주」와 같은 계산이라, 더 볼 카드가 있으면(`more`) 그 장수를 말하고 「이어서 복습 N장」을 둔다(복습 흐름 1)
    */
   done: { description: string; more: number };
@@ -118,6 +118,8 @@ export default function Review({
     return (
       <FlowFrame
         onExit={onExit}
+        // 끝난 화면이라 왼쪽 위는 「나중에」가 아니라 「닫기」(정리 끝 화면과 같게, 6차 써 보기)
+        exitLabel="닫기"
         actions={
           <VStack gap={2}>
             {done.more > 0 ? (
@@ -266,7 +268,8 @@ export default function Review({
               ) : (
                 <Text color="secondary">머릿속으로 먼저 떠올려 보고 답을 확인해요</Text>
               )}
-              {index > 0 && index % 5 === 0 ? <Text type="supporting">여기서 끊어도 돼요. 다음에 이 자리부터 이어져요.</Text> : null}
+              {/* 마지막 카드(N/N)에는 이어질 자리가 없다(6차 써 보기) */}
+              {index > 0 && index % 5 === 0 && index < cards.length - 1 ? <Text type="supporting">여기서 끊어도 돼요. 다음에 이 자리부터 이어져요.</Text> : null}
             </VStack>
           )}
         </VStack>

@@ -5,7 +5,9 @@
  *   node scripts/shoot-review-flow.mjs [기준 주소]   # docs/redesign-2/review-flow-*.png. 기대와 다르면 실패
  *
  * 1 오늘 몫(20장)을 끝내면 「이번 주」도 끝: 「복습 20장」·「밀린 카드」가 없고 끝 화면이 「나머지 23장은 내일」을 말한다
- * 2 다음 복습 날: 정리 끝 「내일 복습에 먼저 나와요」, 복습 끝 「내 카드는 12월 N일(요일)에 다시 나와요」
+ * 2 다음 복습 날: 정리 끝 「내일 복습에 먼저 나와요」, 복습 끝은 가장 가까운 다음 복습 「내일 복습 N장이 기다려요」(6차 써 보기),
+ *   왼쪽 위 「닫기」. 방금 정리로 만든 카드가 내일이면 오늘 본 카드가 7일 뒤여도 「내일」
+ * 9 마지막 카드(N/N)에는 「여기서 끊어도 돼요」가 없다(6/7에는 있다)
  * 3 내 카드가 기본 카드보다 먼저, 기본 카드는 절반 이하
  * 4 글을 적으면 「이 기술은 건너뛰기」 없이 「다음」만
  * 5 기록 고치기로 더한 기술만 물을 때 「업어치기는 전에 정리했어요」
@@ -140,9 +142,43 @@ try {
     await shot(p, '3-review-first');
     await gradeAll(p);
     const done = await body(p);
-    // step 1 「기억나요」 → 7일 뒤
-    expect(done.includes(`내 카드는 ${dayWord(7)}에 다시 나와요`), `2 복습 끝 「내 카드는 ${dayWord(7)}에 다시 나와요」`);
+    // 가장 가까운 다음 복습(남은 기본 카드가 내일). 「내 카드는 … 다시 나와요」는 없앴다(6차 써 보기)
+    expect(/(내일|\d+월 \d+일\([일월화수목금토]\)) 복습 \d+장이 기다려요/.test(done) && !done.includes('내 카드는'), `2 복습 끝 「… 복습 N장이 기다려요」 (${done.split('\n').find((l) => l.includes('기다려요') || l.includes('나와요'))})`);
+    const exit = await p.eval(`document.querySelector('[aria-label="흐름 머리"] button')?.textContent.trim() ?? ''`);
+    expect(exit === '닫기', `2 복습 끝 왼쪽 위 「닫기」 (${exit})`);
     await shot(p, '2-review-done-date');
+    await p.close();
+  }
+
+  // ── 2 방금 정리로 만든 카드가 내일이면 끝 화면도 「내일」(S씨 6차) ──
+  {
+    const cards = [
+      card('m1', { techniqueId: 'seoi-nage', type: '내 메모', front: '업어치기 — 내가 적어둔 포인트는?', back: '등을 붙여요', step: 1, organizedAt: iso(day(-3)) }),
+      card('fresh', { techniqueId: 'o-soto-gari', type: '내 메모', front: '밭다리후리기 — 내가 적어둔 포인트는?', back: '오금으로', dueDate: iso(day(1)), organizedAt: iso(TODAY) }),
+    ];
+    const p = await open('#/review', base({ cards }));
+    await gradeAll(p);
+    const done = await body(p);
+    expect(done.includes('내일 복습 1장이 기다려요') && !done.includes(dayWord(7)), `2 오늘 본 카드는 ${dayWord(7)}, 방금 만든 카드는 내일 → 「내일 복습 1장이 기다려요」 (${done.split('\n').find((l) => l.includes('기다려요') || l.includes('나와요'))})`);
+    await shot(p, '2-review-done-tomorrow');
+    await p.close();
+  }
+
+  // ── 9 마지막 카드에는 「여기서 끊어도 돼요」가 없다 ──
+  for (const n of [6, 7]) {
+    const cards = Array.from({ length: n }, (_, i) => card(`c${i}`, { techniqueId: 'seoi-nage' }));
+    const p = await open('#/review', base({ cards }));
+    for (let i = 0; i < 5; i += 1) {
+      await p.click('답 확인', 250);
+      await p.click('기억나요', 350);
+    }
+    const text = await body(p);
+    const shown = text.includes('여기서 끊어도 돼요');
+    expect(text.includes(`6 / ${n}`) && shown === (n !== 6), `9 ${n === 6 ? '6 / 6(마지막)에는 없다' : '6 / 7에는 있다'} (${shown ? '있음' : '없음'})`);
+    if (n === 6) {
+      await p.click('답 확인', 400);
+      await shot(p, '9-last-card');
+    }
     await p.close();
   }
 

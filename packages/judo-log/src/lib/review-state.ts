@@ -112,18 +112,35 @@ export function reviewNow(state: AppState, today: DateString): ReviewNow {
   };
 }
 
+export interface NextReview {
+  /** 오늘 다음으로 복습할 카드가 있는 가장 이른 날 */
+  date: DateString;
+  /** 그날 큐에 드는 장수(하루 상한 반영) */
+  count: number;
+}
+
 /**
- * 오늘 평가한 내 카드가 다시 나오는 날 중 가장 이른 날(복습 끝 「내 카드는 12월 23일(수)에 다시 나와요」, 스펙 6-4·복습 흐름 2).
- * 큐와 같은 조건(`queueOptionsOf` → `nextReviewDate`)이라 앞당김도 반영한다. 오늘 본 내 카드가 없으면 null.
+ * 가장 가까운 다음 복습(복습 끝 「내일 복습 N장이 기다려요」, 6차 써 보기). 전에는 오늘 평가한 내 카드만 보고
+ * 「내 카드는 12월 23일(수)에 다시 나와요」라 해서, 방금 정리로 만든 카드(내일 나옴)도 23일인 줄 알았다.
+ * 날짜는 카드마다 `nextReviewDate`(정리 끝 「내일 복습에 먼저 나와요」의 `firstReviewDate`와 같은 계산)로 뽑고,
+ * 장수는 그날 `buildQueue`(같은 `queueOptionsOf`)로 센다. 오늘 상한에 걸려 넘어간 카드는 내일 몫에 든다.
  */
-export function ownCardsBackOn(state: AppState, today: DateString): DateString | null {
-  const graded = new Set(state.reviewLog.filter((e) => e?.date === today).map((e) => e.cardId));
+export function nextReviewDay(state: AppState, today: DateString): NextReview | null {
   const options = queueOptionsOf(state, today);
-  const dates = state.cards
-    .filter((c) => graded.has(c.id) && isOwnCard(c) && c.archivedAt === undefined)
-    .map((c) => nextReviewDate(c, options))
-    .sort();
-  return dates[0] ?? null;
+  const tomorrow = addDays(today, 1);
+  const dates = [
+    ...new Set(
+      state.cards
+        .filter((c) => c.archivedAt === undefined)
+        .map((c) => nextReviewDate(c, options))
+        .map((d) => (d <= today ? tomorrow : d)),
+    ),
+  ].sort();
+  for (const date of dates) {
+    const count = buildQueue(state.cards, { ...options, today: date }).cards.length;
+    if (count > 0) return { date, count };
+  }
+  return null;
 }
 
 export interface ReviewDone {
@@ -141,10 +158,10 @@ export function reviewDone(state: AppState, today: DateString): ReviewDone {
   const now = reviewNow(state, today);
   const more = now.isResumable ? 0 : now.next.length;
   const deferred = more === 0 ? now.queue.deferredCount : 0;
-  const backOn = ownCardsBackOn(state, today);
-  const when = backOn === null ? null : formatNextDay(today, backOn);
+  // 더 볼 카드나 내일로 넘긴 카드를 말할 때는 다음 날을 따로 말하지 않는다(둘 다 지금·내일 이야기다)
+  const next = more === 0 && deferred === 0 ? nextReviewDay(state, today) : null;
   const parts = [
-    when !== null ? `내 카드는 ${when === '내일' ? when : `${when}에`} 다시 나와요` : null,
+    next !== null ? `${formatNextDay(today, next.date)} 복습 ${next.count}장이 기다려요` : null,
     more > 0 ? `아직 ${more}장 더 볼 수 있어요` : null,
     deferred > 0 ? `나머지 ${deferred}장은 내일 이어서 봐요` : null,
   ].filter((p): p is string => p !== null);

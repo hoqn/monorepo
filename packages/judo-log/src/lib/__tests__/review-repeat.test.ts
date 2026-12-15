@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppState, Card } from '../../types';
 import { addDays } from '../date';
 import { reconcile } from '../migrate';
-import { gradeState, ownCardsBackOn, queueOptionsOf, repeatInReview, reviewNow, seenAgainState, startReviewState } from '../review-state';
+import { gradeState, nextReviewDay, queueOptionsOf, repeatInReview, reviewNow, seenAgainState, startReviewState } from '../review-state';
 import { createInitialState } from '../storage';
 
 // 스펙 8-6 「다시 볼래요」는 이 복습 끝에 한 번 더, 다음은 1일 후
@@ -77,12 +77,12 @@ describe('「다시 볼래요」 한 번 더 (완료 확인 8)', () => {
     expect(viaGrade.reviewSeen).toHaveLength(1);
   });
 
-  it('「다시 봄」은 오늘 본 장수·복습 끝 「내 카드는 내일」·앞당김 판정에 평가로 세지 않는다', () => {
+  it('「다시 봄」은 오늘 본 장수·복습 끝 「내일 복습 N장」·앞당김 판정에 평가로 세지 않는다', () => {
     const graded = run(startReviewState(base(), today), { a: [0] }).state;
     const withoutSeen: AppState = { ...graded, reviewSeen: undefined };
     // 같은 평가 기록이면 다시 봄이 있든 없든 판정이 같다
-    expect(ownCardsBackOn(graded, today)).toBe(ownCardsBackOn(withoutSeen, today));
-    expect(ownCardsBackOn(graded, today)).toBe(addDays(today, 1));
+    expect(nextReviewDay(graded, today)).toEqual(nextReviewDay(withoutSeen, today));
+    expect(nextReviewDay(graded, today)?.date).toBe(addDays(today, 1));
     expect(queueOptionsOf(graded, today)).toEqual(queueOptionsOf(withoutSeen, today));
     expect(graded.reviewLog).toHaveLength(3);
   });

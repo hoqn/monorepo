@@ -149,7 +149,7 @@ function boostRule({ today, trainingWeekdays, recentTechniqueIds, reviewLog, res
 
 /**
  * 이 카드가 실제로 다음에 나오는 날. 복습 큐와 같은 조건으로 하루씩 넘겨 본다(하루 상한은 세지 않는다).
- * 정리 끝 화면의 「내일 복습에 먼저 나와요」(`firstReviewDate`)와 복습 끝 「내 카드는 12월 23일(수)에」(`ownCardsBackOn`)가 이 값을 쓴다.
+ * 정리 끝 화면의 「내일 복습에 먼저 나와요」(`firstReviewDate`)와 복습 끝 「내일 복습 N장이 기다려요」(`nextReviewDay`)가 이 값을 쓴다.
  */
 export function nextReviewDate(card: Card, options: QueueOptions): DateString {
   let date = options.today;
