@@ -8,7 +8,7 @@ import { organizeState, organizedCopy } from '../organize';
 import { planDock, reviewDescription, type PrimaryActionInput } from '../primary-action';
 import {
   gradeState,
-  ownCardsBackOn,
+  nextReviewDay,
   queueOptionsOf,
   reviewDone,
   reviewNow,
@@ -285,26 +285,33 @@ describe('정리 끝 문구 (완료 확인 2, 복습 흐름 2: 실제 날짜)', 
   });
 });
 
-describe('복습 끝 (완료 확인 5, 복습 흐름 2: 실제 날짜)', () => {
-  it('내 카드를 「기억나요」로 넘기면 3일 뒤 날짜로 「내 카드는 12월 11일(금)에 다시 나와요」', () => {
+describe('복습 끝 (완료 확인 5, 복습 흐름 2, 6차 써 보기: 가장 가까운 다음 복습)', () => {
+  it('내 카드는 3일 뒤라도 내일 기본 카드가 나오면 「내일 복습 N장이 기다려요」', () => {
     const { state } = simulate(1);
-    expect(ownCardsBackOn(state, day(1))).toBe(day(4));
-    expect(reviewDone(state, day(1)).description).toBe('내 카드는 12월 11일(금)에 다시 나와요');
+    expect(nextReviewDay(state, day(1))).toEqual({ date: day(2), count: 16 });
+    expect(reviewDone(state, day(1)).description).toBe('내일 복습 16장이 기다려요');
   });
 
-  it('그중 가장 이른 날, 내일이면 「내일」', () => {
-    let state = simulate(0).state;
-    state = startReviewState(state, day(1));
-    const [first] = reviewNow(state, day(1)).next;
-    state = gradeState(state, first!.id, 0, day(1));
-    state = reviewAll(state, day(1));
-    expect(reviewDone(state, day(1)).description).toBe('내 카드는 내일 다시 나와요');
+  it('내 카드만 있으면 그 카드가 나오는 실제 날짜로 「12월 11일(금) 복습 N장이 기다려요」', () => {
+    const { state } = simulate(1);
+    const own: AppState = { ...state, cards: state.cards.filter((c) => c.isSeed !== true) };
+    expect(nextReviewDay(own, day(1))?.date).toBe(day(4));
+    expect(reviewDone(own, day(1)).description).toMatch(/^12월 11일\(금\) 복습 \d+장이 기다려요$/);
   });
 
-  it('오늘 본 내 카드가 없으면 지금 그대로', () => {
-    const { state } = simulate(2);
-    expect(ownCardsBackOn(state, day(2))).toBeNull();
-    expect(reviewDone(state, day(2))).toEqual({ description: '내일 또 몇 장 꺼내 둘게요', more: 0 });
+  it('방금 정리로 만든 카드가 내일이면 오늘 본 카드가 23일이어도 「내일」(S씨 6차)', () => {
+    const { state } = simulate(1);
+    const own = state.cards.filter((c) => c.isSeed !== true);
+    const fresh = { ...own[0]!, id: 'fresh', dueDate: day(2), step: 0 };
+    const withFresh: AppState = { ...state, cards: [...own, fresh] };
+    expect(nextReviewDay(withFresh, day(1))?.date).toBe(day(2));
+    expect(reviewDone(withFresh, day(1)).description).toMatch(/^내일 복습 \d+장이 기다려요$/);
+  });
+
+  it('복습할 카드가 하나도 없으면 지금 그대로', () => {
+    const empty: AppState = { ...simulate(2).state, cards: [] };
+    expect(nextReviewDay(empty, day(2))).toBeNull();
+    expect(reviewDone(empty, day(2))).toEqual({ description: '내일 또 몇 장 꺼내 둘게요', more: 0 });
   });
 });
 

@@ -133,9 +133,11 @@ try {
       await type(p, '낙법 몇 번 더 해요?');
       await p.click('담기', 900);
       t = await body(p);
-      expect(t.includes('6개') && !t.includes('낙법 몇 번 더 해요?'), `${w} 2 접힌 묶음은 그대로, 수만 +1`);
-      await p.click('사범님께 물을 것', 700);
-      t = await body(p);
+      // 담은 뒤에는 펼쳐 방금 적은 질문을 보인다(6차 써 보기: 접힌 채라 안 보였다)
+      const seen = await p.eval(`(() => { const n = [...document.querySelectorAll('p, span')].find((x) => x.children.length === 0 && x.textContent.trim() === '낙법 몇 번 더 해요?');
+        if (!n) return null; const r = n.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; })()`);
+      expect(t.includes('6개') && seen !== null && seen.top >= 0 && seen.bottom <= seen.vh, `${w} 2 담으면 접힌 묶음이 펼쳐지고 방금 적은 질문이 화면에 보인다 (${JSON.stringify(seen)})`);
+      await p.screenshot(join(OUT, `ask-${w}-6b-opened-after-add.png`));
       const first = t.indexOf('낙법 몇 번 더 해요?');
       expect(first > 0 && first < t.indexOf('업어치기가 막혔을 때') && first < t.indexOf('더 보기'), `${w} 3 6개째도 맨 위(더 보기 밖)`);
       await p.close();

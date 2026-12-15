@@ -200,6 +200,8 @@ try {
   await p.close();
 
   // 폭별 도구 줄: 0.5배 끔/켬 × 재생 중/멈춤. 한 줄·넘침 없음·44px·말줄임 없음
+  /** 0.5배 켜짐 꼴(6차 써 보기): 폭마다 체크 아이콘과 배경색 */
+  const halfOn = {};
   for (const [w, h] of [
     [375, 812],
     [320, 568],
@@ -227,6 +229,10 @@ try {
         );
         expect(textsFit(bar), `${name} 글자 말줄임 없음 (${textsLine(bar)})`);
         console.log(`     ${name}: ${bar.labels.join(' | ')}`);
+        if (speed === 'on' && mode === 'playing') {
+          halfOn[w] = await n.eval(`(() => { const b = [...document.querySelectorAll('[aria-label="영상 도구"] button')][0];
+            return { svg: b.querySelectorAll('svg').length, bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color }; })()`);
+        }
         const r = await n.eval(`(() => { const a = document.querySelector('[data-video-stage]').getBoundingClientRect(); const b = document.querySelector('[aria-label="영상 도구"]').getBoundingClientRect(); return { x: 0, y: a.top - 8, width: innerWidth, height: b.bottom - a.top + 16 }; })()`);
         const { data } = await n.cdp('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
         writeFileSync(join(OUT, `video-tools-${name}.png`), Buffer.from(data, 'base64'));
@@ -244,6 +250,10 @@ try {
     }
     await n.close();
   }
+  expect(
+    halfOn[375]?.svg > 0 && JSON.stringify(halfOn[375]) === JSON.stringify(halfOn[320]),
+    `0.5배 켜짐은 375·320에서 같은 꼴(「✓ 0.5배」) (375 ${JSON.stringify(halfOn[375])}, 320 ${JSON.stringify(halfOn[320])})`,
+  );
 } finally {
   await browser.close();
 }

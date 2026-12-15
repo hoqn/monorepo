@@ -14,7 +14,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
@@ -53,6 +53,11 @@ interface ThisWeekProps {
   onWriteQuestion: () => void;
   /** 내 질문(origin 'mine')의 「고치기」 */
   onEditQuestion: (question: InstructorQuestion) => void;
+  /**
+   * 질문을 담거나 고칠 때마다 1씩 는다. 바뀌면 접혀 있던 「사범님께 물을 것」을 펼친다
+   * (6차 써 보기: 적고 나서도 접힌 채라 방금 적은 질문이 안 보였다).
+   */
+  questionRevealSignal: number;
   /** 맨 위 「대련 계획」 카드(`PlanCard`) */
   planCard: ReactNode;
   /** 리듬 자리 문구(`rhythmLabel`). 기록이 없으면 null(스펙 4) */
@@ -157,6 +162,7 @@ export default function ThisWeek({
   onAnswerQuestion,
   onWriteQuestion,
   onEditQuestion,
+  questionRevealSignal,
   planCard,
   rhythmLabel,
   isLastWeekOpen,
@@ -193,6 +199,18 @@ export default function ThisWeek({
   const isTrainingToday = trainingWeekdays.includes(weekdayOf(today));
   /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
   const isQuestionDay = isTrainingToday || trainingWeekdays.includes(weekdayOf(addDays(today, -1)));
+  // 「사범님께 물을 것」 펼침. 처음엔 그날 규칙을 따르고, 그날인지가 바뀌거나 질문을 담거나 고치면 다시 정한다(렌더 중 조정).
+  const [isQuestionsOpen, setQuestionsOpen] = useState(isQuestionDay);
+  const [seenQuestionDay, setSeenQuestionDay] = useState(isQuestionDay);
+  const [seenReveal, setSeenReveal] = useState(questionRevealSignal);
+  if (seenQuestionDay !== isQuestionDay) {
+    setSeenQuestionDay(isQuestionDay);
+    setQuestionsOpen(isQuestionDay);
+  }
+  if (seenReveal !== questionRevealSignal) {
+    setSeenReveal(questionRevealSignal);
+    setQuestionsOpen(true);
+  }
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
   /** 계획 카드는 다녀온 기록이 생기면 그날은 안 나온다. 그래서 「다녀와서」가 아니라 가기 전에 볼 것이다 */
   const when = (action: PrimaryAction) => {
@@ -235,13 +253,14 @@ export default function ThisWeek({
 
   /**
    * 사범님께 물을 것. 답은 도장에서 듣는다. 그래서 수련일(가는 길에 본다)과 그다음 날(들은 답을 뺀다)에는 펼쳐 두고,
-   * 나머지 날은 「사범님께 물을 것 N개」 한 줄로 접는다(디자인 라운드 6, 3-1). 그날인지는 열 때의 값만 따른다(key).
+   * 나머지 날은 「사범님께 물을 것 N개」 한 줄로 접는다(디자인 라운드 6, 3-1). 그날인지가 바뀔 때만 다시 정한다.
+   * 담거나 고친 뒤에는 펼친다(`questionRevealSignal`). 안쪽 「N개 더 보기」는 그대로 둔다(고친 줄이 그 안에 있을 수 있다).
    * 접힌 날에 「답 들었어요」를 누르려면 한 번 더 눌러야 한다(+1탭). 그런 날은 답을 들은 직후가 아니라서 받아들였다.
    */
   const questionList = (
     <Collapsible
-      key={isQuestionDay ? 'open' : 'closed'}
-      defaultIsOpen={isQuestionDay}
+      isOpen={isQuestionsOpen}
+      onOpenChange={setQuestionsOpen}
       trigger={
         <HStack gap={2} vAlign="center">
           <Heading level={3}>사범님께 물을 것</Heading>

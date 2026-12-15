@@ -85,7 +85,7 @@ export function formatShortDate(date: DateString): string {
 
 /**
  * 다음에 다시 나오는 날(복습 흐름 2): 「내일」 / 「12월 23일(수)」. 정리 끝 「… 복습에 먼저 나와요」와
- * 복습 끝 「내 카드는 … 다시 나와요」가 같은 말로 쓴다. 날짜는 `nextReviewDate`로 계산한 실제 날이다.
+ * 복습 끝 「내일 복습 N장이 기다려요」가 같은 말로 쓴다. 날짜는 `nextReviewDate`로 계산한 실제 날이다.
  */
 export function formatNextDay(today: DateString, date: DateString): string {
   if (diffDays(today, date) <= 1) return '내일';

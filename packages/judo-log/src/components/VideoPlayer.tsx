@@ -129,7 +129,13 @@ const TOOL: CSSProperties = {
   paddingInline: APP_TOKENS.videoToolPaddingInline,
 };
 /**
- * 이보다 좁으면(Z씨 결정): 0.5배는 체크 없이 눌린 모양(primary)만, 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
+ * 「✓ 0.5배」. 체크와 글자 사이(8 → 4px)와 안쪽 여백(4 → 2px)을 줄여 320에서도 한 줄·넘침 없이 든다
+ * (전에는 그 폭이 모자라 320에서만 체크 없이 남색 채움이었다). 폭과 상관없이 같은 꼴이다.
+ */
+const HALF_TOOL: CSSProperties = { ...TOOL, gap: 'var(--spacing-1)', paddingInline: 'var(--spacing-0-5)' };
+/**
+ * 이보다 좁으면(Z씨 결정): 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
+ * 0.5배 켜짐은 폭과 상관없이 「✓ 0.5배」(secondary + 체크) 한 꼴이다(6차 써 보기: 320에서만 남색 채움이라 다른 단추처럼 보였다).
  * ±0.2초는 글자를 남긴다.
  */
 const NARROW_QUERY = NARROW_SCREEN_QUERY;
@@ -767,7 +773,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 </Center>
               </Card>
             ) : (
-              <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
+              // 재생 요청 전에는 정지 화면 어디를 눌러도 튼다(6차 써 보기: 「재생」 단추 밖 썸네일을 누르면 아무 반응이 없었다).
+              // 플레이어가 아직 없을 때라 플레이어 앞을 가리는 층이 아니다. 단추는 제 onClick으로 트니 여기서는 건너뛴다
+              <div
+                style={showPlayButton ? { ...posterLayer(showPoster), cursor: 'pointer' } : posterLayer(showPoster)}
+                aria-hidden={!showPoster}
+                onClick={
+                  showPlayButton
+                    ? (e) => {
+                        if (e.target instanceof Element && e.target.closest('button') !== null) return;
+                        play();
+                      }
+                    : undefined
+                }
+              >
                 {posterFailed || !online ? (
                   <Card padding={0} height="100%" style={LAYER}>
                     <Center height="100%">
@@ -864,11 +883,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       <HStack gap={1} hAlign="between" vAlign="center" role="group" aria-label="영상 도구">
         <Button
           label="0.5배"
-          variant={isNarrow && isHalfSpeed ? 'primary' : 'secondary'}
+          variant="secondary"
           size="lg"
-          style={TOOL}
+          style={HALF_TOOL}
           aria-pressed={isHalfSpeed}
-          icon={isHalfSpeed && !isNarrow ? <Icon icon="check" /> : undefined}
+          icon={isHalfSpeed ? <Icon icon="check" /> : undefined}
           onClick={toggleHalfSpeed}
         />
         <Button
