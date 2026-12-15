@@ -14,10 +14,19 @@ import {
 } from '../plan-materials';
 
 describe('계획 재료는 가이드 원문에서만 온다', () => {
-  it('서서 하는 기술 21개(배대뒤치기·한팔업어치기·업어떨어뜨리기·밭다리걸기·모두걸기·발뒤축후리기·허리튀기·허리돌리기 포함), 누르기 3개·조르기 2개·꺾기 1개는 뺀다', () => {
+  it('서서 하는 기술 21개(배대뒤치기·한팔업어치기·업어떨어뜨리기·밭다리걸기·모두걸기·발뒤축후리기·허리튀기·허리돌리기 포함), 누르기 6개·조르기 3개·꺾기 2개는 뺀다', () => {
     expect(STANDING_GUIDE_IDS).toHaveLength(21);
     expect(STANDING_GUIDE_IDS).toContain('tomoe-nage');
-    ['kesa-gatame', 'nami-juji-jime', 'hadaka-jime', 'ude-hishigi-juji-gatame'].forEach((id) =>
+    [
+      'kesa-gatame',
+      'kata-gatame',
+      'tate-shiho-gatame',
+      'nami-juji-jime',
+      'hadaka-jime',
+      'okuri-eri-jime',
+      'ude-hishigi-juji-gatame',
+      'ude-garami',
+    ].forEach((id) =>
       expect(STANDING_GUIDE_IDS).not.toContain(id),
     );
   });
