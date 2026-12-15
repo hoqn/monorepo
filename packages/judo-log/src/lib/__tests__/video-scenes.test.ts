@@ -27,7 +27,7 @@ const SAMPLE: Record<string, VideoMark[]> = {
 describe('장면·단계 바로 가기(스펙 7-3)', () => {
   it('확인된 줄만 싣는다(스펙 9-3-2). 표와 같은지는 video-scene-table.test.ts, 여기서는 영상별 바로 가기 줄', () => {
     const row = (id: string) => shortcutsFor(marksFor(id)).map((m) => `${m.label} ${m.at}`);
-    expect(row('3Jb3tZvr9Ng')).toEqual(['반대쪽 발 24.5', '짓기 27.5', '걸기 28']);
+    expect(row('3Jb3tZvr9Ng')).toEqual(['발 가까이 24.5', '짓기 27.5', '걸기 28']);
     expect(row('zIq0xI0ogxk')).toEqual(['옆 가까이 31', '짓기 34', '걸기 35.5']);
     // 밭다리후리기: 무너뜨리기는 뺐고(허리 아래 판), 장면 바로 가기는 달지 않는다(Z씨 결정)
     expect(row('c-A_nP7mKAc')).toEqual(['짓기 12.5', '걸기 13']);
@@ -122,10 +122,10 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
       }
     });
 
-    it('데이터 형식: 0.25초 단위, 5글자 이하, 바로 가기는 장면에만 2개까지', () => {
+    it('데이터 형식: 0.25초 단위, 글자 수, 바로 가기는 장면에만 2개까지', () => {
       const bare = { category: 'ashi-waza' as const, guideSteps: [] };
       expect(stepMarkProblems([{ at: 20.1, label: '처음', kind: 'scene' }], bare)).toHaveLength(1);
-      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare).join()).toContain('5글자를 넘어요');
+      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare).join()).toContain('6글자를 넘어요');
       expect(stepMarkProblems([{ at: 20, label: '닿는 순간', kind: 'step', isShortcut: true }], bare)).toHaveLength(1);
       const three: VideoMark[] = [5, 10, 15].map((at) => ({ at, label: '옆에서', kind: 'scene', isShortcut: true }));
       expect(stepMarkProblems(three, bare)).toHaveLength(1);
@@ -137,6 +137,12 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
       SCENE_LABELS.forEach((label) => expect(stepMarkProblems([{ at: 20, label, kind: 'scene' }], bare), label).toEqual([]));
       expect(stepMarkProblems([{ at: 20, label: '뒤쪽', kind: 'scene' }], bare)).toHaveLength(1);
       expect(stepMarkProblems([{ at: 20, label: '앞 멀리', kind: 'scene' }], bare)).toHaveLength(1);
+    });
+
+    it('글자 수: 바로 가기 단추는 5글자, 바로 가기가 아닌 장면은 6글자까지(「다리 가까이」)', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      expect(stepMarkProblems([{ at: 20, label: '다리 가까이', kind: 'scene' }], bare)).toEqual([]);
+      expect(stepMarkProblems([{ at: 20, label: '다리 가까이', kind: 'scene', isShortcut: true }], bare).join()).toContain('5글자를 넘어요');
     });
   });
 });

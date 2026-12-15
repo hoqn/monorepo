@@ -674,7 +674,7 @@ try {
       await sleep(900);
     };
     const VIDEOS = [
-      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '반대쪽 발·짓기·걸기', marks: 10, pauseAt: 26, scene: '반대쪽 발' },
+      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '발 가까이·짓기·걸기', marks: 10, pauseAt: 26, scene: '발 가까이' },
       { id: 'seoi-nage', name: '업어치기', row: '옆 가까이·짓기·걸기', marks: 12, pauseAt: 33, scene: '옆 가까이' },
       { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 가까이' },
       { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 가까이', marks: 11, pauseAt: 13, scene: '느린 화면' },
@@ -752,15 +752,15 @@ try {
       await p.click('걸기', 1500);
       const step = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 28) <= 0.1, 5000);
       const stepNow = await p.eval(STATE);
-      expect(step !== null && stepNow.poster < 0.1 && stepNow.scene === '반대쪽 발', `${w} 「걸기」 → 28초 ±0.1에 멈춤, 덮개 걷힘, 장면 「반대쪽 발」 (${JSON.stringify(stepNow)})`);
+      expect(step !== null && stepNow.poster < 0.1 && stepNow.scene === '발 가까이', `${w} 「걸기」 → 28초 ±0.1에 멈춤, 덮개 걷힘, 장면 「발 가까이」 (${JSON.stringify(stepNow)})`);
       await toTop(p);
       await sleep(400);
       await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
 
       // 장면 단추 → 그 자리부터 이어서 튼다
-      await p.click('반대쪽 발', 1500);
+      await p.click('발 가까이', 1500);
       const play = await until(p, (x) => x.state === 1 && x.t >= 24.5 && x.t < 27.5, 6000);
-      expect(play !== null, `${w} 장면 「반대쪽 발」 → 24.5초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
+      expect(play !== null, `${w} 장면 「발 가까이」 → 24.5초부터 이어서 튼다 (${JSON.stringify(await p.eval(STATE))})`);
       await sleep(5200);
 
       // 끄는 중: 장면 이름이 따라 바뀐다. 손을 떼기 전 캡처
@@ -792,7 +792,7 @@ try {
         cur = await p.eval(STATE);
         names.push(`${cur.t}:${cur.scene}`);
       }
-      expect(names[1].endsWith('반대쪽 발') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「반대쪽 발」 → 「반대쪽에서」 (${names.join(' → ')})`);
+      expect(names[1].endsWith('발 가까이') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「발 가까이」 → 「반대쪽에서」 (${names.join(' → ')})`);
       await p.close();
     }
   }

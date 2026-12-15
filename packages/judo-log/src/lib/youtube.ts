@@ -218,7 +218,7 @@ export function formatVideoTime(seconds: number): string {
 export interface VideoMark {
   /** 초. 0.25초 단위로 잰 값 */
   at: number;
-  /** 5글자 이하. 바로 가기 단추와 장면 이름 둘 다에 쓴다. 장면 표의 긴 이름(「느린 화면(뒤에서 가까이)」)이 아니라 짧은 이름 */
+  /** 바로 가기 단추(단계·`isShortcut` 장면)는 5글자 이하, 나머지 장면은 6글자 이하. 바로 가기 단추와 장면 이름 둘 다에 쓴다. 장면 표의 긴 이름(「느린 화면(뒤에서 가까이)」)이 아니라 짧은 이름 */
   label: string;
   kind: 'scene' | 'step';
   /** 장면 중 「바로 가기」 줄에 올릴 것. 오너가 고른다. 영상당 1~2개 */
@@ -242,8 +242,10 @@ export function shortcutsFor(marks: { steps: readonly VideoMark[]; scenes: reado
 export const TOUCH_MOMENT_LABEL = '닿는 순간';
 /** 손·허리기술은 상대가 발에서 뜨기 시작하는 프레임 */
 export const LIFT_MOMENT_LABEL = '거는 순간';
-/** 장면·단계 이름 글자 수 상한(바로 가기 단추가 320폭 한 줄에 들어가게) */
+/** 바로 가기 단추에 오르는 이름(단계·`isShortcut` 장면) 글자 수 상한(바로 가기 단추 3개가 320폭 한 줄에 들어가게) */
 export const MARK_LABEL_MAX = 5;
+/** 바로 가기에 오르지 않는 장면 이름(멈췄을 때 왼쪽 위·막대 눈금) 글자 수 상한(2026-12-15 Z씨 결정, 「다리 가까이」) */
+export const SCENE_LABEL_MAX = 6;
 /**
  * 장면 이름으로 쓸 수 있는 말(장면 이름 기준, 2026-12-15 Z씨 결정. `docs/content/video-scene-check.md` 「장면 이름 기준」).
  * 「뒤…」= 거는 쪽(홍백 띠) 등 쪽, 「앞…」= 받는 쪽(검은 띠) 등 쪽. 영상마다 뜻이 달라지지 않게 이 목록 밖 이름은 쓰지 않는다.
@@ -260,15 +262,15 @@ export const SCENE_LABELS: readonly string[] = [
   '앞에서',
   '앞 가까이',
   '발 가까이',
+  '다리 가까이',
   '반대쪽에서',
-  '반대쪽 발',
 ];
 /** 영상 하나에 오너가 바로 가기로 고르는 장면 수 상한 */
 export const SHORTCUT_SCENES_MAX = 2;
 
 /**
  * 한 영상 자리 목록의 규칙 위반(데이터 검사, 테스트가 `VIDEO_SCENES` 전체에 돌린다). 비어 있으면 통과.
- * - 시각은 0.25초 단위, 이름은 5글자 이하, 장면 이름은 `SCENE_LABELS` 안, `isShortcut`은 장면에만, 영상당 2개 이하.
+ * - 시각은 0.25초 단위, 바로 가기 단추 이름(단계·`isShortcut` 장면)은 5글자 이하, 나머지 장면 이름은 6글자 이하, 장면 이름은 `SCENE_LABELS` 안, `isShortcut`은 장면에만, 영상당 2개 이하.
  * - 가이드 단계가 있는 기술: 단계 이름은 그 가이드 단계 머리말(무너뜨리기·짓기·걸기). 글과 영상의 말을 같게 둔다.
  * - 가이드 단계가 없는 기술(스펙 9-3-3, Z씨 결정 (나)): 단계 자리는 하나만, 이름은 발기술 「닿는 순간」, 손·허리기술 「거는 순간」.
  *   누워메치기·굳히기는 단계 자리를 두지 않는다(장면만).
@@ -280,7 +282,8 @@ export function stepMarkProblems(
   const problems: string[] = [];
   marks.forEach((m) => {
     if (Math.round(m.at * 4) !== m.at * 4) problems.push(`${m.label} ${m.at}: 0.25초 단위가 아니에요`);
-    if ([...m.label].length > MARK_LABEL_MAX) problems.push(`${m.label}: ${MARK_LABEL_MAX}글자를 넘어요`);
+    const max = m.kind === 'step' || m.isShortcut === true ? MARK_LABEL_MAX : SCENE_LABEL_MAX;
+    if ([...m.label].length > max) problems.push(`${m.label}: ${max}글자를 넘어요`);
     if (m.kind === 'scene' && !SCENE_LABELS.includes(m.label)) problems.push(`${m.label}: 장면 이름 목록(SCENE_LABELS)에 없어요`);
     if (m.isShortcut === true && m.kind !== 'scene') problems.push(`${m.label}: 바로 가기 표시는 장면에만 달아요`);
   });
@@ -319,9 +322,9 @@ export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {
   // 안뒤축후리기
   '3Jb3tZvr9Ng': [
     { at: 5.5, label: '처음', kind: 'scene' },
-    { at: 11.5, label: '발 가까이', kind: 'scene' },
+    { at: 11.5, label: '다리 가까이', kind: 'scene' },
     { at: 19.5, label: '반대쪽에서', kind: 'scene' },
-    { at: 24.5, label: '반대쪽 발', kind: 'scene', isShortcut: true },
+    { at: 24.5, label: '발 가까이', kind: 'scene', isShortcut: true },
     { at: 27.5, label: '짓기', kind: 'step' },
     { at: 28, label: '걸기', kind: 'step' },
     { at: 32, label: '뒤에서', kind: 'scene' },

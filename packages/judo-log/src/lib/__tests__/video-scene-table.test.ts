@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MARK_LABEL_MAX, SCENE_LABELS, VIDEO_SCENES } from '../youtube';
+import { MARK_LABEL_MAX, SCENE_LABEL_MAX, SCENE_LABELS, VIDEO_SCENES } from '../youtube';
 
 /** `docs/content/video-scene-check.md` 「표」의 줄. 열: 영상 | 종류 | 라벨 | 앱 이름 | 시각 | 링크 | 캡처 | 직전 | 무엇이 보였나 | 바로 가기 | 확인 */
 interface SceneTableRow {
@@ -53,9 +53,10 @@ describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
       });
   });
 
-  it('앱 이름은 5글자 이하, 시각은 0.25초 단위', () => {
+  it('앱 이름: 바로 가기 단추(단계·「바로 가기」 장면)는 5글자, 나머지 장면은 6글자 이하. 시각은 0.25초 단위', () => {
     rows.forEach((r) => {
-      expect([...r.app].length, r.app).toBeLessThanOrEqual(MARK_LABEL_MAX);
+      const onShortcut = r.kind === '단계' || r.shortcut === '바로 가기';
+      expect([...r.app].length, r.app).toBeLessThanOrEqual(onShortcut ? MARK_LABEL_MAX : SCENE_LABEL_MAX);
       expect(r.at * 4, `${r.videoId} ${r.at}`).toBe(Math.round(r.at * 4));
     });
   });
