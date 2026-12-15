@@ -45,7 +45,7 @@ describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
     ).toEqual([1, 2, 2, 2, 2, 1]);
     // 남은 입문 기술 5개(2026-12-16, S씨 확인): 배대뒤치기 2, 곁누르기 2, 십자조르기 2, 맨손조르기 1, 팔가로누워꺾기 2
     expect(['880WbHvHv6A', 'NDaQuJOFBYk', 'k2cHry9HByQ', '9f0n8jez7iA', 'OWgSOlCuMXw'].map(count)).toEqual([2, 2, 2, 1, 2]);
-    // 입문이 아닌 메치기 5개(2026-12-16, 사람 확인 전): 한팔업어치기 2, 업어떨어뜨리기 2, 허리채기 2, 나오는발차기 1, 무릎대돌리기 2
+    // 입문이 아닌 메치기 5개(2026-12-16, S씨 확인): 한팔업어치기 2, 업어떨어뜨리기 2, 허리채기 2, 나오는발차기 1, 무릎대돌리기 2
     expect(['FQnOlCxo4oI', 'vu1TMVNnq34', 'McfzA0yRVt4', '4BUUvqxi_Kk', 'JPJx9-oAVns'].map(count)).toEqual([2, 2, 2, 1, 2]);
     expect(rows).toHaveLength(71);
   });
