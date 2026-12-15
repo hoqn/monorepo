@@ -22,6 +22,23 @@
 - **업어치기 46.00 「비스듬히」**: 거는 사람(홍백 띠) 등 뒤에서 비스듬히 가까이 찍은 판이다(S씨 보고, 캡처로 다시 봄). 「옆」은 아니고(31.00 옆 가까이는 두 사람이 옆으로 나란함),
   「뒤 가까이」는 바로 뒤에서 찍은 56.50과 겹친다. 「뒤 비스듬히」는 6글자라 5글자 규칙을 넘는다. 같은 영상 9.00 「비스듬히」(S씨 「맞아요」)가 좌우만 바뀐 같은 방향(거는 쪽 등 뒤 비스듬히, 가까이)이라 이름을 맞췄다.
 
+## 단계 다시 재기 (2026-12-15, Z씨 결정 2)
+
+S씨 보고(단계가 잰 판에서 안 보임)에 따라 단계를 **그 동작이 보이는 판**으로 옮겨 다시 쟀다. `INTRO_CLEAN=1`, 0.25초 간격, 새 캡처는 YouTube 표시 없이 영상 프레임만이다. 새로 잰 줄은 모두 「사람 확인 전」.
+
+| 영상 | 옮긴 판 | 잰 구간 | 단계(시각) | 옛 시각(옛 판) |
+|---|---|---|---|---|
+| 밭다리후리기 | 발 가까이 11.00~18.25 | 10.50~18.50 | 무너뜨리기 12.00, 짓기 12.50, 걸기 12.75 | 25.50, 26.00, 27.50(느린 화면, 허리 위만 보임) |
+| 업어치기 | 옆 가까이 31.00~41.75 | 30.50~42.00 | 짓기 34.00, 걸기 35.50 | 21.50, 22.00(느린 화면, 받는 사람 등 너머라 다리가 가림) |
+| 안다리후리기 | 느린 화면 10.50~(같은 판) | 13.50~16.00 | 짓기 15.00 | 14.00(일렀음) |
+
+- 밭다리후리기 **무너뜨리기 12.00은 확신이 없다.** 이 판은 허리 아래만 보여 「상대를 오른쪽 뒤 모서리로 기울여」는 화면에 없다. 무너뜨리기와 함께 일어나는
+  거는 사람 왼발 내딛기(11.75 두 발 모두 받는 사람 뒤, 12.00 왼발이 공중에서 받는 사람 발 옆으로)를 골랐다. 받는 사람 체중이 한 발에 실린 것이 보이는 첫 프레임은
+  다른 발 뒤꿈치가 들리는 12.75(걸기와 같은 프레임)다. Z씨 결정대로 단계 세 개를 이 판에 두었다.
+- 업어치기 짓기는 가이드 「짓기(쓰쿠리) 1: 오른발을 상대 오른발 앞에 놓으며 두 손으로 들어 올리기 시작」인데 이 판은 발이 화면 아래로 잘려 손과 몸 돌림으로 골랐다.
+  걸기는 「두 손으로 들어 올리며 상체를 앞으로 숙이고」가 처음 보이는 35.50(S씨 「등에 업기 35.5」와 같은 프레임). 단계 이름은 가이드 단계 머리말(짓기·걸기) 그대로다.
+- 옛 단계 줄 캡처(업어치기 21.25~22.00, 밭다리후리기 25.25~27.50, 안다리후리기 14.00)는 지웠다.
+
 ## 방법
 
 - 도구: `scripts/video-intro-check.mjs`(헤드리스 Chrome, 실제 YouTube, 앱과 같은 playerVars, 멈춘 채 seekTo 뒤 찍기).
@@ -39,7 +56,7 @@
   | 밭다리후리기 | 7.75→8.25초, 약 0.5초 | 가까이 28.25→29.5초, 약 1.25초 | 24.0~36.5 느린 화면 |
   | 안다리후리기 | 8.0→8.5초, 약 0.5초 | 발 가까이 16.25→17.25초, 약 1초 | 10.5~20.5 느린 화면 |
   | 안뒤축후리기 | 8.0→8.5초, 약 0.5초 / 반대쪽 옆 21.75→22.0초 | 발 가까이 15.0→15.75초, 약 0.75초 / 반대쪽 발 가까이 28.25→29.25초, 약 1초 | 11.5~19.0, 24.5~31.5 느린 화면 후보(보통보다 조금 느리다. 확실하지 않아 라벨에 「후보」) |
-- **단계**: 느린 화면(후보) 구간의 0.25초 캡처에서 그 기술 가이드 단계 문장(`docs/content/technique-guides.json` `entry.steps`)이 처음 보이는 프레임. 라벨은 단계 머리말만.
+- **단계**: 느린 화면(후보) 구간의 0.25초 캡처에서(2026-12-15부터는 **그 동작이 보이는 판**에서, 위 「단계 다시 재기」) 그 기술 가이드 단계 문장(`docs/content/technique-guides.json` `entry.steps`)이 처음 보이는 프레임. 라벨은 단계 머리말만.
   **원문의 해석이다.** 「무엇이 보였나」 칸이 판단 근거이고, 직전 캡처는 0.25초 앞.
 - **가이드 단계가 없는 기술**(스펙 9-3-3, 2026-12-15 Z씨 결정): 단계 자리는 하나만 두고, 이름은 발기술 「닿는 순간」(발이 상대 발에 닿는 첫 프레임),
   손·허리기술 「거는 순간」(상대가 발에서 뜨기 시작하는 프레임). 누워메치기·굳히기는 장면만. 가이드 단계가 있으면 그 머리말을 따른다(안뒤축후리기는 「걸기」).
@@ -85,7 +102,7 @@
 
 ## 찾지 못한 단계
 
-- 업어치기 무너뜨리기: 느린 화면이 허리 아래 뒤 화면이라 손·상체가 보이지 않는다(18.0~21.25초).
+- 업어치기 무너뜨리기: 처음 잰 느린 화면은 허리 아래 뒤 화면이라 손·상체가 보이지 않았다(18.0~21.25초). 단계를 옮긴 옆 가까이 판(31.00~)에서는 다시 찾지 않았다(Z씨 결정은 두 줄을 옮기는 것).
 - 안다리후리기 무너뜨리기: 느린 화면이 발만 보이는 화면이라 기울기가 보이지 않는다(10.5~13.75초).
 - 안뒤축후리기 무너뜨리기: 위 「안뒤축후리기」 참고(걸기 판은 허리 아래, 전신 판은 보통 속도).
 
@@ -109,28 +126,28 @@
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 비스듬히 가까이 | 비스듬히 | 9.00 | [9초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=9s) | [캡처](video-scene-check/zIq0xI0ogxk-9.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-8.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 14.00 | [14초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=14s) | [캡처](video-scene-check/zIq0xI0ogxk-14.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-13.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 느린 화면(앞에서 가까이, 받는 쪽 등) | 느린 화면 | 18.00 | [18초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=18s) | [캡처](video-scene-check/zIq0xI0ogxk-18.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-17.50.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 단계 | 짓기 | 짓기 | 21.50 | [21초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=21s) | [캡처](video-scene-check/zIq0xI0ogxk-21.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-21.25.jpg) | 다리가 돌며 허리가 낮아지기 시작 | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 단계 | 걸기 | 걸기 | 22.00 | [22초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=22s) | [캡처](video-scene-check/zIq0xI0ogxk-22.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-21.75.jpg) | 받는 사람이 어깨 위로 들림 | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 옆에서 | 옆에서 | 27.00 | [27초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=27s) | [캡처](video-scene-check/zIq0xI0ogxk-27.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-26.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 옆에서 가까이(느린 화면 후보) | 옆 가까이 | 31.00 | [31초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=31s) | [캡처](video-scene-check/zIq0xI0ogxk-31.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-30.50.jpg) | - | 후보 | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 단계 | 짓기 | 짓기 | 34.00 | [34초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=34s) | [캡처](video-scene-check/zIq0xI0ogxk-34.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-33.75.jpg) | 거는 사람(홍백 띠)이 받는 사람 쪽으로 다가서며 두 손을 들어 올리고 몸을 돌리기 시작(33.75에는 맞잡고 선 채). 발은 화면 아래로 잘림 | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 단계 | 걸기 | 걸기 | 35.50 | [35초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=35s) | [캡처](video-scene-check/zIq0xI0ogxk-35.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-35.25.jpg) | 받는 사람을 등에 업은 채 거는 사람 상체가 앞으로 숙여지기 시작(35.25는 업고 선 자세, 35.75~36.00에 받는 사람이 떠 어깨 너머로) | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 멀리(거는 쪽 등) | 뒤 멀리 | 42.50 | [42초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=42s) | [캡처](video-scene-check/zIq0xI0ogxk-42.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-42.00.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 비스듬히 가까이(거는 쪽 등 뒤 비스듬히) | 비스듬히 | 46.00 | [46초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=46s) | [캡처](video-scene-check/zIq0xI0ogxk-46.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-45.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 51.50 | [51초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=51s) | [캡처](video-scene-check/zIq0xI0ogxk-51.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-51.00.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 56.50 | [56초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=56s) | [캡처](video-scene-check/zIq0xI0ogxk-56.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-56.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 처음 | 처음 | 5.50 | [5초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=5s) | [캡처](video-scene-check/c-A_nP7mKAc-5.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-5.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 발 가까이 | 발 가까이 | 11.00 | [11초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=11s) | [캡처](video-scene-check/c-A_nP7mKAc-11.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-10.50.jpg) | - | 후보 | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 무너뜨리기 | 무너뜨리기 | 12.00 | [12초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=12s) | [캡처](video-scene-check/c-A_nP7mKAc-12.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-11.75.jpg) | 거는 사람 왼발이 받는 사람 발 옆으로 내디뎌지는 중. 허리 아래 판이라 받는 사람 상체 기울기는 안 보임(확신 없음, 사람 확인) | - | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 짓기 | 짓기 | 12.50 | [12초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=12s) | [캡처](video-scene-check/c-A_nP7mKAc-12.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-12.25.jpg) | 거는 사람이 왼발 하나로 서고 오른발이 매트에서 뜸(12.25에는 오른발 앞꿈치가 아직 매트에) | - | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 걸기 | 걸기 | 12.75 | [12초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=12s) | [캡처](video-scene-check/c-A_nP7mKAc-12.75.jpg) | [직전](video-scene-check/c-A_nP7mKAc-12.50.jpg) | 거는 사람 오른다리가 앞으로 크게 휘둘러 올라감(13.00~13.25에 받는 사람 한 발이 매트에서 뜸) | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 옆에서 | 옆에서 | 18.50 | [18초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=18s) | [캡처](video-scene-check/c-A_nP7mKAc-18.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-18.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 느린 화면(가까이) | 느린 화면 | 24.00 | [24초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=24s) | [캡처](video-scene-check/c-A_nP7mKAc-24.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-23.50.jpg) | - | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 무너뜨리기 | 무너뜨리기 | 25.50 | [25초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=25s) | [캡처](video-scene-check/c-A_nP7mKAc-25.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-25.25.jpg) | 받는 사람 상체가 뒤로 기울기 시작 | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 짓기 | 짓기 | 26.00 | [26초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=26s) | [캡처](video-scene-check/c-A_nP7mKAc-26.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-25.75.jpg) | 왼발로 서고 오른다리가 뜨기 시작 | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 걸기 | 걸기 | 27.50 | [27초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=27s) | [캡처](video-scene-check/c-A_nP7mKAc-27.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-27.25.jpg) | 오른다리로 뒤에서 후려 올림 | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 37.00 | [37초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=37s) | [캡처](video-scene-check/c-A_nP7mKAc-37.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-36.50.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 발 가까이 | 발 가까이 | 42.00 | [42초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=42s) | [캡처](video-scene-check/c-A_nP7mKAc-42.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-41.50.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 49.50 | [49초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=49s) | [캡처](video-scene-check/c-A_nP7mKAc-49.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-49.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 앞에서 가까이(받는 쪽 등) | 앞 가까이 | 55.00 | [55초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=55s) | [캡처](video-scene-check/c-A_nP7mKAc-55.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-54.50.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 처음 | 처음 | 5.50 | [5초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=5s) | [캡처](video-scene-check/0itJFhV9pDQ-5.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-5.00.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 느린 화면(발 가까이) | 느린 화면 | 10.50 | [10초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=10s) | [캡처](video-scene-check/0itJFhV9pDQ-10.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-10.00.jpg) | - | - | 사람 확인 전 |
-| 안다리후리기 (`0itJFhV9pDQ`) | 단계 | 짓기 | 짓기 | 14.00 | [14초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=14s) | [캡처](video-scene-check/0itJFhV9pDQ-14.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-13.75.jpg) | 오른발이 상대 두 다리 사이로 들어와 디딤 | - | 사람 확인 전 |
+| 안다리후리기 (`0itJFhV9pDQ`) | 단계 | 짓기 | 짓기 | 15.00 | [15초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=15s) | [캡처](video-scene-check/0itJFhV9pDQ-15.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-14.75.jpg) | 거는 사람 오른발이 받는 사람 두 발 사이에 디뎌져 두 발이 매트에(14.75에는 그 발이 움직이는 중이라 흐림) | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 단계 | 걸기 | 걸기 | 15.75 | [15초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=15s) | [캡처](video-scene-check/0itJFhV9pDQ-15.75.jpg) | [직전](video-scene-check/0itJFhV9pDQ-15.50.jpg) | 오른다리로 상대 왼다리를 안쪽에서 후림 | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 옆에서 | 옆에서 | 21.00 | [21초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=21s) | [캡처](video-scene-check/0itJFhV9pDQ-21.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-20.50.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 비스듬히 가까이 | 비스듬히 | 26.00 | [26초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=26s) | [캡처](video-scene-check/0itJFhV9pDQ-26.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-25.50.jpg) | - | - | 사람 확인 전 |
