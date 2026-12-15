@@ -244,12 +244,31 @@ export const TOUCH_MOMENT_LABEL = '닿는 순간';
 export const LIFT_MOMENT_LABEL = '거는 순간';
 /** 장면·단계 이름 글자 수 상한(바로 가기 단추가 320폭 한 줄에 들어가게) */
 export const MARK_LABEL_MAX = 5;
+/**
+ * 장면 이름으로 쓸 수 있는 말(장면 이름 기준, 2026-12-15 Z씨 결정. `docs/content/video-scene-check.md` 「장면 이름 기준」).
+ * 「뒤…」= 거는 쪽(홍백 띠) 등 쪽, 「앞…」= 받는 쪽(검은 띠) 등 쪽. 영상마다 뜻이 달라지지 않게 이 목록 밖 이름은 쓰지 않는다.
+ */
+export const SCENE_LABELS: readonly string[] = [
+  '처음',
+  '느린 화면',
+  '옆에서',
+  '옆 가까이',
+  '비스듬히',
+  '뒤에서',
+  '뒤 가까이',
+  '뒤 멀리',
+  '앞에서',
+  '앞 가까이',
+  '발 가까이',
+  '반대쪽에서',
+  '반대쪽 발',
+];
 /** 영상 하나에 오너가 바로 가기로 고르는 장면 수 상한 */
 export const SHORTCUT_SCENES_MAX = 2;
 
 /**
  * 한 영상 자리 목록의 규칙 위반(데이터 검사, 테스트가 `VIDEO_SCENES` 전체에 돌린다). 비어 있으면 통과.
- * - 시각은 0.25초 단위, 이름은 5글자 이하, `isShortcut`은 장면에만, 영상당 2개 이하.
+ * - 시각은 0.25초 단위, 이름은 5글자 이하, 장면 이름은 `SCENE_LABELS` 안, `isShortcut`은 장면에만, 영상당 2개 이하.
  * - 가이드 단계가 있는 기술: 단계 이름은 그 가이드 단계 머리말(무너뜨리기·짓기·걸기). 글과 영상의 말을 같게 둔다.
  * - 가이드 단계가 없는 기술(스펙 9-3-3, Z씨 결정 (나)): 단계 자리는 하나만, 이름은 발기술 「닿는 순간」, 손·허리기술 「거는 순간」.
  *   누워메치기·굳히기는 단계 자리를 두지 않는다(장면만).
@@ -262,6 +281,7 @@ export function stepMarkProblems(
   marks.forEach((m) => {
     if (Math.round(m.at * 4) !== m.at * 4) problems.push(`${m.label} ${m.at}: 0.25초 단위가 아니에요`);
     if ([...m.label].length > MARK_LABEL_MAX) problems.push(`${m.label}: ${MARK_LABEL_MAX}글자를 넘어요`);
+    if (m.kind === 'scene' && !SCENE_LABELS.includes(m.label)) problems.push(`${m.label}: 장면 이름 목록(SCENE_LABELS)에 없어요`);
     if (m.isShortcut === true && m.kind !== 'scene') problems.push(`${m.label}: 바로 가기 표시는 장면에만 달아요`);
   });
   if (marks.filter((m) => m.isShortcut === true).length > SHORTCUT_SCENES_MAX) {

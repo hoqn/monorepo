@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIFT_MOMENT_LABEL,
   MAX_SHORTCUTS,
+  SCENE_LABELS,
   TOUCH_MOMENT_LABEL,
   VIDEO_SCENES,
   marksFor,
@@ -119,11 +120,18 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     it('데이터 형식: 0.25초 단위, 5글자 이하, 바로 가기는 장면에만 2개까지', () => {
       const bare = { category: 'ashi-waza' as const, guideSteps: [] };
       expect(stepMarkProblems([{ at: 20.1, label: '처음', kind: 'scene' }], bare)).toHaveLength(1);
-      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '느린 화면(뒤에서 가까이)', kind: 'scene' }], bare).join()).toContain('5글자를 넘어요');
       expect(stepMarkProblems([{ at: 20, label: '닿는 순간', kind: 'step', isShortcut: true }], bare)).toHaveLength(1);
       const three: VideoMark[] = [5, 10, 15].map((at) => ({ at, label: '옆에서', kind: 'scene', isShortcut: true }));
       expect(stepMarkProblems(three, bare)).toHaveLength(1);
       expect(stepMarkProblems(three.slice(0, 2), bare)).toEqual([]);
+    });
+
+    it('장면 이름은 SCENE_LABELS 안에서만(장면 이름 기준: 뒤 = 거는 쪽 등, 앞 = 받는 쪽 등)', () => {
+      const bare = { category: 'ashi-waza' as const, guideSteps: [] };
+      SCENE_LABELS.forEach((label) => expect(stepMarkProblems([{ at: 20, label, kind: 'scene' }], bare), label).toEqual([]));
+      expect(stepMarkProblems([{ at: 20, label: '뒤쪽', kind: 'scene' }], bare)).toHaveLength(1);
+      expect(stepMarkProblems([{ at: 20, label: '앞 멀리', kind: 'scene' }], bare)).toHaveLength(1);
     });
   });
 });

@@ -6,6 +6,22 @@
 **S씨 확인 파일**: 같은 폴더의 `video-scene-check.html`(개발 서버 없이 파일로 연다. 캡처는 옆 폴더 `video-scene-check/`를 상대 경로로 읽는다).
 줄마다 그 시각에서 시작하는 YouTube 링크, 캡처 두 장, 「맞아요 / 고칠 시각」 칸이 있고, 적은 것은 그 브라우저에 남으며 「결과 글로 보기」로 한 번에 옮겨 적을 수 있다.
 
+## 장면 이름 기준 (2026-12-15 Z씨 결정)
+
+네 영상 모두 거는 사람은 홍백 띠, 받는 사람은 검은 띠다(S씨 확인). 장면 이름은 **누구의 등이 카메라 쪽인가** 하나로 정한다.
+
+- 「뒤에서」「뒤 가까이」「뒤 멀리」 = **거는 쪽(홍백 띠) 등 쪽**에서 찍은 판. 표 「라벨」에 「(거는 쪽 등)」을 적는다.
+- 「앞에서」「앞 가까이」 = **받는 쪽(검은 띠) 등 쪽**에서 찍은 판(받는 사람 등 너머로 거는 사람 정면). 「라벨」에 「(받는 쪽 등)」.
+- 「옆에서」「옆 가까이」 = 두 사람을 옆에서(누구의 등도 카메라 쪽이 아님). 「비스듬히」 = 앞·뒤 사이 비스듬한 방향(어느 쪽 등 너머인지는 「라벨」 괄호에).
+  「발 가까이」 = 허리 아래만 가까이, 「반대쪽에서」「반대쪽 발」 = 같은 영상 앞 판과 좌우가 바뀐 판, 「처음」「느린 화면」은 방향과 상관없는 이름.
+- 앱 이름은 이 목록 안에서만 쓴다(`SCENE_LABELS`, `src/lib/youtube.ts`). 테스트(`video-scene-table.test.ts`)가 이 표의 장면 줄마다
+  앱 이름이 목록 안인지, 「뒤」로 시작하면 라벨에 「(거는 쪽 등」, 「앞」으로 시작하면 「(받는 쪽 등」이 있는지 본다. `stepMarkProblems`도 `VIDEO_SCENES`의 장면 이름을 목록으로 검사한다.
+- 이 기준으로 고친 이름(S씨 확인 보고 1번): 업어치기 14.00 뒤에서 → 앞에서, 18.00 느린 화면(뒤에서 가까이) → 느린 화면(앞에서 가까이),
+  56.50 앞 가까이 → 뒤 가까이, 46.00 옆 가까이 → 비스듬히 / 밭다리후리기 49.50 뒤에서 → 앞에서, 55.00 뒤 가까이 → 앞 가까이 /
+  안다리후리기 31.50 뒤에서 → 앞에서, 48.00 앞 가까이 → 뒤 가까이. 안뒤축후리기는 원래 이 기준이었다(S씨 보고와 맞음). 24.50은 같은 영상 11.50 「발 가까이」와 나누려고 「반대쪽 발」.
+- **업어치기 46.00 「비스듬히」**: 거는 사람(홍백 띠) 등 뒤에서 비스듬히 가까이 찍은 판이다(S씨 보고, 캡처로 다시 봄). 「옆」은 아니고(31.00 옆 가까이는 두 사람이 옆으로 나란함),
+  「뒤 가까이」는 바로 뒤에서 찍은 56.50과 겹친다. 「뒤 비스듬히」는 6글자라 5글자 규칙을 넘는다. 같은 영상 9.00 「비스듬히」(S씨 「맞아요」)가 좌우만 바뀐 같은 방향(거는 쪽 등 뒤 비스듬히, 가까이)이라 이름을 맞췄다.
+
 ## 방법
 
 - 도구: `scripts/video-intro-check.mjs`(헤드리스 Chrome, 실제 YouTube, 앱과 같은 playerVars, 멈춘 채 seekTo 뒤 찍기).
@@ -55,7 +71,7 @@
 - **짓기 27.50** (같은 판): 「왼발을 축으로 서요」. 27.25에는 두 발이 매트에 있고, 27.50에 왼발 하나로 서며 오른발이 뜬다.
 - **무너뜨리기: 비움.** 「상대 오른 소매를 끌어당기며 오른쪽 뒤 모서리로 기울여요」가 보여야 하는데, 걸기·짓기를 잰 판은 허리 아래 가까이라 소매와 받는 사람 상체 기울기가 화면 밖이다.
   전신이 보이는 판(처음 5.50~, 반대쪽 옆에서 19.50~)은 보통 속도라 0.25초 칸에서 기울기 「시작」 프레임을 하나로 집을 수 없었다. 단계가 다른 판에 흩어지면 바로 가기 단추가 서로 다른 판을 오가는 문제도 있다.
-- 장면 「뒤에서」「앞에서」: 32.00은 거는 사람 등이 보이고(받는 사람이 화면 안쪽), 47.50은 받는 사람 등 너머로 거는 사람 정면이 보인다.
+- 장면 「뒤에서」「앞에서」: 32.00은 거는 사람 등이 보이고(받는 사람이 화면 안쪽), 47.50은 받는 사람 등 너머로 거는 사람 정면이 보인다. 이것이 네 영상 공통 「장면 이름 기준」이 됐다.
 
 ## 한계
 
@@ -63,7 +79,7 @@
   업어치기 79.9초 중 0~60.5, 밭다리후리기 104.7초 중 0~60.5, 안다리후리기 87.6초 중 0~59.5, 안뒤축후리기 91.8초 중 0~59.5.
   안뒤축후리기는 `INTRO_FROM=55`에서 59.5 뒤 61.0으로 건너뛰어 멈췄고, `INTRO_FROM=62`는 62.0에 멈춘 채 검은 화면이었다. 뒷부분 장면은 실제 기기에서 봐야 한다.
 - 기존 세 영상 캡처에는 멈춤 화면 위 YouTube 표시(재생 단추·「동영상 더보기」)가 겹쳐 있다. 그 아래 프레임은 보인다.
-- 「뒤에서」·「옆에서」는 화면에 보이는 대로 적었다. 누구의 뒤인지(거는 사람·받는 사람)는 사람이 확인한다.
+- 「뒤에서」「앞에서」는 위 「장면 이름 기준」대로다(2026-12-15부터. 그 전에는 화면에 보이는 대로 적어 영상마다 달랐다).
 - **YouTube 링크는 정수 초다.** `&t=`가 소수를 받지 않아 표 시각을 내림한 초부터 시작한다(예: 걸기 28.00 → 28초, 안다리후리기 걸기 15.75 → 15초). 그래서 링크는 표 시각보다 최대 0.75초 앞에서 시작한다.
   표의 0.25초 단위 시각은 그대로 둔다(`VIDEO_SCENES`는 0.25초 단위).
 
@@ -82,25 +98,25 @@
 | 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 처음 | 처음 | 5.50 | [5초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=5s) | [캡처](video-scene-check/3Jb3tZvr9Ng-5.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-5.00.jpg) | - | - | 사람 확인 전 |
 | 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 발 가까이(느린 화면 후보) | 발 가까이 | 11.50 | [11초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=11s) | [캡처](video-scene-check/3Jb3tZvr9Ng-11.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-11.00.jpg) | - | 후보 | 사람 확인 전 |
 | 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 반대쪽 옆에서 | 반대쪽에서 | 19.50 | [19초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=19s) | [캡처](video-scene-check/3Jb3tZvr9Ng-19.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-19.00.jpg) | - | - | 사람 확인 전 |
-| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 반대쪽 발 가까이(느린 화면 후보) | 발 가까이 | 24.50 | [24초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=24s) | [캡처](video-scene-check/3Jb3tZvr9Ng-24.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-24.00.jpg) | - | - | 사람 확인 전 |
+| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 반대쪽 발 가까이(느린 화면 후보) | 반대쪽 발 | 24.50 | [24초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=24s) | [캡처](video-scene-check/3Jb3tZvr9Ng-24.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-24.00.jpg) | - | - | 사람 확인 전 |
 | 안뒤축후리기 (`3Jb3tZvr9Ng`) | 단계 | 짓기 | 짓기 | 27.50 | [27초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=27s) | [캡처](video-scene-check/3Jb3tZvr9Ng-27.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-27.25.jpg) | 거는 사람(홍백 띠)이 왼발 하나로 서고 오른발이 매트에서 뜸 | - | 사람 확인 전 |
 | 안뒤축후리기 (`3Jb3tZvr9Ng`) | 단계 | 걸기 | 걸기 | 28.00 | [28초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=28s) | [캡처](video-scene-check/3Jb3tZvr9Ng-28.00.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-27.75.jpg) | 거는 사람 오른발바닥이 받는 사람 발 뒤꿈치 뒤에 닿음(28.25에 그 발이 쓸려 뜸) | - | 사람 확인 전 |
-| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 뒤에서(거는 사람 등 쪽) | 뒤에서 | 32.00 | [32초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=32s) | [캡처](video-scene-check/3Jb3tZvr9Ng-32.00.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-31.50.jpg) | - | - | 사람 확인 전 |
-| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 뒤에서 가까이 | 뒤 가까이 | 37.50 | [37초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=37s) | [캡처](video-scene-check/3Jb3tZvr9Ng-37.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-37.00.jpg) | - | - | 사람 확인 전 |
-| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 앞에서(받는 사람 등 너머) | 앞에서 | 47.50 | [47초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=47s) | [캡처](video-scene-check/3Jb3tZvr9Ng-47.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-47.00.jpg) | - | - | 사람 확인 전 |
-| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 앞에서 가까이 | 앞 가까이 | 52.00 | [52초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=52s) | [캡처](video-scene-check/3Jb3tZvr9Ng-52.00.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-51.50.jpg) | - | - | 사람 확인 전 |
+| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 32.00 | [32초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=32s) | [캡처](video-scene-check/3Jb3tZvr9Ng-32.00.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-31.50.jpg) | - | - | 사람 확인 전 |
+| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 37.50 | [37초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=37s) | [캡처](video-scene-check/3Jb3tZvr9Ng-37.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-37.00.jpg) | - | - | 사람 확인 전 |
+| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 47.50 | [47초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=47s) | [캡처](video-scene-check/3Jb3tZvr9Ng-47.50.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-47.00.jpg) | - | - | 사람 확인 전 |
+| 안뒤축후리기 (`3Jb3tZvr9Ng`) | 장면 | 앞에서 가까이(받는 쪽 등) | 앞 가까이 | 52.00 | [52초부터](https://www.youtube.com/watch?v=3Jb3tZvr9Ng&t=52s) | [캡처](video-scene-check/3Jb3tZvr9Ng-52.00.jpg) | [직전](video-scene-check/3Jb3tZvr9Ng-51.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 처음 | 처음 | 4.50 | [4초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=4s) | [캡처](video-scene-check/zIq0xI0ogxk-4.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-4.00.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 비스듬히 가까이 | 비스듬히 | 9.00 | [9초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=9s) | [캡처](video-scene-check/zIq0xI0ogxk-9.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-8.50.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 | 뒤에서 | 14.00 | [14초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=14s) | [캡처](video-scene-check/zIq0xI0ogxk-14.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-13.50.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 느린 화면(뒤에서 가까이) | 느린 화면 | 18.00 | [18초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=18s) | [캡처](video-scene-check/zIq0xI0ogxk-18.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-17.50.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 14.00 | [14초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=14s) | [캡처](video-scene-check/zIq0xI0ogxk-14.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-13.50.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 느린 화면(앞에서 가까이, 받는 쪽 등) | 느린 화면 | 18.00 | [18초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=18s) | [캡처](video-scene-check/zIq0xI0ogxk-18.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-17.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 단계 | 짓기 | 짓기 | 21.50 | [21초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=21s) | [캡처](video-scene-check/zIq0xI0ogxk-21.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-21.25.jpg) | 다리가 돌며 허리가 낮아지기 시작 | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 단계 | 걸기 | 걸기 | 22.00 | [22초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=22s) | [캡처](video-scene-check/zIq0xI0ogxk-22.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-21.75.jpg) | 받는 사람이 어깨 위로 들림 | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 옆에서 | 옆에서 | 27.00 | [27초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=27s) | [캡처](video-scene-check/zIq0xI0ogxk-27.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-26.50.jpg) | - | - | 사람 확인 전 |
 | 업어치기 (`zIq0xI0ogxk`) | 장면 | 옆에서 가까이(느린 화면 후보) | 옆 가까이 | 31.00 | [31초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=31s) | [캡처](video-scene-check/zIq0xI0ogxk-31.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-30.50.jpg) | - | 후보 | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 멀리 | 뒤 멀리 | 42.50 | [42초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=42s) | [캡처](video-scene-check/zIq0xI0ogxk-42.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-42.00.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 옆에서 가까이 | 옆 가까이 | 46.00 | [46초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=46s) | [캡처](video-scene-check/zIq0xI0ogxk-46.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-45.50.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 | 뒤에서 | 51.50 | [51초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=51s) | [캡처](video-scene-check/zIq0xI0ogxk-51.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-51.00.jpg) | - | - | 사람 확인 전 |
-| 업어치기 (`zIq0xI0ogxk`) | 장면 | 앞에서 가까이 | 앞 가까이 | 56.50 | [56초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=56s) | [캡처](video-scene-check/zIq0xI0ogxk-56.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-56.00.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 멀리(거는 쪽 등) | 뒤 멀리 | 42.50 | [42초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=42s) | [캡처](video-scene-check/zIq0xI0ogxk-42.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-42.00.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 비스듬히 가까이(거는 쪽 등 뒤 비스듬히) | 비스듬히 | 46.00 | [46초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=46s) | [캡처](video-scene-check/zIq0xI0ogxk-46.00.jpg) | [직전](video-scene-check/zIq0xI0ogxk-45.50.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 51.50 | [51초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=51s) | [캡처](video-scene-check/zIq0xI0ogxk-51.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-51.00.jpg) | - | - | 사람 확인 전 |
+| 업어치기 (`zIq0xI0ogxk`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 56.50 | [56초부터](https://www.youtube.com/watch?v=zIq0xI0ogxk&t=56s) | [캡처](video-scene-check/zIq0xI0ogxk-56.50.jpg) | [직전](video-scene-check/zIq0xI0ogxk-56.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 처음 | 처음 | 5.50 | [5초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=5s) | [캡처](video-scene-check/c-A_nP7mKAc-5.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-5.00.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 발 가까이 | 발 가까이 | 11.00 | [11초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=11s) | [캡처](video-scene-check/c-A_nP7mKAc-11.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-10.50.jpg) | - | 후보 | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 옆에서 | 옆에서 | 18.50 | [18초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=18s) | [캡처](video-scene-check/c-A_nP7mKAc-18.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-18.00.jpg) | - | - | 사람 확인 전 |
@@ -108,18 +124,18 @@
 | 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 무너뜨리기 | 무너뜨리기 | 25.50 | [25초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=25s) | [캡처](video-scene-check/c-A_nP7mKAc-25.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-25.25.jpg) | 받는 사람 상체가 뒤로 기울기 시작 | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 짓기 | 짓기 | 26.00 | [26초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=26s) | [캡처](video-scene-check/c-A_nP7mKAc-26.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-25.75.jpg) | 왼발로 서고 오른다리가 뜨기 시작 | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 단계 | 걸기 | 걸기 | 27.50 | [27초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=27s) | [캡처](video-scene-check/c-A_nP7mKAc-27.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-27.25.jpg) | 오른다리로 뒤에서 후려 올림 | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 뒤에서 | 뒤에서 | 37.00 | [37초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=37s) | [캡처](video-scene-check/c-A_nP7mKAc-37.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-36.50.jpg) | - | - | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 37.00 | [37초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=37s) | [캡처](video-scene-check/c-A_nP7mKAc-37.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-36.50.jpg) | - | - | 사람 확인 전 |
 | 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 발 가까이 | 발 가까이 | 42.00 | [42초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=42s) | [캡처](video-scene-check/c-A_nP7mKAc-42.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-41.50.jpg) | - | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 뒤에서 | 뒤에서 | 49.50 | [49초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=49s) | [캡처](video-scene-check/c-A_nP7mKAc-49.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-49.00.jpg) | - | - | 사람 확인 전 |
-| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 뒤에서 가까이 | 뒤 가까이 | 55.00 | [55초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=55s) | [캡처](video-scene-check/c-A_nP7mKAc-55.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-54.50.jpg) | - | - | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 49.50 | [49초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=49s) | [캡처](video-scene-check/c-A_nP7mKAc-49.50.jpg) | [직전](video-scene-check/c-A_nP7mKAc-49.00.jpg) | - | - | 사람 확인 전 |
+| 밭다리후리기 (`c-A_nP7mKAc`) | 장면 | 앞에서 가까이(받는 쪽 등) | 앞 가까이 | 55.00 | [55초부터](https://www.youtube.com/watch?v=c-A_nP7mKAc&t=55s) | [캡처](video-scene-check/c-A_nP7mKAc-55.00.jpg) | [직전](video-scene-check/c-A_nP7mKAc-54.50.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 처음 | 처음 | 5.50 | [5초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=5s) | [캡처](video-scene-check/0itJFhV9pDQ-5.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-5.00.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 느린 화면(발 가까이) | 느린 화면 | 10.50 | [10초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=10s) | [캡처](video-scene-check/0itJFhV9pDQ-10.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-10.00.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 단계 | 짓기 | 짓기 | 14.00 | [14초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=14s) | [캡처](video-scene-check/0itJFhV9pDQ-14.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-13.75.jpg) | 오른발이 상대 두 다리 사이로 들어와 디딤 | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 단계 | 걸기 | 걸기 | 15.75 | [15초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=15s) | [캡처](video-scene-check/0itJFhV9pDQ-15.75.jpg) | [직전](video-scene-check/0itJFhV9pDQ-15.50.jpg) | 오른다리로 상대 왼다리를 안쪽에서 후림 | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 옆에서 | 옆에서 | 21.00 | [21초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=21s) | [캡처](video-scene-check/0itJFhV9pDQ-21.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-20.50.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 비스듬히 가까이 | 비스듬히 | 26.00 | [26초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=26s) | [캡처](video-scene-check/0itJFhV9pDQ-26.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-25.50.jpg) | - | - | 사람 확인 전 |
-| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 뒤에서 | 뒤에서 | 31.50 | [31초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=31s) | [캡처](video-scene-check/0itJFhV9pDQ-31.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-31.00.jpg) | - | - | 사람 확인 전 |
+| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 앞에서(받는 쪽 등) | 앞에서 | 31.50 | [31초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=31s) | [캡처](video-scene-check/0itJFhV9pDQ-31.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-31.00.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 발 가까이 | 발 가까이 | 36.50 | [36초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=36s) | [캡처](video-scene-check/0itJFhV9pDQ-36.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-36.00.jpg) | - | 후보 | 사람 확인 전 |
-| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 뒤에서 | 뒤에서 | 43.50 | [43초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=43s) | [캡처](video-scene-check/0itJFhV9pDQ-43.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-43.00.jpg) | - | - | 사람 확인 전 |
-| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 앞에서 가까이 | 앞 가까이 | 48.00 | [48초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=48s) | [캡처](video-scene-check/0itJFhV9pDQ-48.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-47.50.jpg) | - | - | 사람 확인 전 |
+| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 뒤에서(거는 쪽 등) | 뒤에서 | 43.50 | [43초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=43s) | [캡처](video-scene-check/0itJFhV9pDQ-43.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-43.00.jpg) | - | - | 사람 확인 전 |
+| 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 뒤에서 가까이(거는 쪽 등) | 뒤 가까이 | 48.00 | [48초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=48s) | [캡처](video-scene-check/0itJFhV9pDQ-48.00.jpg) | [직전](video-scene-check/0itJFhV9pDQ-47.50.jpg) | - | - | 사람 확인 전 |
 | 안다리후리기 (`0itJFhV9pDQ`) | 장면 | 옆에서 | 옆에서 | 57.50 | [57초부터](https://www.youtube.com/watch?v=0itJFhV9pDQ&t=57s) | [캡처](video-scene-check/0itJFhV9pDQ-57.50.jpg) | [직전](video-scene-check/0itJFhV9pDQ-57.00.jpg) | - | - | 사람 확인 전 |
