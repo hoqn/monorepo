@@ -3,8 +3,9 @@ import type { TokenName, TokenValue } from '@astryxdesign/core/theme';
 /**
  * 매트밖 디자인 토큰 — 색·글자 크기·간격·모서리·그림자 값은 **이 파일 한 곳**에서만 정한다.
  *
- * 디자인 전체 개편 준비(2026-12). 지금 값은 개편 전 화면을 그대로 옮겨 적은 것이라 화면 모양은 바뀌지 않는다
- * (`docs/redesign/before-*.png`와 픽셀 비교로 확인). 새 디자인 토큰이 오면 아래 값만 바꿔 끼운다.
+ * 스펙 10 「들고 다니고 싶은 기술 수첩」(2026-12-15 Z씨 결정): 다다미 미색 바탕, 남색 주 색, 홍백의 붉은색은 작은 표시 세 군데만,
+ * 시스템 글꼴 본문 16px·행간 1.65, 한 화면 위계 31 / 20 / 16·14, 카드는 테두리 없이 그림자 하나.
+ * 바꾸기 전 화면은 `docs/redesign/before-*.png`(같은 구조, neutral 값).
  *
  * - `THEME_TOKENS`: Astryx 테마 변수(`--color-*`, `--font-size-*`, `--text-*`, `--spacing-*`, `--radius-*`, `--shadow-*` …).
  *   `src/theme.ts`가 `defineTheme({ tokens })`로 넣는다. 화면 코드는 `var(--…)`로만 읽는다.
@@ -15,40 +16,41 @@ import type { TokenName, TokenValue } from '@astryxdesign/core/theme';
  */
 
 // ── 색 ────────────────────────────────────────────────────────────────
-// 바탕·글자·아이콘·테두리·상태·분류 색(blue = 메치기, orange = 굳히기 표식 등). neutral 테마 값 그대로.
+// 바탕·글자·아이콘·테두리·남색 accent·붉은 포인트는 스펙 10 1-1. 오류·성공·경고와 다른 분류 색은 neutral 그대로.
+// 붉은색(--color-*-red)은 「처음이에요」 띠, 「시합 금지」 토큰, 상세 안전 줄 아이콘 세 군데에만 쓴다.
 const COLOR = {
-  '--color-accent': ['#262626', '#ebebeb'],
-  '--color-accent-muted': ['#f1f1f1', '#262626'],
+  '--color-accent': ['#1F3A5F', '#A9C1E3'],
+  '--color-accent-muted': ['#E2E8F0', '#26344A'],
   '--color-background-blue': ['#c4ddfb', '#9eb7ff3D'],
-  '--color-background-body': ['#f1f1f1', '#1b1b1b'],
-  '--color-background-card': ['#ffffff', '#1b1b1b'],
+  '--color-background-body': ['#F6F1E7', '#14181F'],
+  '--color-background-card': ['#FFFDF8', '#1C222B'],
   '--color-background-cyan': ['#a3e0ef', '#83c2d43D'],
   '--color-background-gray': ['#e5e5e5', 'var(--color-neutral)'],
   '--color-background-green': ['#c5e5c0', '#84c9803D'],
-  '--color-background-muted': ['#f1f1f1', '#1b1b1b'],
+  '--color-background-muted': ['#EDE6D8', '#232A35'],
   '--color-background-orange': ['#fad0b5', '#ffa2583D'],
   '--color-background-pink': ['#fccadc', '#ff99c33D'],
-  '--color-background-popover': ['#ffffff', '#1b1b1b'],
+  '--color-background-popover': ['#FFFDF8', '#232A35'],
   '--color-background-purple': ['#eccef3', '#f297ff3D'],
-  '--color-background-red': ['#facecb', '#ff9e973D'],
-  '--color-background-surface': ['#ffffff', '#262626'],
+  '--color-background-red': ['#B3261E', '#F0857A'],
+  '--color-background-surface': ['#FFFDF8', '#1C222B'],
   '--color-background-teal': ['#a5e3d6', '#7ec6b83D'],
   '--color-background-yellow': ['#f8da9d', '#deb4333D'],
-  '--color-border': ['#00000014', '#FFFFFF1A'],
+  '--color-border': ['#E4DCCB', '#FFFFFF1A'],
   '--color-border-blue': ['#b1c9e7', '#6d9cfe'],
   '--color-border-cyan': ['#91d3e3', '#67a7b8'],
-  '--color-border-emphasized': ['#d4d4d4', '#525252'],
+  '--color-border-emphasized': ['#8F8571', '#5B6576'],
   '--color-border-gray': ['#d4d4d4', '#262626'],
   '--color-border-green': ['#b2d1ac', '#69ad67'],
   '--color-border-orange': ['#e6bda2', '#e2883e'],
   '--color-border-pink': ['#e7b7c8', '#f273aa'],
   '--color-border-purple': ['#d8bbdf', '#dd74f0'],
-  '--color-border-red': ['#e6bab8', '#ff6f6c'],
+  '--color-border-red': ['#B3261E', '#F0857A'],
   '--color-border-teal': ['#94d6c8', '#63ab9d'],
   '--color-border-yellow': ['#e4c279', '#c0990e'],
   '--color-error': ['#a50c25', '#ffc6c1'],
   '--color-error-muted': ['#facecb', '#ff9e973D'],
-  '--color-icon-accent': ['#262626', '#ebebeb'],
+  '--color-icon-accent': ['#1F3A5F', '#A9C1E3'],
   '--color-icon-blue': ['#00458c', '#9eb7ff'],
   '--color-icon-cyan': ['#00505f', '#83c2d4'],
   '--color-icon-disabled': ['#a3a3a3', '#525252'],
@@ -56,38 +58,38 @@ const COLOR = {
   '--color-icon-green': ['#0c5700', '#84c980'],
   '--color-icon-orange': ['#6e3500', '#ffa258'],
   '--color-icon-pink': ['#83004b', '#ff99c3'],
-  '--color-icon-primary': ['#171717', '#fafafa'],
+  '--color-icon-primary': ['#1B2A41', '#F3EEE3'],
   '--color-icon-purple': ['#700084', '#f297ff'],
-  '--color-icon-red': ['#89001a', '#ff9e97'],
-  '--color-icon-secondary': ['#737373', '#a3a3a3'],
+  '--color-icon-red': ['#B3261E', '#F0857A'],
+  '--color-icon-secondary': ['#5A6270', '#B5AFA3'],
   '--color-icon-teal': ['#005348', '#7ec6b8'],
   '--color-icon-yellow': ['#584400', '#deb433'],
   '--color-neutral': ['#0000000F', '#FFFFFF1A'],
-  '--color-on-accent': ['#ffffff', '#171717'],
+  '--color-on-accent': ['#FFFDF8', '#14181F'],
   '--color-on-dark': '#ffffff',
   '--color-on-error': ['#ffffff', '#171717'],
   '--color-on-light': '#171717',
   '--color-on-success': ['#ffffff', '#171717'],
   '--color-on-warning': '#171717',
   '--color-overlay': ['#00000080', '#000000CC'],
-  '--color-overlay-hover': ['#0000000D', '#FFFFFF0D'],
-  '--color-overlay-pressed': ['#0000001A', '#FFFFFF1A'],
+  '--color-overlay-hover': ['#1B2A410A', '#FFFFFF0A'],
+  '--color-overlay-pressed': ['#1B2A4114', '#FFFFFF14'],
   '--color-shadow': ['#0000001A', '#0000004D'],
   '--color-skeleton': ['#ebebeb', '#525252'],
   '--color-success': ['#007004', '#9fe59b'],
   '--color-success-muted': ['#c5e5c0', '#84c9803D'],
-  '--color-text-accent': ['#262626', '#ebebeb'],
+  '--color-text-accent': ['#1F3A5F', '#A9C1E3'],
   '--color-text-blue': ['#00458c', '#c7d3ff'],
   '--color-text-cyan': ['#00505f', '#9edef0'],
-  '--color-text-disabled': ['#a3a3a3', '#525252'],
+  '--color-text-disabled': ['#9A9384', '#6B7280'],
   '--color-text-gray': ['#262626', '#e5e5e5'],
   '--color-text-green': ['#0c5700', '#9fe59b'],
   '--color-text-orange': ['#6e3500', '#ffc9a2'],
   '--color-text-pink': ['#83004b', '#ffc3da'],
-  '--color-text-primary': ['#171717', '#fafafa'],
+  '--color-text-primary': ['#1B2A41', '#F3EEE3'],
   '--color-text-purple': ['#700084', '#fac1ff'],
-  '--color-text-red': ['#89001a', '#ffc6c1'],
-  '--color-text-secondary': ['#525252', '#a3a3a3'],
+  '--color-text-red': ['#B3261E', '#F0857A'],
+  '--color-text-secondary': ['#5A6270', '#B5AFA3'],
   '--color-text-teal': ['#005348', '#99e2d3'],
   '--color-text-yellow': ['#584400', '#fdcf4f'],
   '--color-tint-hover': ['black', 'white'],
@@ -96,20 +98,21 @@ const COLOR = {
 } satisfies Partial<Record<TokenName, TokenValue>>;
 
 // ── 글자 크기 ─────────────────────────────────────────────────────────
-// 본문 15px 기준, 비율 1.2(theme.ts 1번 결정). 화면은 `type="body"` 같은 이름으로 쓰고, 이름별 크기·굵기·행간은 아래 `--text-*`.
+// 본문 16px(스펙 10 1-2). 한 화면 위계 3단계: 31(3xl, 주인공) / 20(lg, 묶음 제목) / 16(base, 본문)·14(sm, 보조).
+// 화면은 `type="body"` 같은 이름으로 쓰고, 이름별 크기·굵기·행간은 아래 `--text-*`.
 const FONT_SIZE = {
   '--font-size-4xs': '0.375rem',
   '--font-size-3xs': '0.4375rem',
-  '--font-size-2xs': '0.5625rem',
-  '--font-size-xs': '0.625rem',
-  '--font-size-sm': '0.8125rem',
-  '--font-size-base': '0.9375rem',
-  '--font-size-lg': '1.125rem',
-  '--font-size-xl': '1.375rem',
-  '--font-size-2xl': '1.625rem',
+  '--font-size-2xs': '0.625rem',
+  '--font-size-xs': '0.8125rem',
+  '--font-size-sm': '0.875rem',
+  '--font-size-base': '1rem',
+  '--font-size-lg': '1.25rem',
+  '--font-size-xl': '1.5625rem',
+  '--font-size-2xl': '1.9375rem',
   '--font-size-3xl': '1.9375rem',
-  '--font-size-4xl': '2.3125rem',
-  '--font-size-5xl': '2.8125rem',
+  '--font-size-4xl': '2.4375rem',
+  '--font-size-5xl': '3.0625rem',
 } satisfies Partial<Record<TokenName, TokenValue>>;
 
 const FONT_WEIGHT = {
@@ -119,7 +122,10 @@ const FONT_WEIGHT = {
   '--font-weight-bold': '700',
 } satisfies Partial<Record<TokenName, TokenValue>>;
 
-/** 글자 이름(type)별 크기·굵기·행간. Text/Heading의 `type`·`level`이 이 값을 쓴다. */
+/**
+ * 글자 이름(type)별 크기·굵기·행간. Text/Heading의 `type`·`level`이 이 값을 쓴다.
+ * heading 1·display-3 = 위계 1(31px 800), heading 2·3 = 위계 2(20px 700), heading 4 = 본문 굵게, large = 설명 문장(18px 600).
+ */
 const TYPE_SCALE = {
   '--text-display-1-size': 'var(--font-size-5xl)',
   '--text-display-1-weight': '400',
@@ -128,41 +134,41 @@ const TYPE_SCALE = {
   '--text-display-2-weight': '400',
   '--text-display-2-leading': '1.2973',
   '--text-display-3-size': 'var(--font-size-3xl)',
-  '--text-display-3-weight': '400',
-  '--text-display-3-leading': '1.4194',
-  '--text-heading-1-size': 'var(--font-size-2xl)',
-  '--text-heading-1-weight': 'var(--font-weight-semibold)',
-  '--text-heading-1-leading': '1.3846',
-  '--text-heading-2-size': 'var(--font-size-xl)',
-  '--text-heading-2-weight': 'var(--font-weight-semibold)',
-  '--text-heading-2-leading': '1.4545',
+  '--text-display-3-weight': '800',
+  '--text-display-3-leading': '1.2',
+  '--text-heading-1-size': 'var(--font-size-3xl)',
+  '--text-heading-1-weight': '800',
+  '--text-heading-1-leading': '1.2',
+  '--text-heading-2-size': 'var(--font-size-lg)',
+  '--text-heading-2-weight': 'var(--font-weight-bold)',
+  '--text-heading-2-leading': '1.4',
   '--text-heading-3-size': 'var(--font-size-lg)',
   '--text-heading-3-weight': 'var(--font-weight-bold)',
-  '--text-heading-3-leading': '1.5556',
+  '--text-heading-3-leading': '1.4',
   '--text-heading-4-size': 'var(--font-size-base)',
   '--text-heading-4-weight': 'var(--font-weight-bold)',
-  '--text-heading-4-leading': '1.6',
+  '--text-heading-4-leading': '1.5',
   '--text-heading-5-size': 'var(--font-size-sm)',
   '--text-heading-5-weight': 'var(--font-weight-semibold)',
-  '--text-heading-5-leading': '1.5385',
+  '--text-heading-5-leading': '1.5',
   '--text-heading-6-size': 'var(--font-size-xs)',
   '--text-heading-6-weight': 'var(--font-weight-semibold)',
-  '--text-heading-6-leading': '1.6',
-  '--text-large-size': 'var(--font-size-lg)',
+  '--text-heading-6-leading': '1.5',
+  '--text-large-size': '1.125rem',
   '--text-large-weight': 'var(--font-weight-semibold)',
-  '--text-large-leading': '1.5556',
+  '--text-large-leading': '1.5',
   '--text-body-size': 'var(--font-size-base)',
   '--text-body-weight': 'var(--font-weight-normal)',
-  '--text-body-leading': '1.6',
+  '--text-body-leading': '1.65',
   '--text-label-size': 'var(--font-size-base)',
   '--text-label-weight': 'var(--font-weight-medium)',
-  '--text-label-leading': '1.6',
+  '--text-label-leading': '1.5',
   '--text-supporting-size': 'var(--font-size-sm)',
   '--text-supporting-weight': 'var(--font-weight-normal)',
-  '--text-supporting-leading': '1.5385',
+  '--text-supporting-leading': '1.5',
   '--text-code-size': 'var(--font-size-base)',
   '--text-code-weight': 'var(--font-weight-normal)',
-  '--text-code-leading': '1.6',
+  '--text-code-leading': '1.5',
 } satisfies Partial<Record<TokenName, TokenValue>>;
 
 // ── 간격 ──────────────────────────────────────────────────────────────
@@ -197,9 +203,9 @@ const SIZE = {
 // inner = 칩·작은 것 안쪽, element = 버튼·입력창, container = 카드·목록, page = 시트.
 const RADIUS = {
   '--radius-none': '0px',
-  '--radius-inner': '0.375rem',
-  '--radius-element': '0.625rem',
-  '--radius-container': '0.75rem',
+  '--radius-inner': '0.5rem',
+  '--radius-element': '0.75rem',
+  '--radius-container': '1.125rem',
   '--radius-page': '1.75rem',
   '--radius-full': '9999px',
 } satisfies Partial<Record<TokenName, TokenValue>>;
@@ -207,10 +213,11 @@ const RADIUS = {
 // ── 그림자 ────────────────────────────────────────────────────────────
 // low = 떠 있는 카드, med = 팝오버·토스트, high = 시트·대화상자. inset-* = 선택·상태 테두리.
 const SHADOW = {
+  // 밝음은 남색 그림자 두 겹, 어두움은 그림자가 안 보여 1px 줄 하나(light-dark는 색에만 걸려 겹마다 나눠 적는다)
   '--shadow-low':
-    '0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))',
+    '0 1px 2px light-dark(#1B2A410F, transparent), 0 4px 12px light-dark(#1B2A410D, transparent), 0 0 0 1px light-dark(transparent, #FFFFFF14)',
   '--shadow-med':
-    '0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))',
+    '0 2px 4px light-dark(#1B2A4114, transparent), 0 8px 24px light-dark(#1B2A4114, transparent), 0 0 0 1px light-dark(transparent, #FFFFFF1F)',
   '--shadow-high':
     '0 4px 6px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), 0 12px 24px light-dark(oklch(0 0 0 / 15%), oklch(0 0 0 / 70%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 15%))',
   '--shadow-inset-hover': 'inset 0px 0px 0px 2px #0074e24D',
@@ -234,7 +241,8 @@ export const THEME_TOKENS: Partial<Record<TokenName, TokenValue>> = {
 
 /** 글꼴. 한글은 시스템 글꼴(Apple SD Gothic Neo 등)로 떨어진다. */
 export const FONT_FAMILY = {
-  sans: 'Figtree',
+  // 'Figtree'는 글꼴 파일이 없어 어차피 대체 글꼴이 나왔다. 이름만 정직하게(스펙 10 1-2)
+  sans: 'system-ui',
   sansFallbacks:
     '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   code: 'ui-monospace',
@@ -245,10 +253,10 @@ export const FONT_FAMILY = {
  * 앱에만 있는 값. 테마 변수를 조합해 적는다(맨 px 없음).
  */
 export const APP_TOKENS = {
-  /** 큰 글자(display-3, 계획 문장) 행간·자간. theme.ts 11번 결정 */
-  displayLeading: '1.25',
+  /** 큰 글자(heading 1·display-3) 행간·자간. 스펙 10 1-2 */
+  displayLeading: '1.2',
   displayTracking: '-0.02em',
-  /** 제목(heading 1·2) 자간 */
+  /** 묶음 제목(heading 2·3) 자간 */
   headingTracking: '-0.01em',
   /** 누르는 동안: ToggleButton 줄어듦, Collapsible 머리 흐려짐 */
   pressScale: 'scale(0.98)',
@@ -257,10 +265,9 @@ export const APP_TOKENS = {
   techniqueMark: 'calc(var(--size-element-lg) + var(--spacing-3))',
   techniqueMarkLarge: 'calc(var(--size-element-lg) * 2)',
   /**
-   * 영상 상자 모서리. 개편 전 코드는 `var(--radius-md)`였는데 Astryx에 없는 변수라 실제로는 0(각진 모서리)으로 그려졌다.
-   * 화면을 그대로 두려고 0으로 적는다. 둥글게 하려면 `var(--radius-container)` 등으로 바꾼다.
+   * 영상 상자 모서리 18px(스펙 10 2-4). 개편 전 코드는 `var(--radius-md)`였는데 Astryx에 없는 변수라 0(각진 모서리)으로 그려졌다.
    */
-  videoRadius: 'var(--radius-none)',
+  videoRadius: 'var(--radius-container)',
   /** 영상 도구 줄 단추: 최소 폭(누르는 폭 44px)과 좌우 안쪽 여백 */
   videoToolMinWidth: 'var(--spacing-11)',
   videoToolPaddingInline: 'var(--spacing-1)',
@@ -270,6 +277,17 @@ export const APP_TOKENS = {
   /** 본문 속 용어 단추: 누르는 높이(줄 높이는 그대로)와 밑줄 간격 */
   termHitHeight: 'var(--spacing-11)',
   termUnderlineOffset: 'var(--spacing-1)',
+  /** 붉은 포인트 위 글자(「시합 금지」 토큰). 밝음 6.4, 어두움 7.1 대비 */
+  onPoint: 'light-dark(#FFFDF8, #14181F)',
+  /** 「처음이에요」 카드 왼쪽 위 붉은 띠 표시: 폭 24 높이 4 모서리 2 */
+  pointMarkWidth: 'var(--spacing-6)',
+  pointMarkHeight: 'var(--spacing-1)',
+  pointMarkRadius: 'var(--spacing-0-5)',
+  /** 목록 기술 카드 최소 높이 72px, 이름 18px 700 */
+  techCardMinHeight: 'calc(var(--spacing-12) + var(--spacing-6))',
+  techNameSize: '1.125rem',
+  /** 기술 상세 단계 번호 원 24px */
+  stepNumberSize: 'var(--spacing-6)',
   /** 빠른 기록 날짜 입력 폭 */
   quickLogDateWidth: '11rem',
   /** 상세 화면 섹션을 불러오는 동안 자리(Skeleton) 높이 */

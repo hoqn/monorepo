@@ -29,6 +29,7 @@ import MemoEditSheet from './MemoEditSheet';
 import { Button } from '@astryxdesign/core/Button';
 import type { AskProps } from './Guide';
 import { APP_TOKENS } from '../design-tokens';
+import StepList from '../components/StepList';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
 const loadGuide = () => import('./Guide');
@@ -71,6 +72,19 @@ interface DetailProps extends AskProps {
  *   가이드가 있으면 `techniques.ts`의 짧은 표준 단계는 보이지 않는다(출처 달린 단계와 겹쳐 헷갈림. 정리·「순서」 카드는 그대로).
  * - 화면 글의 괄호 속 한자·가나는 숨긴다(`hideHanjaInParens`). 원본은 그대로.
  */
+/** 안전 줄(시합 금지·관절기). 붉은 아이콘이 이 화면의 유일한 포인트 색이다 */
+function SafetyLine({ title, description }: { title: string; description: string }) {
+  return (
+    <HStack gap={2} vAlign="start" role="note">
+      <Icon icon="warning" color="red" />
+      <VStack gap={0}>
+        <Text weight="bold">{title}</Text>
+        <Text>{description}</Text>
+      </VStack>
+    </HStack>
+  );
+}
+
 export default function Detail({
   tech,
   reps,
@@ -117,24 +131,15 @@ export default function Detail({
 
       <HStack gap={2} wrap="wrap">
         <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} />
-        {tech.isCore === true ? <Token label="입문" color="blue" /> : null}
-        {recordTag !== null ? <Token label={recordTag} color="green" /> : null}
+        {tech.isCore === true ? <Token label="입문" /> : null}
+        {recordTag !== null ? <Token label={recordTag} /> : null}
       </HStack>
 
+      {/* 안전 줄: 상자 없이 붉은 아이콘(포인트 c) + 본문 글자(스펙 10 2-4) */}
       {tech.isForbidden === true ? (
-        <Banner
-          status="warning"
-          collapsible={false}
-          title="현재 시합에서 금지된 기술이에요"
-          description="눈으로만 익히고 따라 하지 마세요."
-        />
+        <SafetyLine title="현재 시합에서 금지된 기술이에요" description="눈으로만 익히고 따라 하지 마세요." />
       ) : isJointLock ? (
-        <Banner
-          status="warning"
-          collapsible={false}
-          title="관절을 다치기 쉬운 기술이에요"
-          description="반드시 지도자의 지도 아래에서만 연습하세요."
-        />
+        <SafetyLine title="관절을 다치기 쉬운 기술이에요" description="반드시 지도자의 지도 아래에서만 연습하세요." />
       ) : null}
 
       {tech.nameNote !== undefined ? (
@@ -173,7 +178,7 @@ export default function Detail({
 
       {/* 헷갈리는 기술(스펙 7-4): 안전 줄 아래, 탭 위. 묶음에 든 기술만 */}
       {confusable !== undefined ? (
-        <Card padding={0}>
+        <Card padding={0} elevation="low">
           <List>
             <ListItem
               label="헷갈리는 기술"
@@ -207,11 +212,7 @@ export default function Detail({
           {description !== undefined ? <Text>{description}</Text> : null}
           {tech.steps.length > 0 ? (
             <VStack gap={4}>
-              <List listStyle="decimal" density="compact">
-                {tech.steps.map((step) => (
-                  <ListItem key={step} label={step} />
-                ))}
-              </List>
+              <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} />
               <List hasDividers header={<Text type="label">자주 하는 실수</Text>}>
                 {tech.mistakes.map((mistake) => (
                   <ListItem key={mistake} label={mistake} />

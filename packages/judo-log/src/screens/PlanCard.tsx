@@ -61,10 +61,10 @@ export default function PlanCard({
   // 복귀 중: 환영은 Token 한 번. 할 일(낙법, 가볍게)이 바로 보이게 한다. 쉬기 전 계획은 바꾸지 않고 한 줄로만 보인다
   if (isReturn) {
     return (
-      <Card padding={4}>
+      <Card padding={5} elevation="med">
         <VStack gap={3}>
           <HStack>
-            <Token label="다시 왔네요" color="blue" size="sm" />
+            <Token label="다시 왔네요" size="sm" />
           </HStack>
           <Text type="display-3" textWrap="balance">
             낙법과 기본 연결만
@@ -85,10 +85,10 @@ export default function PlanCard({
 
   if (plan === undefined) {
     return (
-      <Card padding={4}>
+      <Card padding={5} elevation="med">
         <VStack gap={3}>
           <HStack>
-            <Token label="대련 목표" color="blue" size="sm" />
+            <Token label="대련 목표" size="sm" />
           </HStack>
           <Text type="large">{isPlanOff ? '이번 주는 목표 없이 가요' : '아직 대련 목표가 없어요'}</Text>
           {buildButton}
@@ -99,10 +99,10 @@ export default function PlanCard({
 
   if (plan.kind === 'observe') {
     return (
-      <Card padding={4}>
+      <Card padding={5} elevation="med">
         <VStack gap={3}>
           <HStack>
-            <Token label="대련 목표 · 봐 두기" color="blue" size="sm" />
+            <Token label="대련 목표 · 봐 두기" size="sm" />
           </HStack>
           {/* 관찰 계획 문장은 앱이 정한 문장이다. 예전에 저장된 「하얘지는지」도 지금 말로 보인다(스펙 8-3) */}
           <Text type="display-3" textWrap="balance">
@@ -129,10 +129,10 @@ export default function PlanCard({
       : `대련 목표 · ${plan.moment !== undefined ? MOMENT_LABEL[plan.moment] : ''}`;
 
   return (
-    <Card padding={4}>
+    <Card padding={5} elevation="med">
       <VStack gap={3}>
         <HStack hAlign="between" vAlign="center">
-          <Token label={head} color="blue" size="sm" />
+          <Token label={head} size="sm" />
           {ladder !== null ? (
             <Text type="supporting" hasTabularNumbers>
               {ladder.total}단계 중 {ladder.step}단계

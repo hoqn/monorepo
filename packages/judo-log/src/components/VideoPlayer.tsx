@@ -633,7 +633,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             <div ref={containerRef} style={LAYER} />
 
             {hasError ? (
-              <Card variant="muted" padding={0} height="100%" style={LAYER}>
+              <Card padding={0} height="100%" style={LAYER}>
                 <Center height="100%">
                   <EmptyState
                     isCompact
@@ -662,7 +662,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                 ) : null}
                 <div style={posterLayer(showPoster)} aria-hidden={!showPoster}>
                   {posterFailed || !online ? (
-                    <Card variant="muted" padding={0} height="100%" style={LAYER}>
+                    <Card padding={0} height="100%" style={LAYER}>
                       <Center height="100%">
                         <VStack gap={1} hAlign="center">
                           <Text color="secondary">{title}</Text>

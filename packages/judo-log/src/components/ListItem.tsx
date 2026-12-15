@@ -9,6 +9,8 @@ import { ListItem as AstryxListItem } from '@astryxdesign/core/List';
 type Props = Omit<ComponentProps<typeof AstryxListItem>, 'label' | 'description'> & {
   label: string;
   description?: ReactNode;
+  /** 이름 글자 모양(기술 카드의 18px 700 남색 이름 등). 토큰 값으로만 준다 */
+  labelStyle?: CSSProperties;
 };
 
 /** 테마 8번(theme.ts)과 같은 한글 줄바꿈: 어절 단위, 긴 영문·ID는 넘치지 않게 끊는다. 테마는 Text·Heading에만 걸려 목록 줄에는 여기서 */
@@ -16,6 +18,7 @@ const WRAP: CSSProperties = { wordBreak: 'keep-all', overflowWrap: 'break-word' 
 
 const wrap = (value: ReactNode) => (typeof value === 'string' ? <span style={WRAP}>{value}</span> : value);
 
-export default function ListItem({ label, description, ...rest }: Props) {
-  return <AstryxListItem {...rest} label={wrap(label)} description={wrap(description)} />;
+export default function ListItem({ label, description, labelStyle, ...rest }: Props) {
+  const name = labelStyle === undefined ? wrap(label) : <span style={{ ...WRAP, ...labelStyle }}>{label}</span>;
+  return <AstryxListItem {...rest} label={name} description={wrap(description)} />;
 }

@@ -18,10 +18,15 @@ const PREFIX = process.argv[3] ?? 'before';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'redesign');
 mkdirSync(OUT, { recursive: true });
 
-const SIZES = [
-  { width: 320, height: 568 },
-  { width: 390, height: 844 },
-];
+// WIDTHS=320,375 처럼 주면 그 폭만(높이는 폭에 맞춰 568 / 812 / 844)
+const HEIGHT_OF = { 320: 568, 375: 812, 390: 844 };
+const SIZES = (process.env.WIDTHS ?? '320,390').split(',').map((w) => ({ width: Number(w), height: HEIGHT_OF[w] ?? 844 }));
+let failed = 0;
+/** 누르는 것(버튼·탭) 중 높이 44px 미만(shoot-browse.mjs와 같은 기준) */
+const SMALL_TARGETS = `(() => [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="radio"]')]
+  .filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && n.closest('[hidden], [inert]') === null; })
+  .filter((n) => n.getBoundingClientRect().height < 43.5)
+  .map((n) => (n.getAttribute('aria-label') || n.textContent.trim()).slice(0, 20) + ' ' + Math.round(n.getBoundingClientRect().height)))()`;
 const SCREENS = [
   { name: 'home', hash: '#/' },
   { name: 'tech-list', hash: '#/tech' },
@@ -42,7 +47,13 @@ try {
         await p.goto(`${BASE}/${hash}`, 2500);
         const file = join(OUT, `${PREFIX}${scheme === 'dark' ? '-dark' : ''}-${width}-${name}.png`);
         await p.screenshot(file);
-        console.log(file);
+        const o = await p.overflow();
+        const small = await p.eval(SMALL_TARGETS);
+        const ok = o.ok && small.length === 0;
+        if (!ok) failed += 1;
+        console.log(
+          `${ok ? '  ok  ' : '실패  '}${file}${o.ok ? '' : ` 넘침 ${JSON.stringify(o.offenders)}`}${small.length === 0 ? '' : ` 44px 미만 ${JSON.stringify(small)}`}`,
+        );
         await p.close();
       }
     }
@@ -50,3 +61,4 @@ try {
 } finally {
   await browser.close();
 }
+if (failed > 0) process.exit(1);

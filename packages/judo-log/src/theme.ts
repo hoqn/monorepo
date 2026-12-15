@@ -2,12 +2,20 @@ import { defineTheme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral';
 import { APP_TOKENS, FONT_FAMILY, THEME_TOKENS } from './design-tokens';
 
+/** 동작 줄이기 설정이면 카드·목록 줄은 눌릴 때 줄지 않고 덮개만(스펙 10 1-6). 테마는 미디어 쿼리를 못 받아 불러올 때 한 번 본다 */
+const PREFERS_REDUCED_MOTION =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LIST_PRESS_TRANSFORM = PREFERS_REDUCED_MOTION ? 'none' : APP_TOKENS.pressScale;
+
 /**
  * 매트밖 테마 = theme-neutral + 손잡이 두 개(3라운드 결정, HANDOFF 9장).
  *
  * 값(색·글자 크기·간격·모서리·그림자)은 모두 `src/design-tokens.ts`에 있다. 이 파일은 그 값을 어느 부품에 쓰는지만 정한다.
  *
- * 색·글꼴 정체성을 새로 입히는 테마가 아니다(8장 「커스텀 비주얼 아이덴티티」 반려는 그대로 유효).
+ * 2026-12-15 Z씨(PO) 결정으로 색·모서리·그림자 정체성을 입힌다(스펙 10). 컴포넌트를 새로 만들거나 Astryx 스타일을 덮어쓰는
+ * CSS 파일은 여전히 만들지 않는다. 아래 1~11은 그 전부터 있던 손잡이, 12~는 스펙 10에서 더한 것.
  * Astryx 공식 확장 방식(`defineTheme({ extends })`)으로 neutral을 물려받고, 실제로 쓰기 불편했던
  * 두 곳만 고친다.
  *
@@ -48,7 +56,7 @@ export const matbakTheme = defineTheme({
   tokens: THEME_TOKENS,
   typography: {
     // 크기·행간은 THEME_TOKENS의 --font-size-*·--text-*가 정한다(명시 토큰이 scale에서 만든 값보다 앞선다)
-    scale: { base: 15, ratio: 1.2 },
+    scale: { base: 16, ratio: 1.25 },
     body: { family: FONT_FAMILY.sans, fallbacks: FONT_FAMILY.sansFallbacks },
     heading: { family: FONT_FAMILY.sans, fallbacks: FONT_FAMILY.sansFallbacks, weights: { 3: 'bold', 4: 'bold' } },
     code: { family: FONT_FAMILY.code, fallbacks: FONT_FAMILY.codeFallbacks },
@@ -61,12 +69,54 @@ export const matbakTheme = defineTheme({
     heading: {
       base: { wordBreak: 'keep-all', overflowWrap: 'break-word' },
       'type:display-3': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
-      'level:1': { letterSpacing: APP_TOKENS.headingTracking },
+      'level:1': { lineHeight: APP_TOKENS.displayLeading, letterSpacing: APP_TOKENS.displayTracking },
       'level:2': { letterSpacing: APP_TOKENS.headingTracking },
+      'level:3': { letterSpacing: APP_TOKENS.headingTracking },
+    },
+    // 12. 위 바: 화면과 같은 미색, 아래 줄 없음. 아래 바(Dock): 유도복 흰색 + 위 줄 하나(스펙 10 2-1)
+    'app-shell': {
+      base: { backgroundColor: 'var(--color-background-body)' },
+    },
+    'layout-header': {
+      base: { borderBottomColor: 'transparent' },
+    },
+    'app-shell-header': {
+      base: { backgroundColor: 'var(--color-background-body)', borderBottomColor: 'transparent', boxShadow: 'none' },
+    },
+    'top-nav': {
+      base: { backgroundColor: 'var(--color-background-body)', borderBottomColor: 'transparent', boxShadow: 'none' },
+    },
+    // 13. 카드: 테두리 없이 그림자 하나(어두움은 --shadow-low가 1px 줄). 2-0의 1번
+    card: {
+      'variant:default': { borderColor: 'transparent' },
+    },
+    'clickable-card': {
+      'variant:default': { borderColor: 'transparent' },
+    },
+    // 14. 목록 줄 누르는 동안: 살짝 줄고 남색 덮개(1-6). 줄이기 설정이면 덮개만
+    'list-item': {
+      base: {
+        transitionProperty: 'transform',
+        transitionDuration: 'var(--duration-fast-min)',
+        transitionTimingFunction: 'var(--ease-standard)',
+      },
+      ':active': {
+        transform: LIST_PRESS_TRANSFORM,
+        backgroundImage: 'linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed))',
+      },
+    },
+    // 15. 토큰은 한 색: 남색 옅은 바탕 + 남색 글자. 붉은 것은 「시합 금지」(color="red")만(2-0의 3·4번)
+    token: {
+      'color:default': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:gray': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:blue': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:green': { backgroundColor: 'var(--color-accent-muted)', color: 'var(--color-text-accent)' },
+      'color:red': { backgroundColor: 'var(--color-background-red)', color: APP_TOKENS.onPoint },
     },
     'layout-footer': {
       base: {
         paddingBottom: 'max(0rem, calc(env(safe-area-inset-bottom, 0rem) - var(--spacing-3)))',
+        backgroundColor: 'var(--color-background-surface)',
       },
     },
     'layout-content': {
@@ -77,6 +127,13 @@ export const matbakTheme = defineTheme({
     },
     button: {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },
+      // 16. 보조 단추는 미색 위 흰 단추(카드 바탕 + 나누는 줄 테두리). Dock 반대편 단추, 영상 도구, 낱말 풀이 칩(2-1·2-4)
+      'variant:secondary': {
+        backgroundColor: 'var(--color-background-card)',
+        borderWidth: 'var(--border-width)',
+        borderStyle: 'solid',
+        borderColor: 'var(--color-border)',
+      },
     },
     'segmented-control-item': {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },

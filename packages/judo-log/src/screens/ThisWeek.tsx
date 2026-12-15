@@ -10,7 +10,6 @@ import { Card } from '@astryxdesign/core/Card';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
@@ -234,7 +233,7 @@ export default function ThisWeek({
       }
     >
       <Reveal preset="drop" when="show">
-        <Card padding={4}>
+        <Card padding={4} elevation="low">
           <VStack gap={4}>
             {withDividers(questions.slice(0, VISIBLE_QUESTIONS))}
             {questions.length > VISIBLE_QUESTIONS ? (
@@ -262,7 +261,7 @@ export default function ThisWeek({
    * 전에는 주간 카드·「지금 할 일」·물을 것·지난 기록이 각자 제목과 카드를 달고 쌓여 본문이 두 화면 가까이 됐다(본문 1282, 보이는 높이 694).
    */
   return (
-    <VStack gap={6}>
+    <VStack gap={8}>
       {saveFailed ? (
         <Banner
           status="error"
@@ -275,7 +274,7 @@ export default function ThisWeek({
       {/* 출근길·도장 가는 길에 첫 줄에서 문장을 읽고 닫을 수 있게 맨 위에 둔다(설계 4-1). */}
       {planCard}
 
-      <Card padding={4}>
+      <Card padding={4} elevation="low">
         <VStack gap={4}>
           {/* 주간 띠. 빈 날을 칠하지 않는다(설계 P3): 다녀온 날과 수련일에만 표시한다. */}
           <Grid columns={7} gap={1}>
@@ -433,7 +432,7 @@ export default function ThisWeek({
 
       {questions.length > 0 ? questionSection : null}
 
-      <VStack gap={2}>
+      <VStack gap={3}>
         {/* 리듬은 지난 기록을 한 줄로 요약한 것이라 제목 오른쪽에 둔다. 올라와 있으면 여기서는 감춘다(스펙 4) */}
         <HStack hAlign="between" vAlign="center">
           <Heading level={3}>지난 기록</Heading>
@@ -442,13 +441,11 @@ export default function ThisWeek({
           ) : null}
         </HStack>
         {weeks.length === 0 ? (
-          <Card variant="muted" padding={4}>
-            <EmptyState
-              isCompact
-              title="아직 기록이 없어요"
-              description="도장에 다녀와서 기술 이름만 톡톡 남기면 여기에 한 주씩 쌓여요"
-            />
-          </Card>
+          // 빈 상태는 상자 없이 보조 글자로(스펙 10 2-2)
+          <VStack gap={1}>
+            <Text weight="bold">아직 기록이 없어요</Text>
+            <Text type="supporting">도장에 다녀와서 기술 이름만 톡톡 남기면 여기에 한 주씩 쌓여요</Text>
+          </VStack>
         ) : (
           <VStack gap={4}>
             {weeks.slice(0, VISIBLE_WEEKS).map((group) => (
@@ -493,7 +490,7 @@ function WeekGroup({
       <HStack hAlign="between" vAlign="center">
         <Text type="supporting">{weekStart === monday ? '이번 주' : `${formatShortDate(weekStart)}부터 한 주`}</Text>
       </HStack>
-      <Card padding={0}>
+      <Card padding={0} elevation="low">
         <List hasDividers>
           {sessions.map((s) => (
             <ListItem
