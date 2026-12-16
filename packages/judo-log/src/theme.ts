@@ -152,8 +152,15 @@ export const matbakTheme = defineTheme({
     // 17. 영상 막대 손잡이: 영상이 나오기 전(누를 수 없을 때)도 남색. Astryx 기본은 --color-background-muted라
     //     미색 바탕에서 거의 안 보였다. 누를 수 없을 때 Astryx가 막대 줄을 반투명(0.5)으로 흐리는 것은 그대로 둔다
     //     (테마 손잡이가 없는 안쪽 상자). 지나온 막대는 원래 accent(남색)
+    //     스펙 13 4: 재생 전(누를 수 없을 때)에는 손잡이를 감춘다. 왼쪽 끝 회색 원이 고장 난 단추처럼 보였다. 옅은 막대 줄만 남는다.
+    //     덮개가 걷혀 누를 수 있게 되면 짧게 나타난다(줄이기 설정이면 바로). Astryx 손잡이 전환(배경·그림자)은 그대로 둔다
     'slider-thumb': {
-      'disabled:disabled': { backgroundColor: 'var(--color-accent)' },
+      base: {
+        transitionProperty: 'background-color, box-shadow, opacity',
+        transitionDuration: PREFERS_REDUCED_MOTION ? '0s' : 'var(--duration-fast-min)',
+        transitionTimingFunction: 'var(--ease-standard)',
+      },
+      'disabled:disabled': { backgroundColor: 'var(--color-accent)', opacity: '0' },
     },
     'layout-footer': {
       base: {
@@ -219,7 +226,8 @@ export const matbakTheme = defineTheme({
     'segmented-control-item': {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },
       // 21. 누르는 칸 40 → 44px. Astryx lg는 틀(44) 안에서 4px 줄인 높이라 칸이 작았다. 틀은 48px가 된다(스펙 11 3-1)
-      'size:lg': { height: 'var(--size-element-lg)' },
+      // 스펙 13-2. 320에서 칸 폭 70px에 「내 기술」이 「내 기…」로 잘렸다. 좌우 안쪽 여백 12 → 8px(스펙 13 2)
+      'size:lg': { height: 'var(--size-element-lg)', paddingInline: 'var(--spacing-2)' },
     },
     tab: {
       base: { userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' },

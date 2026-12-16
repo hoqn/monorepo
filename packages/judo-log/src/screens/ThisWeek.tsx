@@ -14,7 +14,8 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { APP_TOKENS } from '../design-tokens';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
@@ -74,6 +75,66 @@ interface ThisWeekProps {
 }
 
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
+/**
+ * 할 일 줄 머리 칸(스펙 13 3). 점·달력·체크 모두 폭 20px 칸 가운데, 높이는 제목 한 줄이라 둘째 줄 옆이 아니라 제목 옆에 선다.
+ * 끝 화살표도 같은 칸 높이로 제목 줄에 맞춘다(줄은 `style={TOP_ALIGNED}`).
+ */
+const TODO_HEAD: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 'var(--spacing-5)',
+  height: 'calc(var(--text-label-size) * var(--text-label-leading))',
+};
+/** 줄 머리·끝을 제목 줄에 맞춘다(Astryx Item `align="start"`와 같은 값. ListItem 타입에는 그 속성이 없다) */
+const TOP_ALIGNED: CSSProperties = { alignItems: 'flex-start' };
+/** 지금 할 일: 남색 채운 원 10px */
+const NOW_DOT: CSSProperties = { width: APP_TOKENS.todoDot, height: APP_TOKENS.todoDot, backgroundColor: 'var(--color-accent)' };
+/** 다음 할 일: 테두리만 있는 원 10px. 「먼저 이것」이 색과 꼴 둘 다로 갈린다 */
+const NEXT_DOT: CSSProperties = {
+  width: APP_TOKENS.todoDot,
+  height: APP_TOKENS.todoDot,
+  boxSizing: 'border-box',
+  backgroundColor: 'transparent',
+  borderStyle: 'solid',
+  borderWidth: APP_TOKENS.todoDotRing,
+  borderColor: 'var(--color-border-emphasized)',
+};
+/** 「지금 할 일」 제목만 600, 나머지 400 */
+const NOW_LABEL: CSSProperties = { fontWeight: 'var(--font-weight-semibold)' };
+const REST_LABEL: CSSProperties = { fontWeight: 'var(--font-weight-normal)' };
+
+/** 이번 주 카드의 할 일·알림 줄. 머리(점·아이콘)와 끝 화살표를 제목 줄에 맞춘다 */
+function TodoRow({
+  head,
+  isNow = false,
+  label,
+  description,
+  onClick,
+}: {
+  head: ReactNode;
+  isNow?: boolean;
+  label: string;
+  description: string;
+  onClick: () => void;
+}) {
+  return (
+    <ListItem
+      style={TOP_ALIGNED}
+      startContent={<span style={TODO_HEAD}>{head}</span>}
+      label={label}
+      labelStyle={isNow ? NOW_LABEL : REST_LABEL}
+      description={description}
+      endContent={
+        <span style={TODO_HEAD}>
+          <Icon icon="chevronRight" color="secondary" />
+        </span>
+      }
+      onClick={onClick}
+    />
+  );
+}
+
 const VISIBLE_QUESTIONS = 3;
 
 /** 지난 기록에서 바로 보이는 주 수. 나머지는 「더 보기」로 접는다(라운드 6에 2 → 1: 가장 덜 급한 덩어리). */
@@ -384,7 +445,12 @@ export default function ThisWeek({
             */}
             {plan.isAllDone ? (
               <ListItem
-                startContent={<StatusDot variant="neutral" label="할 일 없음" />}
+                style={TOP_ALIGNED}
+                startContent={
+                  <span style={TODO_HEAD}>
+                    <StatusDot variant="neutral" label="할 일 없음" />
+                  </span>
+                }
                 label="이번 주 할 일 끝"
                 description={
                   training === null
@@ -397,19 +463,19 @@ export default function ThisWeek({
                 const { label, description } = describe(action, pendingList[0]);
                 const isNow = i === 0 && action.kind === plan.primary.kind;
                 return (
-                  <ListItem
+                  <TodoRow
                     key={action.kind}
+                    isNow={isNow}
                     label={label}
                     // Dock 주 버튼이 기록·확인이면 여기 남는 일은 도장 다녀온 뒤의 일이다(전의 「다녀와서 할 일」 제목)
                     description={`${when(action)}${description}`}
-                    startContent={
+                    head={
                       isNow ? (
-                        <StatusDot variant="accent" label="지금 할 일" />
+                        <StatusDot variant="accent" label="지금 할 일" style={NOW_DOT} />
                       ) : (
-                        <StatusDot variant="neutral" label="다음 할 일" />
+                        <StatusDot variant="neutral" label="다음 할 일" style={NEXT_DOT} />
                       )
                     }
-                    endContent={<Icon icon="chevronRight" color="secondary" />}
                     onClick={() => onAction(action)}
                   />
                 );
@@ -417,33 +483,30 @@ export default function ThisWeek({
             )}
             {/* 지난주 하나만 비었을 때 리듬 줄이 여기로 올라온다. 쉬는 주로 둘지 정하기 가장 좋은 때다(스펙 4) */}
             {isLastWeekOpen && rhythmLabel !== null ? (
-              <ListItem
-                startContent={<Icon icon="calendar" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="calendar" color="secondary" />}
                 label={rhythmLabel}
                 description="지난주를 쉬는 주로 둘 수 있어요"
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onOpenRhythm}
               />
             ) : null}
             {isRestWeek ? (
-              <ListItem
-                startContent={<Icon icon="calendar" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="calendar" color="secondary" />}
                 label="이번 주는 쉬는 주예요"
                 description="다녀오면 저절로 간 주가 돼요"
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onOpenRhythm}
               />
             ) : trainingWeekdays.length === 0 ? (
-              <ListItem
-                startContent={<Icon icon="calendar" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="calendar" color="secondary" />}
                 label="도장 가는 요일을 알려 주세요"
                 description="수련 전날 그 기술부터 복습해요. 몰라도 돼요"
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onOpenSettings}
               />
             ) : (
-              <ListItem
-                startContent={<Icon icon="calendar" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="calendar" color="secondary" />}
                 label={
                   upcoming === null || upcoming === today
                     ? '오늘 도장 가는 날이에요'
@@ -456,25 +519,22 @@ export default function ThisWeek({
                       ? '수련 요일 바꾸기'
                       : `${formatDaysAhead(today, upcoming)} · 수련 요일 바꾸기`
                 }
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onOpenSettings}
               />
             )}
             {/* 비수련일 출석은 드물어서 Dock이 아니라 여기 둔다(설계 3-3). 오늘 기록이 있으면 고치기로 연다(스펙 2). */}
             {isDockLog ? null : todaySession !== undefined ? (
-              <ListItem
-                startContent={<Icon icon="check" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="check" color="secondary" />}
                 label="오늘 기록 고치기"
                 description={techniqueNames(todaySession)}
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={() => onEditRecord(todaySession.id)}
               />
             ) : (
-              <ListItem
-                startContent={<Icon icon="check" color="secondary" />}
+              <TodoRow
+                head={<Icon icon="check" color="secondary" />}
                 label="오늘 도장 다녀왔어요"
                 description="배운 기술을 30초 만에 남겨요"
-                endContent={<Icon icon="chevronRight" color="secondary" />}
                 onClick={onLogToday}
               />
             )}
@@ -512,7 +572,7 @@ export default function ThisWeek({
         {weeks.length === 0 ? (
           // 빈 상태는 상자 없이 보조 글자로(스펙 10 2-2)
           <VStack gap={1}>
-            <Text weight="bold">아직 기록이 없어요</Text>
+            <Text>아직 기록이 없어요</Text>
             <Text type="supporting">도장에 다녀와서 기술 이름만 톡톡 남기면 여기에 한 주씩 쌓여요</Text>
           </VStack>
         ) : (

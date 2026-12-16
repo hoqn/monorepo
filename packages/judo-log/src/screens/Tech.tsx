@@ -294,14 +294,15 @@ export default function Tech({
           </TechniqueCards>
         </VStack>
       ) : null}
+      {/* 길 안내 칸. 320에서 설명이 두 줄로 꺾여도 칸이 첫 화면을 덜 먹게 안쪽 여백 12px(스펙 13 6) */}
       <Grid columns={2} gap={3}>
-        <ClickableCard label="기본기 보기" padding={4} elevation="low" onClick={onOpenBasics}>
+        <ClickableCard label="기본기 보기" padding={3} elevation="low" onClick={onOpenBasics}>
           <VStack gap={1}>
             <Heading level={4}>기본기</Heading>
             <Text type="supporting">낙법 · 예법 · 기본 움직임</Text>
           </VStack>
         </ClickableCard>
-        <ClickableCard label="용어 보기" padding={4} elevation="low" onClick={onOpenGlossary}>
+        <ClickableCard label="용어 보기" padding={3} elevation="low" onClick={onOpenGlossary}>
           <VStack gap={1}>
             <Heading level={4}>용어</Heading>
             <Text type="supporting">도장에서 듣는 말 {TERMS.length}개</Text>

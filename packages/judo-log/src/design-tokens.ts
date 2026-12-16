@@ -264,6 +264,9 @@ export const APP_TOKENS = {
   /** 기술 표식(분류 픽토그램) 한 변. 목록 약 48px, 상세 88px */
   techniqueMark: 'calc(var(--size-element-lg) + var(--spacing-3))',
   techniqueMarkLarge: 'calc(var(--size-element-lg) * 2)',
+  /** 홈 할 일 줄 머리 점 한 변(10px)과 「다음 할 일」 테두리 굵기(1.5px). 스펙 13 3 */
+  todoDot: 'calc(var(--spacing-2) + var(--spacing-0-5))',
+  todoDotRing: 'calc(var(--border-width) * 1.5)',
   /**
    * 영상 상자 모서리 18px(스펙 10 2-4). 개편 전 코드는 `var(--radius-md)`였는데 Astryx에 없는 변수라 0(각진 모서리)으로 그려졌다.
    */
