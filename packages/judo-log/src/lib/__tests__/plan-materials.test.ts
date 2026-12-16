@@ -14,8 +14,8 @@ import {
 } from '../plan-materials';
 
 describe('계획 재료는 가이드 원문에서만 온다', () => {
-  it('서서 하는 기술 21개(배대뒤치기·한팔업어치기·업어떨어뜨리기·밭다리걸기·모두걸기·발뒤축후리기·허리튀기·허리돌리기 포함), 누르기 6개·조르기 3개·꺾기 2개는 뺀다', () => {
-    expect(STANDING_GUIDE_IDS).toHaveLength(21);
+  it('서서 하는 기술 25개(배대뒤치기·한팔업어치기·업어떨어뜨리기·밭다리걸기·모두걸기·발뒤축후리기·허리튀기·허리돌리기·옆으로떨어뜨리기·어깨로메치기·안오금띄기·오금대떨어뜨리기 포함), 누르기 6개·조르기 3개·꺾기 2개는 뺀다', () => {
+    expect(STANDING_GUIDE_IDS).toHaveLength(25);
     expect(STANDING_GUIDE_IDS).toContain('tomoe-nage');
     [
       'kesa-gatame',
@@ -38,8 +38,8 @@ describe('계획 재료는 가이드 원문에서만 온다', () => {
   });
 
   it('가이드 없는 기술은 신호·힘 줄 곳이 비어 있다(지어내지 않는다)', () => {
-    expect(triggerParts('kata-guruma')).toEqual([]);
-    expect(cuePart('kata-guruma')).toBeUndefined();
+    expect(triggerParts('ko-soto-gake')).toEqual([]);
+    expect(cuePart('ko-soto-gake')).toBeUndefined();
     expect(cuePart('de-ashi-harai')).toBeUndefined(); // cue가 null인 가이드
     expect(cuePart('o-uchi-gari')?.text).toBe('깊이 디뎌 크게 후리기');
   });
@@ -65,15 +65,15 @@ describe('계획 재료는 가이드 원문에서만 온다', () => {
   it('기술 칩 순서: 최근 4주 태그 → 입문 → 나머지. 가이드 없는 태그는 빠진다', () => {
     const order = moveTechniqueOrder(
       [
-        { id: 'a', date: '2026-12-01', techniqueIds: ['tai-otoshi', 'kata-guruma'], unknownNotes: [] },
+        { id: 'a', date: '2026-12-01', techniqueIds: ['tai-otoshi', 'ko-soto-gake'], unknownNotes: [] },
         { id: 'b', date: '2026-12-08', techniqueIds: ['tai-otoshi', 'uchi-mata'], unknownNotes: [] },
         { id: 'c', date: '2026-10-01', techniqueIds: ['de-ashi-harai'], unknownNotes: [] },
       ],
       '2026-12-10',
     );
     expect(order.slice(0, 2)).toEqual(['tai-otoshi', 'uchi-mata']);
-    expect(order).toHaveLength(21);
-    expect(order).not.toContain('kata-guruma');
+    expect(order).toHaveLength(25);
+    expect(order).not.toContain('ko-soto-gake');
   });
 });
 
@@ -98,8 +98,8 @@ describe('계획과 함께 담기는 질문(설계 2-6)', () => {
     expect(texts({ kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'hiza-guruma' })).toEqual([
       'guide:무릎대돌리기는 대련에서 언제 걸면 잘 들어가요?',
     ]);
-    expect(texts({ kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'kata-guruma' })).toEqual([
-      'template:어깨로메치기는 대련에서 언제 걸면 잘 들어가요?',
+    expect(texts({ kind: 'moment', moment: 'move', shape: 'simple', techniqueId: 'ko-soto-gake' })).toEqual([
+      'template:발뒤축걸기는 대련에서 언제 걸면 잘 들어가요?',
     ]);
   });
 
