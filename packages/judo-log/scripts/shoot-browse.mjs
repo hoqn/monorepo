@@ -198,10 +198,11 @@ try {
     await o.close();
 
     // 가이드 없는 기술: 설명 첫 문장이 한 줄, 자세히 탭에 설명
-    const n = await open('#/tech/kata-guruma');
+    // 어깨로메치기는 가이드가 생겨(#60) 띄어치기로 바꿨다
+    const n = await open('#/tech/uki-otoshi');
     text = await body(n);
-    expect(text.includes('그대로 돌려 앞으로 떨어뜨리는 기술이에요') && text.includes('자세히'), '가이드 없는 기술: 한 줄(설명 첫 문장, 해요체)과 자세히 탭');
-    await shot(n, 'kata-guruma');
+    expect(text.includes('중심만으로 앞으로 떨어뜨리는 기술이에요') && text.includes('자세히'), '가이드 없는 기술: 한 줄(설명 첫 문장, 해요체)과 자세히 탭');
+    await shot(n, 'uki-otoshi');
     await n.close();
 
     await narrow('#/tech/seoi-nage', async () => { await sleep(800); }, 'seoi');

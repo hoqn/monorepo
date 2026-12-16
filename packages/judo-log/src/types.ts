@@ -60,7 +60,7 @@ export interface Technique {
  * 카드 유형. 유도는 절차 기억이라 단어장식 앞뒤 뒤집기로는 안 되고,
  * 기획서 5장의 네 갈래 + 사용자가 직접 쓴 "내 메모"로 나눈다.
  */
-export type CardType = '명칭' | '순서' | '상황' | '심상' | '내 메모';
+export type CardType = '명칭' | '순서' | '상황' | '심상' | '내 메모' | '사범님 답';
 
 /** 복습 자기평가. 지하철에서 고민하지 않도록 3단계로만 받는다. */
 export type Grade = 0 | 1 | 2;
@@ -94,6 +94,8 @@ export interface Card {
   isSeed?: boolean;
   /** 「내 메모」 카드를 쓴 기록. 기록을 지우면 함께 지운다. 「순서」·「명칭」 카드는 기술당 한 장이라 넣지 않는다 */
   sessionId?: string;
+  /** 「사범님 답」 카드의 질문(스펙 14). 질문 문장·답이 바뀌면 이 카드의 front·back도 바꾼다 */
+  questionId?: string;
 }
 
 export interface Session {
@@ -182,6 +184,10 @@ export interface InstructorQuestion {
   addedAt: string;
   /** 「답 들었어요」를 누른 날 'YYYY-MM-DD'. 있으면 목록에서 빠진다. */
   answeredAt?: string;
+  /** 사범님 답(스펙 14). 앞뒤 공백 뺀 1~500자. 있으면 answeredAt도 있다 */
+  answer?: string;
+  /** 그 답으로 만든 「사범님 답」 카드 */
+  answerCardId?: string;
 }
 
 // ── 대련 한 장 계획(6라운드, 설계 docs/design-round4-sparring-plan.md 10장) ──

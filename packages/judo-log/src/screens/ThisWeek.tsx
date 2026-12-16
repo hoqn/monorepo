@@ -49,7 +49,11 @@ interface ThisWeekProps {
   onDownloadBackup: () => void;
   /** 「사범님께 물을 것」 중 답을 아직 못 들은 것. 새로 담은 것이 위(`newestFirst`) */
   questions: InstructorQuestion[];
-  onAnswerQuestion: (id: string) => void;
+  /** 「답 들었어요」: 답 적기 시트를 연다(스펙 14 2-1) */
+  onAnswerQuestion: (question: InstructorQuestion) => void;
+  /** 답이 적힌 질문 수. 하나라도 있으면 「들은 답 N개」 단추가 생긴다(스펙 14 3장) */
+  answeredCount: number;
+  onOpenAnswered: () => void;
   /** 「질문 적기」: 내 말로 적는 시트를 연다(스펙 12) */
   onWriteQuestion: () => void;
   /** 내 질문(origin 'mine')의 「고치기」 */
@@ -221,6 +225,8 @@ export default function ThisWeek({
   onDownloadBackup,
   questions,
   onAnswerQuestion,
+  answeredCount,
+  onOpenAnswered,
   onWriteQuestion,
   onEditQuestion,
   questionRevealSignal,
@@ -298,7 +304,7 @@ export default function ThisWeek({
           {q.origin === 'mine' ? (
             <Button label="고치기" variant="ghost" size="lg" onClick={() => onEditQuestion(q)} />
           ) : null}
-          <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q.id)} />
+          <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q)} />
         </HStack>
       </HStack>
     </VStack>
@@ -368,8 +374,12 @@ export default function ThisWeek({
           <Text type="supporting">도장에서 물어볼 걸 적어 두면 수련일에 여기 펼쳐져요.</Text>
         </>
       )}
-      <HStack>
+      <HStack gap={2} wrap="wrap">
         <Button label="질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
+        {/* 답 적힌 질문은 목록에서 빠진다. 다시 볼 곳(스펙 14 3장). 기술 없는 질문의 답도 여기서 */}
+        {answeredCount > 0 ? (
+          <Button label={`들은 답 ${answeredCount}개`} variant="ghost" size="lg" onClick={onOpenAnswered} />
+        ) : null}
       </HStack>
     </VStack>
   );

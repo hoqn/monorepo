@@ -55,7 +55,7 @@ import {
 } from './lib/router';
 import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
-import { isQueued, newestFirst, openQuestions } from './lib/questions';
+import { answeredQuestions, isQueued, newestFirst, openQuestions } from './lib/questions';
 import { GearIcon } from './components/GearIcon';
 import { FlowEntryContext, Reveal } from './components/Motion';
 import { useScreenScroll } from './components/ScrollMemory';
@@ -79,6 +79,8 @@ import PlanCard from './screens/PlanCard';
 import PlanChangeSheet from './screens/PlanChangeSheet';
 import PlanReflect from './screens/PlanReflect';
 import QuestionSheet, { type QuestionSheetTarget } from './screens/QuestionSheet';
+import AnswerSheet, { type AnswerSheetTarget } from './screens/AnswerSheet';
+import AnsweredSheet from './screens/AnsweredSheet';
 import {
   BLANK,
   answerFor,
@@ -510,6 +512,78 @@ function Shell() {
       }}
     />
   );
+  /**
+   * 사범님 답 적기·고치기 시트(스펙 14 2장)와 홈 「들은 답」 시트(3장). 답 고치기는 들은 답 시트 위에 겹쳐 뜨고,
+   * 닫으면 들은 답 시트가 그대로 있다. 답을 다 지워 들은 답이 없어지면 들은 답 시트도 닫힌다.
+   */
+  const [answerSheet, setAnswerSheet] = useState<{ key: number; isOpen: boolean; target: AnswerSheetTarget | null }>({
+    key: 0,
+    isOpen: false,
+    target: null,
+  });
+  const openAnswerSheet = (target: AnswerSheetTarget) => setAnswerSheet((s) => ({ key: s.key + 1, isOpen: true, target }));
+  const closeAnswerSheet = () => setAnswerSheet((s) => ({ ...s, isOpen: false }));
+  const [isAnsweredOpen, setAnsweredOpen] = useState(false);
+  const answered = answeredQuestions(state.questions);
+  /** 「답 없이 목록에서 빼기」: 예전 「답 들었어요」 그대로 */
+  const skipAnswer = (id: string) => {
+    answerQuestion(id);
+    notify(
+      {
+        body: '목록에서 뺐어요',
+        // 되돌리기가 붙어 있어 알림(3초)보다 길게 둔다. 기록 되돌리기와 같은 8초
+        autoHideDuration: 8000,
+        endContent: <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />,
+      },
+      'question-undo',
+    );
+  };
+  const answerSheetEl =
+    answerSheet.target === null ? null : (
+      <AnswerSheet
+        key={answerSheet.key}
+        isOpen={answerSheet.isOpen}
+        target={answerSheet.target}
+        onClose={closeAnswerSheet}
+        onAnswer={(id, answer) => {
+          app.answerWithText(id, answer);
+          closeAnswerSheet();
+          notify({ body: '답을 적었어요. 내일 복습에 나와요' });
+        }}
+        onSkip={(id) => {
+          closeAnswerSheet();
+          skipAnswer(id);
+        }}
+        onSave={(id, answer) => {
+          app.editAnswer(id, answer);
+          closeAnswerSheet();
+          notify({ body: '고쳤어요. 복습 카드도 바뀌었어요' });
+        }}
+        onDelete={(id) => {
+          const removed = app.deleteAnswer(id);
+          closeAnswerSheet();
+          if (removed === null) return;
+          notify(
+            {
+              body: '답을 지웠어요',
+              autoHideDuration: 5000,
+              endContent: (
+                <Button label="되돌리기" variant="secondary" size="lg" onClick={() => app.restoreAnswer(id, removed)} />
+              ),
+            },
+            'question-undo',
+          );
+        }}
+      />
+    );
+  const answeredSheetEl = (
+    <AnsweredSheet
+      isOpen={isAnsweredOpen && answered.length > 0}
+      questions={answered}
+      onEdit={(question) => openAnswerSheet({ kind: 'edit', question })}
+      onClose={() => setAnsweredOpen(false)}
+    />
+  );
   const backToTech = () => goBack(routeToPath({ name: 'tech' }));
   const closeOverlay = () => goBack(routeToPath(base));
   const exitFlow = () => goBack(routeToPath({ name: 'week' }));
@@ -553,6 +627,7 @@ function Shell() {
           onRehearsed={(card) => app.rehearseCard(card.id)}
           revealedCardId={detailFrom?.flow === 'review' ? detailFrom.cardId : undefined}
           onOpenTechnique={(id, cardId) => openTechniqueFromFlow(id, { flow: 'review', cardId })}
+          answeredOn={(questionId) => state.questions.find((q) => q.id === questionId)?.answeredAt}
           onExit={exitFlow}
         />
       );
@@ -724,6 +799,8 @@ function Shell() {
             ownQuestions={openQuestions(state.questions).filter((q) => q.origin === 'mine' && q.techniqueId === tech.id)}
             onWriteQuestion={() => openQuestionSheet({ kind: 'new', techniqueId: tech.id })}
             onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
+            answeredQuestions={answered.filter((q) => q.techniqueId === tech.id)}
+            onEditAnswer={(question) => openAnswerSheet({ kind: 'edit', question })}
           />
         );
       }
@@ -785,20 +862,9 @@ function Shell() {
             onWriteQuestion={() => openQuestionSheet({ kind: 'new' })}
             questionRevealSignal={questionReveal}
             onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
-            onAnswerQuestion={(id) => {
-              answerQuestion(id);
-              notify(
-                {
-                  body: '목록에서 뺐어요',
-                  // 되돌리기가 붙어 있어 알림(3초)보다 길게 둔다. 기록 되돌리기와 같은 8초
-                  autoHideDuration: 8000,
-                  endContent: (
-                    <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />
-                  ),
-                },
-                'question-undo',
-              );
-            }}
+            onAnswerQuestion={(question) => openAnswerSheet({ kind: 'answer', question })}
+            answeredCount={answered.length}
+            onOpenAnswered={() => setAnsweredOpen(true)}
           />
         );
     }
@@ -1005,6 +1071,8 @@ function Shell() {
       ) : null}
 
       {questionSheetEl}
+      {answeredSheetEl}
+      {answerSheetEl}
 
       <CheckinSheet
         isOpen={route.name === 'checkin'}

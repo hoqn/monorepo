@@ -1,4 +1,7 @@
-import type { InstructorQuestion, Moment } from '../types';
+import type { Card, InstructorQuestion, Moment } from '../types';
+import { addDays } from './date';
+import { FIRST_STEP } from './organize';
+import { intervalDays } from './scheduler';
 
 /**
  * 「사범님께 물을 것」 목록 다루기. 순수 함수라 테스트로 묶는다(`__tests__/questions.test.ts`).
@@ -22,7 +25,18 @@ function withoutAnswer(q: InstructorQuestion): InstructorQuestion {
   return rest;
 }
 
-/** 담기. 이미 열려 있으면 그대로, 답 들었던 것이면 다시 연다(새로 담은 날로). */
+/**
+ * 같은 기술·같은 문장 중 다시 쓸 줄: 열린 것이 먼저, 없으면 답 글 없이 뺀 것(다시 연다).
+ * 사범님 답이 적힌 줄은 다시 열지 않는다. 다시 열면 답과 카드가 어긋난다(스펙 14 1-2). 그때는 새 줄을 만든다.
+ */
+function reusable(list: InstructorQuestion[], techniqueId: string | undefined, text: string): InstructorQuestion | undefined {
+  return (
+    list.find((q) => same(q, techniqueId, text) && q.answeredAt === undefined) ??
+    list.find((q) => same(q, techniqueId, text) && q.answer === undefined)
+  );
+}
+
+/** 담기. 이미 열려 있으면 그대로, 답 들었던 것이면 다시 연다(새로 담은 날로). 사범님 답이 적힌 것은 그대로 두고 새 줄. */
 export function addQuestion(
   list: InstructorQuestion[],
   techniqueId: string,
@@ -30,7 +44,7 @@ export function addQuestion(
   today: string,
   newId: () => string,
 ): InstructorQuestion[] {
-  const existing = list.find((q) => same(q, techniqueId, text));
+  const existing = reusable(list, techniqueId, text);
   if (existing === undefined) {
     return [...list, { id: newId(), techniqueId, text, origin: 'guide', addedAt: today }];
   }
@@ -48,8 +62,9 @@ export function answerQuestion(list: InstructorQuestion[], id: string, today: st
   return list.map((q) => (q.id === id ? { ...q, answeredAt: today } : q));
 }
 
+/** 「답 없이 목록에서 빼기」 되돌리기. 사범님 답이 적힌 질문은 건드리지 않는다(카드와 어긋난다) */
 export function unanswerQuestion(list: InstructorQuestion[], id: string): InstructorQuestion[] {
-  return list.map((q) => (q.id === id ? withoutAnswer(q) : q));
+  return list.map((q) => (q.id === id && q.answer === undefined ? withoutAnswer(q) : q));
 }
 
 /** 계획과 함께 담을 질문 한 줄(설계 2-6). `plan-materials.ts`의 `questionsForPlan`이 만든다. */
@@ -62,7 +77,7 @@ export interface PlanQuestionDraft {
 
 /**
  * 계획을 확정할 때 질문을 담는다. 같은 기술·같은 문장의 열린 질문이 있으면 새로 담지 않고 그 질문을 계획에 잇는다
- * (설계 5-5 4). 답 들었던 질문은 다시 연다. 돌려주는 `ids`가 계획의 `questionIds`다.
+ * (설계 5-5 4). 답 들었던 질문은 다시 연다(사범님 답이 적힌 것은 새 줄, 스펙 14). 돌려주는 `ids`가 계획의 `questionIds`다.
  */
 export function addPlanQuestions(
   list: InstructorQuestion[],
@@ -74,7 +89,7 @@ export function addPlanQuestions(
   let next = list;
   const ids: string[] = [];
   drafts.forEach((d) => {
-    const existing = next.find((q) => same(q, d.techniqueId, d.text));
+    const existing = reusable(next, d.techniqueId, d.text);
     if (existing === undefined) {
       const q: InstructorQuestion = { id: newId(), text: d.text, origin: d.origin, planId, addedAt: today };
       if (d.techniqueId !== undefined) q.techniqueId = d.techniqueId;
@@ -120,13 +135,29 @@ export function addOwnQuestion(
 
 const isOpenMine = (q: InstructorQuestion) => q.origin === 'mine' && q.answeredAt === undefined;
 
-/** 내 질문 고치기. origin 'mine'이고 열린 것만. 문장이 비면 바꾸지 않는다. */
+/** 고칠 수 있는 내 질문: origin 'mine'이고, 열린 것 또는 사범님 답이 적힌 것(스펙 14. 답 없이 뺀 것은 지표라 그대로) */
+const isEditableMine = (q: InstructorQuestion) => q.origin === 'mine' && (q.answeredAt === undefined || q.answer !== undefined);
+
+/** 내 질문 고치기(목록만). 문장이 비면 바꾸지 않는다. 카드까지 맞추려면 `editOwnQuestionWithCard` */
 export function editOwnQuestion(list: InstructorQuestion[], id: string, text: string): InstructorQuestion[] {
   const clean = tidyQuestionText(text);
   if (clean === '') return list;
   const target = list.find((q) => q.id === id);
-  if (target === undefined || !isOpenMine(target) || target.text === clean) return list;
+  if (target === undefined || !isEditableMine(target) || target.text === clean) return list;
   return list.map((q) => (q.id === id ? { ...q, text: clean } : q));
+}
+
+/** 내 질문 고치기. 그 질문의 「사범님 답」 카드가 있으면 카드 앞면도 같이 바꾼다(간격은 그대로, 스펙 14 1-2) */
+export function editOwnQuestionWithCard<S extends AnswerState>(state: S, id: string, text: string): S {
+  const questions = editOwnQuestion(state.questions, id, text);
+  if (questions === state.questions) return state;
+  const target = questions.find((q) => q.id === id);
+  const cardId = target?.answerCardId;
+  return {
+    ...state,
+    questions,
+    cards: cardId === undefined || target === undefined ? state.cards : state.cards.map((c) => (c.id === cardId ? { ...c, front: target.text } : c)),
+  };
 }
 
 /** 내 질문 지우기. origin 'mine'이고 열린 것만(답 들은 기록은 지표라 남긴다). 되돌리기용으로 지운 것과 자리를 돌려준다. */
@@ -156,4 +187,122 @@ export function newestFirst(list: InstructorQuestion[]): InstructorQuestion[] {
     .map((q, i) => ({ q, i }))
     .sort((a, b) => (a.q.addedAt === b.q.addedAt ? b.i - a.i : a.q.addedAt < b.q.addedAt ? 1 : -1))
     .map(({ q }) => q);
+}
+
+/* ── 사범님 답(스펙 14) ── */
+
+/** 질문과 카드를 함께 바꾸는 함수가 받는 상태. `AppState`가 이 꼴을 품는다 */
+export interface AnswerState {
+  questions: InstructorQuestion[];
+  cards: Card[];
+}
+
+/** 사범님 답 최대 길이(입력칸 `maxLength`) */
+export const ANSWER_MAX = 500;
+
+/** 답 다듬기: 앞뒤 공백만 뺀다. 줄바꿈은 남긴다(사범님 말을 여러 줄로 적는다. 질문과 다르다). 500자에서 자른다 */
+export function tidyAnswerText(text: string): string {
+  return text.trim().slice(0, ANSWER_MAX).trim();
+}
+
+/** 답이 적힌 질문. 새로 들은 것이 위(`answeredAt` 내림차순, 같은 날이면 목록 뒤쪽 것이 위) */
+export function answeredQuestions(list: InstructorQuestion[]): InstructorQuestion[] {
+  return list
+    .map((q, i) => ({ q, i }))
+    .filter(({ q }) => q.answer !== undefined && q.answeredAt !== undefined)
+    .sort((a, b) => {
+      const x = a.q.answeredAt ?? '';
+      const y = b.q.answeredAt ?? '';
+      return x === y ? b.i - a.i : x < y ? 1 : -1;
+    })
+    .map(({ q }) => q);
+}
+
+/**
+ * 답 적기. 열린 질문에 answer·answeredAt을 넣고 「사범님 답」 카드 한 장을 만든다(첫 복습은 내일, 「내 메모」와 같은 첫 간격).
+ * 이미 답이 있거나, 열린 질문이 아니거나, 답이 비면 아무것도 안 한다.
+ */
+export function answerWithText<S extends AnswerState>(
+  state: S,
+  id: string,
+  answer: string,
+  today: string,
+  newCardId: () => string,
+): S {
+  const clean = tidyAnswerText(answer);
+  const q = state.questions.find((x) => x.id === id);
+  if (clean === '' || q === undefined || q.answer !== undefined || q.answeredAt !== undefined) return state;
+  const card: Card = {
+    id: newCardId(),
+    type: '사범님 답',
+    front: q.text,
+    back: clean,
+    step: FIRST_STEP,
+    dueDate: addDays(today, intervalDays(FIRST_STEP)),
+    questionId: q.id,
+  };
+  if (q.techniqueId !== undefined) card.techniqueId = q.techniqueId;
+  return {
+    ...state,
+    questions: state.questions.map((x) =>
+      x.id === id ? { ...x, answeredAt: today, answer: clean, answerCardId: card.id } : x,
+    ),
+    cards: [...state.cards, card],
+  };
+}
+
+/** 답 고치기. answer와 카드 back을 바꾼다. step·dueDate는 그대로. 비거나 같으면 그대로 */
+export function editAnswer<S extends AnswerState>(state: S, id: string, answer: string): S {
+  const clean = tidyAnswerText(answer);
+  const q = state.questions.find((x) => x.id === id);
+  if (clean === '' || q === undefined || q.answer === undefined || q.answer === clean) return state;
+  return {
+    ...state,
+    questions: state.questions.map((x) => (x.id === id ? { ...x, answer: clean } : x)),
+    cards:
+      q.answerCardId === undefined
+        ? state.cards
+        : state.cards.map((c) => (c.id === q.answerCardId ? { ...c, back: clean } : c)),
+  };
+}
+
+export interface RemovedAnswer {
+  answer: string;
+  /** 카드가 이미 없던 질문(짝이 깨진 백업)이면 null */
+  card: Card | null;
+  /** 카드가 있던 자리(되돌릴 때 같은 자리에) */
+  index: number;
+}
+
+/** 답 지우기. answer·answerCardId를 빼고 카드를 지운다. answeredAt은 남긴다(지표). 되돌리기용으로 지운 답과 카드를 돌려준다 */
+export function deleteAnswer<S extends AnswerState>(state: S, id: string): { state: S; removed: RemovedAnswer | null } {
+  const q = state.questions.find((x) => x.id === id);
+  if (q === undefined || q.answer === undefined) return { state, removed: null };
+  const index = q.answerCardId === undefined ? -1 : state.cards.findIndex((c) => c.id === q.answerCardId);
+  const card = index < 0 ? null : (state.cards[index] ?? null);
+  const { answer: _answer, answerCardId: _card, ...rest } = q;
+  return {
+    state: {
+      ...state,
+      questions: state.questions.map((x) => (x.id === id ? rest : x)),
+      cards: card === null ? state.cards : state.cards.filter((_, i) => i !== index),
+    },
+    removed: { answer: q.answer, card, index },
+  };
+}
+
+/** 지운 답 되돌리기. 같은 답, 같은 카드(같은 id·간격)가 같은 자리에 돌아온다. 그새 다른 답이 적혔으면 그대로 */
+export function restoreAnswer<S extends AnswerState>(state: S, id: string, removed: RemovedAnswer): S {
+  const q = state.questions.find((x) => x.id === id);
+  if (q === undefined || q.answer !== undefined) return state;
+  const { card } = removed;
+  const hasCard = card !== null && !state.cards.some((c) => c.id === card.id);
+  const at = Math.min(Math.max(removed.index, 0), state.cards.length);
+  return {
+    ...state,
+    questions: state.questions.map((x) =>
+      x.id === id ? { ...x, answer: removed.answer, ...(card !== null ? { answerCardId: card.id } : {}) } : x,
+    ),
+    cards: hasCard ? [...state.cards.slice(0, at), card, ...state.cards.slice(at)] : state.cards,
+  };
 }
