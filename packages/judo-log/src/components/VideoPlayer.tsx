@@ -729,10 +729,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const shortcuts = shortcutsFor({ steps, scenes });
   /**
    * 멈춘 프레임이거나 막대를 끄는 중이면 지금 자리의 장면 이름. 재생 중에는 없다. ±0.2초·막대로 경계를 넘으면 바뀐다(따로 알리지 않는다).
-   * 영상 위가 아니라 **영상 바로 아래 줄**에 보인다(YouTube RMF 「Overlays and frames」). 줄 자리는 바로 가기가 있는 영상에 늘 잡아 둔다
-   * (멈출 때 아래 도구 줄이 밀리지 않게)
+   * 영상 위가 아니라 **바로 가기 줄 맨 앞**(「바로 가기」 머리말 자리)에 보인다(YouTube RMF 「Overlays and frames」, 스펙 13 1-2).
+   * 머리말 칸은 고정 폭이라 멈춰도 칩·도구 줄이 밀리지 않는다
    */
   const sceneName = isStepping || isScrubbing ? (activeMark?.label ?? sceneAt(scenes, pos)?.label) : undefined;
+  /** 머리말 칸 폭을 잡을 글들: 이 영상에서 나올 수 있는 장면 이름 전부(멈출 때 칩이 옆으로 밀리지 않게) */
+  const sceneLabels = [...new Set([...shortcuts, ...scenes].map((m) => m.label))];
   /**
    * 막대가 흐린 까닭 말풍선. 영상이 나오기 시작하면(재생 중이거나 한 번 걷혔으면) 내린다(S씨 써 보기 5). 비교 시트에서 영상이
    * 이미 돌고 있는데 덮개 시간 동안 말풍선이 떠 있었다. 그 사이 막대는 흐린 채 말없이 기다린다
@@ -830,15 +832,6 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
           </div>
         </AspectRatio>
       </div>
-      {shortcuts.length > 0 ? (
-        <HStack gap={2} vAlign="center" style={{ minHeight: 'var(--spacing-6)' }}>
-          {sceneName !== undefined ? (
-            <span data-scene-name="">
-              <Token label={sceneName} />
-            </span>
-          ) : null}
-        </HStack>
-      ) : null}
       {/*
         영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
         (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
@@ -862,12 +855,17 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       {/*
         「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 둔다(나중에 생기면 도구 줄이 밀린다).
         준비 중에도 누를 수 있다: 누른 자리를 기억했다가 준비되면 간다(`jumpTo`). 그동안 머리말 자리에 「준비 중…」.
+        멈춘 프레임의 장면 이름도 이 머리말 자리에 「바로 가기」 대신 보인다(스펙 13 1-2). 영상 아래 따로 두던 빈 줄을 걷었다.
+        플레이어 밖이다(YouTube RMF 「Overlays and frames」).
       */}
       {shortcuts.length > 0 ? (
         <MarkRow
           label="바로 가기"
           status="준비 중…"
           isStatusShown={isPreparing}
+          sceneName={sceneName}
+          sceneLabels={sceneLabels}
+          isNarrow={isNarrow}
           marks={shortcuts}
           active={activeMark}
           isDisabled={!canPlay || hasError}
@@ -969,16 +967,21 @@ const MARK_CHIP_ACTIVE: CSSProperties = {
 const isSameMark = (a: VideoMark | null, b: VideoMark) => a !== null && a.kind === b.kind && a.at === b.at;
 
 /**
- * 머리말 칸. 「바로 가기」와 준비 중 상태 글을 같은 칸에 겹쳐 두고 하나만 보인다. 칸 폭은 둘 중 넓은 쪽이라 글이 바뀌어도 칩이 옆으로 밀리지 않는다.
+ * 머리말 칸. 「바로 가기」·준비 중 상태 글·멈춘 장면 이름을 같은 칸에 겹쳐 두고 하나만 보인다. 칸 폭은 넓은 쪽(최소 4.5rem, 스펙 13 1-2)이라
+ * 글이 바뀌어도 칩이 옆으로 밀리지 않는다. 장면 이름은 이 영상에서 나올 수 있는 이름을 모두 보이지 않게 깔아 폭을 잡는다.
  */
-const MARK_HEAD: CSSProperties = { display: 'inline-grid', alignItems: 'center' };
+const MARK_HEAD: CSSProperties = { display: 'inline-grid', alignItems: 'center', justifyItems: 'start', minWidth: '4.5rem' };
 const MARK_HEAD_CELL: CSSProperties = { gridArea: '1 / 1', whiteSpace: 'nowrap' };
+const MARK_HEAD_SIZER: CSSProperties = { ...MARK_HEAD_CELL, visibility: 'hidden' };
 
 /** 「바로 가기: 짓기 · 걸기 · 느린 화면」. 누르면 그 자리로 가서 멈춘다(단계·장면 모두) */
 function MarkRow({
   label,
   status,
   isStatusShown,
+  sceneName,
+  sceneLabels,
+  isNarrow,
   marks,
   active,
   isDisabled,
@@ -988,20 +991,44 @@ function MarkRow({
   /** 머리말 자리의 상태 글. 보이지 않을 때도 칸 폭을 잡아 둔다 */
   status: string;
   isStatusShown: boolean;
+  /** 멈춘 프레임의 장면 이름. 있으면 「바로 가기」 대신 보인다(상태 글이 먼저) */
+  sceneName: string | undefined;
+  /** 칸 폭을 잡을 장면 이름들 */
+  sceneLabels: readonly string[];
+  /**
+   * 폭 360 미만. 머리말 칸이 장면 이름 폭(「다리 가까이」 약 80px)을 잡아 320에서 칩 셋이 둘째 줄로 밀렸다.
+   * 좁을 때만 칸 사이를 4px로 줄여 한 줄에 둔다(스펙 13 확인 2: 320 바로 가기 줄 아래 끝 ≤ 488)
+   */
+  isNarrow: boolean;
   marks: VideoMark[];
   /** 방금 누른 바로 가기. 그 칩만 눌린 표시 */
   active: VideoMark | null;
   isDisabled: boolean;
   onJump: (mark: VideoMark) => void;
 }) {
+  const isSceneShown = !isStatusShown && sceneName !== undefined;
+  const isLabelShown = !isStatusShown && !isSceneShown;
   return (
-    <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={label}>
+    <HStack gap={isNarrow ? 1 : 2} vAlign="center" wrap="wrap" role="group" aria-label={label}>
       <span style={MARK_HEAD}>
-        <span style={{ ...MARK_HEAD_CELL, visibility: isStatusShown ? 'hidden' : 'visible' }} aria-hidden={isStatusShown}>
+        {sceneLabels.map((s) => (
+          <span key={s} style={MARK_HEAD_SIZER} aria-hidden>
+            <Token label={s} />
+          </span>
+        ))}
+        <span style={{ ...MARK_HEAD_CELL, visibility: isLabelShown ? 'visible' : 'hidden' }} aria-hidden={!isLabelShown}>
           <Text type="supporting">{label}</Text>
         </span>
         <span style={{ ...MARK_HEAD_CELL, visibility: isStatusShown ? 'visible' : 'hidden' }} data-mark-status="" aria-hidden={!isStatusShown}>
           <Text type="supporting">{status}</Text>
+        </span>
+        {/* 장면 이름은 바뀔 때 스크린리더가 읽는다. 알림 칸은 늘 두고, 이름이 있을 때만 안에 그린다 */}
+        <span style={MARK_HEAD_CELL} aria-live="polite">
+          {isSceneShown ? (
+            <span data-scene-name="">
+              <Token label={sceneName} />
+            </span>
+          ) : null}
         </span>
       </span>
       {marks.map((m) => (

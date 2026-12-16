@@ -134,21 +134,24 @@ export default function Detail({
 
   return (
     <VStack gap={5}>
-      <HStack gap={3} vAlign="center">
-        <TechniqueMark tech={tech} isLarge />
-        <VStack gap={1}>
-          <Heading level={1}>{tech.ko}</Heading>
-          {/* 일본어 읽기 · 도장에서 부르는 이름 한 줄(3차 써 보기 Z씨 결정 9). 한자·로마자는 자세히 맨 아래 「다른 이름」(기술 찾아보기 2차 4).
-              320에서도 말줄임 없이 줄바꿈 */}
-          {subLine !== null ? <Text type="supporting">{subLine}</Text> : null}
-        </VStack>
-      </HStack>
+      {/* 이름 덩어리: 그림 칸은 기술 카드와 같은 56px, 꼬리표는 이름 바로 아래 8px(스펙 13 1-1). 첫 화면에 영상 아래 줄이 더 든다 */}
+      <VStack gap={2}>
+        <HStack gap={3} vAlign="center">
+          <TechniqueMark tech={tech} />
+          <VStack gap={1}>
+            <Heading level={1}>{tech.ko}</Heading>
+            {/* 일본어 읽기 · 도장에서 부르는 이름 한 줄(3차 써 보기 Z씨 결정 9). 한자·로마자는 자세히 맨 아래 「다른 이름」(기술 찾아보기 2차 4).
+                320에서도 말줄임 없이 줄바꿈 */}
+            {subLine !== null ? <Text type="supporting">{subLine}</Text> : null}
+          </VStack>
+        </HStack>
 
-      <HStack gap={2} wrap="wrap">
-        <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} style={INFO_TAG} />
-        {tech.isCore === true ? <Token label="입문" style={INFO_TAG} /> : null}
-        {recordTag !== null ? <Token label={recordTag} style={RECORD_TAG} /> : null}
-      </HStack>
+        <HStack gap={2} wrap="wrap">
+          <Token label={`${groupOf(tech.category)} · ${CATEGORY_LABEL[tech.category]}`} style={INFO_TAG} />
+          {tech.isCore === true ? <Token label="입문" style={INFO_TAG} /> : null}
+          {recordTag !== null ? <Token label={recordTag} style={RECORD_TAG} /> : null}
+        </HStack>
+      </VStack>
 
       {/* 안전 줄: 상자 없이 붉은 아이콘(포인트 c) + 본문 글자(스펙 10 2-4) */}
       {tech.isForbidden === true ? (
