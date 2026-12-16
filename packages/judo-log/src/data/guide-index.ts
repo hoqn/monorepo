@@ -39,7 +39,7 @@ export const GUIDE_SAFETY_LEVEL: Record<string, 'high' | 'normal'> = {
   'okuri-eri-jime': 'high',
   'ude-garami': 'high',
   'yoko-otoshi': 'high',
-  'kata-guruma': 'normal',
+  'kata-guruma': 'high',
   'sumi-gaeshi': 'high',
   'tani-otoshi': 'high',
 };

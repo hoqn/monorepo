@@ -47,7 +47,7 @@ describe('기술 가이드 원본(docs/content/technique-guides.json) 불러오�
     expect(GUIDE_SAFETY_LEVEL).toEqual(Object.fromEntries(guides.map((g) => [g.techniqueId, g.safety.level])));
   });
 
-  it('안전 high는 밭다리후리기·허리후리기·허벅다리걸기, 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기와 업어떨어뜨리기·밭다리걸기, 허리튀기, 죽지걸어조르기·팔얽어비틀기, 옆으로떨어뜨리기·안오금띄기·오금대떨어뜨리기다', () => {
+  it('안전 high는 밭다리후리기·허리후리기·허벅다리걸기, 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기와 업어떨어뜨리기·밭다리걸기, 허리튀기, 죽지걸어조르기·팔얽어비틀기, 옆으로떨어뜨리기·어깨로메치기·안오금띄기·오금대떨어뜨리기다', () => {
     expect(guides.filter((g) => g.safety.level === 'high').map((g) => g.techniqueId)).toEqual([
       'o-soto-gari',
       'harai-goshi',
@@ -62,6 +62,7 @@ describe('기술 가이드 원본(docs/content/technique-guides.json) 불러오�
       'okuri-eri-jime',
       'ude-garami',
       'yoko-otoshi',
+      'kata-guruma',
       'sumi-gaeshi',
       'tani-otoshi',
     ]);
