@@ -478,6 +478,25 @@ export const VIDEO_SCENES: Readonly<Record<string, readonly VideoMark[]>> = {
     { at: 32.75, label: '짓기', kind: 'step' },
     { at: 33.25, label: '걸기', kind: 'step' },
   ],
+  // 어깨누르기
+  'zQR3IOXxO_Q': [
+    { at: 16.25, label: '옆에서', kind: 'scene', isShortcut: true },
+    { at: 38.25, label: '뒤 가까이', kind: 'scene', isShortcut: true },
+  ],
+  // 세로누르기
+  '55-rFmBx53g': [
+    { at: 15.75, label: '옆에서', kind: 'scene', isShortcut: true },
+    { at: 35.75, label: '뒤 가까이', kind: 'scene', isShortcut: true },
+  ],
+  // 죽지걸어조르기
+  'EiqyoVcIAi8': [
+    { at: 31.5, label: '옆에서', kind: 'scene', isShortcut: true },
+    { at: 40.75, label: '옆 가까이', kind: 'scene', isShortcut: true },
+  ],
+  // 팔얽어비틀기
+  'AIlTvZb4RlE': [
+    { at: 12.75, label: '옆 가까이', kind: 'scene', isShortcut: true },
+  ],
 };
 
 /** 한 영상의 단계·장면 자리. 시간 순. 없으면 둘 다 빈 배열(화면은 바로 가기 줄·눈금·장면 이름을 숨긴다) */
