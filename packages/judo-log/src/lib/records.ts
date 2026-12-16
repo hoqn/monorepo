@@ -54,7 +54,8 @@ function owned(state: AppState, session: Session, removed: string[]) {
   new Set(removed).forEach((techniqueId) => {
     const isShared = others.some((s) => s.techniqueIds.includes(techniqueId));
     state.cards.forEach((card) => {
-      if (card.techniqueId !== techniqueId || card.isSeed === true || card.planId !== undefined) return;
+      // 「사범님 답」 카드는 기록이 아니라 질문에 딸린다(스펙 14). 기록을 지워도 남긴다
+      if (card.techniqueId !== techniqueId || card.isSeed === true || card.planId !== undefined || card.questionId !== undefined) return;
       if (isMemoCard(card) ? card.sessionId === session.id : !isShared) cardIds.add(card.id);
     });
     const list: TechniqueNote[] = state.notes[techniqueId] ?? [];

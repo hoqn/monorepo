@@ -77,6 +77,12 @@ export function startOfWeek(date: DateString): DateString {
   return addDays(date, -((weekday + 6) % 7));
 }
 
+/** "12월 4일" 요일 없는 날짜(스펙 14 들은 답) */
+export function formatMonthDay(date: DateString): string {
+  const d = toDate(date);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
 /** "12/4 (목)" 짧은 표기 */
 export function formatShortDate(date: DateString): string {
   const d = toDate(date);

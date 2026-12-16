@@ -12,6 +12,7 @@ import { Token } from '@astryxdesign/core/Token';
 import { Card } from '@astryxdesign/core/Card';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Divider } from '@astryxdesign/core/Divider';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import type { InstructorQuestion, Technique, TechniqueNote } from '../types';
 import { CATEGORY_LABEL, groupOf } from '../data/techniques';
@@ -19,7 +20,8 @@ import { GUIDE_SAFETY_LEVEL } from '../data/guide-index';
 import { confusableOf, orderedFor } from '../data/confusables';
 import { byId } from '../data/techniques';
 import { josa } from '../lib/josa';
-import { formatKoreanDate } from '../lib/date';
+import { formatKoreanDate, formatMonthDay } from '../lib/date';
+import { ANSWER_TEXT } from './AnsweredSheet';
 import { createTermMarker, glanceFromTechnique, hideHanjaInParens, termsIn, type TermHit } from '../lib/glance';
 import TermText, { TermSegments } from '../components/TermText';
 import { headerSubLine, otherNamesLine, recordCountLabel } from '../lib/name-display';
@@ -68,6 +70,9 @@ interface DetailProps extends AskProps {
   /** 「내 말로 질문 적기」: 이 기술의 질문으로 담는 시트 */
   onWriteQuestion: () => void;
   onEditQuestion: (question: InstructorQuestion) => void;
+  /** 이 기술의 답 적힌 질문(출처 상관없이, 새로 들은 것이 위, 스펙 14 4장) */
+  answeredQuestions: InstructorQuestion[];
+  onEditAnswer: (question: InstructorQuestion) => void;
 }
 
 /**
@@ -83,6 +88,8 @@ interface DetailProps extends AskProps {
 /** 상세 꼬리표(2차 손질 3): 분류·입문은 옅은 바탕에 보조 글자, 「내 기록 N번」만 남색 글자 + 남색 1px 테두리(다른 종류로 보이게) */
 const INFO_TAG = { backgroundColor: 'var(--color-background-muted)', color: 'var(--color-text-secondary)' } as const;
 const RECORD_TAG = MINE_TAG;
+/** 「들은 답」에서 바로 보이는 줄 수(스펙 14 4장, 홈 물을 것과 같은 3) */
+const VISIBLE_ANSWERS = 3;
 
 /** 안전 줄(시합 금지·관절기). 붉은 아이콘이 이 화면의 유일한 포인트 색이다 */
 function SafetyLine({ title, description }: { title: string; description: string }) {
@@ -114,9 +121,25 @@ export default function Detail({
   ownQuestions,
   onWriteQuestion,
   onEditQuestion,
+  answeredQuestions,
+  onEditAnswer,
 }: DetailProps) {
   const level = GUIDE_SAFETY_LEVEL[tech.id];
   const hasGuide = level !== undefined;
+  const answeredRows = (list: InstructorQuestion[]) =>
+    list.map((q, i) => (
+      <VStack key={q.id} gap={3}>
+        {i > 0 ? <Divider /> : null}
+        <VStack gap={1}>
+          <Text type="supporting">{q.text}</Text>
+          <Text style={ANSWER_TEXT}>{q.answer}</Text>
+          {q.answeredAt !== undefined ? <Text type="supporting">{formatMonthDay(q.answeredAt)}에 들음</Text> : null}
+        </VStack>
+        <HStack hAlign="end">
+          <Button label="고치기" variant="ghost" size="lg" onClick={() => onEditAnswer(q)} />
+        </HStack>
+      </VStack>
+    ));
   const [tab, setTab] = useState('자세히');
   const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
@@ -275,6 +298,25 @@ export default function Detail({
             <HStack>
               <Button label="내 말로 질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
             </HStack>
+            {/* 들은 답(스펙 14 4장): 이 기술의 답 적힌 질문. 셋보다 많으면 새것 셋만 두고 접는다 */}
+            {answeredQuestions.length > 0 ? (
+              <>
+                <Divider />
+                <Text type="label">들은 답</Text>
+                {answeredRows(answeredQuestions.slice(0, VISIBLE_ANSWERS))}
+                {answeredQuestions.length > VISIBLE_ANSWERS ? (
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger={<Text type="label">들은 답 {answeredQuestions.length - VISIBLE_ANSWERS}개 더 보기</Text>}
+                  >
+                    <VStack gap={3}>
+                      <Divider />
+                      {answeredRows(answeredQuestions.slice(VISIBLE_ANSWERS))}
+                    </VStack>
+                  </Collapsible>
+                ) : null}
+              </>
+            ) : null}
           </VStack>
         </Card>
       ) : null}

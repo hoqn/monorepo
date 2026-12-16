@@ -78,6 +78,11 @@ function sanitizeQuestions(value: unknown): InstructorQuestion[] {
     if (typeof q.planId === 'string') out.planId = q.planId;
     if (isMoment(q.moment)) out.moment = q.moment;
     if (typeof q.answeredAt === 'string' && ISO_DATE.test(q.answeredAt)) out.answeredAt = q.answeredAt;
+    // 사범님 답(스펙 14). 이 두 줄이 없으면 다시 열 때·백업을 가져올 때 답이 사라진다. 답은 답 들은 날이 있을 때만
+    if (out.answeredAt !== undefined && typeof q.answer === 'string' && q.answer.trim() !== '') {
+      out.answer = q.answer;
+      if (typeof q.answerCardId === 'string') out.answerCardId = q.answerCardId;
+    }
     return [out];
   });
 }
@@ -212,7 +217,24 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     // 스펙 8-6 선택 키. 없거나 비었으면 키를 만들지 않는다
     ...withReviewSeen(raw.reviewSeen),
   });
-  return syncPlanCards(linkMemos(state));
+  return syncPlanCards(linkMemos(pairAnswerCards(state)));
+}
+
+/**
+ * 사범님 답과 카드의 짝 맞추기(스펙 14 1-3). `answerCardId`가 가리키는 카드가 없으면 `answerCardId`만 뺀다(답 글은 남긴다).
+ * 반대로 질문이 없는 「사범님 답」 카드는 그대로 둔다(복습은 계속된다).
+ */
+function pairAnswerCards(state: AppState): AppState {
+  const ids = new Set(state.cards.map((c) => (isRecord(c) ? c.id : undefined)));
+  if (!state.questions.some((q) => q.answerCardId !== undefined && !ids.has(q.answerCardId))) return state;
+  return {
+    ...state,
+    questions: state.questions.map((q) => {
+      if (q.answerCardId === undefined || ids.has(q.answerCardId)) return q;
+      const { answerCardId: _gone, ...rest } = q;
+      return rest;
+    }),
+  };
 }
 
 /** v1이 만든 「순서」 카드 앞면은 반말이다. 같은 틀이면 해요체로 바꾼다. 사용자가 쓴 문장은 건드리지 않는다. */

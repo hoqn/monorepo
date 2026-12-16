@@ -18,6 +18,7 @@ import { createGlosser } from '../lib/term-gloss';
 import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
 import { hideKanji } from '../lib/name-display';
+import { formatMonthDay } from '../lib/date';
 import StepList from '../components/StepList';
 import { MINE_TAG } from '../components/tag-styles';
 import { APP_TOKENS } from '../design-tokens';
@@ -26,6 +27,8 @@ import { APP_TOKENS } from '../design-tokens';
 const FRONT = { fontSize: APP_TOKENS.homeTitleSize } as const;
 /** 떠올리기 남은 초: 크기 그대로, 남색 */
 const TIMER = { color: 'var(--color-text-accent)' } as const;
+/** 내가 쓴 뒷면은 적은 줄바꿈을 그대로 */
+const PRE_LINE = { whiteSpace: 'pre-line' } as const;
 
 /** 기획서 5장 — 심상 카드는 30초. 프로토타입의 10초는 데모용이었다. */
 const MENTAL_SECONDS = 30;
@@ -58,6 +61,8 @@ interface ReviewProps {
   onRehearsed: (card: Card) => void;
   /** 답을 연 뒤 「○○ 영상과 설명 보기」(스펙 7-1). 상세에서 돌아오면 `revealedCardId` 카드는 답이 열린 채다 */
   onOpenTechnique: (techniqueId: string, cardId: string) => void;
+  /** 「사범님 답」 카드의 질문에서 답 들은 날(스펙 14 5장). 질문이 없으면 undefined */
+  answeredOn?: (questionId: string) => string | undefined;
   revealedCardId?: string;
   onExit: () => void;
 }
@@ -73,6 +78,7 @@ export default function Review({
   repeatOf,
   onRehearsed,
   onOpenTechnique,
+  answeredOn,
   revealedCardId,
   onExit,
 }: ReviewProps) {
@@ -87,6 +93,15 @@ export default function Review({
   useScrollTopOn(String(index));
   const tech = useMemo(() => (card?.techniqueId === undefined ? undefined : byId(card.techniqueId)), [card]);
   const isMental = card?.type === '심상';
+  const isWritten = card?.type === '내 메모' || card?.type === '사범님 답';
+  const answeredDate =
+    card?.type === '사범님 답' && card.questionId !== undefined ? answeredOn?.(card.questionId) : undefined;
+  const writtenLine =
+    card?.type === '내 메모' && card.memoDate !== undefined
+      ? `${card.memoDate}에 쓴 거예요`
+      : answeredDate !== undefined
+        ? `${formatMonthDay(answeredDate)}에 들은 답이에요`
+        : null;
   const plan = card?.planId === undefined ? undefined : plans.find((p) => p.id === card.planId);
   /**
    * 활성 계획 카드는 간격 반복을 따르지 않아 세 평가와 「N일 후」가 실제와 다르다. 그래서 「다음」 하나만 둔다.
@@ -245,10 +260,17 @@ export default function Review({
                       <Text type="large">얼마나 선명했어요?</Text>
                     ) : (
                       <VStack gap={2}>
-                        <Text type="large">{card.type === '내 메모' ? (card.back ?? '') : hideKanji(card.back ?? '')}</Text>
-                        {card.type === '내 메모' && card.memoDate !== undefined ? (
+                        {/* 내가 쓴 글(「내 메모」·「사범님 답」)은 한자 숨기기를 거치지 않고 줄바꿈 그대로(스펙 14 5장) */}
+                        {isWritten ? (
+                          <Text type="large" style={PRE_LINE}>
+                            {card.back ?? ''}
+                          </Text>
+                        ) : (
+                          <Text type="large">{hideKanji(card.back ?? '')}</Text>
+                        )}
+                        {writtenLine !== null ? (
                           <Text size="sm" color="secondary">
-                            {card.memoDate}에 쓴 거예요
+                            {writtenLine}
                           </Text>
                         ) : null}
                       </VStack>

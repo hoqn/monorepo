@@ -228,7 +228,7 @@ export function useAppState() {
   );
 
   const editOwnQuestion = useCallback((id: string, text: string) => {
-    setState((prev) => ({ ...prev, questions: questions.editOwnQuestion(prev.questions, id, text) }));
+    setState((prev) => questions.editOwnQuestionWithCard(prev, id, text));
   }, []);
 
   /** 내 질문 지우기. 되돌리기용으로 지운 것과 자리를 돌려준다(없으면 null) */
@@ -245,6 +245,32 @@ export function useAppState() {
 
   const restoreQuestion = useCallback((removed: { question: InstructorQuestion; index: number }) => {
     setState((prev) => ({ ...prev, questions: questions.restoreQuestion(prev.questions, removed) }));
+  }, []);
+
+  /** 사범님 답 적기(스펙 14). 질문은 목록에서 빠지고 「사범님 답」 카드 한 장이 생긴다(첫 복습 내일) */
+  const answerWithText = useCallback((id: string, answer: string) => {
+    const cardId = createId('card');
+    const today = todayISO();
+    setState((prev) => questions.answerWithText(prev, id, answer, today, () => cardId));
+  }, []);
+
+  /** 사범님 답 고치기. 카드 뒷면도 바뀌고 간격은 그대로 */
+  const editAnswer = useCallback((id: string, answer: string) => {
+    setState((prev) => questions.editAnswer(prev, id, answer));
+  }, []);
+
+  /** 사범님 답 지우기. 되돌리기용으로 지운 답과 카드를 돌려준다(없으면 null). 판단은 지금 값으로, 쓰기는 앞 값 위에 */
+  const deleteAnswer = useCallback(
+    (id: string) => {
+      const { removed } = questions.deleteAnswer(state, id);
+      if (removed !== null) setState((prev) => questions.deleteAnswer(prev, id).state);
+      return removed;
+    },
+    [state],
+  );
+
+  const restoreAnswer = useCallback((id: string, removed: questions.RemovedAnswer) => {
+    setState((prev) => questions.restoreAnswer(prev, id, removed));
   }, []);
 
   /**
@@ -369,6 +395,10 @@ export function useAppState() {
     editOwnQuestion,
     deleteOwnQuestion,
     restoreQuestion,
+    answerWithText,
+    editAnswer,
+    deleteAnswer,
+    restoreAnswer,
     savePlan,
     dismissPlanSuggestion,
     editPlanSentence,
