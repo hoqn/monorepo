@@ -56,6 +56,8 @@ import {
 import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
 import { answeredQuestions, isQueued, newestFirst, openQuestions } from './lib/questions';
+import { dismissOn, dojoDayOf, isDismissedOn } from './lib/dojo-day';
+import { mirrorOpenQuestionCount } from './lib/question-mirror';
 import { GearIcon } from './components/GearIcon';
 import { FlowEntryContext, Reveal } from './components/Motion';
 import { useScreenScroll } from './components/ScrollMemory';
@@ -313,6 +315,27 @@ function Shell() {
   const isLightWeek = isReturn || isReturnWeek(state.sessions, today);
   const rhythm = useMemo(() => rhythmOf(sessionDates, state.restWeeks, today), [sessionDates, state.restWeeks, today]);
   const rhythmText = rhythmLabel(rhythm, isReturn);
+
+  // ── 「도장 가는 날」 카드(질문 알림 1단계, 서버 없이). 앱을 열 때·다시 그릴 때 그 시각으로 정한다 ──
+  const openQuestionCount = openQuestions(state.questions).length;
+  /** 이 화면에서 「닫기」를 누른 날. 저장소에 못 적어도 그날 이 화면에서는 닫힌다 */
+  const [dojoDismissedOn, setDojoDismissedOn] = useState<string | null>(null);
+  const dojoDayKind = dojoDayOf({
+    today,
+    hour: new Date().getHours(),
+    trainingWeekdays: state.settings.trainingWeekdays,
+    sessionDates,
+    restWeeks: state.restWeeks,
+  });
+  const dojoDay = dojoDayKind === null || dojoDismissedOn === today || isDismissedOn(today) ? null : dojoDayKind;
+  const dismissDojoDay = () => {
+    dismissOn(today);
+    setDojoDismissedOn(today);
+  };
+  // 다음 단계(Web Push)에서 서비스 워커가 읽을 물을 것 수. 실패해도 앱은 그대로
+  useEffect(() => {
+    void mirrorOpenQuestionCount(openQuestionCount);
+  }, [openQuestionCount]);
 
   // ── 첫 주 흐름(스펙 8-4). 기록 0개면 「처음이에요」 카드와 「첫 기록 남기기」, 첫 정리 전에는 계획 카드를 감춘다 ──
   const stage = firstWeekStage(state);
@@ -828,6 +851,8 @@ function Shell() {
             hideDeferred={isRest || isLightWeek}
             canOpenRhythm={canOpenRhythm(rhythm, isReturn, restCandidates(sessionDates, state.restWeeks, today))}
             onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
+            dojoDay={dojoDay}
+            onDismissDojoDay={dismissDojoDay}
             planCard={
               stage === 'first' ? (
                 <FirstTimeCard
