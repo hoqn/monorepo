@@ -243,7 +243,9 @@ try {
     await p.click('멈춤', 1500);
     text = await body(p);
     const hasStep = await p.eval(`['0.2초 뒤로', '0.2초 앞으로'].every((l) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === l))`);
-    expect(hasStep && text.includes('재생'), '멈추면 ‹ ›와 「재생」');
+    // 「↻ 반복」이 있는 영상은 도구 줄의 재생·소리가 아이콘만이라(10차 써 보기 6) 이름(aria-label)으로 본다
+    const hasPlay = await p.eval(`[...document.querySelectorAll('[aria-label="영상 도구"] button')].some((b) => b.getAttribute('aria-label') === '재생' || b.textContent.trim() === '재생')`);
+    expect(hasStep && hasPlay, '멈추면 ‹ ›와 「재생」');
     const before = (await p.eval(PROBE))?.t ?? 0;
     await p.click('0.2초 앞으로', 700);
     await p.click('0.2초 앞으로', 700);
@@ -603,7 +605,7 @@ try {
     await s.click('밭다리걸기', 900);
     text = await body(s);
     expect(text.includes('밭다리걸기는 아직 영상이 없어요'), '영상 없는 기술은 「밭다리걸기는 아직 영상이 없어요」');
-    expect(text.includes('밭다리후리기와 거의 같아 가려내기 어려워요.') && text.includes('밭다리걸기 가이드 · 핵심 포인트') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 차이 문장과 「물어볼 목록에 담기」');
+    expect(text.includes('밭다리후리기는 상대 다리를 후리고, 밭다리걸기는 후리지 않고') && text.includes('밭다리걸기 가이드 · 핵심 포인트') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 차이 문장과 「물어볼 목록에 담기」');
     expect(text.includes('걸기(가케): 오른다리를 상대 오른다리 바깥·뒤·위에서 내려'), '밭다리걸기 거는 곳이 비교 줄에');
     await shot(s, 'compare-osoto');
     await s.close();
@@ -710,8 +712,7 @@ try {
     const ROW = (label) => `(() => { const g = document.querySelector('[aria-label="${label}"]'); if (!g) return null; const bs = [...g.querySelectorAll('button')];
       const leaves = [...g.querySelectorAll('*')].filter((n) => n.children.length === 0 && n.textContent.trim() !== '');
       return { names: bs.map((b) => b.textContent.trim()), disabled: bs.map((b) => b.disabled || b.getAttribute('aria-disabled') === 'true'),
-        // 칩 줄: 「짓기→걸기 반복」 토글(10차 써 보기 6)은 칩 줄 끝에서 둘째 줄로 내려갈 수 있어 칩 줄 수에서 뺀다
-        rows: new Set(bs.filter((b) => b.textContent.trim() !== '짓기→걸기 반복').map((b) => Math.round(b.getBoundingClientRect().top))).size, top: Math.round(g.getBoundingClientRect().top),
+        rows: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, top: Math.round(g.getBoundingClientRect().top),
         right: Math.round(Math.max(...[...g.children].map((c) => c.getBoundingClientRect().right))), minH: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().height))),
         clipped: leaves.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent.trim() + ' ' + n.scrollWidth + '/' + n.clientWidth) }; })()`;
     const toTop = (p) => p.eval(`(() => { const r = document.querySelector('[data-video-stage]').getBoundingClientRect(); scrollBy(0, r.top - 8); return true; })()`);
@@ -736,11 +737,11 @@ try {
       await sleep(900);
     };
     const VIDEOS = [
-      // 칩 순서는 단계 먼저, 가까이 장면은 화면 이름(「발 크게」 등)으로(10차 써 보기 7·8). 짓기·걸기가 다 있으면 끝에 「짓기→걸기 반복」
-      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '짓기·걸기·발 크게·짓기→걸기 반복', marks: 10, pauseAt: 26, scene: '발 크게', extra: { pauseAt: 15, scene: '다리 크게', shot: 'leg' } },
-      { id: 'seoi-nage', name: '업어치기', row: '짓기·걸기·옆 크게·짓기→걸기 반복', marks: 12, pauseAt: 33, scene: '옆 크게' },
-      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기·짓기→걸기 반복', marks: 10, pauseAt: 13, scene: '발 크게' },
-      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 크게·짓기→걸기 반복', marks: 11, pauseAt: 13, scene: '느린 화면' },
+      // 칩 순서는 단계 먼저, 가까이 장면은 화면 이름(「발 크게」 등)으로(10차 써 보기 7·8). 「↻ 반복」은 칩 줄이 아니라 도구 줄(360 미만은 막대 줄)
+      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '짓기·걸기·발 크게', marks: 10, pauseAt: 26, scene: '발 크게', extra: { pauseAt: 15, scene: '다리 크게', shot: 'leg' } },
+      { id: 'seoi-nage', name: '업어치기', row: '짓기·걸기·옆 크게', marks: 12, pauseAt: 33, scene: '옆 크게' },
+      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 크게' },
+      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 크게', marks: 11, pauseAt: 13, scene: '느린 화면' },
     ];
     for (const [w, h] of [
       [375, 812],

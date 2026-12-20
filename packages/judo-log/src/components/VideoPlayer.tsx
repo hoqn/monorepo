@@ -150,6 +150,10 @@ const TOOL: CSSProperties = {
  * (전에는 그 폭이 모자라 320에서만 체크 없이 남색 채움이었다). 폭과 상관없이 같은 꼴이다.
  */
 const HALF_TOOL: CSSProperties = { ...TOOL, gap: 'var(--spacing-1)', paddingInline: 'var(--spacing-0-5)' };
+/** 막대 줄에 반복 단추를 함께 둘 때 막대 칸(남는 폭을 다 쓴다) */
+const SLIDER_CELL: CSSProperties = { flex: '1 1 0%', minWidth: 0 };
+/** 막대 줄 끝의 「↻ 반복」(360 미만): 제 폭만 */
+const REPEAT_BESIDE_SLIDER: CSSProperties = { ...HALF_TOOL, flex: 'none' };
 /**
  * 이보다 좁으면(Z씨 결정): 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
  * 0.5배 켜짐은 폭과 상관없이 「✓ 0.5배」(secondary + 체크) 한 꼴이다(6차 써 보기: 320에서만 남색 채움이라 다른 단추처럼 보였다).
@@ -909,6 +913,28 @@ export default function VideoPlayer({
   const isPreparing = isRequested && !hasRevealed && online && !hasError;
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
+  /*
+    「짓기→걸기 반복」 토글(10차 써 보기 6). 짓기·걸기 자리가 둘 다 있는 영상만. 보이는 이름은 「↻ 반복」, 화면 낭독기는 「짓기에서 걸기까지 반복」.
+    칩 줄 끝에 두면 320·375에서 칩이 두 줄이 되어 한눈에 카드가 첫 화면 밖으로 밀렸다(PO 결정: 도구 줄 오른쪽 끝).
+    폭 360 이상은 도구 줄 끝(재생·소리는 아이콘만, 이름은 aria-label). 360 미만은 도구 줄에 44px 단추 여섯이 안 들어가
+    (최소 약 310px > 288px) 막대 줄 오른쪽 끝에 둔다.
+  */
+  const repeatButton = (
+    <Button
+      label="짓기에서 걸기까지 반복"
+      variant="secondary"
+      size="lg"
+      // 도구 줄에서는 다른 단추처럼 남는 폭을 나눠 갖고, 막대 줄에서는 제 폭만(막대가 남는 폭을 쓴다)
+      style={isNarrow ? REPEAT_BESIDE_SLIDER : HALF_TOOL}
+      aria-pressed={isRepeating}
+      icon={isRepeating ? <Icon icon="check" /> : undefined}
+      isDisabled={!canPlay || hasError}
+      onClick={() => toggleRepeat(!isRepeating)}
+    >
+      <span aria-hidden="true">↻ 반복</span>
+    </Button>
+  );
+  const isToolsCompact = isNarrow || repeatRange !== undefined;
   const head = (
     <>
       {/* 높이 상한으로 폭을 줄여도 플레이어 세로가 최소 크기(200px) 밑으로 가지 않게 폭 하한을 둔다 */}
@@ -998,22 +1024,46 @@ export default function VideoPlayer({
         영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
         (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
       */}
-      <Slider
-        label="영상 위치"
-        isLabelHidden
-        width="100%"
-        min={0}
-        max={sliderMax}
-        step={FRAME_STEP_SECONDS}
-        value={Math.min(pos, sliderMax)}
-        isDisabled={!canStep || hasError}
-        disabledMessage={sliderDisabledMessage}
-        marks={sliderMarks}
-        valueDisplay="tooltip"
-        formatValue={formatVideoTime}
-        onChange={scrub}
-        onChangeEnd={scrubEnd}
-      />
+      {repeatRange !== undefined && isNarrow ? (
+        <HStack gap={2} vAlign="center">
+          <VStack style={SLIDER_CELL}>
+            <Slider
+              label="영상 위치"
+              isLabelHidden
+              width="100%"
+              min={0}
+              max={sliderMax}
+              step={FRAME_STEP_SECONDS}
+              value={Math.min(pos, sliderMax)}
+              isDisabled={!canStep || hasError}
+              disabledMessage={sliderDisabledMessage}
+              marks={sliderMarks}
+              valueDisplay="tooltip"
+              formatValue={formatVideoTime}
+              onChange={scrub}
+              onChangeEnd={scrubEnd}
+            />
+          </VStack>
+          {repeatButton}
+        </HStack>
+      ) : (
+        <Slider
+          label="영상 위치"
+          isLabelHidden
+          width="100%"
+          min={0}
+          max={sliderMax}
+          step={FRAME_STEP_SECONDS}
+          value={Math.min(pos, sliderMax)}
+          isDisabled={!canStep || hasError}
+          disabledMessage={sliderDisabledMessage}
+          marks={sliderMarks}
+          valueDisplay="tooltip"
+          formatValue={formatVideoTime}
+          onChange={scrub}
+          onChangeEnd={scrubEnd}
+        />
+      )}
       {/*
         「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 둔다(나중에 생기면 도구 줄이 밀린다).
         준비 중에도 누를 수 있다: 누른 자리를 기억했다가 준비되면 간다(`jumpTo`). 그동안 머리말 자리에 「준비 중…」.
@@ -1032,11 +1082,6 @@ export default function VideoPlayer({
           active={activeMark}
           isDisabled={!canPlay || hasError}
           onJump={jumpTo}
-          repeat={
-            repeatRange === undefined
-              ? undefined
-              : { isOn: isRepeating, onChange: toggleRepeat }
-          }
         />
       ) : null}
     </>
@@ -1082,7 +1127,7 @@ export default function VideoPlayer({
             variant="secondary"
             size="lg"
             style={TOOL}
-            isIconOnly={isNarrow}
+            isIconOnly={isToolsCompact}
             icon={<Icon icon={PlayIcon} />}
             isDisabled={!isUserPaused && isRequested}
             onClick={isUserPaused ? resume : play}
@@ -1093,7 +1138,7 @@ export default function VideoPlayer({
             variant="secondary"
             size="lg"
             style={TOOL}
-            isIconOnly={isNarrow}
+            isIconOnly={isToolsCompact}
             icon={<Icon icon={PauseIcon} />}
             onClick={pause}
           />
@@ -1113,11 +1158,12 @@ export default function VideoPlayer({
           variant="secondary"
           size="lg"
           style={TOOL}
-          isIconOnly={isNarrow}
+          isIconOnly={isToolsCompact}
           aria-pressed={!muted}
           icon={<Icon icon={muted ? SpeakerOffIcon : SpeakerOnIcon} />}
           onClick={() => setSound(muted)}
         />
+        {repeatRange !== undefined && !isNarrow ? repeatButton : null}
       </HStack>
     </>
   );
@@ -1208,7 +1254,6 @@ function MarkRow({
   active,
   isDisabled,
   onJump,
-  repeat,
 }: {
   label: string;
   /** 머리말 자리의 상태 글. 보이지 않을 때도 칸 폭을 잡아 둔다 */
@@ -1228,8 +1273,6 @@ function MarkRow({
   active: VideoMark | null;
   isDisabled: boolean;
   onJump: (mark: VideoMark) => void;
-  /** 「짓기→걸기 반복」 토글(짓기·걸기 자리가 둘 다 있는 영상만, 10차 써 보기 6) */
-  repeat?: { isOn: boolean; onChange: (on: boolean) => void };
 }) {
   const isSceneShown = !isStatusShown && sceneName !== undefined;
   const isLabelShown = !isStatusShown && !isSceneShown;
@@ -1268,19 +1311,6 @@ function MarkRow({
           onClick={() => onJump(m)}
         />
       ))}
-      {repeat !== undefined ? (
-        // 켜고 끄는 단추라 0.5배와 같은 꼴(secondary + 체크, aria-pressed). 칩 줄 끝에 둔다
-        <Button
-          label="짓기→걸기 반복"
-          variant="secondary"
-          size="lg"
-          style={MARK_CHIP}
-          aria-pressed={repeat.isOn}
-          icon={repeat.isOn ? <Icon icon="check" /> : undefined}
-          isDisabled={isDisabled}
-          onClick={() => repeat.onChange(!repeat.isOn)}
-        />
-      ) : null}
     </HStack>
   );
 }

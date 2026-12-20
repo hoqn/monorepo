@@ -40,7 +40,8 @@ const DETAIL = `(() => {
   const row = r(document.querySelector('[aria-label="바로 가기"]'));
   const toolsEl = document.querySelector('[aria-label="영상 도구"]');
   const tools = r(toolsEl);
-  const next = r(toolsEl?.parentElement?.nextElementSibling ?? null);
+  // 영상 다음 덩어리(한눈에 카드). 상세 영상은 화면 위에 붙도록 도구 줄이 상세의 직접 자식이라(10차 써 보기 5) 도구 줄 다음, 아니면 영상 덩어리 다음
+  const next = r(toolsEl?.nextElementSibling ?? toolsEl?.parentElement?.nextElementSibling ?? null);
   const mark = r(document.querySelector('h1')?.parentElement?.previousElementSibling ?? null);
   const thumb = document.querySelector('[role="slider"]');
   return {

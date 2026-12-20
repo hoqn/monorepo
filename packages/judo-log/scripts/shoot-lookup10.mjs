@@ -7,7 +7,7 @@
  * compare  안다리후리기 상세 「헷갈리는 기술」 아래 「다른 기술과 비교」 → 고르기 시트(오늘 기록한 기술 → 최근 본 기술) →
  *          밭다리후리기 → 나란히 보기(단계 나란히: 무너뜨리기·짓기·걸기, 영상 하나) · 같은 묶음 짝(안뒤축후리기)은 헷갈리는 기술 시트 · 뒤로 가면 상세
  * none     「모로떨어뜨리기」 검색: 비슷한 이름 · 「이름을 잘못 들었을 수도 있어요」 · 「사범님께 물을 것에 담기」 → 담김 · 되돌리기
- * video    안다리후리기: 칩 순서 「짓기 · 걸기 · 발 크게」 + 「짓기→걸기 반복」 · 단계 칸으로 내리면 영상이 위에 붙음(200×200 이상, 위에 덮은 것 없음) ·
+ * video    안다리후리기: 칩 순서 「짓기 · 걸기 · 발 크게」, 도구 줄 끝 「↻ 반복」(320은 막대 줄 끝) · 단계 칸으로 내리면 영상이 위에 붙음(200×200 이상, 위에 덮은 것 없음) ·
  *          단계 옆 「영상에서 보기」 → 그 자리에 멈춤 · 반복 켜면 짓기~걸기 뒤 1.5초를 0.5배로 되풀이, 끄면 그대로 돎
  * cards    저장된 옛 「순서」 카드(「…를 4단계로」)가 복습에서 「단계」 꼬리표 · 가이드 단계 수·순서(무너뜨리기 먼저)로
  */
@@ -163,7 +163,12 @@ try {
     const chips = `[...document.querySelectorAll('[role="group"][aria-label="바로 가기"] button')]`;
     for (let i = 0; i < 60 && !(await p.eval(`${chips}.length > 0`)); i += 1) await sleep(100);
     const labels = await p.eval(`${chips}.map((b) => b.textContent.trim())`);
-    expect(JSON.stringify(labels) === JSON.stringify(['짓기', '걸기', '발 크게', '짓기→걸기 반복']), `칩 줄 ${labels.join(' · ')}`);
+    expect(JSON.stringify(labels) === JSON.stringify(['짓기', '걸기', '발 크게']), `칩 줄 ${labels.join(' · ')}`);
+    // 「↻ 반복」은 도구 줄 오른쪽 끝(360 이상), 접근성 이름 「짓기에서 걸기까지 반복」. 칩·도구 줄은 한 줄
+    const toolsLast = await p.eval(`(() => { const bs = [...document.querySelectorAll('[aria-label="영상 도구"] button')]; const b = bs.at(-1); return { text: b.textContent.trim(), name: b.getAttribute('aria-label'), rows: new Set(bs.map((x) => Math.round(x.getBoundingClientRect().top))).size }; })()`);
+    expect(toolsLast.text === '↻ 반복' && toolsLast.name === '짓기에서 걸기까지 반복' && toolsLast.rows === 1, `도구 줄 끝 「↻ 반복」(${JSON.stringify(toolsLast)})`);
+    const chipRows = await p.eval(`new Set(${chips}.map((b) => Math.round(b.getBoundingClientRect().top))).size`);
+    expect(chipRows === 1, `칩 줄 한 줄(${chipRows})`);
     // 영상이 나올 때까지(덮개가 걷히고 ±0.2초가 풀린다)
     for (let i = 0; i < 120 && (await p.eval(`document.querySelector('[aria-label="0.2초 앞으로"]')?.disabled !== false`)); i += 1) await sleep(250);
     await p.screenshot(join(OUT, 'lookup10-5-chips.png'));
@@ -196,7 +201,7 @@ try {
     expect(Math.abs(at - 15.75) < 0.6 && pressed.includes('걸기'), `「영상에서 보기」 → 걸기 자리(${at}초)에 멈춤, 칩 「걸기」 눌림`);
     await p.screenshot(join(OUT, 'lookup10-7-show-in-video.png'));
     // 구간 반복
-    await p.eval(`(() => { ${chips}.find((b) => b.textContent.trim() === '짓기→걸기 반복').click(); return true; })()`);
+    await p.eval(`(() => { document.querySelector('[aria-label="짓기에서 걸기까지 반복"]').click(); return true; })()`);
     const samples = [];
     for (let i = 0; i < 40; i += 1) {
       await sleep(250);
@@ -209,7 +214,7 @@ try {
     expect(ts.length > 0 && inRange / ts.length > 0.85 && wrapped, '짓기(15초)~걸기 뒤 1.5초(17.25초) 안에서 되풀이');
     expect(samples.filter((x) => x !== null).every((x) => x.r === 0.5), '0.5배');
     await p.screenshot(join(OUT, 'lookup10-8-repeat.png'));
-    await p.eval(`(() => { ${chips}.find((b) => b.textContent.trim() === '짓기→걸기 반복').click(); return true; })()`);
+    await p.eval(`(() => { document.querySelector('[aria-label="짓기에서 걸기까지 반복"]').click(); return true; })()`);
     await sleep(4000);
     const off = await p.eval(`(() => { const v = document.querySelector('iframe').contentDocument.querySelector('video'); return { t: v.currentTime, paused: v.paused, r: v.playbackRate }; })()`);
     expect(!off.paused && off.t > 17.5, `끄면 그대로 이어 돎(${off.t.toFixed(1)}초, ${off.r}배)`);
@@ -218,6 +223,9 @@ try {
     await sleep(600);
     expect((await p.eval(`document.querySelector('[data-video-sticky]').dataset.videoSticky`)) === 'off', '맨 위로 올리면 붙지 않음');
     await overflow320('sticky', '/tech/o-uchi-gari', async (q) => {
+      // 360 미만: 「↻ 반복」은 막대 줄 오른쪽 끝, 칩·도구 줄은 한 줄
+      const narrow = await q.eval(`(() => { const b = document.querySelector('[aria-label="짓기에서 걸기까지 반복"]'); const s = document.querySelector('[role="slider"]'); const rows = (l) => new Set([...document.querySelectorAll('[aria-label="' + l + '"] button')].map((x) => Math.round(x.getBoundingClientRect().top))).size; return { inTools: b.closest('[aria-label="영상 도구"]') !== null, sameRow: Math.abs(b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2 - (s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2)) < 12, chips: rows('바로 가기'), tools: rows('영상 도구'), right: Math.round(b.getBoundingClientRect().right) }; })()`);
+      expect(!narrow.inTools && narrow.sameRow && narrow.chips === 1 && narrow.tools === 1 && narrow.right <= 304, `320: 「↻ 반복」은 막대 줄 끝, 칩·도구 줄 한 줄(${JSON.stringify(narrow)})`);
       await q.scrollTo('단계');
       await sleep(800);
     });
