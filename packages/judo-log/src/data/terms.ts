@@ -1,4 +1,4 @@
-// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(뜻·낱말은 그대로, 2026-12-13 스펙 7-2로 문장 끝만 해요체)와 가이드 원문에서 온 용어 2개(쓰리테·히키테), 강도관 소개에서 온 용어 1개(강도관), IJF·강도관 분류 자료에서 온 용어 2개(아이요쓰·겐카요쓰).
+// judo 사전 앱(packages/judo)에서 옮겨 온 용어 35개(뜻·낱말은 그대로, 2026-12-13 스펙 7-2로 문장 끝만 해요체)와 가이드 원문에서 온 용어 2개(쓰리테·히키테), 강도관 소개에서 온 용어 1개(강도관), IJF·강도관 분류 자료에서 온 용어 2개(아이요쓰·겐카요쓰), 국어사전에서 온 용어 2개(장심·오금), S씨 10차 써 보기 뒤 더한 용어 4개(받침점·몸쓰기·부딪치기·약속 연습, 출처는 각 항목 주석).
 import type { Term } from './glossary-types';
 
 export const TERMS: Term[] = [
@@ -176,6 +176,61 @@ export const TERMS: Term[] = [
     shortDefinition: '무릎 뒤쪽 오목한 곳',
     longDefinition: '무릎이 구부러지는 쪽, 무릎 뒤의 오목한 자리예요.',
   },
+  // 「받침점」(S씨 10차 써 보기 7, 2026-12-21): 무릎대돌리기·발목받치기·누르기 안전에 풀이 없이 나왔다.
+  // 짧은 뜻은 우리말샘 받침점 「002」『물리』 「물체를 떠받치는 지렛대를 괸 고정된 점」
+  // (https://opendict.korean.go.kr/search/searchResult?query=받침점, 2026-12-21 열어 봄. 표준국어대사전은 『건설』 뜻만 있다).
+  // 긴 뜻은 IJF/Kodokan Classification of Judo(아래 아이요쓰와 같은 교재) 무릎대돌리기 「use this as a fulcrum around which
+  // to throw him」, 발목받치기 「creating a pivot point」를 옮겼다. 일본어 이름은 없다(유도 용어가 아니다)
+  {
+    id: 'batchimjeom',
+    term: '받침점',
+    category: 'stance-grip',
+    shortDefinition: '지렛대를 괴어 받치는, 움직이지 않는 점',
+    longDefinition:
+      '기술 설명에서는 내 발바닥을 댄 상대 무릎(무릎대돌리기)이나 발목(발목받치기)처럼, 상대 몸이 그 둘레로 돌아 넘어가는 곳을 말해요.',
+  },
+  // 「몸쓰기」(S씨 10차 써 보기 7): 体捌き(다이사바키). 뜻은 문부과학성 「柔道指導の手引(二訂版)」 4장
+  // (https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-5.pdf, 2026-12-21 열어 봄) 「イ 体さばき」의
+  // 「相手を不安定な姿勢にするため，自分の身体を前後左右に移動したり，方向を変えて相手を崩し，同時に，相手を投げるのに都合のよい
+  // 体勢になること」, 기본 네 가지(前さばき·後ろさばき·前回りさばき·後ろ回りさばき), 右足前さばき 방법
+  // 「右足を…右足の前方に左向きになるように畳に着き，左足はもとの右足の位置に着き，直角に左向きになるように方向を変えて」를 옮겼다.
+  // IJF/Kodokan Classification의 Tai-sabaki·Mae-sabaki 풀이(90도, 직각으로 방향을 바꾼다)와도 같다.
+  // 이름 「몸쓰기」는 가이드 원문이 써 온 말 그대로다(대한유도회 용어는 확인 못 함, unglossed-words.md)
+  {
+    id: 'tai-sabaki',
+    term: '몸쓰기',
+    japanese: '体捌き',
+    romaji: 'tai-sabaki',
+    category: 'stance-grip',
+    shortDefinition: '몸을 옮기거나 방향을 바꿔 상대를 무너뜨리고 던지기 좋은 자세를 만드는 동작',
+    longDefinition:
+      '기본은 앞으로 몸쓰기, 뒤로 몸쓰기, 앞으로 돌아 몸쓰기, 뒤로 돌아 몸쓰기예요. 오른발 앞 몸쓰기는 오른발을 원래 자리보다 앞에 발끝이 왼쪽(안쪽)을 향하게 딛고, 왼발을 원래 오른발 자리로 옮겨 몸이 직각으로 왼쪽을 보게 바꾸는 거예요.',
+  },
+  // 「부딪치기」·「약속 연습」(S씨 10차 써 보기 7 뒤 가이드 전체 훑기): 흔한 실수·혼자 하는 연습에 풀이 없이 여러 번 나온다.
+  // 뜻은 문부과학성 「柔道指導の手引(二訂版)」 5장(가이드 출처 `mext-tebiki-ch5`,
+  // https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/005.pdf, 2026-12-21 열어 봄)의
+  // 「１ かかり練習(打込み) 同じ技を繰り返し練習し，崩し，体さばき，かけ方，力の用い方などを身に付ける方法である。固定姿勢と移動しながらの方法がある」,
+  // 「２ 約束練習 かかり練習(打込み)で習得した個々の技をさらに上達させるため，技や移動条件を互いに約束して練習する方法である。
+  // 自由練習(乱取り)の前の段階として重要な練習法」을 옮겼다
+  {
+    id: 'uchikomi',
+    term: '부딪치기',
+    japanese: '打込み',
+    romaji: 'uchikomi',
+    category: 'technique-family',
+    shortDefinition: '같은 기술을 되풀이해 걸며 몸에 익히는 연습',
+    longDefinition:
+      '무너뜨리기, 몸쓰기, 거는 법, 힘 쓰는 법을 몸에 익혀요. 서 있는 상대에게 거는 방법과 움직이면서 거는 방법이 있어요.',
+  },
+  {
+    id: 'yakusoku-renshu',
+    term: '약속 연습',
+    japanese: '約束練習',
+    romaji: 'yakusoku renshu',
+    category: 'technique-family',
+    shortDefinition: '걸 기술과 움직임을 서로 미리 정해 두고 하는 연습',
+    longDefinition: '부딪치기로 익힌 기술을 더 늘리려고 해요. 자유연습 앞 단계예요.',
+  },
   // 아래 둘은 IJF 아카데미 교재 「IJF/Kodokan Classification of Judo」(강도관 『New Japanese-English Dictionary of Judo』를 따름,
   // https://www.britishjudo.org.uk/wp-content/uploads/2025/06/IJF-Kodokan-Classification-of-Judo.pdf, 2026-12-14 열어 봄)의
   // Aiyotsu·Kenka-yotsu 풀이만 옮겼다. 「오른쪽 맞잡기」와 다르다는 줄은 출처 문장이 아니라 앱 글 안의 낱말을 가르는 앱 설명이다
@@ -263,6 +318,9 @@ export const TERMS: Term[] = [
     japanese: '前方受身',
     romaji: 'zenpo ukemi',
     category: 'ukemi',
+    // 가이드는 「앞낙법」(업어치기·허리껴치기 「스스로 앞낙법을 쳐요」)이라고 쓴다(S씨 10차 써 보기 7 뒤 훑기). 같은 낙법이다:
+    // IJF/Kodokan Classification 「Mae-ukemi (forward breakfall) Breakfall taken to protect the body when thrown to the front」
+    aliases: ['앞낙법'],
     shortDefinition: '앞으로 넘어질 때 양 팔뚝과 손으로 몸을 지지하는 낙법',
     longDefinition: '엎드리듯 넘어지며 양 팔뚝을 바닥에 대고 몸통과 얼굴이 직접 바닥에 닿지 않도록 버텨요.',
   },
@@ -272,6 +330,9 @@ export const TERMS: Term[] = [
     japanese: '横方受身',
     romaji: 'yoko ukemi',
     category: 'ukemi',
+    // 가이드는 「옆낙법」(밭다리후리기·무릎대돌리기·발목받치기)이라고 쓴다. 같은 낙법이다:
+    // IJF/Kodokan Classification 「Yoko-ukemi (side breakfall) Breakfall taken to protect the body when thrown to the side」
+    aliases: ['옆낙법'],
     shortDefinition: '옆으로 넘어질 때 사용하는 낙법',
     longDefinition: '넘어지는 쪽 팔을 몸통과 조금 떨어뜨려 바닥을 치면서, 등과 옆구리로 충격을 분산시켜요.',
   },

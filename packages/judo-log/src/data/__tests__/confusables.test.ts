@@ -56,6 +56,15 @@ describe('헷갈리는 기술 묶음(스펙 7-4)', () => {
     });
   });
 
+  it('첫 줄은 두 기술의 핵심 차이다: 묶음의 두 기술 이름이 모두 나온다(S씨 10차 써 보기 3)', () => {
+    CONFUSABLES.forEach((g) => {
+      const first = g.differences[0];
+      if (first === undefined) return;
+      const named = g.ids.filter((id) => first.text.includes(byId(id)?.ko ?? id));
+      expect(named.length, first.text).toBeGreaterThanOrEqual(2);
+    });
+  });
+
   it('차이 문장의 출처는 있고, 그 가이드가 인용한 출처다', () => {
     CONFUSABLES.flatMap((g) => g.differences).forEach((d) => {
       expect(d.sourceIds.length).toBeGreaterThan(0);
