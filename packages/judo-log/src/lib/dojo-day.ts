@@ -50,14 +50,6 @@ export function dojoDayOf({ today, hour, trainingWeekdays, sessionDates, restWee
   return null;
 }
 
-/**
- * 물을 것 묶음을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것). 디자인 라운드 6, 3-1.
- * (전에는 `ThisWeek` 안에 있었다. 카드와 같은 요일 규칙이라 여기로 모았다)
- */
-export function isQuestionDay(today: DateString, trainingWeekdays: readonly number[]): boolean {
-  return isTrainingDay(today, trainingWeekdays) || isTrainingDay(addDays(today, -1), trainingWeekdays);
-}
-
 /** 카드 문구. 물을 것이 없으면 제목만 두고 「물어볼 것 적어 두기」로 적기 시트를 연다 */
 export function dojoDayCopy(kind: DojoDayKind, openCount: number): { label: string; description: string } {
   const day = kind === 'today' ? '오늘 도장 가는 날' : '내일 도장 가는 날';

@@ -64,6 +64,23 @@ try {
     t = await body(p);
     expect(!t.includes('오늘 도장 가는 날 ·'), '다시 열어도 그날은 안 보임');
   }
+  // ── 접어 둔 목록 + 카드 탭 → 펼치고, 펼친 것을 기억(7차 써 보기 8) ──
+  {
+    const p = await open(dojoToday(true));
+    await p.eval(`localStorage.setItem('judo-log:questions-collapsed', 'true'); true`);
+    await p.goto(`${BASE}/#/`, 1200);
+    let t = await body(p);
+    expect(!t.includes('업어치기가 막혔을 때'), '접어 둔 목록은 접혀 있음');
+    await p.click('오늘 도장 가는 날 · 사범님께 물을 것 2개', 600);
+    const top = await questionHeadTop(p);
+    t = await body(p);
+    expect(t.includes('업어치기가 막혔을 때') && top >= 0 && top < 60, `접어 둔 목록도 카드를 누르면 펼치고 머리가 맨 위(${top})`);
+    const pref = await p.eval(`localStorage.getItem('judo-log:questions-collapsed')`);
+    expect(pref === null, `카드로 펼친 것도 기억(접음 표시 지움: ${pref})`);
+    await p.goto(`${BASE}/#/tech`, 800);
+    await p.goto(`${BASE}/#/`, 1200);
+    expect((await body(p)).includes('업어치기가 막혔을 때'), '다시 와도 펼친 채');
+  }
   // ── 당일 · 물을 것 0개 ──
   {
     const p = await open(dojoToday(false));

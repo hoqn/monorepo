@@ -138,25 +138,52 @@ const isOpenMine = (q: InstructorQuestion) => q.origin === 'mine' && q.answeredA
 /** 고칠 수 있는 내 질문: origin 'mine'이고, 열린 것 또는 사범님 답이 적힌 것(스펙 14. 답 없이 뺀 것은 지표라 그대로) */
 const isEditableMine = (q: InstructorQuestion) => q.origin === 'mine' && (q.answeredAt === undefined || q.answer !== undefined);
 
-/** 내 질문 고치기(목록만). 문장이 비면 바꾸지 않는다. 카드까지 맞추려면 `editOwnQuestionWithCard` */
-export function editOwnQuestion(list: InstructorQuestion[], id: string, text: string): InstructorQuestion[] {
+/** 고칠 때 기술도 바꾸면(「어느 기술?」, 7차 써 보기 3) 새 기술. `undefined`면 기술 없음 */
+export interface QuestionTechniqueChange {
+  techniqueId: string | undefined;
+}
+
+/** 내 질문 고치기(목록만). 문장이 비면 바꾸지 않는다. `change`가 있으면 기술도 바꾼다. 카드까지 맞추려면 `editOwnQuestionWithCard` */
+export function editOwnQuestion(
+  list: InstructorQuestion[],
+  id: string,
+  text: string,
+  change?: QuestionTechniqueChange,
+): InstructorQuestion[] {
   const clean = tidyQuestionText(text);
   if (clean === '') return list;
   const target = list.find((q) => q.id === id);
-  if (target === undefined || !isEditableMine(target) || target.text === clean) return list;
-  return list.map((q) => (q.id === id ? { ...q, text: clean } : q));
+  if (target === undefined || !isEditableMine(target)) return list;
+  const isTechniqueChanged = change !== undefined && change.techniqueId !== target.techniqueId;
+  if (target.text === clean && !isTechniqueChanged) return list;
+  return list.map((q) => {
+    if (q.id !== id) return q;
+    if (!isTechniqueChanged) return { ...q, text: clean };
+    const { techniqueId: _old, ...rest } = q;
+    return change.techniqueId === undefined ? { ...rest, text: clean } : { ...rest, text: clean, techniqueId: change.techniqueId };
+  });
 }
 
-/** 내 질문 고치기. 그 질문의 「사범님 답」 카드가 있으면 카드 앞면도 같이 바꾼다(간격은 그대로, 스펙 14 1-2) */
-export function editOwnQuestionWithCard<S extends AnswerState>(state: S, id: string, text: string): S {
-  const questions = editOwnQuestion(state.questions, id, text);
+/** 내 질문 고치기. 그 질문의 「사범님 답」 카드가 있으면 카드 앞면(과 기술)도 같이 바꾼다(간격은 그대로, 스펙 14 1-2) */
+export function editOwnQuestionWithCard<S extends AnswerState>(
+  state: S,
+  id: string,
+  text: string,
+  change?: QuestionTechniqueChange,
+): S {
+  const questions = editOwnQuestion(state.questions, id, text, change);
   if (questions === state.questions) return state;
   const target = questions.find((q) => q.id === id);
   const cardId = target?.answerCardId;
+  const withCard = (c: Card): Card => {
+    if (target === undefined) return c;
+    const { techniqueId: _old, ...rest } = c;
+    return target.techniqueId === undefined ? { ...rest, front: target.text } : { ...rest, front: target.text, techniqueId: target.techniqueId };
+  };
   return {
     ...state,
     questions,
-    cards: cardId === undefined || target === undefined ? state.cards : state.cards.map((c) => (c.id === cardId ? { ...c, front: target.text } : c)),
+    cards: cardId === undefined ? state.cards : state.cards.map((c) => (c.id === cardId ? withCard(c) : c)),
   };
 }
 
@@ -268,41 +295,84 @@ export function editAnswer<S extends AnswerState>(state: S, id: string, answer: 
 
 export interface RemovedAnswer {
   answer: string;
+  /** 답을 적은 날(되돌리면 같은 날로) */
+  answeredAt: string | undefined;
   /** 카드가 이미 없던 질문(짝이 깨진 백업)이면 null */
   card: Card | null;
   /** 카드가 있던 자리(되돌릴 때 같은 자리에) */
   index: number;
 }
 
-/** 답 지우기. answer·answerCardId를 빼고 카드를 지운다. answeredAt은 남긴다(지표). 되돌리기용으로 지운 답과 카드를 돌려준다 */
+/**
+ * 답 지우기. answer·answerCardId·answeredAt을 빼고 카드를 지운다. 질문은 「사범님께 물을 것」(아직 안 물은 상태)으로 돌아간다
+ * (7차 써 보기 2, 스펙 14의 「답 들음으로 남김」 대신). 되돌리기용으로 지운 답과 카드를 돌려준다
+ */
 export function deleteAnswer<S extends AnswerState>(state: S, id: string): { state: S; removed: RemovedAnswer | null } {
   const q = state.questions.find((x) => x.id === id);
   if (q === undefined || q.answer === undefined) return { state, removed: null };
   const index = q.answerCardId === undefined ? -1 : state.cards.findIndex((c) => c.id === q.answerCardId);
   const card = index < 0 ? null : (state.cards[index] ?? null);
-  const { answer: _answer, answerCardId: _card, ...rest } = q;
+  const { answer: _answer, answerCardId: _card, answeredAt: _at, ...rest } = q;
   return {
     state: {
       ...state,
       questions: state.questions.map((x) => (x.id === id ? rest : x)),
       cards: card === null ? state.cards : state.cards.filter((_, i) => i !== index),
     },
-    removed: { answer: q.answer, card, index },
+    removed: { answer: q.answer, answeredAt: q.answeredAt, card, index },
   };
 }
 
-/** 지운 답 되돌리기. 같은 답, 같은 카드(같은 id·간격)가 같은 자리에 돌아온다. 그새 다른 답이 적혔으면 그대로 */
+/**
+ * 지운 답 되돌리기. 같은 답·같은 날, 같은 카드(같은 id·간격)가 같은 자리에 돌아온다.
+ * 그새 다른 답이 적혔거나 「답 없이 빼기」로 뺐으면 그대로
+ */
 export function restoreAnswer<S extends AnswerState>(state: S, id: string, removed: RemovedAnswer): S {
   const q = state.questions.find((x) => x.id === id);
-  if (q === undefined || q.answer !== undefined) return state;
+  if (q === undefined || q.answer !== undefined || q.answeredAt !== undefined) return state;
   const { card } = removed;
   const hasCard = card !== null && !state.cards.some((c) => c.id === card.id);
   const at = Math.min(Math.max(removed.index, 0), state.cards.length);
   return {
     ...state,
     questions: state.questions.map((x) =>
-      x.id === id ? { ...x, answer: removed.answer, ...(card !== null ? { answerCardId: card.id } : {}) } : x,
+      x.id === id
+        ? {
+            ...x,
+            answer: removed.answer,
+            ...(removed.answeredAt !== undefined ? { answeredAt: removed.answeredAt } : {}),
+            ...(card !== null ? { answerCardId: card.id } : {}),
+          }
+        : x,
     ),
     cards: hasCard ? [...state.cards.slice(0, at), card, ...state.cards.slice(at)] : state.cards,
   };
+}
+
+/* ── 뺀 질문(7차 써 보기 9) ── */
+
+/** 「답 없이 목록에서 빼기」로 뺀 질문(답 글 없이 answeredAt만 있는 것). 새로 뺀 것이 위 */
+export function skippedQuestions(list: InstructorQuestion[]): InstructorQuestion[] {
+  return list
+    .map((q, i) => ({ q, i }))
+    .filter(({ q }) => q.answeredAt !== undefined && q.answer === undefined)
+    .sort((a, b) => {
+      const x = a.q.answeredAt ?? '';
+      const y = b.q.answeredAt ?? '';
+      return x === y ? b.i - a.i : x < y ? 1 : -1;
+    })
+    .map(({ q }) => q);
+}
+
+/**
+ * 뺀 질문 「다시 담기」. 목록으로 되돌린다(담은 날은 그대로라 원래 자리). 같은 기술·같은 문장이 이미 열려 있으면 그대로 두고
+ * `isReopened: false`(같은 줄이 둘 되지 않게)
+ */
+export function reopenSkipped(list: InstructorQuestion[], id: string): { list: InstructorQuestion[]; isReopened: boolean } {
+  const q = list.find((x) => x.id === id);
+  if (q === undefined || q.answeredAt === undefined || q.answer !== undefined) return { list, isReopened: false };
+  if (list.some((x) => x.id !== id && same(x, q.techniqueId, q.text) && x.answeredAt === undefined)) {
+    return { list, isReopened: false };
+  }
+  return { list: list.map((x) => (x.id === id ? withoutAnswer(x) : x)), isReopened: true };
 }

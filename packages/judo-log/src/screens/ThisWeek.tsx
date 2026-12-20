@@ -15,7 +15,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
 import { StackItem } from '@astryxdesign/core/Stack';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { APP_TOKENS } from '../design-tokens';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
@@ -24,8 +24,9 @@ import { reviewDescription, type DockPlan, type PrimaryAction } from '../lib/pri
 import { Reveal } from '../components/Motion';
 import { MOMENT_LABEL } from '../lib/plan';
 import { organizeWork } from '../lib/organize';
-import { dojoDayCopy, isQuestionDay as isQuestionDayOf, type DojoDayKind } from '../lib/dojo-day';
-import { scrollMainToElement } from '../components/ScrollMemory';
+import { dojoDayCopy, type DojoDayKind } from '../lib/dojo-day';
+import { questionListPref } from '../lib/question-list-pref';
+import { followMainToElement, scrollMainToElement } from '../components/ScrollMemory';
 import {
   addDays,
   formatDaysAhead,
@@ -56,6 +57,8 @@ interface ThisWeekProps {
   onAnswerQuestion: (question: InstructorQuestion) => void;
   /** 답이 적힌 질문 수. 하나라도 있으면 「들은 답 N개」 단추가 생긴다(스펙 14 3장) */
   answeredCount: number;
+  /** 「답 없이 목록에서 빼기」로 뺀 질문 수. 답은 없고 이것만 있으면 단추가 「뺀 질문 N개」(7차 써 보기 9) */
+  skippedCount: number;
   onOpenAnswered: () => void;
   /** 「질문 적기」: 내 말로 적는 시트를 연다(스펙 12) */
   onWriteQuestion: () => void;
@@ -215,7 +218,7 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
 
 /**
  * 「이번 주」. 한 주가 한 화면이다(설계 P3).
- * 위에서부터: 대련 계획(6라운드) → 이번 주 카드(띠·할 일·다음 수련) → 사범님께 물을 것(수련일엔 펼침) → 지난 기록.
+ * 위에서부터: 대련 계획(6라운드) → 이번 주 카드(띠·할 일·다음 수련) → 사범님께 물을 것(질문이 있으면 펼침, 접으면 기억) → 지난 기록.
  * 수련 목표·8주 리듬은 아직 없다(1단계).
  */
 export default function ThisWeek({
@@ -233,6 +236,7 @@ export default function ThisWeek({
   questions,
   onAnswerQuestion,
   answeredCount,
+  skippedCount,
   onOpenAnswered,
   onWriteQuestion,
   onEditQuestion,
@@ -272,23 +276,23 @@ export default function ThisWeek({
   const todos: PrimaryAction[] = plan.isAllDone
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
-  /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
-  const isQuestionDay = isQuestionDayOf(today, trainingWeekdays);
-  // 「사범님께 물을 것」 펼침. 처음엔 그날 규칙을 따르고, 그날인지가 바뀌거나 질문을 담거나 고치면 다시 정한다(렌더 중 조정).
-  const [isQuestionsOpen, setQuestionsOpen] = useState(isQuestionDay);
-  const [seenQuestionDay, setSeenQuestionDay] = useState(isQuestionDay);
+  // 「사범님께 물을 것」 펼침(7차 써 보기 8). 질문이 있으면 기본으로 펼치고, 접으면 그 상태를 기억한다(`lib/question-list-pref.ts`).
+  // 질문을 담거나 고치면 펼친다(렌더 중 조정). 펼친 것도 기억한다: 방금 적은 질문을 본 뒤 다시 와도 펼쳐 있게
+  const [isQuestionsOpen, setQuestionsOpenState] = useState(() => questionListPref.isOpen());
+  const setQuestionsOpen = (isOpen: boolean) => {
+    setQuestionsOpenState(isOpen);
+    questionListPref.set(isOpen);
+  };
   const [seenReveal, setSeenReveal] = useState(questionRevealSignal);
-  if (seenQuestionDay !== isQuestionDay) {
-    setSeenQuestionDay(isQuestionDay);
-    setQuestionsOpen(isQuestionDay);
-  }
   if (seenReveal !== questionRevealSignal) {
     setSeenReveal(questionRevealSignal);
-    setQuestionsOpen(true);
+    setQuestionsOpenState(true);
+    questionListPref.set(true);
   }
   const questionSectionRef = useRef<HTMLElement>(null);
   /** 「도장 가는 날」 카드 → 물을 것 묶음을 펼치고 그 머리를 본문 맨 위로(움직임 없이 바로, 스크롤 규칙과 같게) */
   const openQuestionList = () => {
+    // 펼친 것은 기억한다(7차 써 보기 8). 이 탭도 사용자가 펼친 것
     setQuestionsOpen(true);
     const el = questionSectionRef.current;
     if (el !== null) scrollMainToElement(el);
@@ -301,6 +305,20 @@ export default function ThisWeek({
         onDismiss={onDismissDojoDay}
       />
     );
+  /**
+   * 목록이 펼쳐 있으면 「질문 적기」가 목록 아래라, 거기서 담은 새 질문(맨 위 줄)이 화면 위로 밀려 안 보인다(320).
+   * 담거나 고친 뒤 묶음 머리가 화면 위로 나가 있으면 머리가 보이게 내린다(7차 써 보기 8)
+   */
+  const isFirstReveal = useRef(true);
+  useEffect(() => {
+    if (isFirstReveal.current) {
+      isFirstReveal.current = false;
+      return;
+    }
+    const el = questionSectionRef.current;
+    if (el === null || el.getBoundingClientRect().top >= 0) return;
+    followMainToElement(() => questionSectionRef.current);
+  }, [questionRevealSignal]);
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
   /** 계획 카드는 다녀온 기록이 생기면 그날은 안 나온다. 그래서 「다녀와서」가 아니라 가기 전에 볼 것이다 */
   const when = (action: PrimaryAction) => {
@@ -342,10 +360,8 @@ export default function ThisWeek({
     ));
 
   /**
-   * 사범님께 물을 것. 답은 도장에서 듣는다. 그래서 수련일(가는 길에 본다)과 그다음 날(들은 답을 뺀다)에는 펼쳐 두고,
-   * 나머지 날은 「사범님께 물을 것 N개」 한 줄로 접는다(디자인 라운드 6, 3-1). 그날인지가 바뀔 때만 다시 정한다.
+   * 사범님께 물을 것. 질문이 있으면 펼쳐 두고, 사용자가 접으면 접은 채로 기억한다(7차 써 보기 8. 전에는 수련일과 그다음 날만 펼쳤다).
    * 담거나 고친 뒤에는 펼친다(`questionRevealSignal`). 안쪽 「N개 더 보기」는 그대로 둔다(고친 줄이 그 안에 있을 수 있다).
-   * 접힌 날에 「답 들었어요」를 누르려면 한 번 더 눌러야 한다(+1탭). 그런 날은 답을 들은 직후가 아니라서 받아들였다.
    */
   const questionList = (
     <Collapsible
@@ -399,9 +415,15 @@ export default function ThisWeek({
       )}
       <HStack gap={2} wrap="wrap">
         <Button label="질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
-        {/* 답 적힌 질문은 목록에서 빠진다. 다시 볼 곳(스펙 14 3장). 기술 없는 질문의 답도 여기서 */}
-        {answeredCount > 0 ? (
-          <Button label={`들은 답 ${answeredCount}개`} variant="ghost" size="lg" onClick={onOpenAnswered} />
+        {/* 답 적힌 질문은 목록에서 빠진다. 다시 볼 곳(스펙 14 3장). 기술 없는 질문의 답도 여기서.
+            「질문 적기」와 같은 테두리 단추(7차 써 보기 7). 답은 없고 뺀 질문만 있으면 그 수로(같은 시트, 7차 써 보기 9) */}
+        {answeredCount > 0 || skippedCount > 0 ? (
+          <Button
+            label={answeredCount > 0 ? `들은 답 ${answeredCount}개` : `뺀 질문 ${skippedCount}개`}
+            variant="secondary"
+            size="lg"
+            onClick={onOpenAnswered}
+          />
         ) : null}
       </HStack>
     </VStack>
@@ -409,7 +431,7 @@ export default function ThisWeek({
 
   /**
    * 「이번 주」 화면은 세 층이다(디자인 라운드 6, 3-1).
-   * ① 대련 계획(히어로) ② 이번 주 카드 하나: 띠 + 할 일 + 다음 수련 ③ 접힌 것: 물을 것(수련일엔 펼침)·지난 기록(최근 한 주).
+   * ① 대련 계획(히어로) ② 이번 주 카드 하나: 띠 + 할 일 + 다음 수련 ③ 접힌 것: 물을 것(질문이 있으면 펼침)·지난 기록(최근 한 주).
    * 전에는 주간 카드·「지금 할 일」·물을 것·지난 기록이 각자 제목과 카드를 달고 쌓여 본문이 두 화면 가까이 됐다(본문 1282, 보이는 높이 694).
    */
   return (

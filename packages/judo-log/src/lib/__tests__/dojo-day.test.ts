@@ -6,7 +6,6 @@ import {
   dojoDayCopy,
   dojoDayOf,
   isDismissedOn,
-  isQuestionDay,
   type DojoDayInput,
 } from '../dojo-day';
 import { mirrorOpenQuestionCount } from '../question-mirror';
@@ -110,14 +109,6 @@ describe('도장 가는 날 카드: 닫기', () => {
     expect(isDismissedOn(TUE, broken)).toBe(false);
     expect(() => dismissOn(TUE, broken)).not.toThrow();
     expect(() => dismissOn(TUE, null)).not.toThrow();
-  });
-});
-
-describe('물을 것 펼칠 날(전 ThisWeek 규칙 그대로)', () => {
-  it('수련일과 그다음 날', () => {
-    expect(isQuestionDay(TUE, [2])).toBe(true);
-    expect(isQuestionDay(WED, [2])).toBe(true);
-    expect(isQuestionDay(THU, [2])).toBe(false);
   });
 });
 

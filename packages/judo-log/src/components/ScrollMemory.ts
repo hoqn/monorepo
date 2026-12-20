@@ -40,6 +40,35 @@ function scrollMainTo(top: number): void {
 }
 
 /**
+ * 본문을 이 요소가 위에서 `gap`만큼 떨어진 자리로 스크롤한다. 위쪽 지연 로딩(가이드 본문·영상)이 늦게 그려져 요소가 밀리면
+ * 3초 동안 따라가 맞춘다. 사용자가 그사이 손대면(휠·터치·키) 멈춘다. scrollTop 변화로는 가르지 않는다: 위가 늘면 브라우저의
+ * 스크롤 고정(scroll anchoring)이 scrollTop을 바꿔 사용자가 움직인 것처럼 보인다. 화면 이동 규칙(맨 위)이 먼저 돌고 난 뒤에 부른다
+ */
+export function followMainToElement(getElement: () => HTMLElement | null, gap = 16): void {
+  const started = performance.now();
+  let isStopped = false;
+  const stop = () => {
+    isStopped = true;
+  };
+  const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+  events.forEach((name) => window.addEventListener(name, stop, { capture: true, passive: true, once: true }));
+  const cleanup = () => events.forEach((name) => window.removeEventListener(name, stop, { capture: true }));
+  const step = () => {
+    const scroller = mainScroller();
+    const el = getElement();
+    if (isStopped || scroller === null || el === null) {
+      cleanup();
+      return;
+    }
+    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - gap;
+    if (Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTop = Math.max(top, 0);
+    if (performance.now() - started < 3000) requestAnimationFrame(step);
+    else cleanup();
+  };
+  requestAnimationFrame(step);
+}
+
+/**
  * 화면 열쇠(`screenKey`)가 바뀌면 본문을 맨 위로, 뒤로 가기로 바뀐 것이면 그 칸에서 보던 자리로.
  * 앱에서 한 번만 부른다(`App`). 흐름 안의 단계 전환은 열쇠에 단계를 넣거나 `useScrollTopOn`을 쓴다.
  */

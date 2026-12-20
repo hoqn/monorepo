@@ -345,7 +345,8 @@ export function GuideSummary({ tech }: { tech: Technique }) {
 /* ───────────── 가이드 탭 본문 ───────────── */
 
 function sectionMeta(guide: TechniqueGuide, key: GuideSectionKey, asks: number): string {
-  if (isSectionEmpty(guide, key)) return asks > 0 ? `비어 있어요 · 물어볼 것 ${asks}` : '비어 있어요';
+  // 비어 있는 묶음의 수는 가이드가 준비한 질문 수다. 「물어볼 것 2」는 내 질문 수로 읽혀 「질문 예시」로(7차 써 보기 5)
+  if (isSectionEmpty(guide, key)) return asks > 0 ? `비어 있어요 · 질문 예시 ${asks}` : '비어 있어요';
   const count = {
     safety: guide.safety.forUke.length + guide.safety.forTori.length,
     entry: guide.entry.steps.length,
