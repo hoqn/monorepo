@@ -85,9 +85,19 @@ export function useAppState() {
   const organizeSession = useCallback(
     (sessionId: string, entries: OrganizeEntry[]): { made: number; madeCards: Card[] } => {
       const today = todayISO();
-      const createCardId = () => createId('card');
-      setState((prev) => organizeState(prev, sessionId, entries, today, createCardId).state);
-      const { made, madeCards } = organizeState(state, sessionId, entries, today, createCardId);
+      // 저장(업데이터)과 돌려줄 값(아래)이 같은 카드 ID를 쓰게 한다. 「오늘 만든 카드 보기」가 이 ID로 카드를 찾는다(9차 써 보기 3)
+      const ids: string[] = [];
+      const idSequence = () => {
+        let n = 0;
+        return () => {
+          const i = n;
+          n += 1;
+          ids[i] ??= createId('card');
+          return ids[i];
+        };
+      };
+      setState((prev) => organizeState(prev, sessionId, entries, today, idSequence()).state);
+      const { made, madeCards } = organizeState(state, sessionId, entries, today, idSequence());
       return { made, madeCards };
     },
     [state],

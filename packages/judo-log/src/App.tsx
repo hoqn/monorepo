@@ -23,6 +23,7 @@ import {
   draftFor,
   organizeCount,
   organizedCopy,
+  previewEndTitle,
   organizeOrder,
   organizeTargetOf,
   organizeWork,
@@ -90,6 +91,7 @@ import Glossary, { openTermNext } from './screens/Glossary';
 import Review from './screens/Review';
 import Organize from './screens/Organize';
 import Handoff from './screens/Handoff';
+import CardPreview from './screens/CardPreview';
 import QuickLog from './screens/QuickLog';
 import CheckinSheet from './screens/CheckinSheet';
 import RhythmSheet from './screens/RhythmSheet';
@@ -222,7 +224,14 @@ function Shell() {
     reflectPlan?: SparringPlan;
     /** 「건너뛴 기술 적기」(#/organize/:id)로 들어왔는가. 끝나면 돌아보기 없이 정리 끝으로(스펙 2) */
     isLater?: boolean;
+    /** 정리 끝에서 「오늘 만든 카드 N장 보기」를 눌렀다(9차 써 보기 3). 평가·일정 없이 넘겨 본다 */
+    isPreviewing?: boolean;
   } | null>(null);
+  /**
+   * 오늘 정리로 만든 카드 ID(만든 순서). 「오늘 만든 카드 N장 보기」가 쓴다. 건너뛰며 당긴 카드도 `organizedAt`이 오늘이라
+   * 카드 값으로는 가를 수 없어 만들 때 모아 둔다. 날이 바뀌면 비운다. 화면 값이라 저장하지 않는다(새로 열면 그 정리 끝 화면도 없다)
+   */
+  const [madeToday, setMadeToday] = useState<{ date: string; ids: string[] }>({ date: '', ids: [] });
   /**
    * 저장 화면(8차 써 보기 1). 빠른 기록을 저장하면 시트가 닫히지 않고 「오늘 배운 ○○, 지금 정리할까요?」로 바뀐다.
    * 정리할 것이 없는 기록(다녀온 것만)은 전처럼 알림만. 시트를 다시 열 때 비운다(닫히는 동안 앞 화면이 비치지 않게)
@@ -418,6 +427,7 @@ function Shell() {
         todaySessionId: state.sessions.filter((s) => s.date === today).at(-1)?.id ?? null,
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
+        pendingToday: pendingSessions.filter((s) => s.date === today).length,
         ...(organizeQueue[0] !== undefined
           ? { organizeTarget: organizeTargetOf(organizeQueue[0], today), dockLabelWidth: dockLabelWidthFor(viewportWidth) }
           : {}),
@@ -796,16 +806,36 @@ function Shell() {
         firstReviewDate(state.cards, organized.memoTechniqueIds, queueOptionsOf(state, today)),
         today,
       );
+      // 오늘 만든 카드(지운 기록의 카드는 빠진다). 미리 보기 끝 제목은 그 카드들이 처음 나오는 날
+      const previewCards = (madeToday.date === today ? madeToday.ids : [])
+        .map((id) => state.cards.find((c) => c.id === id))
+        .filter((c): c is Card => c !== undefined && c.archivedAt === undefined);
+      if (organized.isPreviewing === true) {
+        return (
+          <CardPreview
+            cards={previewCards}
+            endTitle={previewEndTitle(previewCards, queueOptionsOf(state, today))}
+            onExit={exitFlow}
+          />
+        );
+      }
+      const todayLeft = organized.isLater ? 0 : pendingSessions.filter((s) => s.date === today).length;
       return (
         <Handoff
           made={organized.made}
           madeKinds={madeKindsLine(organized.madeCards)}
           firstReview={firstReview}
           due={dueCount}
-          hasMore={!organized.isLater && pendingSessions.length > 0}
+          hasMoreToday={todayLeft > 0}
+          olderCount={organized.isLater ? 0 : pendingSessions.length - todayLeft}
+          previewCount={previewCards.length}
           onNext={() => {
             setSkipNotice(null);
             setOrganized(null);
+          }}
+          onPreview={() => {
+            setSkipNotice(null);
+            setOrganized({ ...organized, isPreviewing: true });
           }}
           onReview={() => enterReview({ replace: true })}
           onExit={exitFlow}
@@ -829,6 +859,10 @@ function Shell() {
     const reflectPlan = isLater ? undefined : reflectPlanOf(pending, state.plans, state.planChecks);
     const finishOrganize = (entries: OrganizeEntry[]) => {
       const { made, madeCards } = app.organizeSession(pending.id, entries);
+      setMadeToday((old) => ({
+        date: today,
+        ids: [...(old.date === today ? old.ids : []), ...madeCards.map((c) => c.id)],
+      }));
       const memoTechniqueIds = entries.filter((e) => e.memo !== null).map((e) => e.techniqueId);
       setOrganized({
         session: pending,

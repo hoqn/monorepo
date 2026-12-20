@@ -367,7 +367,7 @@ try {
     {
       const p = await open(size, answeredState());
       await p.click('들은 답 2개', 900);
-      await p.eval(`(() => { const a = [...document.querySelectorAll('dialog[open] a')].find((n) => n.textContent.trim() === '업어치기'); a.click(); return true; })()`);
+      await p.eval(`(() => { const a = [...document.querySelectorAll('dialog[open] a, dialog[open] button')].find((n) => n.textContent.trim() === '업어치기 보기'); a.click(); return true; })()`);
       // 위쪽 가이드 본문이 늦게 그려져도 3초 동안 따라간다. 다 끝난 뒤 잰다
       await sleep(3500);
       let place = await placeOf(p, '들은 답');
