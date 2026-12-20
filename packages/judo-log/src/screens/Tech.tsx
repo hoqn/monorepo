@@ -29,6 +29,9 @@ import TechniqueMark, { type MarkKind } from './TechniqueMark';
 import { APP_TOKENS } from '../design-tokens';
 import { CATEGORY_ICON } from '../components/CategoryIcons';
 import { recordCountLabel } from '../lib/name-display';
+import { similarTechniques, unknownNameQuestion } from '../lib/similar-names';
+import { Button } from '@astryxdesign/core/Button';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 
 interface TechProps {
   /** Dock의 검색창 값. 비어 있지 않으면 검색 결과를 보여 준다. */
@@ -42,6 +45,10 @@ interface TechProps {
   onOpenGlossary: () => void;
   /** 검색 결과의 용어. 용어 화면을 그 용어가 펼쳐진 채로 연다(S씨 써 보기 1) */
   onOpenTerm: (id: string) => void;
+  /** 검색 결과가 없을 때 「「○○」가 뭔지 여쭤보기」가 물을 것에 있는지(10차 써 보기 2) */
+  isUnknownQueued?: (text: string) => boolean;
+  /** 그 질문을 기술 없이 담기/빼기 */
+  onToggleUnknown?: (text: string, next: boolean) => void;
   /** 목록 표식 비교용(3라운드). 기본은 픽토그램. */
   markKind?: MarkKind;
 }
@@ -186,6 +193,8 @@ export default function Tech({
   onOpenBasics,
   onOpenGlossary,
   onOpenTerm,
+  isUnknownQueued,
+  onToggleUnknown,
   markKind = 'pictogram',
 }: TechProps) {
   const needle = normalizeForSearch(query);
@@ -214,11 +223,53 @@ export default function Tech({
   if (results !== null) {
     const isEmpty = results.techniques.length + results.terms.length + results.basics.length === 0;
     if (isEmpty) {
+      /*
+       * 찾는 기술이 없을 때(10차 써 보기 2): 앱에 없는 건지 잘못 들은 건지 모른다. 비슷한 이름 후보 → 「사범님께 물을 것에 담기」.
+       * 후보가 없으면 그 줄은 없다. 담은 질문은 기술 없이 담긴다(「이번 주」 물을 것)
+       */
+      const similar = similarTechniques(query, TECHNIQUES);
+      const ask = unknownNameQuestion(query);
+      const queued = isUnknownQueued?.(ask) ?? false;
       return (
-        <EmptyState
-          title={`「${query.trim()}」에 맞는 기술이 없어요`}
-          description="한국어, 도장에서 부르는 말, 일본어 발음, 로마자, 한자로 찾아져요. 앞 두세 글자만 넣어 보세요."
-        />
+        <VStack gap={6}>
+          <EmptyState
+            title={`「${query.trim()}」에 맞는 기술이 없어요`}
+            description="이름을 잘못 들었을 수도 있어요. 한국어, 도장에서 부르는 말, 일본어 발음, 로마자, 한자로 찾아져요."
+          />
+          {similar.length > 0 ? (
+            <VStack gap={3}>
+              <Heading level={3}>비슷한 이름</Heading>
+              <TechniqueCards>
+                {similar.map((t) => (
+                  <TechniqueRow key={t.id} tech={t} onOpen={onOpenTechnique} markKind={markKind} showCore />
+                ))}
+              </TechniqueCards>
+            </VStack>
+          ) : null}
+          {onToggleUnknown !== undefined ? (
+            <Card padding={4} elevation="low">
+              <VStack gap={2}>
+                <Text type="label">사범님께 물어보기</Text>
+                <Text>{ask}</Text>
+                <HStack>
+                  {queued ? (
+                    <ToggleButton
+                      label="물을 것에 있어요"
+                      size="lg"
+                      isPressed
+                      icon={<Icon icon="check" />}
+                      onPressedChange={(next) => onToggleUnknown(ask, next)}
+                    >
+                      물을 것에 있어요
+                    </ToggleButton>
+                  ) : (
+                    <Button label="사범님께 물을 것에 담기" variant="secondary" size="lg" onClick={() => onToggleUnknown(ask, true)} />
+                  )}
+                </HStack>
+              </VStack>
+            </Card>
+          ) : null}
+        </VStack>
       );
     }
     return (

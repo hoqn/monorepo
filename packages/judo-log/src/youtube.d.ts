@@ -48,6 +48,7 @@ declare namespace YT {
     getDuration(): number;
     /** 재생 속도. 0.25·0.5·1·1.5·2 등 영상이 지원하는 값 */
     setPlaybackRate(rate: number): void;
+    getPlaybackRate(): number;
     getIframe(): HTMLIFrameElement;
     destroy(): void;
   }

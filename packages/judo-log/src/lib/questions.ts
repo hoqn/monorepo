@@ -16,7 +16,7 @@ export function openQuestions(list: InstructorQuestion[]): InstructorQuestion[] 
   return list.filter((q) => q.answeredAt === undefined);
 }
 
-export function isQueued(list: InstructorQuestion[], techniqueId: string, text: string): boolean {
+export function isQueued(list: InstructorQuestion[], techniqueId: string | undefined, text: string): boolean {
   return list.some((q) => same(q, techniqueId, text) && q.answeredAt === undefined);
 }
 
@@ -39,21 +39,25 @@ function reusable(list: InstructorQuestion[], techniqueId: string | undefined, t
 /** 담기. 이미 열려 있으면 그대로, 답 들었던 것이면 다시 연다(새로 담은 날로). 사범님 답이 적힌 것은 그대로 두고 새 줄. */
 export function addQuestion(
   list: InstructorQuestion[],
-  techniqueId: string,
+  techniqueId: string | undefined,
   text: string,
   today: string,
   newId: () => string,
+  /** 가이드 원문 질문이면 guide(기본). 검색 결과 없음의 「「○○」가 뭔지 여쭤보기」처럼 앱이 쓴 틀이면 template(10차 써 보기 2) */
+  origin: 'guide' | 'template' = 'guide',
 ): InstructorQuestion[] {
   const existing = reusable(list, techniqueId, text);
   if (existing === undefined) {
-    return [...list, { id: newId(), techniqueId, text, origin: 'guide', addedAt: today }];
+    const q: InstructorQuestion = { id: newId(), text, origin, addedAt: today };
+    if (techniqueId !== undefined) q.techniqueId = techniqueId;
+    return [...list, q];
   }
   if (existing.answeredAt === undefined) return list;
   return list.map((q) => (q.id === existing.id ? { ...withoutAnswer(q), addedAt: today } : q));
 }
 
 /** 빼기(답 듣기 전에 마음이 바뀐 경우). 열린 것만 지운다. 답 들은 기록은 남긴다. */
-export function removeQuestion(list: InstructorQuestion[], techniqueId: string, text: string): InstructorQuestion[] {
+export function removeQuestion(list: InstructorQuestion[], techniqueId: string | undefined, text: string): InstructorQuestion[] {
   return list.filter((q) => !(same(q, techniqueId, text) && q.answeredAt === undefined));
 }
 

@@ -15,6 +15,8 @@ import FlowFrame from './FlowFrame';
 import { Reveal } from '../components/Motion';
 import { hideKanji } from '../lib/name-display';
 import StepList from '../components/StepList';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { useStepCardView } from '../lib/step-card-view';
 import { MINE_TAG } from '../components/tag-styles';
 import { APP_TOKENS } from '../design-tokens';
 
@@ -40,6 +42,9 @@ export default function CardPreview({ cards, endTitle, onExit }: CardPreviewProp
   // 다음 장(주소는 그대로)은 맨 위에서 시작한다
   useScrollTopOn(String(index));
   const card = cards[index];
+  const tech = card?.techniqueId === undefined ? undefined : byId(card.techniqueId);
+  /** 단계 카드는 기술 화면과 같은 가이드 단계로(10차 써 보기 4) */
+  const stepView = useStepCardView(card, tech);
 
   if (card === undefined) {
     return (
@@ -53,7 +58,6 @@ export default function CardPreview({ cards, endTitle, onExit }: CardPreviewProp
     );
   }
 
-  const tech = card.techniqueId === undefined ? undefined : byId(card.techniqueId);
   const isWritten = card.type === '내 메모' || card.type === '사범님 답';
   const isLast = index === cards.length - 1;
   return (
@@ -73,11 +77,13 @@ export default function CardPreview({ cards, endTitle, onExit }: CardPreviewProp
           </HStack>
           <VStack gap={5}>
             <Heading level={1} style={FRONT}>
-              {card.front}
+              {stepView === null ? card.front : stepView === 'loading' ? '' : stepView.front}
             </Heading>
             <XCard elevation="low" padding={5}>
-              {card.type === '순서' && tech !== undefined ? (
-                <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} />
+              {stepView === 'loading' ? (
+                <Skeleton height={APP_TOKENS.skeletonMedium} />
+              ) : stepView !== null ? (
+                <StepList steps={stepView.steps.map((step) => ({ key: step, label: step }))} />
               ) : card.type === '심상' ? (
                 <Text type="large">눈 감고 30초 동안 떠올려 보는 카드예요</Text>
               ) : isWritten ? (

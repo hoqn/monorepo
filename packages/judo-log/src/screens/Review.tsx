@@ -20,6 +20,8 @@ import { Reveal } from '../components/Motion';
 import { hideKanji } from '../lib/name-display';
 import { formatMonthDay } from '../lib/date';
 import StepList from '../components/StepList';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { useStepCardView } from '../lib/step-card-view';
 import { MINE_TAG } from '../components/tag-styles';
 import { APP_TOKENS } from '../design-tokens';
 
@@ -92,6 +94,8 @@ export default function Review({
   // 다음 카드(주소는 그대로)는 맨 위에서 시작한다
   useScrollTopOn(String(index));
   const tech = useMemo(() => (card?.techniqueId === undefined ? undefined : byId(card.techniqueId)), [card]);
+  /** 단계 카드는 기술 화면과 같은 가이드 단계로(10차 써 보기 4). 저장된 앞면 대신 */
+  const stepView = useStepCardView(card, tech);
   const isMental = card?.type === '심상';
   const isWritten = card?.type === '내 메모' || card?.type === '사범님 답';
   const answeredDate =
@@ -155,6 +159,7 @@ export default function Review({
     );
   }
 
+  const frontText = stepView === null ? card.front : stepView === 'loading' ? '' : stepView.front;
   const repeat = repeatOf(card.id);
   const intervalLabel = (value: Grade) => {
     if (value === 0 && repeat === 'can') return '이따 한 번 더';
@@ -225,13 +230,13 @@ export default function Review({
               {plan !== undefined ? (
                 <VStack gap={2} hAlign="center">
                   <Heading level={2} type="display-3" justify="center" textWrap="balance">
-                    {card.front}
+                    {frontText}
                   </Heading>
                   <Text justify="center">판이 시작되는 장면부터 세 번 그려 보세요</Text>
                 </VStack>
               ) : (
                 <Heading level={1} justify="center" style={FRONT}>
-                  {card.front}
+                  {frontText}
                 </Heading>
               )}
               <Heading level={1} type="display-2" style={TIMER}>
@@ -245,15 +250,17 @@ export default function Review({
             <VStack gap={5}>
               {/* 앞면 문장이 복습 화면의 주인공: 카드 큰 문장 크기(스펙 11 2-2) */}
               <Heading level={1} style={FRONT}>
-                {card.front}
+                {frontText}
               </Heading>
 
               {isRevealed ? (
                 <Reveal preset="drop">
                   {/* 뒤집은 카드: 미색 위 흰 카드(스펙 11 2-2) */}
                   <XCard elevation="low" padding={5}>
-                    {card.type === '순서' && tech !== undefined ? (
-                      <StepList steps={tech.steps.map((step) => ({ key: step, label: step }))} />
+                    {stepView === 'loading' ? (
+                      <Skeleton height={APP_TOKENS.skeletonMedium} />
+                    ) : stepView !== null ? (
+                      <StepList steps={stepView.steps.map((step) => ({ key: step, label: step }))} />
                     ) : plan !== undefined ? (
                       <PlanBack plan={plan} isRehearsal={isRehearsal} />
                     ) : card.type === '심상' ? (

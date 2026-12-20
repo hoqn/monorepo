@@ -49,6 +49,7 @@ node packages/judo-log/scripts/check-ellipsis.mjs [주소] [--list]   # 본문 �
 node packages/judo-log/scripts/check-scroll.mjs [주소]   # 화면을 옮기면 맨 위, 뒤로 가면 보던 자리(scrollTop 실측). 다르면 실패
 node packages/judo-log/scripts/shoot-dojo-day.mjs [주소]   # 「도장 가는 날」 카드(질문 알림 1단계): 당일 문구·누르면 물을 것 펼침·「오늘은 그만 보기」면 그날 안 보임·0개면 적기 시트. dojo-day-375-*.png
 node packages/judo-log/scripts/shoot-s9.mjs [주소]   # 9차 써 보기 반영: 도장 가는 날 카드 제목 줄 수·「오늘은 그만 보기」 아래, 저장 화면 문구·빈 곳, 이 말 옮겨 쓰기(전언 말투 떼기·커서 끝), 정리 끝 버튼 순서, 오늘 만든 카드 보기(일정 그대로), 홈 Dock·밀린 기록 줄, 들은 답 「안오금띄기 보기 ›」, 320 넘침. s9-*.png
+node packages/judo-log/scripts/shoot-lookup10.mjs [주소] [compare|none|video|cards]   # 10차 써 보기(기술 찾아보기): 「다른 기술과 비교」 고르기 시트·고른 짝 나란히(단계 나란히), 검색 없음의 비슷한 이름·「물을 것에 담기」·되돌리기, 칩 순서 「짓기 · 걸기 · 발 크게」, 단계 칸에서 영상이 위에 붙음(200×200·덮은 것 없음)·「영상에서 보기」, 「짓기→걸기 반복」(실제 YouTube, iframe 안 시각), 옛 「순서」 카드가 가이드 단계로. lookup10-*.png, 다르면 실패
 node packages/judo-log/scripts/check-pending-scene.mjs [주소]   # 실제 YouTube: 「준비 중…」에 누른 장면 칩이 다시 누르지 않아도 그 자리(iframe 안 video 실제 시각)로 가는지. HALF=1 SLOW=1 SCROLL=… DELAYS=…
 node packages/judo-log/scripts/shoot-after-dojo.mjs [주소]   # 8차 써 보기 반영: 저장 → 「지금 정리하기」 → 오늘 기술부터·사범님 답 옮겨 쓰기·밀린 기록(돌아보기 다시 안 물음), 홈 Dock 「정리하기 · 오늘 · …」(320 한 줄), 답 알림 날짜, 설정 「닫기」·「저장했어요」, 요일 정한 날 전 수련일 안 물음, 기록 칩, 「뺀 질문 N개」 줄, 영상 바로 가기 칩 중간색 없음(실제 YouTube). after-dojo-*.png
 node packages/judo-log/scripts/build-sw-pair.mjs <옛> <새> && node packages/judo-log/scripts/check-sw-update.mjs <옛> <새>   # 서비스 워커 갱신(첫 실행부터 새 버전, 손댄 뒤엔 hidden에, 저장 안 한 입력이 있으면 기다림)

@@ -14,6 +14,8 @@ describe('새 주소', () => {
     ['#/tech/basics', { name: 'basics' }],
     ['#/tech/glossary', { name: 'glossary' }],
     ['#/tech/seoi-nage/vs', { name: 'tech-compare', id: 'seoi-nage' }],
+    ['#/tech/o-uchi-gari/vs/o-soto-gari', { name: 'tech-compare', id: 'o-uchi-gari', with: 'o-soto-gari' }],
+    ['#/tech/o-uchi-gari/pick', { name: 'tech-pick', id: 'o-uchi-gari' }],
     ['#/log', { name: 'log' }],
     ['#/log?date=2026-12-10', { name: 'log', date: '2026-12-10' }],
     ['#/checkin', { name: 'checkin' }],
@@ -33,6 +35,8 @@ describe('새 주소', () => {
       { name: 'tech' },
       { name: 'tech-detail', id: 'uchi-mata' },
       { name: 'tech-compare', id: 'o-uchi-gari' },
+      { name: 'tech-compare', id: 'o-uchi-gari', with: 'o-soto-gari' },
+      { name: 'tech-pick', id: 'o-uchi-gari' },
       { name: 'basics' },
       { name: 'glossary' },
       { name: 'log', date: '2026-12-01' },
@@ -118,5 +122,13 @@ describe('기술 상세 뒤로 단추(기술 찾아보기 2차 5, backTargetOf)'
   });
   it('없는 기술 주소면 「기술」', () => {
     expect(backTargetOf('/tech/no-such-technique', 'seoi-nage', isTechnique)).toEqual({ kind: 'tech' });
+  });
+});
+
+describe('고른 짝 주소(10차 써 보기 1)', () => {
+  it('없는 기술·자기 자신과의 짝은 상세로', () => {
+    expect(parse('#/tech/o-uchi-gari/vs/nope').redirect).toBe('/tech/o-uchi-gari');
+    expect(parse('#/tech/o-uchi-gari/vs/o-uchi-gari').redirect).toBe('/tech/o-uchi-gari');
+    expect(parse('#/tech/nope/pick').redirect).toBe('/tech');
   });
 });

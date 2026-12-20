@@ -36,6 +36,10 @@ import { APP_TOKENS } from '../design-tokens';
 import StepList from '../components/StepList';
 import { MINE_TAG } from '../components/tag-styles';
 import { followMainToElement } from '../components/ScrollMemory';
+import ComparePickSheet from './ComparePickSheet';
+import { pairAsk, type PickCandidates } from '../lib/compare-pick';
+import { marksFor } from '../lib/youtube';
+import type { ConfusableGroup } from '../data/confusables';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
 const loadGuide = () => import('./Guide');
@@ -62,6 +66,16 @@ interface DetailProps extends AskProps {
   isCompareOpen: boolean;
   onOpenCompare: () => void;
   onCloseCompare: () => void;
+  /** 「다른 기술과 비교」로 고른 짝(#/tech/:id/vs/:with). 없으면 헷갈리는 기술 묶음 */
+  compareWith?: string;
+  /** 「다른 기술과 비교」 고르기 시트(#/tech/:id/pick)가 떠 있는지(10차 써 보기 1) */
+  isPickOpen: boolean;
+  onOpenPick: () => void;
+  onClosePick: () => void;
+  /** 고른 기술과 나란히 보기로(고르기 시트 주소를 바꿔 끼운다) */
+  onPick: (id: string) => void;
+  /** 고르기 시트 맨 위 후보: 오늘 기록한 기술 → 최근 본 기술 */
+  pickCandidates: PickCandidates;
   /** 시트에서 다른 기술 상세로(시트 주소를 바꿔 끼운다) */
   onSwitchTechnique: (id: string) => void;
   /** 최근 메모 고치기(스펙 8-5). 그 「내 메모」 카드 뒷면도 바뀐다 */
@@ -89,7 +103,7 @@ interface DetailProps extends AskProps {
  * - 영상과 「무엇인지」 한 줄만 안전 줄보다 위다. 하는 법(단계)은 자세히 탭 안이라 여전히 안전 아래다
  *   (2026-12-12 Z씨 결정 1, 기획서 「새 기능 5」의 「하는 법보다 안전이 먼저」).
  * - 「가이드」와 「표준」 탭은 「자세히」 하나(결정 2). 가이드가 있으면 요약 → 가이드 본문, 없으면 설명 → 표준 단계.
- *   가이드가 있으면 `techniques.ts`의 짧은 표준 단계는 보이지 않는다(출처 달린 단계와 겹쳐 헷갈림. 정리·「순서」 카드는 그대로).
+ *   가이드가 있으면 `techniques.ts`의 짧은 표준 단계는 보이지 않는다(출처 달린 단계와 겹쳐 헷갈림). 「단계」 카드도 가이드 단계를 쓴다(10차 써 보기 4, `lib/step-card-view`).
  * - 화면 글의 괄호 속 한자·가나는 숨긴다(`hideHanjaInParens`). 원본은 그대로.
  */
 /** 상세 꼬리표(2차 손질 3): 분류·입문은 옅은 바탕에 보조 글자, 「내 기록 N번」만 남색 글자 + 남색 1px 테두리(다른 종류로 보이게) */
@@ -121,6 +135,12 @@ export default function Detail({
   isCompareOpen,
   onOpenCompare,
   onCloseCompare,
+  compareWith,
+  isPickOpen,
+  onOpenPick,
+  onClosePick,
+  onPick,
+  pickCandidates,
   onSwitchTechnique,
   onEditMemo,
   isQueued,
@@ -163,6 +183,24 @@ export default function Detail({
     followMainToElement(() => answersRef.current);
   }, [isAnswersFocused, onAnswersFocused, hasAnswers]);
   const [term, setTerm] = useState<TermHit | null>(null);
+  /**
+   * 단계를 읽으며 영상 보기(10차 써 보기 5, PO 결정). 「들어가는 법」 칸이 화면에 보이는 동안 영상을 화면 위에 붙이고,
+   * 단계 옆 「영상에서 보기」는 그 단계 자리로 보낸다(칩을 누른 것과 같다)
+   */
+  const [stepsArea, setStepsArea] = useState<HTMLElement | null>(null);
+  const [isStepsInView, setStepsInView] = useState(false);
+  useEffect(() => {
+    if (stepsArea === null || typeof IntersectionObserver === 'undefined') {
+      setStepsInView(false);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(([entry]) => setStepsInView(entry?.isIntersecting === true));
+    observer.observe(stepsArea);
+    return () => observer.disconnect();
+  }, [stepsArea]);
+  const [jump, setJump] = useState<{ label: string; seq: number } | undefined>(undefined);
+  const videoStepLabels = tech.videoId === undefined ? [] : marksFor(tech.videoId).steps.map((m) => m.label);
+  const showInVideo = (label: string) => setJump((j) => ({ label, seq: (j?.seq ?? 0) + 1 }));
   const latest = notes[0];
   const recordTag = recordCountLabel(reps, 'tag');
   const subLine = headerSubLine(tech);
@@ -175,6 +213,22 @@ export default function Detail({
   const description = tech.description === undefined ? undefined : hideHanjaInParens(tech.description);
   const confusable = confusableOf(tech.id);
   const others = confusable === undefined ? [] : orderedFor(confusable, tech.id).slice(1).map((id) => byId(id)?.ko ?? id);
+  /**
+   * 비교 시트에 띄울 묶음. 고른 짝이 없으면 헷갈리는 기술 묶음. 고른 짝이 같은 묶음에 있으면 그 묶음을 그 기술이 골린 채로,
+   * 묶음 밖이면 두 기술만의 기본 비교(10차 써 보기 1)
+   */
+  const pairOther = compareWith === undefined ? undefined : byId(compareWith);
+  const sheet: { group: ConfusableGroup; initialSelected?: string; isPair: boolean } | undefined =
+    pairOther === undefined
+      ? confusable === undefined
+        ? undefined
+        : { group: confusable, isPair: false }
+      : confusable !== undefined && confusable.ids.includes(pairOther.id)
+        ? { group: confusable, initialSelected: pairOther.id, isPair: false }
+        : {
+            group: { ids: [tech.id, pairOther.id], differences: [], ask: pairAsk(tech.ko, pairOther.ko) },
+            isPair: true,
+          };
 
   return (
     <VStack gap={5}>
@@ -214,6 +268,9 @@ export default function Detail({
           title={`${tech.ko} 시연 영상`}
           autoplay={autoplayVideo}
           isSuspended={isCompareOpen}
+          jumpRequest={jump}
+          // 부모 간격은 이 VStack의 gap={5}, 스크롤 칸 안쪽 여백은 App의 LayoutContent padding={4}
+          sticky={{ isActive: isStepsInView && tab === '자세히', parentGap: 'var(--spacing-5)', scrollPadding: 'var(--spacing-4)' }}
         />
       ) : null}
 
@@ -230,10 +287,11 @@ export default function Detail({
         />
       ) : null}
 
-      {/* 헷갈리는 기술(스펙 7-4): 「한눈에」 카드 바로 아래(S씨 써 보기 8, 아래에 묻혀 못 찾았다). 묶음에 든 기술만 */}
-      {confusable !== undefined ? (
-        <Card padding={0} elevation="low">
-          <List>
+      {/* 헷갈리는 기술(스펙 7-4): 「한눈에」 카드 바로 아래(S씨 써 보기 8, 아래에 묻혀 못 찾았다). 묶음에 든 기술만.
+          그 아래 「다른 기술과 비교」(10차 써 보기 1): 앱이 정한 짝이 아니라 내가 헷갈리는 짝. 모든 기술에 있다 */}
+      <Card padding={0} elevation="low">
+        <List hasDividers>
+          {confusable !== undefined ? (
             <ListItem
               label="헷갈리는 기술"
               description={`${josa(others.join(' · '), '과', '와')} 나란히 보기`}
@@ -241,9 +299,16 @@ export default function Detail({
               endContent={<Icon icon="chevronRight" color="secondary" />}
               onClick={onOpenCompare}
             />
-          </List>
-        </Card>
-      ) : null}
+          ) : null}
+          <ListItem
+            label="다른 기술과 비교"
+            description="내가 고른 기술과 나란히 보기"
+            startContent={<Icon icon="search" color="secondary" />}
+            endContent={<Icon icon="chevronRight" color="secondary" />}
+            onClick={onOpenPick}
+          />
+        </List>
+      </Card>
 
       {/* 안전 high: 한눈에 카드(와 헷갈리는 기술 줄) 아래 노란 머리 + 한 줄 요약(스펙 7-2). 누르면 받는 쪽 단계.
           하는 법(자세히 탭)보다는 위다. 자리표시는 접힌 카드 높이(버튼 높이의 2.5배쯤). */}
@@ -264,7 +329,15 @@ export default function Detail({
         <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonMedium} />}>
           <VStack gap={4}>
             <GuideSummary tech={tech} />
-            <GuideBody tech={tech} onOpenTechnique={onOpenTechnique} onOpenTerm={setTerm} {...ask} />
+            <GuideBody
+              tech={tech}
+              onOpenTechnique={onOpenTechnique}
+              onOpenTerm={setTerm}
+              onStepsArea={setStepsArea}
+              videoStepLabels={videoStepLabels}
+              onShowInVideo={tech.videoId === undefined ? undefined : showInVideo}
+              {...ask}
+            />
           </VStack>
         </Suspense>
       ) : null}
@@ -276,7 +349,7 @@ export default function Detail({
             <TermText segments={createTermMarker()(description)} onOpenTerm={setTerm} />
           ) : null}
           {tech.steps.length > 0 ? (
-            <VStack gap={4}>
+            <VStack gap={4} ref={setStepsArea}>
               <StepList
                 steps={tech.steps.map((step) => ({
                   key: step,
@@ -407,21 +480,24 @@ export default function Detail({
         </VStack>
       ) : null}
 
-      {confusable !== undefined ? (
+      {sheet !== undefined ? (
         <BottomSheet
           isOpen={isCompareOpen}
           onOpenChange={(open) => {
             if (!open) onCloseCompare();
           }}
-          label="헷갈리는 기술"
+          label={sheet.isPair ? '나란히 보기' : '헷갈리는 기술'}
           height="tall"
           purpose="info"
         >
           {isCompareOpen ? (
             <Suspense fallback={<Skeleton height={APP_TOKENS.skeletonTall} />}>
               <CompareSheet
-                group={confusable}
+                key={compareWith ?? 'group'}
+                group={sheet.group}
                 openedId={tech.id}
+                initialSelected={sheet.initialSelected}
+                isPair={sheet.isPair}
                 autoplayVideo={autoplayVideo}
                 isQueued={isQueued}
                 onToggleQuestion={onToggleQuestion}
@@ -431,6 +507,18 @@ export default function Detail({
           ) : null}
         </BottomSheet>
       ) : null}
+
+      <BottomSheet
+        isOpen={isPickOpen}
+        onOpenChange={(open) => {
+          if (!open) onClosePick();
+        }}
+        label="다른 기술과 비교"
+        height="tall"
+        purpose="info"
+      >
+        {isPickOpen ? <ComparePickSheet tech={tech} candidates={pickCandidates} onPick={onPick} /> : null}
+      </BottomSheet>
 
       <TermSheet
         hit={term}

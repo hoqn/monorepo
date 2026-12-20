@@ -33,6 +33,8 @@ import TermText from '../components/TermText';
 import GlanceCard from './GlanceCard';
 import { Reveal } from '../components/Motion';
 import SourceLinks from './SourceLinks';
+import { stageOf } from '../lib/compare-pick';
+import { PlayIcon } from '../components/MediaIcons';
 
 /**
  * 기술 가이드 화면 조각들. 상세(`Detail.tsx`)가 `React.lazy`로 불러온다. 가이드 원본(JSON 약 117KB)이
@@ -61,6 +63,11 @@ interface GuideProps extends AskProps {
   onOpenTechnique: (id: string) => void;
   /** 본문의 용어(점선 밑줄)를 누르면 풀이 시트(기술 찾아보기 2차 3) */
   onOpenTerm: (hit: TermHit) => void;
+  /** 「들어가는 법」 칸(상세가 보이는지 지켜보다 영상을 화면 위에 붙인다, 10차 써 보기 5) */
+  onStepsArea?: (el: HTMLElement | null) => void;
+  /** 이 기술 영상에 단계 자리가 있는 단계 머리말(무너뜨리기·짓기·걸기). 그 단계 옆에 「영상에서 보기」 */
+  videoStepLabels?: readonly string[];
+  onShowInVideo?: (label: string) => void;
 }
 
 /**
@@ -372,7 +379,16 @@ function SectionTrigger({ label, meta }: { label: string; meta: string }) {
 /** 처음 펼친 섹션: 들어가는 법만 */
 const DEFAULT_OPEN = ['entry'];
 
-export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, onOpenTerm }: GuideProps) {
+export function GuideBody({
+  tech,
+  isQueued,
+  onToggleQuestion,
+  onOpenTechnique,
+  onOpenTerm,
+  onStepsArea,
+  videoStepLabels = [],
+  onShowInVideo,
+}: GuideProps) {
   // 펼친 섹션은 기록 칸마다 기억한다(기술 찾아보기 2차 5, 스크롤 자리와 같은 방식). 뒤로 오면 그 칸에서 펼쳐 둔 대로
   const [memoryKey] = useState(() => openSectionsKey(currentEntryKey(), tech.id));
   const [open, setOpen] = useState<string[]>(() => openSections.get(memoryKey) ?? DEFAULT_OPEN);
@@ -405,6 +421,17 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
     asks[key].length === 0 && isSectionEmpty(guide, key) ? [fallbackQuestion(key, tech.ko)] : asks[key];
 
   const isHigh = guide.safety.level === 'high';
+  /** 단계마다 그 머리말의 영상 자리가 있으면 처음 나온 단계에만 「영상에서 보기」(「짓기 1」「짓기 2」는 짓기 1에만) */
+  const videoButtonAt = new Map<number, string>();
+  if (onShowInVideo !== undefined) {
+    const seen = new Set<string>();
+    guide.entry.steps.forEach((step, i) => {
+      const stage = stageOf(step);
+      if (stage === undefined || seen.has(stage) || !videoStepLabels.includes(stage)) return;
+      seen.add(stage);
+      videoButtonAt.set(i, stage);
+    });
+  }
 
   const body: Record<GuideSectionKey, ReactNode> = {
     safety: (
@@ -425,7 +452,7 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
       </VStack>
     ),
     entry: (
-      <VStack gap={4}>
+      <VStack gap={4} ref={onStepsArea}>
         {guide.cue !== null ? (
           <Card padding={4}>
             <VStack gap={1}>
@@ -452,7 +479,29 @@ export function GuideBody({ tech, isQueued, onToggleQuestion, onOpenTechnique, o
         {guide.entry.steps.length > 0 ? (
           <VStack gap={2}>
             <Text type="label">단계</Text>
-            <Numbered items={guide.entry.steps} render={oneItem} />
+            <Numbered
+              items={guide.entry.steps}
+              render={(step) => {
+                const stage = videoButtonAt.get(guide.entry.steps.indexOf(step));
+                if (stage === undefined || onShowInVideo === undefined) return oneItem(step);
+                return (
+                  <VStack gap={1}>
+                    {oneItem(step)}
+                    <HStack>
+                      <Button
+                        label={`${stage} 영상에서 보기`}
+                        variant="ghost"
+                        size="lg"
+                        icon={<Icon icon={PlayIcon} />}
+                        onClick={() => onShowInVideo(stage)}
+                      >
+                        영상에서 보기
+                      </Button>
+                    </HStack>
+                  </VStack>
+                );
+              }}
+            />
           </VStack>
         ) : null}
         {guide.entry.keyPoints.length > 0 ? (

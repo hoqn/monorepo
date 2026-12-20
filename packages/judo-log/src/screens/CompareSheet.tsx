@@ -14,6 +14,7 @@ import { byId } from '../data/techniques';
 import { hideHanjaInParens } from '../lib/glance';
 import { josa } from '../lib/josa';
 import { compareLayout, missingNote, noDifferenceNote } from '../lib/compare';
+import { STAGES, stageSteps, withoutStageHead } from '../lib/compare-pick';
 import VideoPlayer from '../components/VideoPlayer';
 import SourceLinks from './SourceLinks';
 import type { AskProps } from './Guide';
@@ -107,6 +108,8 @@ function CompareRow({ label, ids, selected, pick }: {
 export default function CompareSheet({
   group,
   openedId,
+  initialSelected,
+  isPair = false,
   autoplayVideo,
   isQueued,
   onToggleQuestion,
@@ -114,11 +117,18 @@ export default function CompareSheet({
 }: AskProps & {
   group: ConfusableGroup;
   openedId: string;
+  /** 처음 고른 기술(「다른 기술과 비교」로 고른 짝이 같은 묶음에 있을 때). 없으면 연 기술 */
+  initialSelected?: string;
+  /**
+   * 내가 고른 짝(10차 써 보기 1). 헷갈리는 기술 묶음 밖의 짝이라 출처 있는 차이 문장이 없다.
+   * 「무엇이 다른지」 대신 두 기술의 단계(무너뜨리기·짓기·걸기)를 나란히 보이는 기본 비교, 비교 줄은 「한 줄」만
+   */
+  isPair?: boolean;
   autoplayVideo: boolean;
   onGoToTechnique: (id: string) => void;
 }) {
   const ids = orderedFor(group, openedId);
-  const [selected, setSelected] = useState(openedId);
+  const [selected, setSelected] = useState(initialSelected ?? openedId);
   const tech = byId(selected);
   const queued = isQueued(openedId, group.ask);
   const { rowIds, missingIds } = compareLayout(ids, hasSource);
@@ -167,9 +177,58 @@ export default function CompareSheet({
     </Card>
   );
 
+  /**
+   * 기본 비교(고른 짝): 단계 머리말마다 두 기술의 그 단계 글(가이드 원문, 괄호 속 한자만 숨김). 가이드가 없거나 그 단계가 없으면 비어 있다고.
+   * 「무엇이 다른지」 자리(영상 아래, 키 작은 화면은 영상 위)에 둔다
+   */
+  const hasAnyGuide = ids.some(hasSource);
+  const stagesCard = !hasAnyGuide ? (
+    <Card elevation="low" padding={4}>
+      <Text color="secondary">{noDifferenceNote([])}</Text>
+    </Card>
+  ) : (
+    <Card elevation="low" padding={4}>
+      <VStack gap={3}>
+        <Text weight="bold">단계 나란히</Text>
+        <Text type="supporting">두 기술을 맞대어 말한 출처는 아직 없어요. 단계를 나란히 견줘 봐요.</Text>
+        {STAGES.map((stage, i) => (
+          <VStack key={stage} gap={3}>
+            {i > 0 ? <Divider /> : null}
+            <VStack gap={2}>
+              <Text type="label">{stage}</Text>
+              {ids.map((id) => {
+                const guide = guideFor(id);
+                const lines = guide === undefined ? [] : stageSteps(guide.entry.steps)[stage];
+                const isSelected = id === selected;
+                return (
+                  <VStack key={id} gap={0}>
+                    <Text type="supporting" weight={isSelected ? 'bold' : undefined}>
+                      {byId(id)?.ko ?? id}
+                    </Text>
+                    {lines.length > 0 ? (
+                      lines.map((line) => (
+                        <Text key={line} weight={isSelected ? 'bold' : undefined}>
+                          {hideHanjaInParens(withoutStageHead(line))}
+                        </Text>
+                      ))
+                    ) : (
+                      <Text color="secondary">{guide === undefined ? EMPTY : '이 단계 설명이 따로 없어요'}</Text>
+                    )}
+                  </VStack>
+                );
+              })}
+            </VStack>
+          </VStack>
+        ))}
+        {rowIds.length > 0 ? <SourceLinks sources={collectSources(rowIds.flatMap((id) => guideFor(id)?.entry.sourceIds ?? []))} /> : null}
+      </VStack>
+    </Card>
+  );
+  const topCard = isPair ? stagesCard : diffCard;
+
   return (
     <VStack gap={5} padding={4}>
-      <Heading level={2}>헷갈리는 기술</Heading>
+      <Heading level={2}>{isPair ? '나란히 보기' : '헷갈리는 기술'}</Heading>
 
       {/* 고르기. SegmentedControl은 lg도 누르는 높이가 모자라 칩(lg, 44 이상)으로. 이름이 길어 폭 320에서도 줄바꿈된다 */}
       <HStack gap={2} wrap="wrap" role="group" aria-label="비교할 기술">
@@ -186,15 +245,20 @@ export default function CompareSheet({
         ))}
       </HStack>
 
-      {isShort ? diffCard : null}
+      {isShort ? topCard : null}
       {video}
-      {isShort ? null : diffCard}
+      {isShort ? null : topCard}
 
       {rowIds.length > 0 ? (
         <>
           <CompareRow label="한 줄" ids={rowIds} selected={selected} pick={(f) => f.glance} />
-          <CompareRow label="무너뜨리기 방향" ids={rowIds} selected={selected} pick={(f) => f.kuzushi} />
-          <CompareRow label="거는 곳" ids={rowIds} selected={selected} pick={(f) => f.kake} />
+          {/* 고른 짝은 위 단계 나란히에 무너뜨리기·걸기가 이미 있다 */}
+          {isPair ? null : (
+            <>
+              <CompareRow label="무너뜨리기 방향" ids={rowIds} selected={selected} pick={(f) => f.kuzushi} />
+              <CompareRow label="거는 곳" ids={rowIds} selected={selected} pick={(f) => f.kake} />
+            </>
+          )}
         </>
       ) : null}
       {missing !== null ? <Text color="secondary">{missing}</Text> : null}

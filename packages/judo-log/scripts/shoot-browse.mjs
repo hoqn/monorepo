@@ -710,7 +710,8 @@ try {
     const ROW = (label) => `(() => { const g = document.querySelector('[aria-label="${label}"]'); if (!g) return null; const bs = [...g.querySelectorAll('button')];
       const leaves = [...g.querySelectorAll('*')].filter((n) => n.children.length === 0 && n.textContent.trim() !== '');
       return { names: bs.map((b) => b.textContent.trim()), disabled: bs.map((b) => b.disabled || b.getAttribute('aria-disabled') === 'true'),
-        rows: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, top: Math.round(g.getBoundingClientRect().top),
+        // 칩 줄: 「짓기→걸기 반복」 토글(10차 써 보기 6)은 칩 줄 끝에서 둘째 줄로 내려갈 수 있어 칩 줄 수에서 뺀다
+        rows: new Set(bs.filter((b) => b.textContent.trim() !== '짓기→걸기 반복').map((b) => Math.round(b.getBoundingClientRect().top))).size, top: Math.round(g.getBoundingClientRect().top),
         right: Math.round(Math.max(...[...g.children].map((c) => c.getBoundingClientRect().right))), minH: Math.round(Math.min(...bs.map((b) => b.getBoundingClientRect().height))),
         clipped: leaves.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent.trim() + ' ' + n.scrollWidth + '/' + n.clientWidth) }; })()`;
     const toTop = (p) => p.eval(`(() => { const r = document.querySelector('[data-video-stage]').getBoundingClientRect(); scrollBy(0, r.top - 8); return true; })()`);
@@ -735,10 +736,11 @@ try {
       await sleep(900);
     };
     const VIDEOS = [
-      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '발 가까이·짓기·걸기', marks: 10, pauseAt: 26, scene: '발 가까이', extra: { pauseAt: 15, scene: '다리 가까이', shot: 'leg' } },
-      { id: 'seoi-nage', name: '업어치기', row: '옆 가까이·짓기·걸기', marks: 12, pauseAt: 33, scene: '옆 가까이' },
-      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 가까이' },
-      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 가까이', marks: 11, pauseAt: 13, scene: '느린 화면' },
+      // 칩 순서는 단계 먼저, 가까이 장면은 화면 이름(「발 크게」 등)으로(10차 써 보기 7·8). 짓기·걸기가 다 있으면 끝에 「짓기→걸기 반복」
+      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '짓기·걸기·발 크게·짓기→걸기 반복', marks: 10, pauseAt: 26, scene: '발 크게', extra: { pauseAt: 15, scene: '다리 크게', shot: 'leg' } },
+      { id: 'seoi-nage', name: '업어치기', row: '짓기·걸기·옆 크게·짓기→걸기 반복', marks: 12, pauseAt: 33, scene: '옆 크게' },
+      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기·짓기→걸기 반복', marks: 10, pauseAt: 13, scene: '발 크게' },
+      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 크게·짓기→걸기 반복', marks: 11, pauseAt: 13, scene: '느린 화면' },
     ];
     for (const [w, h] of [
       [375, 812],
@@ -859,12 +861,12 @@ try {
       await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
 
       // 장면 단추도 단계와 같다(2026-12-16 PO 결정): 그 자리로 가서 멈춘다. 「눌러서 소리 켜기」는 덮지 않는다
-      await p.click('발 가까이', 1500);
+      await p.click('발 크게', 1500);
       const sceneStop = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 24.5) <= 0.1 && x.poster < 0.1, 6000);
       const scenePressed = await p.eval(PRESSED);
       expect(
-        sceneStop !== null && sceneStop.scene === '발 가까이' && scenePressed === '발 가까이' && !(await p.eval(SOUND_HINT)),
-        `${w} 장면 「발 가까이」 → 24.5초 ±0.1에 멈춤, 소리 덮개 없음, 칩 눌림 「${scenePressed}」 (${JSON.stringify(await p.eval(STATE))})`,
+        sceneStop !== null && sceneStop.scene === '발 크게' && scenePressed === '발 크게' && !(await p.eval(SOUND_HINT)),
+        `${w} 장면 「발 크게」 → 24.5초 ±0.1에 멈춤, 소리 덮개 없음, 칩 눌림 「${scenePressed}」 (${JSON.stringify(await p.eval(STATE))})`,
       );
       await toTop(p);
       await sleep(400);
@@ -900,7 +902,7 @@ try {
         cur = await p.eval(STATE);
         names.push(`${cur.t}:${cur.scene}`);
       }
-      expect(names[1].endsWith('발 가까이') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「발 가까이」 → 「반대쪽에서」 (${names.join(' → ')})`);
+      expect(names[1].endsWith('발 크게') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「발 크게」 → 「반대쪽에서」 (${names.join(' → ')})`);
       await p.close();
     }
   }

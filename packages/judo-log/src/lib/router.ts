@@ -14,6 +14,8 @@ export type PlanEntry = 'next' | 'easier' | 'redo';
  *   #/tech            기술
  *   #/tech/:id        기술 상세
  *   #/tech/:id/vs     헷갈리는 기술 나란히 보기 시트(스펙 7-4). 뒤에는 그 기술 상세가 깔린다
+ *   #/tech/:id/vs/:with  내가 고른 기술과 나란히 보기(10차 써 보기 1). 같은 시트, 고른 짝
+ *   #/tech/:id/pick   「다른 기술과 비교」 기술 고르기 시트. 고르면 위 주소로 바꿔 끼운다(뒤로 가면 상세)
  *   #/tech/basics     기본기 (낙법·예법)
  *   #/tech/glossary   용어
  *   #/log[?date=]     빠른 기록 시트 (날짜를 주면 그날로 기록)
@@ -37,7 +39,8 @@ export type Route =
   | { name: 'week' }
   | { name: 'tech' }
   | { name: 'tech-detail'; id: string }
-  | { name: 'tech-compare'; id: string }
+  | { name: 'tech-compare'; id: string; with?: string }
+  | { name: 'tech-pick'; id: string }
   | { name: 'basics' }
   | { name: 'glossary' }
   | { name: 'log'; date?: string }
@@ -59,6 +62,7 @@ export const SHEET_ROUTES = new Set<Route['name']>([
   'rhythm',
   'plan-change',
   'tech-compare',
+  'tech-pick',
 ]);
 /** Dock 없이 전체 화면을 쓰는 흐름 */
 export const FLOW_ROUTES = new Set<Route['name']>(['organize', 'review', 'plan']);
@@ -80,7 +84,11 @@ export function routeToPath(route: Route): string {
     case 'tech-detail':
       return `/tech/${encodeURIComponent(route.id)}`;
     case 'tech-compare':
-      return `/tech/${encodeURIComponent(route.id)}/vs`;
+      return route.with === undefined
+        ? `/tech/${encodeURIComponent(route.id)}/vs`
+        : `/tech/${encodeURIComponent(route.id)}/vs/${encodeURIComponent(route.with)}`;
+    case 'tech-pick':
+      return `/tech/${encodeURIComponent(route.id)}/pick`;
     case 'basics':
       return '/tech/basics';
     case 'glossary':
@@ -129,6 +137,20 @@ export function parseHash(hash: string, isTechnique: (id: string) => boolean): P
     const id = toCurrentTechniqueId(decodeURIComponent(second));
     if (!isTechnique(id)) return to({ name: 'tech' });
     return id === decodeURIComponent(second) ? at({ name: 'tech-compare', id }) : to({ name: 'tech-compare', id });
+  }
+  if (first === 'tech' && second !== undefined && rest.length === 1 && rest[0] === 'pick') {
+    const id = toCurrentTechniqueId(decodeURIComponent(second));
+    if (!isTechnique(id)) return to({ name: 'tech' });
+    return id === decodeURIComponent(second) ? at({ name: 'tech-pick', id }) : to({ name: 'tech-pick', id });
+  }
+  if (first === 'tech' && second !== undefined && rest.length === 2 && rest[0] === 'vs' && rest[1] !== undefined) {
+    const id = toCurrentTechniqueId(decodeURIComponent(second));
+    if (!isTechnique(id)) return to({ name: 'tech' });
+    const other = toCurrentTechniqueId(decodeURIComponent(rest[1]));
+    // 없는 기술이거나 자기 자신이면 상세로
+    if (!isTechnique(other) || other === id) return to({ name: 'tech-detail', id });
+    const route: Route = { name: 'tech-compare', id, with: other };
+    return id === decodeURIComponent(second) && other === decodeURIComponent(rest[1]) ? at(route) : to(route);
   }
   if (rest.length > 0) return to({ name: 'week' });
 
@@ -224,7 +246,7 @@ export type BackTarget = { kind: 'technique'; id: string } | { kind: 'tech' };
 export function backTargetOf(prev: string | null, currentId: string, isTechnique: (id: string) => boolean): BackTarget {
   if (prev === null) return { kind: 'tech' };
   const { route } = parseHash(prev, isTechnique);
-  if ((route.name === 'tech-detail' || route.name === 'tech-compare') && route.id !== currentId) return { kind: 'technique', id: route.id };
+  if ((route.name === 'tech-detail' || route.name === 'tech-compare' || route.name === 'tech-pick') && route.id !== currentId) return { kind: 'technique', id: route.id };
   return { kind: 'tech' };
 }
 
