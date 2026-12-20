@@ -47,6 +47,7 @@ node packages/judo-log/scripts/shoot-first-week.mjs [주소] [단계]   # 스펙
 node packages/judo-log/scripts/check-first-week.mjs [주소]   # 스펙 8 구현 전 확인 두 가지(정리 1 / 2, 고치기 뒤 정리 목록). first-week-check-*.png
 node packages/judo-log/scripts/check-ellipsis.mjs [주소] [--list]   # 본문 말줄임 없음(13화면 × 375·320), 목록 줄 218개·기술 고르기 칸·긴 이름 + 「기록 12번」 줄 scrollWidth <= clientWidth. wrap-*·segment-tech-*·long-names-records-*.png
 node packages/judo-log/scripts/check-scroll.mjs [주소]   # 화면을 옮기면 맨 위, 뒤로 가면 보던 자리(scrollTop 실측). 다르면 실패
+node packages/judo-log/scripts/shoot-dojo-day.mjs [주소]   # 「도장 가는 날」 카드(질문 알림 1단계): 당일 문구·누르면 물을 것 펼침·닫으면 그날 안 보임·0개면 적기 시트. dojo-day-375-*.png
 node packages/judo-log/scripts/build-sw-pair.mjs <옛> <새> && node packages/judo-log/scripts/check-sw-update.mjs <옛> <새>   # 서비스 워커 갱신(첫 실행부터 새 버전, 손댄 뒤엔 hidden에, 저장 안 한 입력이 있으면 기다림)
 node packages/judo-log/scripts/check-video-pause.mjs [주소]   # 실제 YouTube: 멈춤이 그 프레임에 서는지, 이어 튼 직후 멈춤(video-pause-*.png)
 node packages/judo-log/scripts/measure-video-ready.mjs [주소] [반복]   # 「영상 준비 중」 시간 측정(모바일 흉내·Fast 3G/와이파이·캐시·IFrame API 미리 불러오기). 결과는 9장 「측정」

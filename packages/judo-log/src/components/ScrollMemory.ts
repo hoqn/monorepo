@@ -75,3 +75,14 @@ export function useScrollTopOn(stepKey: string): void {
     scrollMainTo(0);
   }, [stepKey]);
 }
+
+/**
+ * 같은 화면 안에서 한 묶음으로 데려간다(「도장 가는 날」 카드 → 사범님께 물을 것). 스크롤 규칙과 같게 움직임 없이 바로,
+ * 그 묶음 머리가 본문 맨 위에 오게. 본문 스크롤 상자만 움직인다(시트·Dock은 그대로).
+ */
+export function scrollMainToElement(target: HTMLElement): void {
+  const el = mainScroller();
+  if (el === null) return;
+  const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+  scrollMainTo(Math.max(0, Math.round(top)));
+}

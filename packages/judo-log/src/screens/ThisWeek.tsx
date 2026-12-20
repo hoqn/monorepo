@@ -14,7 +14,8 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { StackItem } from '@astryxdesign/core/Stack';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { APP_TOKENS } from '../design-tokens';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
@@ -23,6 +24,8 @@ import { reviewDescription, type DockPlan, type PrimaryAction } from '../lib/pri
 import { Reveal } from '../components/Motion';
 import { MOMENT_LABEL } from '../lib/plan';
 import { organizeWork } from '../lib/organize';
+import { dojoDayCopy, isQuestionDay as isQuestionDayOf, type DojoDayKind } from '../lib/dojo-day';
+import { scrollMainToElement } from '../components/ScrollMemory';
 import {
   addDays,
   formatDaysAhead,
@@ -76,6 +79,10 @@ interface ThisWeekProps {
   /** 리듬 시트에 볼 것이 있는가(`canOpenRhythm`). 없으면 「지난 기록」 옆 리듬은 누를 수 없는 보조 글자 */
   canOpenRhythm: boolean;
   onOpenRhythm: () => void;
+  /** 「도장 가는 날」 카드(`dojoDayOf`). 안 띄울 날이거나 그날 닫았으면 null */
+  dojoDay: DojoDayKind | null;
+  /** 카드 「닫기」: 그날은 다시 안 보인다 */
+  onDismissDojoDay: () => void;
 }
 
 /** 「사범님께 물을 것」에서 바로 보이는 줄 수. 나머지는 접는다. */
@@ -237,6 +244,8 @@ export default function ThisWeek({
   hideDeferred,
   canOpenRhythm,
   onOpenRhythm,
+  dojoDay,
+  onDismissDojoDay,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -263,9 +272,8 @@ export default function ThisWeek({
   const todos: PrimaryAction[] = plan.isAllDone
     ? []
     : [plan.primary, ...plan.others].filter((a, i) => !(i === 0 && (a.kind === 'log' || a.kind === 'checkin')));
-  const isTrainingToday = trainingWeekdays.includes(weekdayOf(today));
   /** 물을 것을 펼쳐 둘 날: 수련일(가는 길에 볼 것)과 그다음 날(답을 「답 들었어요」로 뺄 것) */
-  const isQuestionDay = isTrainingToday || trainingWeekdays.includes(weekdayOf(addDays(today, -1)));
+  const isQuestionDay = isQuestionDayOf(today, trainingWeekdays);
   // 「사범님께 물을 것」 펼침. 처음엔 그날 규칙을 따르고, 그날인지가 바뀌거나 질문을 담거나 고치면 다시 정한다(렌더 중 조정).
   const [isQuestionsOpen, setQuestionsOpen] = useState(isQuestionDay);
   const [seenQuestionDay, setSeenQuestionDay] = useState(isQuestionDay);
@@ -278,6 +286,21 @@ export default function ThisWeek({
     setSeenReveal(questionRevealSignal);
     setQuestionsOpen(true);
   }
+  const questionSectionRef = useRef<HTMLElement>(null);
+  /** 「도장 가는 날」 카드 → 물을 것 묶음을 펼치고 그 머리를 본문 맨 위로(움직임 없이 바로, 스크롤 규칙과 같게) */
+  const openQuestionList = () => {
+    setQuestionsOpen(true);
+    const el = questionSectionRef.current;
+    if (el !== null) scrollMainToElement(el);
+  };
+  const dojoDayCard =
+    dojoDay === null ? null : (
+      <DojoDayCard
+        {...dojoDayCopy(dojoDay, questions.length)}
+        onOpen={questions.length > 0 ? openQuestionList : onWriteQuestion}
+        onDismiss={onDismissDojoDay}
+      />
+    );
   const isAfterDojo = todos.length > 0 && todos[0]?.kind !== plan.primary.kind;
   /** 계획 카드는 다녀온 기록이 생기면 그날은 안 나온다. 그래서 「다녀와서」가 아니라 가기 전에 볼 것이다 */
   const when = (action: PrimaryAction) => {
@@ -363,7 +386,7 @@ export default function ThisWeek({
    * (접기 트리거는 줄 전체가 하나의 단추라 그 안에 넣으면 단추 안 단추가 된다).
    */
   const questionSection = (
-    <VStack gap={3}>
+    <VStack gap={3} ref={questionSectionRef}>
       {questions.length > 0 ? (
         questionList
       ) : (
@@ -399,6 +422,9 @@ export default function ThisWeek({
           endContent={<Button label="백업 내려받기" size="lg" onClick={onDownloadBackup} />}
         />
       ) : null}
+
+      {/* 수련일·전날 저녁에만. 물을 것을 떠올리는 일이 그날 가장 먼저라 계획 카드보다 위(질문 알림 1단계) */}
+      {dojoDayCard}
 
       {/* 출근길·도장 가는 길에 첫 줄에서 문장을 읽고 닫을 수 있게 맨 위에 둔다(설계 4-1). */}
       {planCard}
@@ -518,15 +544,20 @@ export default function ThisWeek({
               <TodoRow
                 head={<Icon icon="calendar" color="secondary" />}
                 label={
-                  upcoming === null || upcoming === today
-                    ? '오늘 도장 가는 날이에요'
-                    : `다음 수련 ${formatKoreanDate(upcoming)}`
+                  // 맨 위 「도장 가는 날」 카드가 같은 말을 하고 있으면 여기는 요일 바꾸기 줄로만(같은 말 두 번 없이)
+                  dojoDay === 'today'
+                    ? '수련 요일 바꾸기'
+                    : upcoming === null || upcoming === today
+                      ? '오늘 도장 가는 날이에요'
+                      : `다음 수련 ${formatKoreanDate(upcoming)}`
                 }
                 description={
                   queue.boostedCount > 0
                     ? `수련이 가까워서 카드 ${queue.boostedCount}장을 앞당겼어요`
-                    : upcoming === null || upcoming === today
-                      ? '수련 요일 바꾸기'
+                    : dojoDay === 'today'
+                      ? '수련이 없는 날이면 여기서 바꿔요'
+                      : upcoming === null || upcoming === today
+                        ? '수련 요일 바꾸기'
                       : `${formatDaysAhead(today, upcoming)} · 수련 요일 바꾸기`
                 }
                 onClick={onOpenSettings}
@@ -608,6 +639,41 @@ export default function ThisWeek({
         )}
       </VStack>
     </VStack>
+  );
+}
+
+/**
+ * 「도장 가는 날」 카드. 이번 주 카드와 같은 꼴(카드 하나, 테두리 없이 그림자 low, 할 일 줄)이고 남색·회색만 쓴다(붉은 포인트 없음).
+ * 줄 전체가 하나의 단추라 「닫기」는 줄 밖 오른쪽에 둔다(단추 안 단추를 만들지 않는다).
+ */
+function DojoDayCard({
+  label,
+  description,
+  onOpen,
+  onDismiss,
+}: {
+  label: string;
+  description: string;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <Card padding={2} elevation="low">
+      <HStack gap={1} vAlign="start">
+        <StackItem size="fill">
+          <List>
+            <TodoRow
+              head={<Icon icon="calendar" color="accent" />}
+              isNow
+              label={label}
+              description={description}
+              onClick={onOpen}
+            />
+          </List>
+        </StackItem>
+        <Button label="닫기" variant="ghost" size="lg" onClick={onDismiss} />
+      </HStack>
+    </Card>
   );
 }
 
