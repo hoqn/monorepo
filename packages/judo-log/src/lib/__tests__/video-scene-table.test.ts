@@ -36,7 +36,7 @@ function sceneTableRows(): SceneTableRow[] {
 describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
   const rows = sceneTableRows();
 
-  it('84줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 10, 안다리후리기 11. 밭다리후리기 무너뜨리기는 뺌)', () => {
+  it('92줄을 읽는다(안뒤축후리기 10, 업어치기 12, 밭다리후리기 10, 안다리후리기 11. 밭다리후리기 무너뜨리기는 뺌)', () => {
     const count = (id: string) => rows.filter((r) => r.videoId === id).length;
     expect([count('3Jb3tZvr9Ng'), count('zIq0xI0ogxk'), count('c-A_nP7mKAc'), count('0itJFhV9pDQ')]).toEqual([10, 12, 10, 11]);
     // 입문 기술 6개 단계(2026-12-16): 빗당겨치기 1, 허리띄기 2, 허리껴치기 2, 허리후리기 2, 발목받치기 2, 허벅다리걸기 1
@@ -51,7 +51,9 @@ describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
     expect(['nw1ZdRjrdRI', 'jeQ541ScLB4', 'M9_7De6A1kk', 'SU7Id6uVJ44'].map(count)).toEqual([1, 1, 2, 2]);
     // 가이드가 새로 생긴 굳히기 4개(2026-12-16, S씨 확인. 장면만): 어깨누르기 2, 세로누르기 2, 죽지걸어조르기 2, 팔얽어비틀기 1
     expect(['zQR3IOXxO_Q', '55-rFmBx53g', 'EiqyoVcIAi8', 'AIlTvZb4RlE'].map(count)).toEqual([2, 2, 2, 1]);
-    expect(rows).toHaveLength(84);
+    // 가이드 7판 메치기 4개(2026-12-16, S씨 확인 2026-12-20. 단계만): 옆으로떨어뜨리기 2, 어깨로메치기 2, 안오금띄기 2, 오금대떨어뜨리기 2
+    expect(['MnNG67pF_a0', 'cnHRhSy8yi4', '5VhduA5xkbA', '3b9Me3Fohpk'].map(count)).toEqual([2, 2, 2, 2]);
+    expect(rows).toHaveLength(92);
   });
 
   it('장면 이름 기준: 앱 이름은 SCENE_LABELS 안, 「뒤…」는 거는 쪽 등, 「앞…」은 받는 쪽 등', () => {
