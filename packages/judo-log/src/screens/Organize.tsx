@@ -13,11 +13,12 @@ import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import type { OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
+import type { InstructorQuestion, OrganizeDraft, OrganizeEntry, Session, Technique } from '../types';
 import FlowFrame from './FlowFrame';
 import { byId, searchTechniques } from '../data/techniques';
 import { advanceDraft, keepTyped, notAskedLines, resumeOrganize, techniquesToOrganize, writingDraft } from '../lib/organize';
-import { diffDays, formatKoreanDate, type DateString } from '../lib/date';
+import { diffDays, formatKoreanDate, formatMonthDay, type DateString } from '../lib/date';
+import { ANSWER_TEXT } from './AnsweredSheet';
 import { Reveal } from '../components/Motion';
 import { useScrollTopOn } from '../components/ScrollMemory';
 import { readingLine } from '../lib/name-display';
@@ -44,6 +45,8 @@ interface OrganizeProps {
   onDone: (entries: OrganizeEntry[]) => void;
   /** 표준 설명을 펼친 자리의 「영상과 설명 보기」(스펙 7-1). 쓰던 글은 초안에 남는다 */
   onOpenTechnique: (techniqueId: string) => void;
+  /** 들은 사범님 답(답 적힌 질문, 새것이 위). 지금 기술에 붙은 것만 입력칸 위에 인용으로 보인다(8차 써 보기 7) */
+  coachAnswers?: InstructorQuestion[];
   onExit: () => void;
 }
 
@@ -79,6 +82,49 @@ function UnknownMatcher({ note, onMatch }: { note: string; onMatch: (techniqueId
             ))}
           </List>
         ) : null}
+      </VStack>
+    </XCard>
+  );
+}
+
+/** 인용한 사범님 답: 표준 설명 안쪽과 같은 왼쪽 2px 세로줄 + 12px 들여쓰기 */
+const QUOTE = {
+  ...ANSWER_TEXT,
+  paddingInlineStart: 'var(--spacing-3)',
+  borderInlineStart: 'calc(var(--border-width) * 2) solid var(--color-border)',
+} as const;
+
+/** 정리 글에 사범님 답을 옮겨 쓴다. 비었으면 그대로, 적은 게 있으면 다음 줄에 */
+export function withCoachAnswer(memo: string, answer: string): string {
+  const head = memo.trimEnd();
+  return head === '' ? answer : `${head}\n${answer}`;
+}
+
+/**
+ * 이 기술에 들은 사범님 답(8차 써 보기 7, PO 결정 3). 그 말을 문장으로 옮기고 싶은데 들은 답을 다시 열어야 했다.
+ * 입력칸 위에 인용으로, 「이 말 옮겨 쓰기」로 입력칸에 넣는다. 이미 옮겼으면 「옮겨 썼어요」로 눌리지 않는다.
+ * 표준 설명과 달리 접지 않는다: 표준 설명은 베껴 쓰면 떠올리기 연습이 사라지지만, 사범님 답은 내가 들은 말이다
+ */
+function CoachQuote({ question: q, memo, onCopy }: { question: InstructorQuestion; memo: string; onCopy: () => void }) {
+  const answer = q.answer ?? '';
+  const isCopied = answer !== '' && memo.includes(answer);
+  return (
+    <XCard elevation="low" padding={4}>
+      <VStack gap={2}>
+        <Text type="label">
+          {q.answeredAt !== undefined ? `사범님 답 · ${formatMonthDay(q.answeredAt)}` : '사범님 답'}
+        </Text>
+        <Text type="supporting">{q.text}</Text>
+        <Text style={QUOTE}>{answer}</Text>
+        <HStack hAlign="end">
+          <Button
+            label={isCopied ? '옮겨 썼어요' : '이 말 옮겨 쓰기'}
+            variant="secondary"
+            size="lg"
+            isDisabled={isCopied}
+            onClick={onCopy}
+          />
+        </HStack>
       </VStack>
     </XCard>
   );
@@ -174,6 +220,7 @@ export default function Organize({
   onMatchUnknown,
   onDone,
   onOpenTechnique,
+  coachAnswers = [],
   onExit,
 }: OrganizeProps) {
   const { techniqueId, memo, done, position, total, isLast, isMatchSkipped } = resumeOrganize(session, draft);
@@ -295,10 +342,23 @@ export default function Organize({
 
           {/* 정리 화면은 여유가 있어서, 일본어 읽기를 자연스럽게 눈에 익히는 몇 안 되는 자리다. 한자는 숨긴다(기술 찾아보기 2차 4) */}
           <VStack gap={1}>
-            <Text type="supporting">{formatKoreanDate(session.date)}에 배운 기술</Text>
+            <Text type="supporting">
+              {session.date === today ? '오늘 배운 기술' : `${formatKoreanDate(session.date)}에 배운 기술`}
+            </Text>
             <Heading level={1}>{tech.ko}</Heading>
             <Text type="supporting">{readingLine(tech)}</Text>
           </VStack>
+
+          {coachAnswers
+            .filter((q) => q.techniqueId === tech.id && q.answer !== undefined)
+            .map((q) => (
+              <CoachQuote
+                key={q.id}
+                question={q}
+                memo={memo}
+                onCopy={() => onChangeDraft({ ...writing, memo: withCoachAnswer(memo, q.answer ?? '') })}
+              />
+            ))}
 
           <TextArea
             label="기억나는 대로 적어 봐요"

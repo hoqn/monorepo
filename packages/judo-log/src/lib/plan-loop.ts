@@ -81,5 +81,9 @@ export function reflectPlanOf(session: Session, plans: SparringPlan[], checks: P
   if (session.isReturn === true || session.noSparring === true) return undefined;
   const plan = planForSession(session.date, plans);
   if (!asksPlanAnswer(plan)) return undefined;
-  return answerFor(checks, plan.id, session.id) === null ? plan : undefined;
+  if (answerFor(checks, plan.id, session.id) !== null) return undefined;
+  // 같은 날이나 그 뒤 기록에서 이 목표에 이미 답했으면 다시 묻지 않는다(8차 써 보기 1·PO 결정 2). 방금 남긴 기록에서
+  // 「어디까지 갔어요?」에 답했는데, 밀린 지난 기록을 정리할 때 같은 목표를 또 물었다
+  if (checks.some((c) => c.planId === plan.id && c.sessionId !== session.id && c.date >= session.date)) return undefined;
+  return plan;
 }

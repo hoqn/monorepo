@@ -12,7 +12,8 @@ import { FIRST_LOG_LABEL } from './first-week';
  * | 0    | 하다 만 흐름이 있다                           | 이어서 하기 · 복습 4/12        |
  * | 1    | 오늘이 수련일, 휴식 주 아님, 오늘 기록 없음      | 도장 다녀왔어요                |
  * | 2    | 지난 수련일 기록 없음, 아직 안 물음              | 어제 다녀왔어요?               |
- * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 약 5분              |
+ * |      | (수련 요일을 정한 날보다 앞선 수련일은 묻지 않음)  |                               |
+ * | 3    | 정리 안 된 기록이 있다                        | 정리하기 · 오늘 · 어깨로메치기   |
  * | 4    | 활성 대련 계획 없음(아래 조건)                 | 대련 목표 정하기 · 약 1분       |
  * | 5    | 복습할 카드가 있다                            | 복습 12장 · 약 4분             |
  * |      | (계획 심상 카드 한 장뿐이면)                   | 목표 떠올리기 · 30초            |
@@ -59,6 +60,18 @@ export interface PrimaryActionInput {
   /** 정리 안 된 기록 수와 그 기록들에 붙은 기술 수(시간 어림용) */
   pendingSessions: number;
   pendingTechniques: number;
+  /**
+   * 정리하면 먼저 나올 기록이 어느 날 무엇인지(「오늘」·「어깨로메치기」). 주 버튼이 「정리하기 · 오늘 · 어깨로메치기」가 된다
+   * (8차 써 보기 1). 없으면 전처럼 「정리하기 · 약 N분」. 버튼에 안 들어가면 줄인다(`organizeDockLabel`)
+   */
+  organizeTarget?: { day: string; name: string };
+  /** Dock 주 버튼 글자가 들어갈 폭(px). 없으면 375 화면 기준 */
+  dockLabelWidth?: number;
+  /**
+   * 수련 요일을 정한(바꾼) 날(`Settings.weekdaysSetOn`). 그 전 수련일은 「다녀왔어요?」로 묻지 않는다(8차 써 보기 5).
+   * 없으면(그 전 저장값) 전처럼 묻는다
+   */
+  weekdaysSetOn?: DateString;
   /** 오늘 복습할 카드 수 */
   dueCards: number;
   /** 그중 활성 계획 카드가 맨 앞이거나(first) 그것뿐인지(only) */
@@ -140,7 +153,47 @@ export function checkinLabel(date: DateString, today: DateString): string {
 function organizeAction(input: PrimaryActionInput): PrimaryAction | null {
   if (input.pendingSessions === 0) return null;
   const minutes = estimateOrganizeMinutes(Math.max(1, input.pendingTechniques));
-  return { kind: 'organize', label: `정리하기 · 약 ${minutes}분`, minutes };
+  const target = input.organizeTarget;
+  const label =
+    target !== undefined ? organizeDockLabel(target, input.dockLabelWidth ?? DOCK_LABEL_WIDTH_375) : `정리하기 · 약 ${minutes}분`;
+  return { kind: 'organize', label, minutes };
+}
+
+/**
+ * 화면 폭 → Dock 주 버튼 글자가 들어갈 폭(헤드리스 실측: 단추 = 화면 − 86, 단추 안 여백 12·12). 글꼴 차이(iOS Apple SD Gothic Neo)를 넉넉히 8
+ */
+export function dockLabelWidthFor(viewportWidth: number): number {
+  return viewportWidth - 118;
+}
+
+/** 375 화면에서 Dock 주 버튼 글자 폭 */
+export const DOCK_LABEL_WIDTH_375 = dockLabelWidthFor(375);
+
+/**
+ * 글자 폭 어림(px, 16px 글자. 헤드리스 실측 한글 13.8, 숫자 7.4, 「 · 」 12.8, 띄어쓰기 4.1을 넉넉히 올림). 말줄임 없이 한 줄에 두려고 쓴다
+ */
+export function labelWidth(text: string): number {
+  let w = 0;
+  for (const ch of text.replaceAll(' · ', '\u0000')) {
+    if (ch === '\u0000') w += 13;
+    else if (ch === ' ') w += 4.5;
+    else if (/[0-9/.]/.test(ch)) w += 8.5;
+    else w += 15;
+  }
+  return w;
+}
+
+/**
+ * Dock 「정리하기」에 어느 날 무엇인지(8차 써 보기 1, PO 결정 1). 들어가는 첫 꼴:
+ * 「정리하기 · 오늘 · 어깨로메치기」 → 「정리 · 오늘 · 어깨로메치기」 → 「정리하기 · 오늘」. 기술 이름은 할 일 줄에 다 있다
+ */
+export function organizeDockLabel(target: { day: string; name: string }, width: number): string {
+  const candidates = [
+    `정리하기 · ${target.day} · ${target.name}`,
+    `정리 · ${target.day} · ${target.name}`,
+    `정리하기 · ${target.day}`,
+  ];
+  return candidates.find((c) => labelWidth(c) <= width) ?? candidates[candidates.length - 1]!;
 }
 
 function reviewAction(input: PrimaryActionInput): PrimaryAction | null {
@@ -225,6 +278,7 @@ export function planDock(input: PrimaryActionInput): DockPlan {
     !isRestWeek &&
     !input.isReturnMode &&
     !isLastRest &&
+    !(input.weekdaysSetOn !== undefined && last < input.weekdaysSetOn) &&
     !checkedDates.includes(last) &&
     !sessionDates.some((date) => date >= last)
   ) {

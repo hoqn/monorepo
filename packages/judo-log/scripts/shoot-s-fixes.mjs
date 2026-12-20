@@ -129,9 +129,11 @@ try {
       })()`);
       expect(white.length === 0, `${w} 기록 시트 2단계: 넓은 흰 바탕 없음 ${JSON.stringify(white)}`);
       await shot(p, w, 'log-step2');
-      await p.click('저장 · 1개', 700);
+      // 기술을 고른 기록은 저장 화면으로 바뀐다(8차 써 보기 1). 알림은 다녀온 것만 남길 때 뜨므로 칩을 다시 눌러 뺀다
+      await p.click('업어치기', 300);
+      await p.click('다녀온 것만 남기기', 700);
       const toast = await p.eval(`(() => {
-        const t = [...document.querySelectorAll('[role="status"][aria-live]')].find((n) => n.textContent.includes('저장했어요'));
+        const t = [...document.querySelectorAll('[role="status"][aria-live]')].find((n) => n.textContent.includes('남겼어요'));
         if (!t) return null;
         const cs = getComputedStyle(t);
         return { bg: cs.backgroundColor, color: cs.color, radius: cs.borderTopLeftRadius, wrap: cs.textWrap || cs.textWrapStyle, text: t.textContent };

@@ -154,6 +154,11 @@ export interface Settings {
    * 「재생」을 눌러야 시작한다. 톱니 시트에서 켜면 기획서 「새 기능 5」(2026-12-06)처럼 바로 재생한다.
    */
   autoplayVideo: boolean;
+  /**
+   * 수련 요일을 마지막으로 정한(바꾼) 날 'YYYY-MM-DD'(8차 써 보기 5). 그 전 수련일은 「○요일에 다녀왔어요?」로 묻지 않는다.
+   * **선택 키**: 없으면(그 전 저장값·백업) 전처럼 묻는다
+   */
+  weekdaysSetOn?: string;
 }
 
 /**
@@ -361,7 +366,7 @@ export interface OrganizeDraft {
 
 /**
  * 스키마 버전. `questions`·`settings.autoplayVideo`·`plans`·`planChecks`·`planOffWeeks`·`organizeDraft`·`restWeeks`와
- * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`AppState.reviewSeen`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
+ * 선택 키 `AppState.recentViews`·`AppState.firstLogDate`·`AppState.reviewSeen`·`Settings.weekdaysSetOn`·`ReviewProgress.repeated`·`Session.noSparring`·`Session.skippedTechniqueIds`·`Session.isReturn`·`Session.organizedTechniqueIds`·`Card.sessionId`·`TechniqueNote.sessionId`·`Card.organizedAt`·`Card.planId`·`Card.rehearsedAt`·`Card.archivedAt`은 v2에 **더한 키**라
  * 버전을 올리지 않았다(설계서 10-2는 v3을 제안했지만 이 규칙을 따랐다. HANDOFF 9장).
  * 키 단위 복구(`reconcile`)가 없는 키를 기본값으로 채우므로 예전 v2 저장값·백업이 그대로 읽힌다.
  * 키의 뜻이나 모양을 바꿀 때만 올리고 `migrate.ts`에 이전 함수를 더한다.

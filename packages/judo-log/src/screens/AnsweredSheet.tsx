@@ -18,6 +18,8 @@ export const ANSWER_TEXT = { whiteSpace: 'pre-line' } as const;
 
 interface AnsweredSheetProps {
   isOpen: boolean;
+  /** 홈 「뺀 질문 N개」 줄로 열었으면 뺀 질문 묶음을 펼친 채로(8차 써 보기 8) */
+  isSkippedOpen?: boolean;
   /** 답이 적힌 질문. 새로 들은 것이 위(`answeredQuestions`) */
   questions: InstructorQuestion[];
   /** 「답 없이 목록에서 빼기」로 뺀 질문. 새로 뺀 것이 위(`skippedQuestions`, 7차 써 보기 9) */
@@ -60,7 +62,16 @@ function PlaceLine({
  * 흰 카드 하나 안에 줄마다 어디 질문인지·날짜 / 질문 / 답 / 「고치기」. 길면 시트 안에서 스크롤한다.
  * 그 아래 「뺀 질문 N개」 접힌 묶음: 「답 없이 목록에서 빼기」로 뺀 질문을 다시 보고 「다시 담기」(7차 써 보기 9).
  */
-export default function AnsweredSheet({ isOpen, questions, skipped, onEdit, onReopen, onOpenTechnique, onClose }: AnsweredSheetProps) {
+export default function AnsweredSheet({
+  isOpen,
+  isSkippedOpen = false,
+  questions,
+  skipped,
+  onEdit,
+  onReopen,
+  onOpenTechnique,
+  onClose,
+}: AnsweredSheetProps) {
   const skippedRows = (
     <VStack gap={4}>
       {skipped.map((q, i) => (
@@ -111,8 +122,8 @@ export default function AnsweredSheet({ isOpen, questions, skipped, onEdit, onRe
         {/* 뺀 질문(7차 써 보기 9): 들은 답 아래 접힌 묶음. 들은 답이 없으면 이것뿐이라 펼쳐 둔다 */}
         {skipped.length > 0 ? (
           <Collapsible
-            key={questions.length > 0 ? 'with-answers' : 'alone'}
-            defaultIsOpen={questions.length === 0}
+            key={`${questions.length > 0 ? 'with-answers' : 'alone'}-${isSkippedOpen ? 'focus' : ''}`}
+            defaultIsOpen={questions.length === 0 || isSkippedOpen}
             trigger={<Text type="label">뺀 질문 {skipped.length}개</Text>}
           >
             <Card elevation="low" padding={4}>

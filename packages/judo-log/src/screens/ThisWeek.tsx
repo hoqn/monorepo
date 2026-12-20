@@ -20,10 +20,10 @@ import { APP_TOKENS } from '../design-tokens';
 import type { InstructorQuestion, Session } from '../types';
 import { byId } from '../data/techniques';
 import type { Queue } from '../lib/scheduler';
-import { reviewDescription, type DockPlan, type PrimaryAction } from '../lib/primary-action';
+import { estimateOrganizeMinutes, reviewDescription, type DockPlan, type PrimaryAction } from '../lib/primary-action';
 import { Reveal } from '../components/Motion';
 import { MOMENT_LABEL } from '../lib/plan';
-import { organizeWork } from '../lib/organize';
+import { organizeCount, organizeLead } from '../lib/organize';
 import { dojoDayCopy, type DojoDayKind } from '../lib/dojo-day';
 import { questionListPref } from '../lib/question-list-pref';
 import { followMainToElement, scrollMainToElement } from '../components/ScrollMemory';
@@ -43,6 +43,8 @@ interface ThisWeekProps {
   plan: DockPlan;
   queue: Queue;
   sessions: Session[];
+  /** 정리하면 먼저 나올 기록(`organizeOrder`의 첫 것: 오늘 기록 → 밀린 지난 기록, 8차 써 보기 1) */
+  organizeNext: Session | undefined;
   trainingWeekdays: number[];
   saveFailed: boolean;
   onAction: (action: PrimaryAction) => void;
@@ -60,6 +62,8 @@ interface ThisWeekProps {
   /** 「답 없이 목록에서 빼기」로 뺀 질문 수. 답은 없고 이것만 있으면 단추가 「뺀 질문 N개」(7차 써 보기 9) */
   skippedCount: number;
   onOpenAnswered: () => void;
+  /** 「뺀 질문 N개」 줄(8차 써 보기 8). 들은 답 시트를 뺀 질문을 펼친 채로 연다 */
+  onOpenSkipped: () => void;
   /** 「질문 적기」: 내 말로 적는 시트를 연다(스펙 12) */
   onWriteQuestion: () => void;
   /** 내 질문(origin 'mine')의 「고치기」 */
@@ -167,11 +171,6 @@ function namesOf(techniqueIds: string[], unknown: number): string {
   return unknown > 0 ? `${named.join(', ')} 외 ${unknown}개` : named.join(', ');
 }
 
-/** 정리할 것만(정리한 기록에 더한 기술만, 스펙 8-5) */
-function organizeNames(session: Session): string {
-  const work = organizeWork(session);
-  return namesOf(work.techniqueIds, work.unknownNotes);
-}
 
 /** 지난 기록을 월요일 시작 주 단위로 묶는다. 최근 주가 위. */
 function groupByWeek(sessions: Session[]): Array<{ weekStart: string; sessions: Session[] }> {
@@ -189,7 +188,11 @@ function groupByWeek(sessions: Session[]): Array<{ weekStart: string; sessions: 
  * 「지금 할 일」 한 줄. Dock 버튼 문구(「정리하기 · 약 5분」)만으로는 무엇을 하는지 안 보여서,
  * 여기서 대상(어느 날 기록, 어떤 기술)과 걸리는 시간을 풀어 쓴다.
  */
-function describe(action: PrimaryAction, pending: Session | undefined): { label: string; description: string } {
+function describe(
+  action: PrimaryAction,
+  pending: Session | undefined,
+  today: string,
+): { label: string; description: string } {
   switch (action.kind) {
     case 'organize':
       return {
@@ -198,7 +201,8 @@ function describe(action: PrimaryAction, pending: Session | undefined): { label:
           pending === undefined
             ? `약 ${action.minutes}분`
             : // 걸리는 시간을 앞에: 줄이 좁아 끝이 말줄임될 때 시간이 먼저 잘렸다(라운드 6)
-              `약 ${action.minutes}분 · ${formatShortDate(pending.date)} · ${organizeNames(pending)}`,
+              // 어느 날 것인지는 Dock 버튼과 같은 말(「오늘 · 어깨로메치기」, 8차 써 보기 1). 시간도 그 기록 몫이다
+              `약 ${estimateOrganizeMinutes(organizeCount(pending))}분 · ${organizeLead(pending, today)}`,
       };
     case 'review':
       if (action.planCard === 'only') return { label: '목표 떠올리기', description: '30초 · 눈 감고 세 번 그려 봐요' };
@@ -229,6 +233,7 @@ export default function ThisWeek({
   plan,
   queue,
   sessions,
+  organizeNext,
   trainingWeekdays,
   saveFailed,
   onAction,
@@ -241,6 +246,7 @@ export default function ThisWeek({
   answeredCount,
   skippedCount,
   onOpenAnswered,
+  onOpenSkipped,
   onWriteQuestion,
   onEditQuestion,
   questionRevealSignal,
@@ -363,6 +369,22 @@ export default function ThisWeek({
     </VStack>
   );
 
+  /**
+   * 「뺀 질문 N개」 줄(8차 써 보기 8, PO 결정 9). 들은 답 시트 맨 아래에만 있어서 들은 답이 없거나 그 시트를 모르면 못 찾았다.
+   * 물을 것 목록 맨 아래 한 줄. 목록이 비었으면 「질문 적기」 위에. 들은 답도 없으면 아래 단추가 이미 「뺀 질문 N개」라 두지 않는다
+   */
+  const skippedRow =
+    skippedCount > 0 && (questions.length > 0 || answeredCount > 0) ? (
+      <List>
+        <ListItem
+          label={`뺀 질문 ${skippedCount}개`}
+          description="답 없이 목록에서 뺀 질문이에요"
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+          onClick={onOpenSkipped}
+        />
+      </List>
+    ) : null;
+
   const withDividers = (list: InstructorQuestion[]) =>
     list.map((q, i) => (
       <VStack key={q.id} gap={4}>
@@ -403,6 +425,12 @@ export default function ThisWeek({
                 </Reveal>
               </Collapsible>
             ) : null}
+            {skippedRow !== null ? (
+              <VStack gap={1}>
+                <Divider />
+                {skippedRow}
+              </VStack>
+            ) : null}
           </VStack>
         </Card>
       </Reveal>
@@ -423,6 +451,7 @@ export default function ThisWeek({
             <Heading level={3}>사범님께 물을 것</Heading>
           </HStack>
           <Text type="supporting">도장에서 물어볼 걸 적어 두면 수련일에 여기 펼쳐져요.</Text>
+          {skippedRow}
         </>
       )}
       <HStack gap={2} wrap="wrap">
@@ -530,7 +559,7 @@ export default function ThisWeek({
               />
             ) : (
               todos.map((action, i) => {
-                const { label, description } = describe(action, pendingList[0]);
+                const { label, description } = describe(action, organizeNext, today);
                 const isNow = i === 0 && action.kind === plan.primary.kind;
                 return (
                   <TodoRow
@@ -705,7 +734,8 @@ function DojoDayCard({
             />
           </List>
         </StackItem>
-        <Button label="닫기" variant="ghost" size="lg" onClick={onDismiss} />
+        {/* 「닫기」는 다시 나오는지 몰라 못 눌렀다(8차 써 보기 2). 하는 일을 그대로 말한다 */}
+        <Button label="오늘은 그만 보기" variant="ghost" size="lg" onClick={onDismiss} />
       </HStack>
     </Card>
   );

@@ -57,9 +57,9 @@ try {
     t = await body(p);
     expect(t.includes('업어치기가 막혔을 때'), '물을 것 펼친 상태');
     await p.screenshot(join(OUT, 'dojo-day-375-today-open.png'));
-    await p.click('닫기', 400);
+    await p.click('오늘은 그만 보기', 400);
     t = await body(p);
-    expect(!t.includes('오늘 도장 가는 날 ·'), '닫으면 사라짐');
+    expect(!t.includes('오늘 도장 가는 날 ·'), '「오늘은 그만 보기」를 누르면 사라짐');
     await p.goto(`${BASE}/#/`, 1200);
     t = await body(p);
     expect(!t.includes('오늘 도장 가는 날 ·'), '다시 열어도 그날은 안 보임');

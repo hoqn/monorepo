@@ -956,6 +956,11 @@ const MARK_CHIP: CSSProperties = {
   borderColor: 'var(--color-border)',
   color: 'var(--color-text-accent)',
   fontWeight: 'var(--font-weight-semibold)',
+  /**
+   * 색은 바로 바뀐다(8차 써 보기 10). Astryx 단추는 바탕·글자색을 125ms에 걸쳐 바꾸는데, 다른 칩을 누르면 남색 → 흰색과 흰색 → 남색이
+   * 엇갈리며 두 칩이 한순간 같은 회색(바탕·글자 모두)이 됐다. 누르는 순간 줄어드는 움직임(transform)만 남긴다
+   */
+  transitionProperty: 'transform',
 };
 /** 방금 누른 바로 가기: 칩 선택 규칙과 같은 남색 채움(테마 toggle-button 눌림과 같은 값, S씨 써 보기 6) */
 const MARK_CHIP_ACTIVE: CSSProperties = {

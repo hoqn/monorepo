@@ -19,6 +19,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import type { Session, SparringPlan, Technique } from '../types';
 import { CORE_TECHNIQUES, byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
+import { organizeSubject } from '../lib/organize';
 import { answerSummary, type PlanAnswer } from '../lib/plan';
 import type { Loss, MemoRef } from '../lib/records';
 import PlanAnswerChips, { EMPTY_CHIPS, answerFromChips, chipsFromAnswer, type PlanChipState } from './PlanChips';
@@ -33,6 +34,17 @@ interface QuickLogProps {
   today: string;
   /** 최근에 태그한 기술 — 칩 맨 앞에 둔다 */
   recentTechniqueIds: string[];
+  /**
+   * 최근 기록보다 앞에 둘 기술(8차 써 보기 6): 열린 물을 것·들은 답이 붙은 기술, 최근 본 기술 순. 질문까지 적은 기술이
+   * 목록에 없어 「목록에 없어요」로 찾아야 했다
+   */
+  priorityTechniqueIds?: string[];
+  /**
+   * 저장 화면(8차 써 보기 1). 있으면 시트가 「오늘 배운 ○○, 지금 정리할까요?」로 바뀐다. 새 기록만
+   */
+  saved?: SavedInfo | null;
+  /** 저장 화면 「지금 정리하기」 */
+  onOrganizeNow?: () => void;
   /**
    * 그날의 대련 계획(그날 활성이던 것). 있으면 계획 칩 하나를 같은 시트에서 받는다(설계 11-3, U4).
    * 날짜를 바꾸면 그날 계획으로 다시 정한다(스펙 2)
@@ -70,6 +82,17 @@ interface QuickLogProps {
 
 const MAX_CHIPS = 8;
 
+/** 저장 화면에 보일 것 */
+export interface SavedInfo {
+  session: Session;
+  /** 맨 위 「저장했어요」 옆 한 줄(「목표대로 해 봤어요」, 「복귀 첫 수련이에요」). 없으면 null */
+  note: string | null;
+  /** 이 기록 정리 시간 어림 */
+  minutes: number;
+  /** 이 기록 말고 정리 전인 기록 수. 「지난 기록 N개는 이어서 정리해요」 */
+  otherPending: number;
+}
+
 /**
  * 빠른 기록 시트. 탈의실에서 키보드 없이 끝나야 한다(설계 P1).
  * 0단계: 칩(최근 + 입문 공통 기술)으로 고르고, 없으면 「목록에 없어요」로 검색·자유 입력을 연다.
@@ -81,6 +104,9 @@ export default function QuickLog({
   date: dateProp,
   today,
   recentTechniqueIds,
+  priorityTechniqueIds = [],
+  saved = null,
+  onOrganizeNow,
   planFor,
   record,
   initialAnswer = null,
@@ -125,9 +151,13 @@ export default function QuickLog({
   const [memoTarget, setMemoTarget] = useState<MemoRef | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'delete' | 'save'; loss: Loss } | null>(null);
 
-  const chips = useMemo(() => {
-    const recent = recentTechniqueIds.map(byId).filter((t): t is Technique => t !== undefined);
-    const merged = [...extra, ...recent, ...CORE_TECHNIQUES];
+  /**
+   * 칩 목록. 물을 것·들은 답이 붙은 기술과 최근 본 기술 → 최근 기록 → 입문 공통 기술에서 8개(8차 써 보기 6).
+   * 「목록에 없어요」로 고른 기술(고치기면 그 기록의 기술)은 그 앞에 **더한다**: 전에는 8개 안에서 자리를 차지해 다른 기술을 밀어냈다
+   */
+  const base = useMemo(() => {
+    const ids = [...priorityTechniqueIds, ...recentTechniqueIds];
+    const merged = [...ids.map(byId).filter((t): t is Technique => t !== undefined), ...CORE_TECHNIQUES];
     const seen = new Set<string>();
     return merged
       .filter((t) => {
@@ -135,8 +165,14 @@ export default function QuickLog({
         seen.add(t.id);
         return true;
       })
-      .slice(0, Math.max(MAX_CHIPS, extra.length));
-  }, [recentTechniqueIds, extra]);
+      .slice(0, MAX_CHIPS);
+    // 시트를 연 동안 칩 자리가 바뀌지 않게, 열 때의 값으로 정한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, recentTechniqueIds]);
+  const chips = useMemo(() => {
+    const added = new Set(extra.map((t) => t.id));
+    return [...extra, ...base.filter((t) => !added.has(t.id))];
+  }, [base, extra]);
 
   const hits = useMemo(() => searchTechniques(query).slice(0, 6), [query]);
 
@@ -211,6 +247,57 @@ export default function QuickLog({
     if (loss !== undefined && loss.memos > 0) setConfirm({ kind: 'delete', loss });
     else onDelete?.();
   };
+
+  // 저장 화면(8차 써 보기 1). 같은 시트가 바뀐다: 닫혔다 다시 뜨지 않고, 엄지 자리 큰 단추가 「지금 정리하기」다
+  if (saved !== null && !isEdit) {
+    const day = saved.session.date === today ? '오늘' : `${formatKoreanDate(saved.session.date)}에`;
+    return (
+      <BottomSheet
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+        label="빠른 기록"
+        height="tall"
+        purpose="info"
+      >
+        <Layout
+          height="fill"
+          content={
+            <LayoutContent padding={4}>
+              <VStack gap={2} paddingBlock={4}>
+                <HStack gap={2} vAlign="center">
+                  <Icon icon="check" color="accent" />
+                  <Text weight="bold">{saved.note === null ? '저장했어요' : `저장했어요 · ${saved.note}`}</Text>
+                </HStack>
+                <Heading level={1} style={{ fontSize: APP_TOKENS.homeTitleSize }}>
+                  {`${day} 배운 ${organizeSubject(saved.session)}, 지금 정리할까요?`}
+                </Heading>
+                <Text color="secondary">기억이 생생할 때 적으면 그 문장이 그대로 복습 카드가 돼요.</Text>
+                {saved.otherPending > 0 ? (
+                  <Text type="supporting">{`밀린 지난 기록 ${saved.otherPending}개는 이어서 정리해요`}</Text>
+                ) : null}
+              </VStack>
+            </LayoutContent>
+          }
+          footer={
+            <LayoutFooter label="정리" hasDivider>
+              <VStack gap={2}>
+                <Button
+                  label={`지금 정리하기 · 약 ${saved.minutes}분`}
+                  variant="primary"
+                  size="lg"
+                  width="100%"
+                  onClick={onOrganizeNow}
+                />
+                <Button label="나중에" variant="secondary" size="lg" width="100%" onClick={close} />
+              </VStack>
+            </LayoutFooter>
+          }
+        />
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet

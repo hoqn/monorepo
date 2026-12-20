@@ -61,6 +61,7 @@ export function useAppState() {
       const checkId = createId('check');
       const today = todayISO();
       setState((prev) => logSessionState(prev, session, answer, checkId, today));
+      return session;
     },
     [],
   );
@@ -120,7 +121,9 @@ export function useAppState() {
   }, []);
 
   const setTrainingWeekdays = useCallback((weekdays: number[]) => {
-    setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays } }));
+    // 바꾼 날을 남긴다: 그 전 수련일은 「다녀왔어요?」로 묻지 않는다(8차 써 보기 5)
+    const today = todayISO();
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays, weekdaysSetOn: today } }));
   }, []);
 
   /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. 규칙은 `lib/records.ts`. */

@@ -248,8 +248,8 @@ try {
     // 정리 중 입력칸에 포커스가 있을 때: 알림(질문 담기)은 위에 뜨고 입력칸을 가리지 않는다
     const q = await open('#/', base());
     await q.click('오늘 도장 다녀왔어요', 900);
-    await q.click('업어치기', 300);
-    await q.click('저장', 600);
+    // 기술을 고르면 저장 화면으로 바뀐다(8차 써 보기 1). 알림은 다녀온 것만 남길 때
+    await q.click('다녀온 것만 남기기', 600);
     const saved = await toastRect(q);
     const qHead = await headBottom(q);
     expect(saved !== null && saved.top >= qHead - 1 && saved.bottom < 812 / 2, `7 기록 저장 알림이 위쪽(머리 아래) (${JSON.stringify(saved)}, 머리 ${qHead})`);

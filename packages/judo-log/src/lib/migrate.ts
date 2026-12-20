@@ -195,6 +195,10 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     settings: {
       trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays),
       autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : false,
+      // 8차 써 보기 5 선택 키. 없거나 깨졌으면 키를 만들지 않는다
+      ...(typeof settings.weekdaysSetOn === 'string' && ISO_DATE.test(settings.weekdaysSetOn)
+        ? { weekdaysSetOn: settings.weekdaysSetOn }
+        : {}),
     },
     reviewProgress: isRecord(raw.reviewProgress) ? sanitizeReviewProgress(raw.reviewProgress) : null,
     checkins: sanitizeCheckins(raw.checkins),

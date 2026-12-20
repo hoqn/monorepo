@@ -68,6 +68,54 @@ export function notAskedLines(session: Session): string[] {
   ];
 }
 
+/**
+ * 정리 순서(8차 써 보기 1, PO 결정). 방금 고른 기록(`leadId`, 저장 화면의 「지금 정리하기」) → 오늘 기록 → 밀린 지난 기록(원래 순서).
+ * 전에는 늘 가장 오래된 기록부터라, 오늘 막 남기고 정리하러 가면 지난 기록부터 나왔다.
+ */
+export function organizeOrder(pending: Session[], today: DateString, leadId?: string | null): Session[] {
+  const rank = (s: Session) => (s.id === leadId ? 0 : s.date === today ? 1 : 2);
+  return pending
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }) => s);
+}
+
+/** 정리할 기술 이름 한 줄. 둘까지는 「·」로, 셋부터는 「외 N개」. 이름 없는 것만 있으면 「이름 없이 적은 것 N개」 */
+export function organizeSubject(session: Session): string {
+  const { techniqueIds, unknownNotes } = organizeWork(session);
+  const names = techniqueIds.map((id) => byId(id)?.ko ?? id);
+  if (names.length === 0) return unknownNotes > 0 ? `이름 없이 적은 것 ${unknownNotes}개` : '';
+  const shown = names.length <= 2 ? names.join('·') : `${names[0]} 외 ${names.length - 1}개`;
+  return unknownNotes > 0 && names.length <= 2 ? `${shown} 외 ${unknownNotes}개` : shown;
+}
+
+/** 어느 날 기록인지 짧게: 「오늘」 / 「어제」 / 「12/12」 */
+export function organizeDay(date: DateString, today: DateString): string {
+  if (date === today) return '오늘';
+  if (addDays(date, 1) === today) return '어제';
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+}
+
+/** 홈 「정리하기」 버튼·할 일 줄에 붙는 대상(8차 써 보기 1): 「오늘 · 어깨로메치기」, 「12/12 · 안다리후리기」 */
+export function organizeLead(session: Session, today: DateString): string {
+  const subject = organizeSubject(session);
+  const day = organizeDay(session.date, today);
+  return subject === '' ? day : `${day} · ${subject}`;
+}
+
+/** Dock에 붙일 대상: 어느 날과 첫 기술 이름 하나(이름이 없으면 「이름 맞추기」) */
+export function organizeTargetOf(session: Session, today: DateString): { day: string; name: string } {
+  const { techniqueIds } = organizeWork(session);
+  const first = techniqueIds[0];
+  return { day: organizeDay(session.date, today), name: first !== undefined ? (byId(first)?.ko ?? first) : '이름 맞추기' };
+}
+
+/** 이 기록 하나를 정리하는 데 드는 기술 수(시간 어림용, 이름 맞추기도 하나로 센다) */
+export function organizeCount(session: Session): number {
+  const work = organizeWork(session);
+  return work.techniqueIds.length + work.unknownNotes;
+}
+
 /** 정리할 것이 남은 기록인가. 정리 전이거나, 정리했어도 건너뛴 기술이 남았다 */
 export function hasLeftToOrganize(session: Session): boolean {
   return session.organizedAt === undefined || (session.skippedTechniqueIds ?? []).length > 0;
