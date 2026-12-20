@@ -51,7 +51,7 @@ describe('장면·단계 표(docs/content/video-scene-check.md)', () => {
     expect(['nw1ZdRjrdRI', 'jeQ541ScLB4', 'M9_7De6A1kk', 'SU7Id6uVJ44'].map(count)).toEqual([1, 1, 2, 2]);
     // 가이드가 새로 생긴 굳히기 4개(2026-12-16, S씨 확인. 장면만): 어깨누르기 2, 세로누르기 2, 죽지걸어조르기 2, 팔얽어비틀기 1
     expect(['zQR3IOXxO_Q', '55-rFmBx53g', 'EiqyoVcIAi8', 'AIlTvZb4RlE'].map(count)).toEqual([2, 2, 2, 1]);
-    // 가이드 7판 메치기 4개(2026-12-16, 사람 확인 전. 단계만): 옆으로떨어뜨리기 2, 어깨로메치기 2, 안오금띄기 2, 오금대떨어뜨리기 2
+    // 가이드 7판 메치기 4개(2026-12-16, S씨 확인 2026-12-20. 단계만): 옆으로떨어뜨리기 2, 어깨로메치기 2, 안오금띄기 2, 오금대떨어뜨리기 2
     expect(['MnNG67pF_a0', 'cnHRhSy8yi4', '5VhduA5xkbA', '3b9Me3Fohpk'].map(count)).toEqual([2, 2, 2, 2]);
     expect(rows).toHaveLength(92);
   });
