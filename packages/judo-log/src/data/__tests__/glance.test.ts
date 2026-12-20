@@ -162,7 +162,19 @@ describe('낱말 풀이 칩', () => {
       ['kenka-yotsu', ['겐카요쓰']],
       ['kuzushi', ['구즈시']],
       ['tsukuri-kake', ['짓기', '걸기', '가케']],
+      // S씨 10차 써 보기 7 뒤 훑기: 가이드의 「앞낙법」·「옆낙법」(IJF/Kodokan Classification Mae-ukemi·Yoko-ukemi)
+      ['zenpo-ukemi', ['앞낙법']],
+      ['yoko-ukemi', ['옆낙법']],
     ]);
+  });
+
+  it('「받침점」·「몸쓰기」·「부딪치기」·「약속 연습」·「옆낙법」을 누르면 풀이가 뜬다(S씨 10차 써 보기 7)', () => {
+    const shown = (text: string) =>
+      createTermMarker()(text).flatMap((s) => (typeof s === 'string' ? [] : [`${s.term.id}:${s.shown}`]));
+    expect(shown('무릎을 받침점 삼아 앞으로 돌려 던져요')).toEqual(['batchimjeom:받침점']);
+    expect(shown('몸을 왼쪽으로 돌린 뒤(오른발 앞 몸쓰기), 오른발을 축으로 서요')).toEqual(['tai-sabaki:몸쓰기']);
+    expect(shown('부딪치기·약속 연습으로 먼저 익혀요')).toEqual(['uchikomi:부딪치기', 'yakusoku-renshu:약속 연습']);
+    expect(shown('받는 쪽은 옆낙법을 쳐요')).toEqual(['yoko-ukemi:옆낙법']);
   });
 
   it('「구즈시」·「가케」·「장심」을 누르면 무너뜨리기·들어가기·실행·장심 풀이가 뜬다(3차 써 보기 Z씨 결정 4)', () => {
