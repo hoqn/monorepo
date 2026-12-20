@@ -1,0 +1,15 @@
+# 유도 복습 「도장 가는 날」 알림 Worker. 설정 순서는 SETUP.md
+name = "judo-push"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+# 15분마다(UTC :00 :15 :30 :45). 알림 시각도 15분 단위라 시간대가 어디든 한 번씩 맞는다
+[triggers]
+crons = ["*/15 * * * *"]
+
+# `npx wrangler kv namespace create SUBSCRIPTIONS`가 알려 준 id로 바꾼다(SETUP.md 3)
+[[kv_namespaces]]
+binding = "SUBSCRIPTIONS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# 비밀값은 여기 적지 않는다: npx wrangler secret put VAPID_PRIVATE_KEY / VAPID_SUBJECT

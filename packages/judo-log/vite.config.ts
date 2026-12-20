@@ -49,6 +49,9 @@ export default defineConfig(({ command }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+          // 「도장 가는 날」 잠금 화면 알림의 push·notificationclick(public/push-sw.js). 사전 캐시·업데이트 흐름은
+          // generateSW 그대로 두고 핸들러만 더한다(injectManifest로 바꾸면 sw-update 흐름을 다시 짜야 해서)
+          importScripts: ['push-sw.js'],
         },
       }),
     ],
