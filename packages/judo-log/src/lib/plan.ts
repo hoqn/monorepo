@@ -932,10 +932,15 @@ export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | 
   return hasTechniques ? '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' : '저장했어요';
 }
 
-/** 목표대로 해 본 날의 한 줄(「목표대로 해 봤어요」). 저장 알림과 저장 화면(8차 써 보기 1)이 같이 쓴다. 아니면 null */
+/**
+ * 저장 알림과 저장 화면(8차 써 보기 1)의 「저장했어요 · …」 한 줄. 고른 칩에 맞춘다(9차 써 보기 4): 「목표대로 해 봤어요」는
+ * 해 봤어요(tried)를 골랐을 때만, 「잡았는데 금방 끊겼어요」처럼 해 봤는데 막힌 칩은 고른 말 그대로. 막힘 칩(얼어붙음·못 알아챔 등)은
+ * 위로·평가를 붙이지 않고 null(설계 11-3)
+ */
 export function savedReachLine(plan: SparringPlan | undefined, answer: PlanAnswer | null): string | null {
   if (plan?.kind !== 'moment' || answer?.reach == null || reachOutcome(answer.reach) !== 'success') return null;
   if (plan.shape === 'ask') return '물어봤어요';
+  if (answer.reach === 'tried-blocked') return reachChoices(plan).find((c) => c.reach === 'tried-blocked')?.label ?? null;
   return plan.moment === 'move' || plan.moment === 'chain' ? '목표대로 한 번 걸어 봤어요' : '목표대로 해 봤어요';
 }
 

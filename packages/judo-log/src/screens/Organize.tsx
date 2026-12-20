@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { asOwnSentence } from '../lib/own-sentence';
 import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -107,7 +108,8 @@ export function withCoachAnswer(memo: string, answer: string): string {
  */
 function CoachQuote({ question: q, memo, onCopy }: { question: InstructorQuestion; memo: string; onCopy: () => void }) {
   const answer = q.answer ?? '';
-  const isCopied = answer !== '' && memo.includes(answer);
+  // 옮길 때 전언 말투를 떼므로(「…하라고 하심」 → 「…하기」) 그 꼴이 들어 있어도 옮긴 것이다
+  const isCopied = answer !== '' && (memo.includes(answer) || memo.includes(asOwnSentence(answer)));
   return (
     <XCard elevation="low" padding={4}>
       <VStack gap={2}>
@@ -235,6 +237,18 @@ export default function Organize({
     session.organizedTechniqueIds === undefined;
   // 다음 기술(주소는 그대로)은 맨 위에서 시작한다
   useScrollTopOn(isMatchStep ? 'match' : (techniqueId ?? ''));
+  /** 「이 말 옮겨 쓰기」 뒤 입력칸에 커서를 끝에 둔다(9차 써 보기 3). 글이 바뀐 다음 그려진 뒤에 */
+  const memoRef = useRef<HTMLTextAreaElement>(null);
+  const [caretToEnd, setCaretToEnd] = useState(false);
+  useEffect(() => {
+    if (!caretToEnd) return;
+    setCaretToEnd(false);
+    const el = memoRef.current;
+    if (el === null) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollTop = el.scrollHeight;
+  }, [caretToEnd, memo]);
 
   // 건너뛴 기술을 나중에 적을 때(이미 정리한 기록)는 이름 맞추기를 한 번 지나왔다
   if (isMatchStep) {
@@ -356,11 +370,16 @@ export default function Organize({
                 key={q.id}
                 question={q}
                 memo={memo}
-                onCopy={() => onChangeDraft({ ...writing, memo: withCoachAnswer(memo, q.answer ?? '') })}
+                onCopy={() => {
+                  // 끝의 전언 말투를 떼어 내 문장으로 넣고(9차 써 보기 3), 고칠 수 있게 커서를 끝에 둔다
+                  onChangeDraft({ ...writing, memo: withCoachAnswer(memo, asOwnSentence(q.answer ?? '')) });
+                  setCaretToEnd(true);
+                }}
               />
             ))}
 
           <TextArea
+            ref={memoRef}
             label="기억나는 대로 적어 봐요"
             description="어떻게 잡고, 어디로 밀고, 발은 어디에. 여기 쓴 문장이 그대로 복습 카드가 돼요."
             placeholder="예: 깃을 당기면서 오른발을 깊게 디뎠어요"

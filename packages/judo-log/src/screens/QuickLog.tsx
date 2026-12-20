@@ -258,43 +258,35 @@ export default function QuickLog({
           if (!open) close();
         }}
         label="빠른 기록"
-        height="tall"
+        // 내용에 맞춘 높이(9차 써 보기 4: 「tall」이라 가운데가 크게 비었다). 단추는 글 바로 아래, 엄지 자리 그대로 맨 아래
+        height="hug"
         purpose="info"
       >
-        <Layout
-          height="fill"
-          content={
-            <LayoutContent padding={4}>
-              <VStack gap={2} paddingBlock={4}>
-                <HStack gap={2} vAlign="center">
-                  <Icon icon="check" color="accent" />
-                  <Text weight="bold">{saved.note === null ? '저장했어요' : `저장했어요 · ${saved.note}`}</Text>
-                </HStack>
-                <Heading level={1} style={{ fontSize: APP_TOKENS.homeTitleSize }}>
-                  {`${day} 배운 ${organizeSubject(saved.session)}, 지금 정리할까요?`}
-                </Heading>
-                <Text color="secondary">기억이 생생할 때 적으면 그 문장이 그대로 복습 카드가 돼요.</Text>
-                {saved.otherPending > 0 ? (
-                  <Text type="supporting">{`밀린 지난 기록 ${saved.otherPending}개는 이어서 정리해요`}</Text>
-                ) : null}
-              </VStack>
-            </LayoutContent>
-          }
-          footer={
-            <LayoutFooter label="정리" hasDivider>
-              <VStack gap={2}>
-                <Button
-                  label={`지금 정리하기 · 약 ${saved.minutes}분`}
-                  variant="primary"
-                  size="lg"
-                  width="100%"
-                  onClick={onOrganizeNow}
-                />
-                <Button label="나중에" variant="secondary" size="lg" width="100%" onClick={close} />
-              </VStack>
-            </LayoutFooter>
-          }
-        />
+        <VStack gap={5} padding={4}>
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center">
+              <Icon icon="check" color="accent" />
+              <Text weight="bold">{saved.note === null ? '저장했어요' : `저장했어요 · ${saved.note}`}</Text>
+            </HStack>
+            <Heading level={1} style={{ fontSize: APP_TOKENS.homeTitleSize }}>
+              {`${day} 배운 ${organizeSubject(saved.session)}, 지금 정리할까요?`}
+            </Heading>
+            <Text color="secondary">기억이 생생할 때 적으면 그 문장이 그대로 복습 카드가 돼요.</Text>
+            {saved.otherPending > 0 ? (
+              <Text type="supporting">{`밀린 지난 기록 ${saved.otherPending}개는 이어서 정리해요`}</Text>
+            ) : null}
+          </VStack>
+          <VStack gap={2}>
+            <Button
+              label={`지금 정리하기 · 약 ${saved.minutes}분`}
+              variant="primary"
+              size="lg"
+              width="100%"
+              onClick={onOrganizeNow}
+            />
+            <Button label="나중에" variant="secondary" size="lg" width="100%" onClick={close} />
+          </VStack>
+        </VStack>
       </BottomSheet>
     );
   }

@@ -486,3 +486,13 @@ export function madeKindsLine(made: Card[]): string | null {
     .map(({ type, n }) => `${MADE_KIND_LABEL[type]} ${n}장`);
   return parts.length === 0 ? null : parts.join(' · ');
 }
+
+/**
+ * 「오늘 만든 카드 보기」 끝 제목(9차 써 보기 3). 그 카드들이 실제로 처음 나오는 날(`nextReviewDate`, 큐와 같은 판정)로
+ * 「내일 복습에 나와요」 / 「12월 23일(수) 복습에 나와요」. 오늘 큐에 이미 들어 있으면 「오늘 복습에 나와요」
+ */
+export function previewEndTitle(cards: Card[], options: QueueOptions): string {
+  const first = cards.map((c) => nextReviewDate(c, options)).sort()[0];
+  if (first === undefined) return '다 봤어요';
+  return first <= options.today ? '오늘 복습에 나와요' : `${formatNextDay(options.today, first)} 복습에 나와요`;
+}

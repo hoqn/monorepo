@@ -289,5 +289,8 @@ export function answerSavedToast(after: AppState, cardId: string | undefined, to
   const card = after.cards.find((c) => c.id === cardId);
   if (card === undefined) return '답을 적었어요';
   const date = nextReviewDate(card, queueOptionsOf(after, today));
+  // 그날 하루 상한(20장)에 걸리면 그날 큐에 들지 않는다(9차 확인: 밀린 카드가 많으면 「내일」이 틀렸다). 그때는 날짜를 말하지 않는다
+  const inQueue = buildQueue(after.cards, queueOptionsOf(after, date)).cards.some((c) => c.id === card.id);
+  if (!inQueue) return '답을 적었어요. 밀린 복습 다음에 나와요';
   return date <= today ? '답을 적었어요. 복습에 나와요' : `답을 적었어요. ${formatNextDay(today, date)} 복습에 나와요`;
 }

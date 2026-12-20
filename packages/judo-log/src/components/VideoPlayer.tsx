@@ -84,6 +84,10 @@ function prefersReducedMotion(): boolean {
  */
 /** 표시가 사라진 뒤 조금 더 기다렸다 멈춘다(사라지는 페이드) */
 const HOLD_MARGIN_MS = 300;
+/** 옮긴 뒤 제자리인지 다시 보는 간격·횟수·허용 오차(초) */
+const HOLD_CONFIRM_MS = 800;
+const HOLD_CONFIRM_TRIES = 6;
+const HOLD_TOLERANCE_S = 0.6;
 
 const LAYER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 const STAGE: CSSProperties = { ...LAYER, overflow: 'hidden', borderRadius: APP_TOKENS.videoRadius };
@@ -226,6 +230,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * 멈추면 제목 바·큰 재생 단추가 프레임 위에 그대로 남는다(헤드리스 확인). 그래서 시작 표시가 사라진 뒤에만 옮겨 멈추게 한다.
    */
   const [hasRevealed, setHasRevealed] = useState(false);
+  /** `hasRevealed`를 플레이어 콜백에서 읽는 사본 */
+  const hasRevealedRef = useRef(false);
   /** 마지막으로 옮긴 자리. 멈춘 채 seekTo한 직후 getCurrentTime이 옛 값을 줄 수 있어 이어 누를 때 이 값을 쓴다 */
   const stepCursor = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -262,6 +268,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const chromeUntil = useRef(0);
   /** 표시가 사라지길 기다렸다 멈추는 타이머(`holdFrame`) */
   const holdTimer = useRef<number | null>(null);
+  /** 옮긴 자리에 실제로 섰는지 다시 보는 타이머(`confirmHold`) */
+  const confirmTimer = useRef<number | null>(null);
   const isNarrow = useIsNarrow();
   /** 막대 손잡이 자리(초)와 영상 길이(스펙 9-2-1). 길이는 메타데이터가 오면 채운다 */
   const [pos, setPos] = useState(0);
@@ -334,6 +342,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     pendingMark.current = null;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
+    if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = null;
     stepCursor.current = null;
     scrubbingRef.current = false;
     setIsScrubbing(false);
@@ -470,7 +480,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                   if (other !== self) other.restFor();
                 });
                 // YouTube 플레이어를 직접 눌러 이어 틀었다(우리 「재생」이 아니다). 멈춘 상태를 푼다
-                if (userPausedRef.current && holdTimer.current === null && !resumingRef.current) {
+                if (userPausedRef.current && holdTimer.current === null && confirmTimer.current === null && !resumingRef.current) {
                   userPausedRef.current = false;
                   setIsUserPaused(false);
                   setIsStepping(false);
@@ -483,13 +493,19 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                   revealTimer.current = window.setTimeout(() => {
                     setIsRevealed(true);
                     setHasRevealed(true);
+                    hasRevealedRef.current = true;
                     // 0.5배는 덮개가 걷힌 뒤에(덮개 동안 1배라야 걷히는 순간 첫 시연)
                     if (halfSpeedPreference.get()) event.target.setPlaybackRate(HALF_SPEED_RATE);
+                    // 준비 중에 누른 바로 가기: YouTube 시작 표시가 사라졌으니 이제 그 자리로 가서 멈춘다(9차 써 보기 1)
+                    const pending = pendingMark.current;
+                    if (pending !== null) {
+                      pendingMark.current = null;
+                      holdFrame(event.target, pending.at);
+                    }
                   }, REVEAL_AFTER_PLAYING_MS);
-                }
-                // 준비 중에 누른 바로 가기: 이제 그 자리로 간다. YouTube 시작 표시가 사라질 때까지는 덮개를 둔 채 기다린다
-                const pending = pendingMark.current;
-                if (pending !== null) {
+                } else if (hasRevealedRef.current && pendingMark.current !== null) {
+                  // 한 번 걷힌 뒤 멈췄다 다시 도는 중에 기다리던 바로 가기
+                  const pending = pendingMark.current;
                   pendingMark.current = null;
                   holdFrame(event.target, pending.at);
                 }
@@ -549,6 +565,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       revealTimer.current = null;
       if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
       holdTimer.current = null;
+      if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
+      confirmTimer.current = null;
       observer?.disconnect();
       try {
         player?.destroy();
@@ -558,6 +576,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
       if (container !== null) container.replaceChildren();
       playerRef.current = null;
       setHasRevealed(false);
+      hasRevealedRef.current = false;
       setIsPlaying(false);
       setIsRevealed(false);
     };
@@ -602,12 +621,38 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         player.pauseVideo();
         player.seekTo(stepCursor.current ?? at, true);
         setIsStepping(true);
+        confirmHold(player, 0);
       }, wait + HOLD_MARGIN_MS);
       return;
     }
     player.pauseVideo();
     player.seekTo(at, true);
     setIsStepping(true);
+    confirmHold(player, 0);
+  };
+
+  /**
+   * 옮긴 자리에 실제로 섰는지 잠깐 뒤에 다시 본다(9차 써 보기 1). 불러오는 중(버퍼링)에 멈추고 옮기면 YouTube가 그 요청을
+   * 흘려 처음 화면 그대로 남은 적이 있다. 자리가 다르거나 다시 돌고 있으면 한 번 더 멈추고 옮긴다(`HOLD_CONFIRM_TRIES`번까지).
+   * 그사이 사용자가 다른 곳으로 옮기거나 「재생」을 누르면(`stepCursor`가 바뀌거나 비면) 그만둔다.
+   */
+  const confirmHold = (player: YT.Player, tries: number) => {
+    if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
+    const target = stepCursor.current;
+    confirmTimer.current = window.setTimeout(() => {
+      confirmTimer.current = null;
+      if (stepCursor.current === null || stepCursor.current !== target || scrubbingRef.current) return;
+      let off = false;
+      try {
+        off = Math.abs(player.getCurrentTime() - target) > HOLD_TOLERANCE_S || player.getPlayerState() === YT_PLAYING;
+      } catch {
+        return;
+      }
+      if (!off) return;
+      player.pauseVideo();
+      player.seekTo(target, true);
+      if (tries + 1 < HOLD_CONFIRM_TRIES) confirmHold(player, tries + 1);
+    }, HOLD_CONFIRM_MS);
   };
 
   const pause = () => {
@@ -618,6 +663,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
 
   const resume = () => {
     pendingMark.current = null;
+    if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = null;
     const wasHolding = holdTimer.current !== null;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
@@ -654,10 +701,20 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const jumpTo = (mark: VideoMark) => {
     setActiveMark(mark);
     const player = playerRef.current;
-    if (player === null || !isPlaying) {
+    if (player === null || !isPlaying || !hasRevealedRef.current) {
+      // 아직 「준비 중…」: 누른 칩을 기억해 두었다가 시작 표시가 걷히는 대로 그 자리로 간다(다시 누르지 않아도, 9차 써 보기 1)
       pendingMark.current = mark;
       // 재생 요청 전이거나, 자동 재생이 화면에 보이길 기다리는 중이면 직접 누른 것으로 시작한다
-      if (!isRequested || !autoplayGatePassed.current) play();
+      if (!isRequested || !autoplayGatePassed.current) {
+        play();
+        return;
+      }
+      // 플레이어는 있는데 서 있다(불러오다 멈춤 등): 돌아야 시작 표시가 걷히고 기다린 자리로 간다
+      try {
+        if (player !== null && player.getPlayerState() === YT_PAUSED && !suspendedRef.current) player.playVideo();
+      } catch {
+        // 아직 준비 전이다. 시작되면 간다
+      }
       return;
     }
     pendingMark.current = null;

@@ -5,7 +5,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Link } from '@astryxdesign/core/Link';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import type { InstructorQuestion } from '../types';
@@ -45,10 +45,16 @@ function PlaceLine({
   return (
     <HStack gap={1} vAlign="center" wrap="wrap">
       {techniqueId !== undefined ? (
-        // 기술로 가면 시트는 닫는다(시트는 화면을 옮겨도 남는다)
-        <Link href={`#/tech/${techniqueId}`} size="sm" color="secondary" hasUnderline onClick={() => onOpenTechnique(techniqueId)}>
-          {byId(techniqueId)?.ko ?? techniqueId}
-        </Link>
+        // 기술로 가면 시트는 닫는다(시트는 화면을 옮겨도 남는다). 작은 회색 밑줄 글은 누르는 건지 몰랐다(9차 써 보기 7):
+        // 테두리 단추 「안오금띄기 보기 ›」로, 누르는 높이 44
+        <Button
+          label={`${byId(techniqueId)?.ko ?? techniqueId} 보기`}
+          href={`#/tech/${techniqueId}`}
+          variant="secondary"
+          size="lg"
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+          onClick={() => onOpenTechnique(techniqueId)}
+        />
       ) : (
         <Text type="supporting">{questionPlace(q)}</Text>
       )}

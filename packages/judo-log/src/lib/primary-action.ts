@@ -25,6 +25,9 @@ import { FIRST_LOG_LABEL } from './first-week';
  * 관찰 계획이 첫 사용에서 자동으로 서므로 자주 뜨지 않는 게 정상이다.
  * 계획은 「다음 할 일」(others)에 넣지 않는다. 이번 주 맨 위 계획 카드가 이미 그 버튼을 갖고 있다.
  *
+ * 오늘 정리를 끝냈으면(오늘 기록이 있고 그중 정리 전이 없음, 9차 써 보기 2): 밀린 지난 기록만 남아도 순위 3을 건너뛴다.
+ * 오늘 것을 끝내고 쉬고 싶은 밤에 지난 숙제를 큰 버튼으로 권하지 않는다. 밀린 기록은 이번 주 카드의 작은 줄(`laterOrganize`)로만.
+ *
  * 쉬는 주(스펙 4): 순위 1·2·4를 건너뛴다. 정리와 복습은 남는다(다친 사람도 할 수 있다). 지난 쉬는 주의 수련일은 묻지 않는다.
  * 복귀 중(스펙 4): 수련일이면 순위 1이 먼저. 아니면 「가볍게 N장」이 정리보다 앞이고 정리는 이번 주 카드의 줄로만 보인다.
  * 순위 2·4는 건너뛴다. 오늘 5장을 끝내 볼 카드가 없으면 정리, 그것도 없으면 순위 6.
@@ -59,6 +62,8 @@ export interface PrimaryActionInput {
   checkedDates: DateString[];
   /** 정리 안 된 기록 수와 그 기록들에 붙은 기술 수(시간 어림용) */
   pendingSessions: number;
+  /** 그중 오늘 기록 수. 오늘 기록이 있는데 이것이 0이면 오늘 정리는 끝났다(순위 3을 건너뛴다). 없으면 전처럼 */
+  pendingToday?: number;
   pendingTechniques: number;
   /**
    * 정리하면 먼저 나올 기록이 어느 날 무엇인지(「오늘」·「어깨로메치기」). 주 버튼이 「정리하기 · 오늘 · 어깨로메치기」가 된다
@@ -125,6 +130,8 @@ export interface DockPlan {
   others: PrimaryAction[];
   /** 이번 주 할 일이 끝났는지(완료 상태 표시용) */
   isAllDone: boolean;
+  /** 오늘 정리를 끝내 큰 버튼에서 뺀 밀린 기록 정리. 이번 주 카드에 작은 줄 「밀린 기록 N개 · 나중에 해도 돼요」로만 */
+  laterOrganize?: { count: number };
 }
 
 /** 정리 시간 어림. 기술 하나를 떠올려 적는 데 2~3분. 설계 문구의 「약 5분」은 기술 2개 기준이다. */
@@ -290,16 +297,32 @@ export function planDock(input: PrimaryActionInput): DockPlan {
     return { ...withOthers(5, review), others: organize !== null ? [organize] : [] };
   }
 
-  // 순위 3: 정리
-  if (organize !== null) return withOthers(3, organize);
+  // 순위 3: 정리. 오늘 정리를 끝냈으면 밀린 지난 기록은 큰 버튼으로 권하지 않는다(9차 써 보기 2)
+  const isTodayOrganized = hasSessionOn(today) && input.pendingToday === 0;
+  if (organize !== null && !isTodayOrganized) return withOthers(3, organize);
+  const later = organize !== null && isTodayOrganized ? { laterOrganize: { count: input.pendingSessions } } : {};
+  const rest = planRest(input, review);
+  return { ...rest, ...later };
+}
+
+/** 순위 4~6(정리 뒤). 오늘 정리를 끝내 정리를 건너뛸 때도 같은 길 */
+function planRest(input: PrimaryActionInput, review: PrimaryAction | null): DockPlan {
+  const { today, isRestWeek } = input;
+  const primaryOf = (rank: Rank, primary: PrimaryAction): DockPlan => ({
+    rank,
+    primary,
+    variant: 'primary',
+    others: [],
+    isAllDone: false,
+  });
 
   // 순위 4: 대련 계획
   if (!input.hasActivePlan && !isRestWeek && !input.isReturnMode && !input.isPlanOffThisWeek) {
-    return withOthers(4, { kind: 'plan', label: PLAN_ACTION_LABEL, minutes: 1 });
+    return primaryOf(4, { kind: 'plan', label: PLAN_ACTION_LABEL, minutes: 1 });
   }
 
   // 순위 5: 복습
-  if (review !== null) return withOthers(5, review);
+  if (review !== null) return primaryOf(5, review);
 
   // 순위 6: 할 일 없음
   return {

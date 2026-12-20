@@ -14,7 +14,6 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Token } from '@astryxdesign/core/Token';
 import { Link } from '@astryxdesign/core/Link';
-import { StackItem } from '@astryxdesign/core/Stack';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { APP_TOKENS } from '../design-tokens';
 import type { InstructorQuestion, Session } from '../types';
@@ -580,6 +579,15 @@ export default function ThisWeek({
                 );
               })
             )}
+            {/* 오늘 정리를 끝내 큰 버튼에서 뺀 밀린 지난 기록(9차 써 보기 2). 하지 않아도 되는 일이라 보조 줄로만 */}
+            {plan.laterOrganize !== undefined ? (
+              <TodoRow
+                head={<Icon icon="clock" color="secondary" />}
+                label={`밀린 기록 ${plan.laterOrganize.count}개`}
+                description={organizeNext !== undefined ? `나중에 해도 돼요 · ${organizeLead(organizeNext, today)}` : '나중에 해도 돼요'}
+                onClick={() => onAction({ kind: 'organize', label: '', minutes: 0 })}
+              />
+            ) : null}
             {/* 지난주 하나만 비었을 때 리듬 줄이 여기로 올라온다. 쉬는 주로 둘지 정하기 가장 좋은 때다(스펙 4) */}
             {isLastWeekOpen && rhythmLabel !== null ? (
               <TodoRow
@@ -603,6 +611,9 @@ export default function ThisWeek({
                 description="수련 전날 그 기술부터 복습해요. 몰라도 돼요"
                 onClick={onOpenSettings}
               />
+            ) : todaySession !== undefined && (upcoming === null || upcoming === today) && queue.boostedCount === 0 ? (
+              // 오늘 다녀와 기록까지 남겼으면 「오늘 도장 가는 날이에요」는 이미 지난 말이다(9차 써 보기 5). 요일 바꾸기는 설정에서
+              null
             ) : (
               <TodoRow
                 head={<Icon icon="calendar" color="secondary" />}
@@ -707,7 +718,7 @@ export default function ThisWeek({
 
 /**
  * 「도장 가는 날」 카드. 이번 주 카드와 같은 꼴(카드 하나, 테두리 없이 그림자 low, 할 일 줄)이고 남색·회색만 쓴다(붉은 포인트 없음).
- * 줄 전체가 하나의 단추라 「닫기」는 줄 밖 오른쪽에 둔다(단추 안 단추를 만들지 않는다).
+ * 줄 전체가 하나의 단추라 「오늘은 그만 보기」는 줄 밖 아래에 둔다(단추 안 단추를 만들지 않는다).
  */
 function DojoDayCard({
   label,
@@ -722,21 +733,24 @@ function DojoDayCard({
 }) {
   return (
     <Card padding={2} elevation="low">
-      <HStack gap={1} vAlign="start">
-        <StackItem size="fill">
-          <List>
-            <TodoRow
-              head={<Icon icon="calendar" color="accent" />}
-              isNow
-              label={label}
-              description={description}
-              onClick={onOpen}
-            />
-          </List>
-        </StackItem>
-        {/* 「닫기」는 다시 나오는지 몰라 못 눌렀다(8차 써 보기 2). 하는 일을 그대로 말한다 */}
-        <Button label="오늘은 그만 보기" variant="ghost" size="lg" onClick={onDismiss} />
-      </HStack>
+      <VStack gap={0}>
+        <List>
+          <TodoRow
+            head={<Icon icon="calendar" color="accent" />}
+            isNow
+            label={label}
+            description={description}
+            onClick={onOpen}
+          />
+        </List>
+        {/* 「닫기」는 다시 나오는지 몰라 못 눌렀다(8차 써 보기 2). 하는 일을 그대로 말한다.
+            제목 오른쪽에 두면 제목이 세 줄로 잘려(9차 써 보기 6) 카드 아래 작은 글 단추로. 누르는 높이 44 그대로 */}
+        <HStack hAlign="end">
+          <Button label="오늘은 그만 보기" variant="ghost" size="lg" onClick={onDismiss}>
+            <Text type="supporting">오늘은 그만 보기</Text>
+          </Button>
+        </HStack>
+      </VStack>
     </Card>
   );
 }
