@@ -17,9 +17,19 @@ import type { Card, OrganizeDraft, OrganizeEntry, Session, SparringPlan } from '
 import { useAppState } from './lib/use-app-state';
 import { reflectPlanOf } from './lib/plan-loop';
 import { firstWeekStage } from './lib/first-week';
-import { firstReviewDate, madeKindsLine, organizedCopy, organizeWork } from './lib/organize';
+import {
+  firstReviewDate,
+  madeKindsLine,
+  draftFor,
+  organizeCount,
+  organizedCopy,
+  organizeOrder,
+  organizeTargetOf,
+  organizeWork,
+} from './lib/organize';
 import { lossOf, type RecordSnapshot } from './lib/records';
 import {
+  answerSavedToast,
   planSavedToast,
   queueOptionsOf,
   repeatInReview,
@@ -40,7 +50,7 @@ import {
 } from './lib/rhythm';
 import { downloadBackup } from './lib/backup';
 import { withJosa } from './lib/josa';
-import { planDock, type PrimaryAction } from './lib/primary-action';
+import { dockLabelWidthFor, estimateOrganizeMinutes, planDock, type PrimaryAction } from './lib/primary-action';
 import {
   FLOW_ROUTES,
   SHEET_ROUTES,
@@ -55,7 +65,14 @@ import {
 } from './lib/router';
 import { closesOnRouteChange, toastDuration, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
-import { answeredQuestions, isQueued, newestFirst, openQuestions, skippedQuestions } from './lib/questions';
+import {
+  answeredQuestions,
+  answerWithText,
+  isQueued,
+  newestFirst,
+  openQuestions,
+  skippedQuestions,
+} from './lib/questions';
 import { dismissOn, dojoDayOf, isDismissedOn } from './lib/dojo-day';
 import { mirrorOpenQuestionCount } from './lib/question-mirror';
 import { isOpenQuestionsHash, OPEN_QUESTIONS_MESSAGE, OPEN_QUESTIONS_PATH, usePushNotice } from './lib/push';
@@ -97,6 +114,7 @@ import {
   loopClosedCount,
   nextSuggestion,
   planForSession,
+  savedReachLine,
   savedToast,
   selectActivePlan,
   suggestContext,
@@ -205,6 +223,30 @@ function Shell() {
     /** 「건너뛴 기술 적기」(#/organize/:id)로 들어왔는가. 끝나면 돌아보기 없이 정리 끝으로(스펙 2) */
     isLater?: boolean;
   } | null>(null);
+  /**
+   * 저장 화면(8차 써 보기 1). 빠른 기록을 저장하면 시트가 닫히지 않고 「오늘 배운 ○○, 지금 정리할까요?」로 바뀐다.
+   * 정리할 것이 없는 기록(다녀온 것만)은 전처럼 알림만. 시트를 다시 열 때 비운다(닫히는 동안 앞 화면이 비치지 않게)
+   */
+  const [justSaved, setJustSaved] = useState<{ session: Session; note: string | null } | null>(null);
+  const [lastRouteName, setLastRouteName] = useState(route.name);
+  if (lastRouteName !== route.name) {
+    setLastRouteName(route.name);
+    if (route.name === 'log' && justSaved !== null) setJustSaved(null);
+  }
+  /** 「지금 정리하기」로 고른 기록. 정리 순서 맨 앞(`organizeOrder`). 그 기록을 정리하면 저절로 빠진다 */
+  const [organizeLeadId, setOrganizeLeadId] = useState<string | null>(null);
+  /** 화면 폭. Dock 「정리하기 · 오늘 · 어깨로메치기」가 안 들어가면 줄인다(`organizeDockLabel`) */
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  /** 정리 순서: 방금 고른 기록 → 오늘 기록 → 밀린 지난 기록(8차 써 보기 1) */
+  const organizeQueue = useMemo(
+    () => organizeOrder(pendingSessions, today, organizeLeadId),
+    [pendingSessions, today, organizeLeadId],
+  );
   /** 방금 건너뛴 것의 「되돌리기」. 정리 흐름의 다음 행동에서 사라진다. 저장하지 않는다. */
   const [skipNotice, setSkipNotice] = useState<FlowNotice | null>(null);
   useEffect(() => {
@@ -376,6 +418,10 @@ function Shell() {
         todaySessionId: state.sessions.filter((s) => s.date === today).at(-1)?.id ?? null,
         checkedDates: state.checkins.map((c) => c.date),
         pendingSessions: pendingSessions.length,
+        ...(organizeQueue[0] !== undefined
+          ? { organizeTarget: organizeTargetOf(organizeQueue[0], today), dockLabelWidth: dockLabelWidthFor(viewportWidth) }
+          : {}),
+        ...(state.settings.weekdaysSetOn !== undefined ? { weekdaysSetOn: state.settings.weekdaysSetOn } : {}),
         // 정리한 기록에 기술을 더했으면 더한 기술만 센다(스펙 8-5)
         pendingTechniques: pendingSessions.reduce((n, s) => {
           const work = organizeWork(s);
@@ -400,7 +446,9 @@ function Shell() {
       isPlanOff,
       today,
       state.settings.trainingWeekdays,
+      state.settings.weekdaysSetOn,
       state.sessions,
+      organizeQueue,
       state.checkins,
       pendingSessions,
       isResumable,
@@ -571,6 +619,8 @@ function Shell() {
   const openAnswerSheet = (target: AnswerSheetTarget) => setAnswerSheet((s) => ({ key: s.key + 1, isOpen: true, target }));
   const closeAnswerSheet = () => setAnswerSheet((s) => ({ ...s, isOpen: false }));
   const [isAnsweredOpen, setAnsweredOpen] = useState(false);
+  /** 「뺀 질문 N개」 줄로 열었는가. 그러면 시트의 뺀 질문 묶음을 펼친 채로 연다(8차 써 보기 8) */
+  const [isSkippedFocus, setSkippedFocus] = useState(false);
   const answered = answeredQuestions(state.questions);
   const skipped = skippedQuestions(state.questions);
   const hasAnsweredSheet = answered.length > 0 || skipped.length > 0;
@@ -610,9 +660,11 @@ function Shell() {
         target={answerSheet.target}
         onClose={closeAnswerSheet}
         onAnswer={(id, answer) => {
+          // 알림은 그 답 카드가 실제로 나오는 날로(8차 써 보기 3). 같은 계산을 미리 해 본다
+          const preview = answerWithText(state, id, answer, today, () => 'answer-preview');
           app.answerWithText(id, answer);
           closeAnswerSheet();
-          notify({ body: '답을 적었어요. 내일 복습에 나와요' });
+          notify({ body: answerSavedToast(preview, 'answer-preview', today) });
         }}
         onSkip={(id) => {
           closeAnswerSheet();
@@ -651,6 +703,7 @@ function Shell() {
   const answeredSheetEl = (
     <AnsweredSheet
       isOpen={isAnsweredOpen && hasAnsweredSheet}
+      isSkippedOpen={isSkippedFocus}
       questions={answered}
       skipped={skipped}
       onEdit={(question) => openAnswerSheet({ kind: 'edit', question })}
@@ -760,7 +813,7 @@ function Shell() {
       );
     }
     const laterId = route.name === 'organize' ? route.id : undefined;
-    const pending = laterId !== undefined ? organizeTarget : pendingSessions[0];
+    const pending = laterId !== undefined ? organizeTarget : organizeQueue[0];
     const isLater = laterId !== undefined;
     if (pending === undefined) {
       return (
@@ -811,7 +864,8 @@ function Shell() {
         session={pending}
         today={today}
         hasReflectStep={reflectPlan !== undefined}
-        draft={state.organizeDraft}
+        // 이 기록의 초안(다른 기록을 먼저 정리하느라 밀려나 있던 것 포함)
+        draft={draftFor(state, pending.id)}
         onChangeDraft={app.saveOrganizeDraft}
         onNext={(draft) => {
           setSkipNotice(null);
@@ -824,6 +878,7 @@ function Shell() {
           finishOrganize(entries);
         }}
         onOpenTechnique={(id) => openTechniqueFromFlow(id, { flow: 'organize' })}
+        coachAnswers={answered}
         onExit={exitFlow}
       />
     );
@@ -899,6 +954,7 @@ function Shell() {
             plan={plan}
             queue={queue}
             sessions={state.sessions}
+            organizeNext={organizeQueue[0]}
             trainingWeekdays={state.settings.trainingWeekdays}
             saveFailed={app.saveFailed}
             onAction={runAction}
@@ -953,7 +1009,14 @@ function Shell() {
             onAnswerQuestion={(question) => openAnswerSheet({ kind: 'answer', question })}
             answeredCount={answered.length}
             skippedCount={skipped.length}
-            onOpenAnswered={() => setAnsweredOpen(true)}
+            onOpenAnswered={() => {
+              setSkippedFocus(false);
+              setAnsweredOpen(true);
+            }}
+            onOpenSkipped={() => {
+              setSkippedFocus(true);
+              setAnsweredOpen(true);
+            }}
           />
         );
     }
@@ -1007,6 +1070,12 @@ function Shell() {
   );
 
   const logDate = route.name === 'log' ? (route.date ?? today) : today;
+  /** 빠른 기록 칩 앞자리(8차 써 보기 6): 열린 물을 것(새것 먼저) → 들은 답 → 최근 본 기술 */
+  const logPriorityIds = [
+    ...newestFirst(openQuestions(state.questions)).map((q) => q.techniqueId),
+    ...answered.map((q) => q.techniqueId),
+    ...(state.recentViews ?? []).slice(0, 3),
+  ].filter((id): id is string => id !== undefined);
   /** 그날 계획 칩을 받을 계획. 새 기록은 시트를 연 뒤 만든 계획을 빼고(설계 8장), 고치기는 그날 계획 그대로 */
   const askedPlanOn = (date: string, openedAt?: string) => {
     const candidate = planForSession(date, state.plans, openedAt);
@@ -1078,6 +1147,7 @@ function Shell() {
         date={logDate}
         today={today}
         recentTechniqueIds={recentTechniqueIds}
+        priorityTechniqueIds={logPriorityIds}
         // 복귀 첫 수련이면 쉬기 전 계획을 묻지 않는다(스펙 4). 첫 기록도 묻지 않는다: 대련 목표를 아직 본 적이 없다(스펙 8-4)
         planFor={(date) =>
           stage === 'first' || isFirstBack(sessionDates, date)
@@ -1094,14 +1164,38 @@ function Shell() {
           navigate(routeToPath(date === today ? { name: 'log' } : { name: 'log', date }), { replace: true })
         }
         onClose={closeOverlay}
+        saved={
+          justSaved === null
+            ? null
+            : {
+                session: justSaved.session,
+                note: justSaved.note,
+                minutes: estimateOrganizeMinutes(organizeCount(justSaved.session)),
+                otherPending: pendingSessions.filter((s) => s.id !== justSaved.session.id).length,
+              }
+        }
+        onOrganizeNow={() => {
+          if (justSaved === null) return;
+          setOrganizeLeadId(justSaved.session.id);
+          setOrganized(null);
+          setSkipNotice(null);
+          navigate(routeToPath({ name: 'organize' }), { replace: true });
+        }}
         onSave={(ids, notes, date, answer, logPlan, noSparring) => {
-          app.logSession(
+          const session = app.logSession(
             ids,
             notes,
             date,
             logPlan !== undefined && answer !== null ? { planId: logPlan.id, ...answer } : null,
             noSparring,
           );
+          // 정리할 것이 있으면 시트가 저장 화면으로 바뀐다(8차 써 보기 1). 알림 대신 그 화면 맨 위 한 줄
+          if (organizeCount(session) > 0) {
+            const reach = savedReachLine(logPlan, answer);
+            const back = isFirstBack(sessionDates, date) ? '복귀 첫 수련이에요' : null;
+            setJustSaved({ session, note: back ?? reach });
+            return;
+          }
           closeOverlay();
           notify({
             body: isFirstBack(sessionDates, date)

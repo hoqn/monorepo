@@ -927,13 +927,16 @@ export function answerSummary(plan: PlanContent, answer: PlanAnswer): string {
  */
 export function savedToast(plan: SparringPlan | undefined, answer: PlanAnswer | null, hasTechniques = true): string {
   if (!hasTechniques && answer === null) return '다녀온 날로 남겼어요';
-  if (plan?.kind === 'moment' && answer?.reach != null && reachOutcome(answer.reach) === 'success') {
-    if (plan.shape === 'ask') return '저장했어요 · 물어봤어요';
-    return plan.moment === 'move' || plan.moment === 'chain'
-      ? '저장했어요 · 목표대로 한 번 걸어 봤어요'
-      : '저장했어요 · 목표대로 해 봤어요';
-  }
+  const reach = savedReachLine(plan, answer);
+  if (reach !== null) return `저장했어요 · ${reach}`;
   return hasTechniques ? '저장했어요. 정리는 출퇴근길에 몇 분이면 돼요' : '저장했어요';
+}
+
+/** 목표대로 해 본 날의 한 줄(「목표대로 해 봤어요」). 저장 알림과 저장 화면(8차 써 보기 1)이 같이 쓴다. 아니면 null */
+export function savedReachLine(plan: SparringPlan | undefined, answer: PlanAnswer | null): string | null {
+  if (plan?.kind !== 'moment' || answer?.reach == null || reachOutcome(answer.reach) !== 'success') return null;
+  if (plan.shape === 'ask') return '물어봤어요';
+  return plan.moment === 'move' || plan.moment === 'chain' ? '목표대로 한 번 걸어 봤어요' : '목표대로 해 봤어요';
 }
 
 /** 「루프가 닫힌 수련」 수(설계 8장). 검증 데이터에 숫자로만 보인다(비율 없음) */

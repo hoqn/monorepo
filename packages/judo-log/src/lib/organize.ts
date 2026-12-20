@@ -68,6 +68,54 @@ export function notAskedLines(session: Session): string[] {
   ];
 }
 
+/**
+ * 정리 순서(8차 써 보기 1, PO 결정). 방금 고른 기록(`leadId`, 저장 화면의 「지금 정리하기」) → 오늘 기록 → 밀린 지난 기록(원래 순서).
+ * 전에는 늘 가장 오래된 기록부터라, 오늘 막 남기고 정리하러 가면 지난 기록부터 나왔다.
+ */
+export function organizeOrder(pending: Session[], today: DateString, leadId?: string | null): Session[] {
+  const rank = (s: Session) => (s.id === leadId ? 0 : s.date === today ? 1 : 2);
+  return pending
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }) => s);
+}
+
+/** 정리할 기술 이름 한 줄. 둘까지는 「·」로, 셋부터는 「외 N개」. 이름 없는 것만 있으면 「이름 없이 적은 것 N개」 */
+export function organizeSubject(session: Session): string {
+  const { techniqueIds, unknownNotes } = organizeWork(session);
+  const names = techniqueIds.map((id) => byId(id)?.ko ?? id);
+  if (names.length === 0) return unknownNotes > 0 ? `이름 없이 적은 것 ${unknownNotes}개` : '';
+  const shown = names.length <= 2 ? names.join('·') : `${names[0]} 외 ${names.length - 1}개`;
+  return unknownNotes > 0 && names.length <= 2 ? `${shown} 외 ${unknownNotes}개` : shown;
+}
+
+/** 어느 날 기록인지 짧게: 「오늘」 / 「어제」 / 「12/12」 */
+export function organizeDay(date: DateString, today: DateString): string {
+  if (date === today) return '오늘';
+  if (addDays(date, 1) === today) return '어제';
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+}
+
+/** 홈 「정리하기」 버튼·할 일 줄에 붙는 대상(8차 써 보기 1): 「오늘 · 어깨로메치기」, 「12/12 · 안다리후리기」 */
+export function organizeLead(session: Session, today: DateString): string {
+  const subject = organizeSubject(session);
+  const day = organizeDay(session.date, today);
+  return subject === '' ? day : `${day} · ${subject}`;
+}
+
+/** Dock에 붙일 대상: 어느 날과 첫 기술 이름 하나(이름이 없으면 「이름 맞추기」) */
+export function organizeTargetOf(session: Session, today: DateString): { day: string; name: string } {
+  const { techniqueIds } = organizeWork(session);
+  const first = techniqueIds[0];
+  return { day: organizeDay(session.date, today), name: first !== undefined ? (byId(first)?.ko ?? first) : '이름 맞추기' };
+}
+
+/** 이 기록 하나를 정리하는 데 드는 기술 수(시간 어림용, 이름 맞추기도 하나로 센다) */
+export function organizeCount(session: Session): number {
+  const work = organizeWork(session);
+  return work.techniqueIds.length + work.unknownNotes;
+}
+
 /** 정리할 것이 남은 기록인가. 정리 전이거나, 정리했어도 건너뛴 기술이 남았다 */
 export function hasLeftToOrganize(session: Session): boolean {
   return session.organizedAt === undefined || (session.skippedTechniqueIds ?? []).length > 0;
@@ -154,6 +202,43 @@ export function advanceDraft(session: Session, draft: OrganizeDraft | null, done
   return writingDraft(session, base, { techniqueId: next.techniqueId ?? '', memo: next.memo, done });
 }
 
+/** 이 초안에 쓰던 글이 있는가(쓰는 중·넘긴 기술의 글·맡아 둔 글·건너뛰며 남긴 글) */
+export function hasDraftWriting(draft: OrganizeDraft): boolean {
+  return (
+    draft.memo.trim() !== '' ||
+    draft.done.some((e) => e.memo !== null && e.memo.trim() !== '') ||
+    (draft.held !== undefined && draft.held.memo.trim() !== '') ||
+    Object.values(draft.kept ?? {}).some((m) => m.trim() !== '')
+  );
+}
+
+/** 이 기록의 초안: 지금 쓰는 초안이 이 기록 것이면 그것, 아니면 밀려나 있던 것 */
+export function draftFor(
+  state: Pick<AppState, 'organizeDraft' | 'parkedDrafts'>,
+  sessionId: string,
+): OrganizeDraft | null {
+  if (state.organizeDraft?.sessionId === sessionId) return state.organizeDraft;
+  return state.parkedDrafts?.find((d) => d.sessionId === sessionId) ?? null;
+}
+
+/**
+ * 초안 쓰기. 다른 기록의 초안을 쓰고 있었고 거기 글이 있으면 덮지 않고 `parkedDrafts`로 밀어 둔다(8차 써 보기 후속:
+ * 지난 기록을 쓰다 나가 오늘 기록을 먼저 정리하면 지난 기록 글이 사라졌다). 이 기록의 밀려난 초안은 이제 지금 초안이 된다.
+ */
+export function writeDraftState<S extends Pick<AppState, 'organizeDraft' | 'parkedDrafts'>>(prev: S, next: OrganizeDraft): S {
+  const now = prev.organizeDraft;
+  const parked = (prev.parkedDrafts ?? []).filter((d) => d.sessionId !== next.sessionId && d.sessionId !== now?.sessionId);
+  if (now !== null && now.sessionId !== next.sessionId && hasDraftWriting(now)) parked.push(now);
+  const { parkedDrafts: _old, ...rest } = prev;
+  return { ...(rest as S), organizeDraft: next, ...(parked.length > 0 ? { parkedDrafts: parked } : {}) };
+}
+
+/** 밀려난 초안 목록을 고쳐 쓴다. 비면 키를 지운다 */
+export function withParked<S extends Pick<AppState, 'parkedDrafts'>>(state: S, parked: OrganizeDraft[]): S {
+  const { parkedDrafts: _old, ...rest } = state;
+  return { ...(rest as S), ...(parked.length > 0 ? { parkedDrafts: parked } : {}) };
+}
+
 /** 되돌릴 때 건너뛰기 전 값으로 돌리는 키. 정리가 끝난 뒤의 되돌리기에만 쓴다. */
 export type OrganizeSlice = Pick<AppState, 'cards' | 'notes' | 'sessions'>;
 
@@ -167,11 +252,11 @@ export function undoSkipState(prev: AppState, draft: OrganizeDraft, before: Orga
     now !== null && now.sessionId === draft.sessionId && now.techniqueId !== draft.techniqueId && now.memo.trim() !== ''
       ? { held: { techniqueId: now.techniqueId, memo: now.memo } }
       : {};
-  return {
-    ...prev,
-    ...(before === null ? {} : { cards: before.cards, notes: before.notes, sessions: before.sessions }),
-    organizeDraft: { ...draft, ...typed },
-  };
+  // 다른 기록의 초안을 쓰던 중이면 덮지 않고 밀어 둔다
+  return writeDraftState(
+    { ...prev, ...(before === null ? {} : { cards: before.cards, notes: before.notes, sessions: before.sessions }) },
+    { ...draft, ...typed },
+  );
 }
 
 /** 저장된 초안 확인. 없어졌거나 이미 정리한 기록의 초안, 형태가 깨진 초안은 버리고 살릴 수 있는 메모는 살린다. */
@@ -310,14 +395,24 @@ export function organizeState(
     s.id === sessionId ? organizedSession(s, entries, skippedTechniqueIds, today) : s,
   );
   const left = sessions.find((s) => s.id === sessionId)?.skippedTechniqueIds ?? [];
+  // 이 기록의 초안은 지금 것이든 밀려나 있던 것이든 건너뛴 기술의 글만 남긴다
+  const parkedMine = prev.parkedDrafts?.find((d) => d.sessionId === sessionId);
+  const parkedKept = parkedMine !== undefined ? keptDraft(parkedMine, left) : null;
+  const parked = [
+    ...(prev.parkedDrafts ?? []).filter((d) => d.sessionId !== sessionId),
+    ...(parkedKept !== null ? [parkedKept] : []),
+  ];
   return {
-    state: {
-      ...prev,
-      cards,
-      notes,
-      sessions,
-      organizeDraft: prev.organizeDraft?.sessionId === sessionId ? keptDraft(prev.organizeDraft, left) : prev.organizeDraft,
-    },
+    state: withParked(
+      {
+        ...prev,
+        cards,
+        notes,
+        sessions,
+        organizeDraft: prev.organizeDraft?.sessionId === sessionId ? keptDraft(prev.organizeDraft, left) : prev.organizeDraft,
+      },
+      parked,
+    ),
     made: cards.length - prev.cards.length,
     madeCards: cards.slice(prev.cards.length),
   };

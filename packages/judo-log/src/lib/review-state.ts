@@ -277,3 +277,17 @@ export function planSavedToast(
   const isTomorrow = isDueOn({ id: 'new', planId: 'new', type: '심상', front: '', step: 0, dueDate: today });
   return `목표를 정했어요 · ${isTomorrow ? '내일' : '수련 전날'} 다시 보여 드릴게요`;
 }
+
+/**
+ * 사범님 답을 저장한 뒤 알림(8차 써 보기 3·PO 결정 5). 그 답 카드가 실제로 처음 나오는 날로 말한다(큐와 같은 판정 `nextReviewDate`).
+ * 수련 전날 앞당김에 걸리면 같은 날 복습에 나와서, 늘 「내일 복습에 나와요」라 하던 말과 어긋났다.
+ * - 오늘 나오면 「답을 적었어요. 복습에 나와요」
+ * - 내일이면 「답을 적었어요. 내일 복습에 나와요」, 그 뒤면 「답을 적었어요. 12월 23일(수) 복습에 나와요」
+ * `after`는 답을 적은 뒤 상태, `cardId`는 그 답 카드. 카드를 못 찾으면 「답을 적었어요」만
+ */
+export function answerSavedToast(after: AppState, cardId: string | undefined, today: DateString): string {
+  const card = after.cards.find((c) => c.id === cardId);
+  if (card === undefined) return '답을 적었어요';
+  const date = nextReviewDate(card, queueOptionsOf(after, today));
+  return date <= today ? '답을 적었어요. 복습에 나와요' : `답을 적었어요. ${formatNextDay(today, date)} 복습에 나와요`;
+}

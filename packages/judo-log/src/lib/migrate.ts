@@ -4,6 +4,7 @@ import {
   type Card,
   type Checkin,
   type InstructorQuestion,
+  type OrganizeDraft,
   MOMENTS,
   type Moment,
   type PlanCheck,
@@ -14,7 +15,7 @@ import {
 } from '../types';
 import { toCurrentTechniqueId } from '../data/technique-id-map';
 import { currentSeedContent } from '../data/seed-cards';
-import { sanitizeOrganizeDraft } from './organize';
+import { hasDraftWriting, sanitizeOrganizeDraft } from './organize';
 import { syncPlanCards } from './plan-cards';
 import { linkMemos } from './records';
 import { sanitizeRecentViews } from './recent-views';
@@ -195,6 +196,10 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
     settings: {
       trainingWeekdays: sanitizeWeekdays(settings.trainingWeekdays),
       autoplayVideo: typeof settings.autoplayVideo === 'boolean' ? settings.autoplayVideo : false,
+      // 8차 써 보기 5 선택 키. 없거나 깨졌으면 키를 만들지 않는다
+      ...(typeof settings.weekdaysSetOn === 'string' && ISO_DATE.test(settings.weekdaysSetOn)
+        ? { weekdaysSetOn: settings.weekdaysSetOn }
+        : {}),
     },
     reviewProgress: isRecord(raw.reviewProgress) ? sanitizeReviewProgress(raw.reviewProgress) : null,
     checkins: sanitizeCheckins(raw.checkins),
@@ -210,6 +215,8 @@ export function reconcile(raw: unknown, fallback: AppState): AppState {
       ? [...new Set(raw.restWeeks.filter((w): w is string => typeof w === 'string' && ISO_DATE.test(w)))].sort()
       : [],
     organizeDraft: sanitizeOrganizeDraft(raw.organizeDraft, sessions),
+    // 밀려난 초안(선택 키). 기록마다 하나, 지금 초안과 같은 기록은 뺀다. 없으면 키를 만들지 않는다
+    ...withParkedDrafts(raw.parkedDrafts, raw.organizeDraft, sessions),
     // 스펙 7-1 선택 키. 없으면 키를 만들지 않는다(그 전 저장값과 같은 모양)
     ...withRecentViews(sanitizeRecentViews(raw.recentViews)),
     // 스펙 8-4 선택 키. 없거나 깨졌으면 키를 만들지 않는다(기존 사용자 화면 그대로)
@@ -318,4 +325,18 @@ export function summarize(state: AppState): MigrationSummary {
     sessions: state.sessions.length,
     cards: state.cards.filter((c) => c.isSeed !== true).length,
   };
+}
+
+/** 밀려난 초안 복구. 깨졌거나 없어진·정리 끝난 기록의 것, 쓰던 글이 없는 것은 버린다 */
+function withParkedDrafts(raw: unknown, active: unknown, sessions: Session[]): { parkedDrafts?: OrganizeDraft[] } {
+  if (!Array.isArray(raw)) return {};
+  const activeId = isRecord(active) && typeof active.sessionId === 'string' ? active.sessionId : null;
+  const seen = new Set<string>();
+  const list = raw.flatMap((d): OrganizeDraft[] => {
+    const clean = sanitizeOrganizeDraft(d, sessions);
+    if (clean === null || clean.sessionId === activeId || seen.has(clean.sessionId) || !hasDraftWriting(clean)) return [];
+    seen.add(clean.sessionId);
+    return [clean];
+  });
+  return list.length > 0 ? { parkedDrafts: list } : {};
 }

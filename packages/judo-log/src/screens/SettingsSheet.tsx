@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUnsavedInput } from '../lib/unsaved-input';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -50,6 +50,9 @@ interface SettingsSheetProps {
   pushNotice: PushNotice | null;
 }
 
+/** 요일 칸 옆 「저장했어요」가 떠 있는 시간 */
+const WEEKDAYS_SAVED_MS = 2000;
+
 /** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
@@ -82,6 +85,13 @@ export default function SettingsSheet({
   const [introSkip, setIntroSkip] = useState(() => introSkipPreference.get());
   // Collapsible 기본값은 열림이라 직접 쥔다. 검증 데이터는 사용자 화면이 아니라 접어 둔다(설계 8장).
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
+  /** 요일을 바꾼 그 자리에 잠깐 「저장했어요」(8차 써 보기 4). 바꿀 때마다 다시 센다 */
+  const [weekdaysSavedAt, setWeekdaysSavedAt] = useState(0);
+  useEffect(() => {
+    if (weekdaysSavedAt === 0) return undefined;
+    const timer = window.setTimeout(() => setWeekdaysSavedAt(0), WEEKDAYS_SAVED_MS);
+    return () => window.clearTimeout(timer);
+  }, [weekdaysSavedAt]);
 
   const readFile = async (selected: File | File[] | null) => {
     const one = Array.isArray(selected) ? (selected[0] ?? null) : selected;
@@ -110,12 +120,22 @@ export default function SettingsSheet({
     >
       {/* 묶음마다 흰 카드 하나, 카드 사이 12px: 미색 시트에서 어디까지가 한 묶음인지 보인다(스펙 11 2-6) */}
       <VStack gap={4} padding={4}>
-        <Heading level={2}>설정</Heading>
+        {/* 닫는 곳이 안 보여 시트 위 어두운 곳을 눌렀다(8차 써 보기 4). 오른쪽 위 「닫기」 */}
+        <HStack hAlign="between" vAlign="center" gap={2}>
+          <Heading level={2}>설정</Heading>
+          <Button label="닫기" variant="ghost" size="lg" onClick={onClose} />
+        </HStack>
 
         <VStack gap={3}>
           <Card elevation="low" padding={4}>
             <VStack gap={2}>
-              <Heading level={4}>도장 가는 요일</Heading>
+              <HStack hAlign="between" vAlign="center" gap={2}>
+                <Heading level={4}>도장 가는 요일</Heading>
+                {/* 고른 게 저장됐는지 닫고 나서야 알았다(8차 써 보기 4). 바꾼 자리 옆에 짧게 */}
+                <Text type="supporting" role="status" aria-live="polite">
+                  {weekdaysSavedAt !== 0 ? '저장했어요' : ''}
+                </Text>
+              </HStack>
               <ToggleButtonGroup
                 type="multiple"
                 label="도장 가는 요일"
@@ -124,6 +144,7 @@ export default function SettingsSheet({
                 onChange={(value) => {
                   const list = Array.isArray(value) ? value : value === null ? [] : [value];
                   onChangeWeekdays(list.map(Number).sort((a, b) => a - b));
+                  setWeekdaysSavedAt(Date.now());
                 }}
               >
                 {WEEKDAYS.map((day) => (

@@ -6,7 +6,7 @@ import type { MigrationSummary } from './migrate';
 import { applyPlans } from './plan-cards';
 import { gradeState, recentTechniqueIds as recentTechniques, rehearseState, seenAgainState, startReviewState } from './review-state';
 import * as questions from './questions';
-import { organizeState, undoSkipState, type OrganizeSlice } from './organize';
+import { organizeState, undoSkipState, writeDraftState, type OrganizeSlice } from './organize';
 import { todayISO } from './date';
 import * as plan from './plan';
 import { logSessionState, reflectState, type PlanAnswerInput } from './plan-loop';
@@ -61,6 +61,7 @@ export function useAppState() {
       const checkId = createId('check');
       const today = todayISO();
       setState((prev) => logSessionState(prev, session, answer, checkId, today));
+      return session;
     },
     [],
   );
@@ -76,7 +77,8 @@ export function useAppState() {
 
   /** 정리하며 쓰는 글. 한 글자마다 저장해 언제 꺼도 그대로 이어진다. */
   const saveOrganizeDraft = useCallback((draft: OrganizeDraft) => {
-    setState((prev) => ({ ...prev, organizeDraft: draft }));
+    // 다른 기록에 쓰던 글은 덮지 않고 밀어 둔다(`writeDraftState`)
+    setState((prev) => writeDraftState(prev, draft));
   }, []);
 
   /** 정리 끝 → 카드 생성. 실제로 만든 카드(수·종류)를 돌려준다. 규칙은 `lib/organize.ts`. */
@@ -120,7 +122,9 @@ export function useAppState() {
   }, []);
 
   const setTrainingWeekdays = useCallback((weekdays: number[]) => {
-    setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays } }));
+    // 바꾼 날을 남긴다: 그 전 수련일은 「다녀왔어요?」로 묻지 않는다(8차 써 보기 5)
+    const today = todayISO();
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, trainingWeekdays: weekdays, weekdaysSetOn: today } }));
   }, []);
 
   /** 자유 텍스트로 남겨둔 기록을 나중에 실제 기술과 맞춘다. 규칙은 `lib/records.ts`. */

@@ -59,11 +59,18 @@ describe('도장 가는 날 카드: 전날 저녁', () => {
     expect(at({ today: '2026-12-20', hour: 19, trainingWeekdays: [1], restWeeks: ['2026-12-21'] })).toBeNull();
   });
 
-  it('오늘도 내일도 수련일: 오늘 아직 안 갔으면 「오늘」, 다녀왔으면 저녁부터 「내일」', () => {
+  it('오늘도 내일도 수련일: 오늘 아직 안 갔으면 「오늘」, 다녀왔으면 저녁에도 없다(8차 써 보기 2)', () => {
     const daily = { trainingWeekdays: [0, 1, 2, 3, 4, 5, 6] };
     expect(at({ ...daily, hour: 20 })).toBe('today');
-    expect(at({ ...daily, hour: 20, sessionDates: [TUE] })).toBe('tomorrow');
+    expect(at({ ...daily, hour: 20, sessionDates: [TUE] })).toBeNull();
     expect(at({ ...daily, hour: 10, sessionDates: [TUE] })).toBeNull();
+  });
+
+  it('수련 요일이 아닌 날 다녀온 기록을 남겼으면 전날 저녁 카드도 없다(8차 써 보기 2: 일요일에 다녀왔는데 「내일 도장」)', () => {
+    expect(at({ today: '2026-12-20', hour: 23, trainingWeekdays: [1, 4] })).toBe('tomorrow');
+    expect(at({ today: '2026-12-20', hour: 23, trainingWeekdays: [1, 4], sessionDates: ['2026-12-20'] })).toBeNull();
+    // 어제 기록은 상관없다
+    expect(at({ today: '2026-12-20', hour: 23, trainingWeekdays: [1, 4], sessionDates: ['2026-12-19'] })).toBe('tomorrow');
   });
 });
 

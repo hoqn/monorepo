@@ -96,13 +96,14 @@ try {
     await p.click('저장', 1000);
     const after = await body(p);
     expect(!after.includes('처음이에요') && !after.includes('대련 목표'), '2 저장하면 맨 위 카드가 사라진다(계획 카드도 아직)');
-    expect((await dock(p)).startsWith('정리하기 · 약 5분'), `2 Dock 「정리하기 · 약 5분」 (${await dock(p)})`);
+    // 어느 날 무엇인지(8차 써 보기 1): 「정리하기 · 오늘 · 업어치기」
+    expect((await dock(p)).startsWith('정리하기 · 오늘 · '), `2 Dock 「정리하기 · 오늘 · …」 (${await dock(p)})`);
     expect(after.includes('오늘 기록 고치기'), '2 「오늘 기록 고치기」 줄');
     expect((await stored(p)).firstLogDate === TODAY, '2 firstLogDate 저장');
     await shot(p, '3-after-log');
 
     // ── 완료 확인 3·4 ──
-    await p.click('정리하기 · 약 5분', 1000);
+    await p.click('정리하기 · ', 1000);
     const org = await body(p);
     expect(org.includes('정리 1 / 3 · 업어치기'), `3 진행 「정리 1 / 3 · 업어치기」(돌아보기까지)`);
     await shot(p, '4-organize-1');
@@ -132,7 +133,7 @@ try {
     await narrow('organize', async (q) => {
       await firstLog(q);
       await q.click('저장', 1000);
-      await q.click('정리하기 · 약 5분', 1000);
+      await q.click('정리하기 · ', 1000);
     });
   }
 
@@ -151,7 +152,7 @@ try {
     await p.goto(`${BASE}/#/`, 1000);
 
     // 정리: 적기 시작하면 건너뛰기 없이 「다음 기술」만(복습 흐름 4, 2026-12-16 PO 결정). 지우면 「기억 안 나요」가 돌아온다
-    await p.click('정리하기 · 약 5분', 1000);
+    await p.click('정리하기 · ', 1000);
     expect((await body(p)).includes('기억 안 나요'), '7 적기 전 「기억 안 나요」');
     await type(p, 'textarea', '등을 반쯤 붙였는데');
     const typedActions = await p.eval(`[...document.querySelectorAll('[aria-label="흐름 행동"] button')].map((b) => b.textContent.trim()).join('|')`);
@@ -219,7 +220,7 @@ try {
     await narrow('organize-typed', async (r) => {
       await firstLog(r);
       await r.click('저장', 1000);
-      await r.click('정리하기 · 약 5분', 1000);
+      await r.click('정리하기 · ', 1000);
       await type(r, 'textarea', '등을 반쯤');
     });
   }
@@ -303,7 +304,7 @@ try {
     const p = await fresh();
     await firstLog(p);
     await p.click('저장', 1000);
-    await p.click('정리하기 · 약 5분', 1000);
+    await p.click('정리하기 · ', 1000);
     const head = await p.eval(`(() => { const h = document.querySelector('h1'); return h?.parentElement ? [...h.parentElement.children].map((n) => n.textContent.trim()) : []; })()`);
     expect(head.length === 3 && head[2] === '세오이나게' && !HAN.test((await body(p))), `정리 머리 줄 (${head.join(' / ')}), 화면에 한자 없음`);
     await shot(p, 'names-organize');
@@ -311,7 +312,7 @@ try {
     await narrow('names-organize', async (r) => {
       await firstLog(r);
       await r.click('저장', 1000);
-      await r.click('정리하기 · 약 5분', 1000);
+      await r.click('정리하기 · ', 1000);
     });
   }
 

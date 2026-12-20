@@ -9,7 +9,8 @@ import { isRestWeek } from './rhythm';
  * - 오늘이 수련 요일이고, 오늘 기록이 아직 없다(다녀왔으면 그날 할 일은 「답 들었어요」다. 물을 것 묶음이 그대로 펼쳐져 있다)
  * - 아니면 저녁 `EVE_HOUR`시 이후이고 내일이 수련 요일이다(「내일 도장 가는 날」)
  * - 쉬는 주에는 그 주 수련일을 묻지 않는다(쉬는 주 규칙, 스펙 4)
- * - 그날 「닫기」를 눌렀으면 그날은 다시 안 보인다(`DOJO_DAY_DISMISS_KEY`에 그날 날짜)
+ * - 오늘 기록이 있으면 「내일 도장 가는 날」도 안 보인다(8차 써 보기 2)
+ * - 그날 「오늘은 그만 보기」를 눌렀으면 그날은 다시 안 보인다(`DOJO_DAY_DISMISS_KEY`에 그날 날짜)
  *
  * 순수 함수는 테스트로 묶는다(`__tests__/dojo-day.test.ts`).
  */
@@ -17,7 +18,7 @@ import { isRestWeek } from './rhythm';
 /** 전날 저녁 이 시각(로컬 0~23시)부터 「내일 도장 가는 날」 */
 export const EVE_HOUR = 18;
 
-/** 「닫기」를 누른 날 'YYYY-MM-DD'. 앱 상태(백업)에 넣지 않는다: 그날 하루만 쓰는 화면 값이라서 */
+/** 「오늘은 그만 보기」를 누른 날 'YYYY-MM-DD'. 앱 상태(백업)에 넣지 않는다: 그날 하루만 쓰는 화면 값이라서 */
 export const DOJO_DAY_DISMISS_KEY = 'judo-log:dojo-day-dismissed';
 
 export type DojoDayKind = 'today' | 'tomorrow';
@@ -33,9 +34,11 @@ export interface DojoDayInput {
 
 const isTrainingDay = (date: DateString, weekdays: readonly number[]) => weekdays.includes(weekdayOf(date));
 
-/** 카드를 띄울 날이면 오늘/내일, 아니면 null. 「닫기」는 보지 않는다(`isDismissedOn`) */
+/** 카드를 띄울 날이면 오늘/내일, 아니면 null. 「오늘은 그만 보기」는 보지 않는다(`isDismissedOn`) */
 export function dojoDayOf({ today, hour, trainingWeekdays, sessionDates, restWeeks }: DojoDayInput): DojoDayKind | null {
   if (trainingWeekdays.length === 0) return null;
+  // 오늘 다녀온 기록을 남겼으면 당일·전날 카드 모두 감춘다(8차 써 보기 2·PO 결정 4). 방금 다녀온 사람에게 「내일 도장」은 어색했다
+  if (sessionDates.includes(today)) return null;
   if (
     isTrainingDay(today, trainingWeekdays) &&
     !sessionDates.includes(today) &&
@@ -70,7 +73,7 @@ const defaultStore = (): DayStore | null => {
   }
 };
 
-/** 그날 「닫기」를 눌렀는가. 저장소를 못 읽으면(프라이빗 모드 등) 안 닫은 것으로 본다 */
+/** 그날 「오늘은 그만 보기」를 눌렀는가. 저장소를 못 읽으면(프라이빗 모드 등) 안 닫은 것으로 본다 */
 export function isDismissedOn(today: DateString, store: DayStore | null = defaultStore()): boolean {
   try {
     return store?.getItem(DOJO_DAY_DISMISS_KEY) === today;
@@ -79,7 +82,7 @@ export function isDismissedOn(today: DateString, store: DayStore | null = defaul
   }
 }
 
-/** 「닫기」: 그날 날짜를 적는다. 못 적어도 앱은 그대로(그 화면에서는 부르는 쪽 상태로 닫힌다) */
+/** 「오늘은 그만 보기」: 그날 날짜를 적는다. 못 적어도 앱은 그대로(그 화면에서는 부르는 쪽 상태로 닫힌다) */
 export function dismissOn(today: DateString, store: DayStore | null = defaultStore()): void {
   try {
     store?.setItem(DOJO_DAY_DISMISS_KEY, today);
