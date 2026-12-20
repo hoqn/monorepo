@@ -60,6 +60,17 @@ export default function AnswerSheet({ isOpen, target, onAnswer, onSkip, onSave, 
     return () => window.clearTimeout(timer);
   }, [isOpen, isNew]);
 
+  /**
+   * 한 번만 받는다(7차 써 보기 10). 시트가 내려가는 동안 같은 단추를 또 누르면 두 번째는 무시한다.
+   * 열 때마다 새로 그리므로(key) 다시 열면 풀린다
+   */
+  const isDoneRef = useRef(false);
+  const once = (run: () => void) => () => {
+    if (isDoneRef.current) return;
+    isDoneRef.current = true;
+    run();
+  };
+
   const place = questionPlace(question);
   const supporting =
     isNew || question.answeredAt === undefined ? place : `${place} · ${formatMonthDay(question.answeredAt)}에 들은 답`;
@@ -98,14 +109,14 @@ export default function AnswerSheet({ isOpen, target, onAnswer, onSkip, onSave, 
               size="lg"
               width="100%"
               isDisabled={next === ''}
-              onClick={() => onAnswer(question.id, next)}
+              onClick={once(() => onAnswer(question.id, next))}
             />
             <Button
               label="답 없이 목록에서 빼기"
               variant="secondary"
               size="lg"
               width="100%"
-              onClick={() => onSkip(question.id)}
+              onClick={once(() => onSkip(question.id))}
             />
             <Button label="그대로 둘게요" variant="ghost" size="lg" width="100%" onClick={onClose} />
           </VStack>
@@ -118,12 +129,12 @@ export default function AnswerSheet({ isOpen, target, onAnswer, onSkip, onSave, 
                 size="lg"
                 width="100%"
                 isDisabled={next === '' || next === question.answer}
-                onClick={() => onSave(question.id, next)}
+                onClick={once(() => onSave(question.id, next))}
               />
               <Button label="그대로 둘게요" variant="ghost" size="lg" width="100%" onClick={onClose} />
             </VStack>
             <HStack>
-              <Button label="답 지우기" variant="destructive" size="lg" onClick={() => onDelete(question.id)} />
+              <Button label="답 지우기" variant="destructive" size="lg" onClick={once(() => onDelete(question.id))} />
             </HStack>
           </VStack>
         )}

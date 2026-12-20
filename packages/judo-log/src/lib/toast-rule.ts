@@ -10,11 +10,21 @@ import { FLOW_ROUTES, type Route } from './router';
 /**
  * - notice: 알리기만 하는 토스트(누를 것 없음). 오류 토스트도 여기다
  * - record-undo: 기록 고치기·지우기 「되돌리기」. 흐름에서 카드가 바뀌면 옛 값으로 덮으면 안 돼서 흐름에 들어가면 닫는다(10라운드)
- * - question-undo: 「사범님께 물을 것」 답 들었어요 → 「되돌리기」. 질문 하나만 되돌려 흐름과 상관없어 닫지 않는다(5초 뒤 사라짐)
+ * - question-undo: 「사범님께 물을 것」 질문 지우기·답 없이 빼기·답 지우기 → 「되돌리기」. 질문 하나만 되돌려 흐름과 상관없어 닫지 않는다
  */
 export type ToastKind = 'notice' | 'record-undo' | 'question-undo';
 
 type RouteName = Route['name'];
+
+/** 알림은 3초 뒤 저절로 사라진다(복습 흐름 7) */
+export const NOTICE_MS = 3000;
+/** 되돌리기가 붙은 알림은 8초(PR #54). 답을 지운 알림이 5초 만에 사라져 답을 잃었다(7차 써 보기 1) */
+export const UNDO_MS = 8000;
+
+/** 이 종류의 알림이 떠 있는 시간. 되돌리기가 있는 종류는 모두 `UNDO_MS`다. 부르는 쪽이 따로 정하지 않는다 */
+export function toastDuration(kind: ToastKind): number {
+  return kind === 'notice' ? NOTICE_MS : UNDO_MS;
+}
 
 /** 흐름 밖(목적지·시트)에서 흐름으로 들어오는 이동인가. 처음 열 때(`prev` 없음) 흐름 주소면 들어온 것으로 본다 */
 export function entersFlow(prev: RouteName | null, next: RouteName): boolean {

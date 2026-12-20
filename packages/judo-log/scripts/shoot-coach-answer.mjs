@@ -3,6 +3,8 @@
  * 스펙 14 「사범님 답 적기」 화면 확인. 390×844와 320×568, 밝음·어두움으로 찍는다(docs/design-pass/answer-*.png).
  *   node scripts/shoot-coach-answer.mjs [주소]
  * 완료 확인 1~7·9 중 화면으로 볼 수 있는 것을 본다(8 「같은 가이드 질문 다시 담기」는 `coach-answer.test.ts`). 기대와 다르면 실패로 끝난다.
+ * 7차 써 보기 고침(answer-fix-*.png): 1 되돌리기 알림 8초 실측 · 2 답을 지우면 질문은 물을 것으로 · 4 상세 「들은 답」 카드가 위, 링크로 오면 그 카드로
+ * · 5 「질문 예시 N」 · 7 「들은 답 N개」 테두리 단추 · 9 뺀 질문 다시 담기 · 10 저장 뒤 다른 시트가 저절로 안 열림(지운 뒤 다시 저장, 두 번 누름)
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -61,6 +63,36 @@ const isDisabled = (p, label) =>
 const reachable = (p, label) =>
   p.eval(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((n) => n.textContent.trim() === ${JSON.stringify(label)});
     if (!b) return null; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`);
+/** 알림이 뜬 뒤 사라질 때까지(밀리초). 이 글이 든 알림만 본다. 250ms 간격으로 잰다 */
+async function toastLifetime(p, text, maxMs = 12000) {
+  const started = Date.now();
+  while (Date.now() - started < maxMs) {
+    const shown = await p.eval(`document.body.innerText.includes(${JSON.stringify(text)})`);
+    if (!shown) return Date.now() - started;
+    await sleep(250);
+  }
+  return null;
+}
+/** 홈 목록(시트 밖) 글 */
+const homeText = (p) =>
+  p.eval(`(() => { const main = [...document.querySelectorAll('.astryx-layout-content')].filter((el) => el.clientHeight > 0 && el.closest('dialog, [role="dialog"]') === null).at(-1); return main ? main.innerText : ''; })()`);
+/** 본문 스크롤 상자의 scrollTop과 그 안에서 이 글 머리의 위치 */
+const placeOf = (p, text) =>
+  p.eval(`(() => { const main = [...document.querySelectorAll('.astryx-layout-content')].filter((el) => el.clientHeight > 0 && el.closest('dialog, [role="dialog"]') === null).at(-1);
+    const n = [...document.querySelectorAll('p, span, h2, h3')].find((x) => x.children.length === 0 && x.textContent.trim() === ${JSON.stringify(text)} && x.closest('[role="dialog"]') === null);
+    return { scrollTop: main ? Math.round(main.scrollTop) : null, top: n ? Math.round(n.getBoundingClientRect().top) : null, vh: innerHeight }; })()`);
+/** 두 단추의 테두리·바탕이 같은 꼴인지 */
+const sameButtonLook = (p, a, b) =>
+  p.eval(`(() => { const find = (t) => [...document.querySelectorAll('button')].find((n) => n.textContent.trim() === t && n.closest('[role="dialog"]') === null);
+    const look = (n) => { const c = getComputedStyle(n); return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.backgroundColor, c.boxShadow].join(' '); };
+    const x = find(${JSON.stringify(a)}); const y = find(${JSON.stringify(b)}); return x && y ? { same: look(x) === look(y), a: look(x), b: look(y) } : null; })()`);
+/** IndexedDB 미러(question-mirror: judo-log-sw/kv/openQuestionCount)의 열린 물을 것 수. 없으면 null */
+const mirrorCount = (p) =>
+  p.eval(`new Promise((resolve) => { const r = indexedDB.open('judo-log-sw', 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
+    r.onerror = () => resolve(null);
+    r.onsuccess = () => { const db = r.result; const g = db.transaction('kv').objectStore('kv').get('openQuestionCount');
+      g.onsuccess = () => { db.close(); resolve(g.result?.count ?? null); }; g.onerror = () => { db.close(); resolve(null); }; }; })`);
 const setScheme = (p, scheme) => p.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
 
 function iso(d) {
@@ -147,6 +179,9 @@ try {
       t = await body(p);
       expect(t.includes('답을 적었어요. 내일 복습에 나와요'), `${w} 1 토스트 「답을 적었어요. 내일 복습에 나와요」`);
       expect(t.includes('들은 답 1개'), `${w} 1 「들은 답 1개」 생김`);
+      expect((await openSheets(p)) === '', `${w} 10 답 저장 뒤 다른 시트가 열리지 않음`);
+      const look = await sameButtonLook(p, '들은 답 1개', '질문 적기');
+      expect(look?.same === true, `${w} 7 「들은 답 N개」는 「질문 적기」와 같은 테두리 단추 ${JSON.stringify(look)}`);
       expect(!t.includes('업어치기가 막혔을 때 바로 이어 갈 기술은'), `${w} 1 질문이 목록에서 빠짐`);
       let st = await stored(p);
       const q = st.questions.find((x) => x.id === 'q-fixture-2');
@@ -170,8 +205,28 @@ try {
       expect(t.includes('목록에서 뺐어요') && !t.includes('낙법 몇 단계까지'), `${w} 3 답 없이 빼기 → 줄 빠짐 + 토스트`);
       expect((await stored(p)).cards.filter((c) => c.type === '사범님 답').length === 1, `${w} 3 카드 안 생김`);
       expect(t.includes('들은 답 1개'), `${w} 3 답 없이 뺀 것은 들은 답에 안 셈`);
-      await p.click('되돌리기', 900);
+      await p.click('되돌리기', 1500);
       expect((await body(p)).includes('낙법 몇 단계까지'), `${w} 3 되돌리면 돌아온다`);
+      expect(!(await body(p)).includes('목록에서 뺐어요'), `${w} 3 되돌리기를 누르면 알림이 닫힌다`);
+
+      // 9. 뺀 질문: 들은 답 시트 아래 접힌 묶음 → 다시 담기
+      await p.click('답 들었어요', 900);
+      await clickInSheet(p, '답 없이 목록에서 빼기');
+      await sleep(8500);
+      await p.click('들은 답 1개', 900);
+      s = await sheetText(p);
+      expect(s.includes('뺀 질문 1개') && !s.includes('낙법 몇 단계까지'), `${w} 9 들은 답 시트 아래 「뺀 질문 1개」(접힘)`);
+      await clickInSheet(p, '뺀 질문 1개', 600);
+      s = await sheetText(p);
+      expect(s.includes('낙법 몇 단계까지') && s.includes('다시 담기'), `${w} 9 펼치면 뺀 질문과 「다시 담기」`);
+      expect((await small(p)).length === 0, `${w} 9 시트 44px 미만 없음 ${JSON.stringify(await small(p))}`);
+      await p.screenshot(join(OUT, `answer-fix-${w}-9-skipped.png`));
+      const beforeReopen = await mirrorCount(p);
+      await clickInSheet(p, '다시 담기');
+      const afterReopen = await mirrorCount(p);
+      expect(beforeReopen !== null && afterReopen === beforeReopen + 1, `${w} 9 미러 다시 담으면 하나 늘어남 (${beforeReopen} → ${afterReopen})`);
+      expect((await homeText(p)).includes('낙법 몇 단계까지') && !(await sheetText(p)).includes('뺀 질문'), `${w} 9 다시 담으면 물을 것 목록으로, 묶음은 사라짐`);
+      await clickInSheet(p, '닫기');
 
       // 7. 다시 불러와도 그대로
       await p.goto(`${BASE}/#/`, 1500);
@@ -204,16 +259,77 @@ try {
       // 6. 지우기 → 되돌리기
       await clickInSheet(p, '고치기');
       await clickInSheet(p, '답 지우기');
+      const deletedAt = Date.now();
       t = await body(p);
       st = await stored(p);
       expect(t.includes('답을 지웠어요') && !st.cards.some((c) => c.type === '사범님 답'), `${w} 6 답 지우기 → 카드 없어짐 + 토스트`);
-      expect(st.questions.find((x) => x.id === 'q-fixture-2')?.answeredAt === TODAY, `${w} 6 질문은 「답 들음」으로 남는다`);
+      const reopened = st.questions.find((x) => x.id === 'q-fixture-2');
+      expect(reopened?.answeredAt === undefined && reopened?.answer === undefined && (await homeText(p)).includes('업어치기가 막혔을 때 바로 이어 갈 기술은'), `${w} 2 질문은 「사범님께 물을 것」으로 돌아간다(7차 써 보기 2)`);
       expect(!t.includes('들은 답 1개') && (await openSheets(p)) === '', `${w} 6 들은 답 0개면 단추·시트 없음`);
       await p.screenshot(join(OUT, `answer-${w}-6-deleted.png`));
-      await p.click('되돌리기', 900);
+      // 1. 되돌리기 알림은 8초(PR #54). 6.5초에 아직 있고 9.5초 안에 사라진다
+      await sleep(Math.max(0, 6500 - (Date.now() - deletedAt)));
+      expect((await body(p)).includes('답을 지웠어요'), `${w} 1 6.5초에도 「답을 지웠어요」 알림이 남아 있다`);
+      // 알림이 나가는 움직임까지 1초쯤
+      await p.click('되돌리기', 1500);
       const back = (await stored(p)).cards.find((c) => c.type === '사범님 답');
       expect(back !== undefined && back.id === after.id && back.dueDate === after.dueDate && back.step === after.step, `${w} 6 되돌리면 같은 카드 id·간격`);
-      expect((await body(p)).includes('들은 답 1개'), `${w} 6 되돌리면 「들은 답 1개」`);
+      expect((await body(p)).includes('들은 답 1개') && !(await homeText(p)).includes('업어치기가 막혔을 때 바로 이어 갈 기술은'), `${w} 6 되돌리면 「들은 답 1개」, 질문은 다시 목록 밖`);
+      expect(!(await body(p)).includes('답을 지웠어요'), `${w} 6 되돌리기를 누르면 알림이 닫힌다`);
+      await p.close();
+    }
+
+    // ── 7차 써 보기 1·10. 되돌리기 알림 시간 실측, 마지막 답을 지운 뒤 다시 저장해도 들은 답 시트가 안 열림, 두 번 누름 ──
+    {
+      const state = homeState();
+      // 답 적기·빼기를 여러 번 하므로 질문 하나 더(가장 오래된 것이라 목록 맨 아래)
+      state.questions.unshift({ id: 'q-extra', text: '쉬는 시간에 물 마셔도 돼요?', origin: 'mine', addedAt: '2026-11-01' });
+      const p = await open(size, state);
+      expect((await mirrorCount(p)) === 3, `${w} 미러 처음 열린 물을 것 3 (${await mirrorCount(p)})`);
+      await p.scrollTo('사범님께 물을 것', 300);
+      await p.click('답 들었어요', 900);
+      await type(p, '첫 답');
+      await clickInSheet(p, '답 저장');
+      expect((await mirrorCount(p)) === 2, `${w} 미러 답 적으면 2 (${await mirrorCount(p)})`);
+      await sleep(3500);
+      await p.click('들은 답 1개', 900);
+      await clickInSheet(p, '고치기');
+      await clickInSheet(p, '답 지우기', 0);
+      await sleep(300);
+      expect((await mirrorCount(p)) === 3, `${w} 2 미러 답 지우면 질문이 돌아와 3 (${await mirrorCount(p)})`);
+      const life = await toastLifetime(p, '답을 지웠어요');
+      // 지우기 단추 누른 뒤부터라 시트 닫힘·알림 나가는 움직임까지 조금 더 걸린다
+      expect(life !== null && life >= 7500 && life <= 9500, `${w} 1 「답을 지웠어요」 알림이 약 8초 떠 있다(${life}ms)`);
+      await p.click('답 들었어요', 900);
+      await clickInSheet(p, '답 없이 목록에서 빼기', 0);
+      await sleep(300);
+      expect((await mirrorCount(p)) === 2, `${w} 9 미러 답 없이 빼면 2 (${await mirrorCount(p)})`);
+      const skipLife = await toastLifetime(p, '목록에서 뺐어요');
+      expect(skipLife !== null && skipLife >= 7500 && skipLife <= 9500, `${w} 1 「목록에서 뺐어요」 알림도 약 8초(${skipLife}ms)`);
+      // 위에서 지운 질문(목록으로 돌아옴)에 다시 답을 적는다. 전에는 여기서 들은 답 시트가 저절로 떴다
+      await p.scrollTo('사범님께 물을 것', 300);
+      await p.click('답 들었어요', 900);
+      await type(p, '둘째 답');
+      await clickInSheet(p, '답 저장', 1500);
+      expect((await mirrorCount(p)) === 1, `${w} 미러 둘째 답 뒤 1 (${await mirrorCount(p)})`);
+      expect((await openSheets(p)) === '', `${w} 10 마지막 답을 지운 뒤 다시 저장해도 다른 시트가 안 열린다 (${await openSheets(p)})`);
+      await p.screenshot(join(OUT, `answer-fix-${w}-10-after-second-save.png`));
+      // 두 번 누름: 「답 저장」 자리를 실제 손가락처럼 빠르게 두 번
+      await sleep(3500);
+      await p.click('답 들었어요', 900);
+      await type(p, '셋째 답');
+      const at = await p.eval(`(() => { const ds = [...document.querySelectorAll('dialog[open]')]; const d = ds[ds.length - 1];
+        const b = [...d.querySelectorAll('button')].find((n) => n.textContent.trim() === '답 저장'); b.scrollIntoView({ block: 'center' });
+        const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (let i = 0; i < 2; i += 1) {
+        await p.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 });
+        await p.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 });
+        await sleep(150);
+      }
+      await sleep(1500);
+      const st = await stored(p);
+      expect((await openSheets(p)) === '', `${w} 10 「답 저장」을 두 번 눌러도 다른 시트가 안 열린다 (${await openSheets(p)})`);
+      expect(st.cards.filter((c) => c.type === '사범님 답').length === 2, `${w} 10 두 번 눌러도 카드는 하나씩(둘째·셋째 답)`);
       await p.close();
     }
 
@@ -223,7 +339,19 @@ try {
       await p.scrollTo('내가 물어볼 것', 400);
       const t = await body(p);
       const at = t.indexOf('내가 물어볼 것');
-      expect(at >= 0 && t.indexOf('들은 답', at) > at && t.includes('허리를 숙이지 말고') && t.includes('12월 3일에 들음'), `${w} 4 상세 「내가 물어볼 것」 아래 「들은 답」(가이드 질문의 답)`);
+      const heard = t.lastIndexOf('들은 답', at);
+      expect(at >= 0 && heard >= 0 && heard < at && t.includes('허리를 숙이지 말고') && t.includes('12월 3일에 들음'), `${w} 4 상세 「들은 답」이 「내가 물어볼 것」 위(가이드 질문의 답)`);
+      const cards = await p.eval(`(() => { const label = (txt) => [...document.querySelectorAll('span, p')].find((x) => x.children.length === 0 && x.textContent.trim() === txt);
+        const a = label('들은 답'); const b = label('내가 물어볼 것'); if (!a || !b) return null;
+        const card = (n) => { let c = n; while (c && c.parentElement && getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)') c = c.parentElement; return c; };
+        return card(a) !== card(b); })()`);
+      expect(cards === true, `${w} 4 「들은 답」은 따로 흰 카드`);
+      // 5. 비어 있는 묶음의 수는 가이드가 준비한 질문 수: 「질문 예시 N」(7차 써 보기 5)
+      expect(/비어 있어요 · 질문 예시 \d/.test(t) && !/물어볼 것 \d/.test(t), `${w} 5 「비어 있어요 · 질문 예시 N」(「물어볼 것 N」 아님)`);
+      await p.scrollTo('되치기', 300);
+      await p.screenshot(join(OUT, `answer-fix-${w}-5-ask-examples.png`));
+      const top = await placeOf(p, '들은 답');
+      expect(top.scrollTop !== null, `${w} 4 (자리 ${JSON.stringify(top)})`);
       expect(!t.includes('조금씩은 괜찮아요'), `${w} 4 다른 기술·기술 없는 답은 안 보임`);
       expect((await small(p)).length === 0, `${w} 상세 44px 미만 없음 ${JSON.stringify(await small(p))}`);
       const o = await p.overflow();
@@ -232,6 +360,23 @@ try {
       await p.screenshot(join(OUT, `answer-${w}-7-detail.png`));
       await p.click('고치기', 900);
       expect((await openSheets(p)).includes('사범님 답 고치기'), `${w} 4 상세 「고치기」 → 답 고치기 시트`);
+      await p.close();
+    }
+
+    // ── 7차 써 보기 4. 홈 「들은 답」 시트의 기술 링크로 오면 「들은 답」 카드로, 다른 이동은 맨 위 ──
+    {
+      const p = await open(size, answeredState());
+      await p.click('들은 답 2개', 900);
+      await p.eval(`(() => { const a = [...document.querySelectorAll('dialog[open] a')].find((n) => n.textContent.trim() === '업어치기'); a.click(); return true; })()`);
+      // 위쪽 가이드 본문이 늦게 그려져도 3초 동안 따라간다. 다 끝난 뒤 잰다
+      await sleep(3500);
+      let place = await placeOf(p, '들은 답');
+      expect((await openSheets(p)) === '' && place.top !== null && place.top >= 0 && place.top < place.vh / 2 && place.scrollTop > 0, `${w} 4 링크로 오면 「들은 답」 카드가 화면 위쪽 (${JSON.stringify(place)})`);
+      await p.screenshot(join(OUT, `answer-fix-${w}-4-scrolled.png`));
+      await p.goto(`${BASE}/#/tech`, 1200);
+      await p.click('업어치기', 2000);
+      place = await placeOf(p, '들은 답');
+      expect(place.scrollTop === 0, `${w} 4 기술 목록에서 가면 맨 위 (${JSON.stringify(place)})`);
       await p.close();
     }
 

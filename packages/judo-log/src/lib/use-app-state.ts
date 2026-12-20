@@ -227,8 +227,9 @@ export function useAppState() {
     [state.questions],
   );
 
-  const editOwnQuestion = useCallback((id: string, text: string) => {
-    setState((prev) => questions.editOwnQuestionWithCard(prev, id, text));
+  /** 내 질문 고치기. `change`가 있으면 기술도 바꾼다(「어느 기술?」, 7차 써 보기 3) */
+  const editOwnQuestion = useCallback((id: string, text: string, change?: questions.QuestionTechniqueChange) => {
+    setState((prev) => questions.editOwnQuestionWithCard(prev, id, text, change));
   }, []);
 
   /** 내 질문 지우기. 되돌리기용으로 지운 것과 자리를 돌려준다(없으면 null) */
@@ -272,6 +273,16 @@ export function useAppState() {
   const restoreAnswer = useCallback((id: string, removed: questions.RemovedAnswer) => {
     setState((prev) => questions.restoreAnswer(prev, id, removed));
   }, []);
+
+  /** 뺀 질문 「다시 담기」(7차 써 보기 9). 같은 질문이 이미 열려 있으면 false. 판단은 지금 값으로, 쓰기는 앞 값 위에 */
+  const reopenSkipped = useCallback(
+    (id: string): boolean => {
+      const { isReopened } = questions.reopenSkipped(state.questions, id);
+      if (isReopened) setState((prev) => ({ ...prev, questions: questions.reopenSkipped(prev.questions, id).list }));
+      return isReopened;
+    },
+    [state.questions],
+  );
 
   /**
    * 대련 계획 확정(설계 5-5). 앞 활성 계획을 끝내고 새 계획을 활성으로, 질문을 담아 계획에 잇는다.
@@ -399,6 +410,7 @@ export function useAppState() {
     editAnswer,
     deleteAnswer,
     restoreAnswer,
+    reopenSkipped,
     savePlan,
     dismissPlanSuggestion,
     editPlanSentence,

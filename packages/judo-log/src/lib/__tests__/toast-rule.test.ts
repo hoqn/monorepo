@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { closesOnFlowEntry, closesOnRouteChange, entersFlow, showsNoticeGoingTo, type ToastKind } from '../toast-rule';
+import { NOTICE_MS, UNDO_MS, closesOnFlowEntry, closesOnRouteChange, entersFlow, showsNoticeGoingTo, toastDuration, type ToastKind } from '../toast-rule';
 import { FLOW_ROUTES, SHEET_ROUTES, type Route } from '../router';
 
 type Name = Route['name'];
@@ -77,5 +77,40 @@ describe('토스트는 한 곳에서만 띄운다', () => {
     const files = ['App.tsx', ...readdirSync(join(root, 'screens')).map((f) => join('screens', f)), ...readdirSync(join(root, 'components')).map((f) => join('components', f))];
     const callers = files.filter((f) => /useToast\(/.test(readFileSync(join(root, f), 'utf8')));
     expect(callers).toEqual(['App.tsx']);
+  });
+});
+
+describe('알림이 떠 있는 시간(7차 써 보기 1)', () => {
+  it('알리기만 하는 것은 3초, 되돌리기가 있는 종류는 모두 8초(PR #54)', () => {
+    expect(NOTICE_MS).toBe(3000);
+    expect(UNDO_MS).toBe(8000);
+    expect(toastDuration('notice')).toBe(3000);
+    expect(toastDuration('record-undo')).toBe(8000);
+    expect(toastDuration('question-undo')).toBe(8000);
+  });
+
+  // 답 지우기만 5초로 덮어 써서 답을 잃었다. 시간은 종류가 정하고 부르는 쪽은 정하지 않는다
+  it('화면 코드는 autoHideDuration을 따로 주지 않는다(App의 notify가 종류로 정한다)', () => {
+    const root = join(__dirname, '..', '..');
+    const files = ['App.tsx', ...readdirSync(join(root, 'screens')).map((f) => join('screens', f))];
+    const uses = files.flatMap((f) =>
+      readFileSync(join(root, f), 'utf8')
+        .split('\n')
+        .filter((line) => /autoHideDuration/.test(line))
+        .map((line) => `${f}: ${line.trim()}`),
+    );
+    expect(uses).toEqual(['App.tsx: autoHideDuration: toastDuration(kind),']);
+  });
+
+  it('되돌리기 알림은 종류를 notice로 띄우지 않는다(「되돌리기」가 든 notify 호출은 종류를 준다)', () => {
+    const app = readFileSync(join(__dirname, '..', '..', 'App.tsx'), 'utf8');
+    const calls = app.split(/notify\(/).slice(1);
+    const withUndo = calls.filter((c) => {
+      const end = c.search(/\n {2,8}\);/);
+      const body = end < 0 ? c : c.slice(0, end);
+      return body.includes('label="되돌리기"');
+    });
+    expect(withUndo.length).toBeGreaterThanOrEqual(4);
+    for (const c of withUndo) expect(c).toMatch(/'(record|question)-undo'/);
   });
 });

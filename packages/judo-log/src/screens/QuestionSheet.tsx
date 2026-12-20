@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -6,12 +6,18 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List } from '@astryxdesign/core/List';
+import ListItem from '../components/ListItem';
 import type { InstructorQuestion } from '../types';
-import { byId } from '../data/techniques';
+import { byId, searchTechniques } from '../data/techniques';
 import { formatKoreanDate } from '../lib/date';
 import { josa } from '../lib/josa';
 import { OWN_QUESTION_MAX, tidyQuestionText } from '../lib/questions';
 import { useUnsavedInput } from '../lib/unsaved-input';
+import { questionChipIds, techniqueMentioned } from '../lib/question-technique';
 
 /** 무엇을 하려고 여는가. 새로 적기(홈이면 기술 없음, 상세면 그 기술) 또는 내 질문 고치기 */
 export type QuestionSheetTarget =
@@ -21,10 +27,14 @@ export type QuestionSheetTarget =
 interface QuestionSheetProps {
   isOpen: boolean;
   target: QuestionSheetTarget;
+  /** 「어느 기술?」 칩 후보: 최근 본 기술(최근이 앞) */
+  recentViews: string[];
+  /** 「어느 기술?」 칩 후보: 내 기술(최근 기록한 것) */
+  myTechniqueIds: string[];
   /** 새로 적기: 「담기」 */
   onAdd: (text: string, techniqueId: string | undefined) => void;
-  /** 고치기: 「저장」 */
-  onSave: (id: string, text: string) => void;
+  /** 고치기: 「저장」. 기술도 함께(바꾸지 않았으면 원래 기술) */
+  onSave: (id: string, text: string, techniqueId: string | undefined) => void;
   /** 고치기: 「질문 지우기」(확인 없이, 되돌리기 토스트는 부르는 쪽) */
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -37,13 +47,44 @@ const techName = (id: string | undefined) => (id === undefined ? undefined : (by
  * 새로 적을 때는 열자마자 입력칸에 커서가 간다(「도장 가는 길에 10초」). 엔터는 줄바꿈이고 담기는 단추로만 한다
  * (한글 입력 중 엔터가 조합을 끝내는 키라 실수로 담긴다). 열 때마다 새로 그려(key) 처음 글을 다시 읽는다.
  */
-export default function QuestionSheet({ isOpen, target, onAdd, onSave, onDelete, onClose }: QuestionSheetProps) {
+export default function QuestionSheet({
+  isOpen,
+  target,
+  recentViews,
+  myTechniqueIds,
+  onAdd,
+  onSave,
+  onDelete,
+  onClose,
+}: QuestionSheetProps) {
   const initial = target.kind === 'edit' ? target.question.text : '';
   const [value, setValue] = useState(initial);
   const next = tidyQuestionText(value);
   const isNew = target.kind === 'new';
   const techniqueId = isNew ? target.techniqueId : target.question.techniqueId;
   const name = techName(techniqueId);
+  /**
+   * 「어느 기술?」(7차 써 보기 3, 선택 사항). 홈에서 새로 적을 때와 고칠 때 보인다. 기술 상세에서 적으면 그 기술로 정해져 있어 없다.
+   * 처음 기술이 없고 아직 칩을 건드리지 않았으면 적은 글에 든 기술을 미리 고른다(`techniqueMentioned`). 한 번 건드리면 사용자 것
+   */
+  const hasPicker = !isNew || target.techniqueId === undefined;
+  const [pick, setPick] = useState<{ isTouched: boolean; id: string | undefined }>({ isTouched: false, id: techniqueId });
+  const mentioned = hasPicker && !pick.isTouched && techniqueId === undefined ? techniqueMentioned(next) : undefined;
+  const picked = pick.isTouched ? pick.id : (techniqueId ?? mentioned);
+  /** 「다른 기술 찾기」에서 고른 기술. 칩 앞에 남는다 */
+  const [found, setFound] = useState<string[]>([]);
+  const [isSearchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const hits = useMemo(() => searchTechniques(query).slice(0, 6), [query]);
+  const chipIds = [...new Set([...found, ...questionChipIds(recentViews, myTechniqueIds, picked)])];
+  const choose = (id: string | undefined) => setPick({ isTouched: true, id });
+  const pickFound = (id: string) => {
+    setFound((prev) => (prev.includes(id) ? prev : [id, ...prev]));
+    choose(id);
+    setQuery('');
+    setSearchOpen(false);
+  };
+  const isTechniqueChanged = picked !== techniqueId;
   // 적던 질문은 저장 전이다. 앱을 잠깐 내려도 새 버전으로 바꾸지 않는다(lib/unsaved-input.ts)
   useUnsavedInput(isOpen);
   /**
@@ -78,7 +119,7 @@ export default function QuestionSheet({ isOpen, target, onAdd, onSave, onDelete,
       }}
       label={label}
       height="hug"
-      purpose={value !== initial ? 'form' : 'info'}
+      purpose={value !== initial || (pick.isTouched && isTechniqueChanged) ? 'form' : 'info'}
     >
       <VStack gap={4} padding={4}>
         <VStack gap={1}>
@@ -96,6 +137,64 @@ export default function QuestionSheet({ isOpen, target, onAdd, onSave, onDelete,
           placeholder={placeholder}
           width="100%"
         />
+        {hasPicker ? (
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Text type="label">어느 기술?</Text>
+              <Text type="supporting">안 골라도 돼요</Text>
+            </HStack>
+            {chipIds.length > 0 ? (
+              <HStack gap={2} wrap="wrap">
+                {chipIds.map((id) => (
+                  <ToggleButton
+                    key={id}
+                    label={techName(id) ?? id}
+                    size="lg"
+                    isPressed={picked === id}
+                    onPressedChange={(isPressed) => choose(isPressed ? id : undefined)}
+                  />
+                ))}
+              </HStack>
+            ) : null}
+            {isSearchOpen ? (
+              <VStack gap={2}>
+                <TextInput
+                  label="기술 찾기"
+                  placeholder="안다리 · 오우치 · ouchi"
+                  size="lg"
+                  value={query}
+                  onChange={setQuery}
+                  onEnter={() => {
+                    const first = hits[0];
+                    if (first !== undefined) pickFound(first.id);
+                  }}
+                  hasClear
+                  hasAutoFocus
+                  width="100%"
+                />
+                {hits.length > 0 ? (
+                  <List hasDividers>
+                    {hits.map((tech) => (
+                      <ListItem key={tech.id} label={tech.ko} description={tech.jp} onClick={() => pickFound(tech.id)} />
+                    ))}
+                  </List>
+                ) : query.trim() !== '' ? (
+                  <Text type="supporting">찾는 기술이 없어요.</Text>
+                ) : null}
+              </VStack>
+            ) : (
+              <HStack>
+                <Button
+                  label="다른 기술 찾기"
+                  variant="secondary"
+                  size="lg"
+                  icon={<Icon icon="search" />}
+                  onClick={() => setSearchOpen(true)}
+                />
+              </HStack>
+            )}
+          </VStack>
+        ) : null}
         {target.kind === 'new' ? (
           <VStack gap={2}>
             <Button
@@ -104,7 +203,7 @@ export default function QuestionSheet({ isOpen, target, onAdd, onSave, onDelete,
               size="lg"
               width="100%"
               isDisabled={next === ''}
-              onClick={() => onAdd(next, target.techniqueId)}
+              onClick={() => onAdd(next, hasPicker ? picked : target.techniqueId)}
             />
             <Button label="그대로 둘게요" variant="ghost" size="lg" width="100%" onClick={onClose} />
           </VStack>
@@ -116,8 +215,8 @@ export default function QuestionSheet({ isOpen, target, onAdd, onSave, onDelete,
                 variant="primary"
                 size="lg"
                 width="100%"
-                isDisabled={next === '' || next === target.question.text}
-                onClick={() => onSave(target.question.id, next)}
+                isDisabled={next === '' || (next === target.question.text && !isTechniqueChanged)}
+                onClick={() => onSave(target.question.id, next, picked)}
               />
               <Button label="그대로 둘게요" variant="ghost" size="lg" width="100%" onClick={onClose} />
             </VStack>

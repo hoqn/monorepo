@@ -53,9 +53,9 @@ import {
   useHashRoute,
   type Route,
 } from './lib/router';
-import { closesOnRouteChange, type ToastKind } from './lib/toast-rule';
+import { closesOnRouteChange, toastDuration, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
-import { answeredQuestions, isQueued, newestFirst, openQuestions } from './lib/questions';
+import { answeredQuestions, isQueued, newestFirst, openQuestions, skippedQuestions } from './lib/questions';
 import { dismissOn, dojoDayOf, isDismissedOn } from './lib/dojo-day';
 import { mirrorOpenQuestionCount } from './lib/question-mirror';
 import { GearIcon } from './components/GearIcon';
@@ -124,9 +124,6 @@ const isTechnique = (id: string) => byId(id) !== undefined;
  */
 const TOAST_TOP = 48;
 const TOAST_LAYER = { maxVisible: 1, position: 'topEnd', inset: { top: TOAST_TOP } } as const;
-/** 알림은 3초 뒤 저절로 사라진다(복습 흐름 7). 되돌리기가 붙은 토스트(종류가 notice가 아닌 것)는 8초 */
-const NOTICE_MS = 3000;
-const UNDO_MS = 8000;
 /** 기록 지우기·고치기 「되돌리기」 토스트. 같은 ID라 늘 하나 */
 const RECORD_UNDO_TOAST = 'record-undo';
 
@@ -240,9 +237,10 @@ function Shell() {
   const notify = (options: ToastOptions, kind: ToastKind = 'notice'): (() => void) => {
     toastSeq.current += 1;
     const key = toastSeq.current;
+    // 떠 있는 시간은 종류가 정한다(`toastDuration`). 부르는 쪽 값으로 덮지 않는다: 답 지우기만 5초였다(7차 써 보기 1)
     const shown = toast({
-      autoHideDuration: kind === 'notice' ? NOTICE_MS : UNDO_MS,
       ...options,
+      autoHideDuration: toastDuration(kind),
       onHide: (reason) => {
         openToasts.current.delete(key);
         options.onHide?.(reason);
@@ -268,7 +266,6 @@ function Shell() {
       {
         body,
         uniqueID: RECORD_UNDO_TOAST,
-        autoHideDuration: 8000,
         endContent: (
           <Button
             label="되돌리기"
@@ -500,21 +497,25 @@ function Shell() {
       key={questionSheet.key}
       isOpen={questionSheet.isOpen}
       target={questionSheet.target}
+      recentViews={state.recentViews ?? []}
+      myTechniqueIds={recentTechniqueIds}
       onClose={closeQuestionSheet}
       onAdd={(text, techniqueId) => {
         const isAdded = app.addOwnQuestion(text, techniqueId);
+        // 기술 상세에서 적었으면(기술이 정해진 시트) 「이번 주」에서 볼 수 있다고 덧붙인다. 홈에서 「어느 기술?」을 골랐어도 홈이라 짧게
+        const isFromDetail = questionSheet.target.kind === 'new' && questionSheet.target.techniqueId !== undefined;
         closeQuestionSheet();
         setQuestionReveal((n) => n + 1);
         notify({
           body: !isAdded
             ? '이미 물을 것에 있어요'
-            : techniqueId === undefined
+            : !isFromDetail
               ? '물을 것에 담았어요'
               : '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요',
         });
       }}
-      onSave={(id, text) => {
-        app.editOwnQuestion(id, text);
+      onSave={(id, text, techniqueId) => {
+        app.editOwnQuestion(id, text, { techniqueId });
         closeQuestionSheet();
         setQuestionReveal((n) => n + 1);
         notify({ body: '고쳤어요' });
@@ -523,11 +524,19 @@ function Shell() {
         const removed = app.deleteOwnQuestion(id);
         closeQuestionSheet();
         if (removed === null) return;
-        notify(
+        const dismiss = notify(
           {
             body: '질문을 지웠어요',
             endContent: (
-              <Button label="되돌리기" variant="secondary" size="lg" onClick={() => app.restoreQuestion(removed)} />
+              <Button
+                label="되돌리기"
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  app.restoreQuestion(removed);
+                  dismiss();
+                }}
+              />
             ),
           },
           'question-undo',
@@ -548,15 +557,32 @@ function Shell() {
   const closeAnswerSheet = () => setAnswerSheet((s) => ({ ...s, isOpen: false }));
   const [isAnsweredOpen, setAnsweredOpen] = useState(false);
   const answered = answeredQuestions(state.questions);
+  const skipped = skippedQuestions(state.questions);
+  const hasAnsweredSheet = answered.length > 0 || skipped.length > 0;
+  /**
+   * 보일 것이 없어 시트가 닫히면 연 상태도 내린다(7차 써 보기 10). 전에는 마지막 답을 지우면 시트만 안 보이고 열린 상태가 남아,
+   * 다음에 답을 저장하는 순간 「들은 답」 시트가 저절로 떴다(렌더 중 조정)
+   */
+  if (isAnsweredOpen && !hasAnsweredSheet) setAnsweredOpen(false);
+  /** 들은 답 시트에서 기술 이름을 눌러 간 기술. 그 상세가 「들은 답」 카드로 스크롤하고 지운다(7차 써 보기 4) */
+  const [answersFocus, setAnswersFocus] = useState<string | null>(null);
   /** 「답 없이 목록에서 빼기」: 예전 「답 들었어요」 그대로 */
   const skipAnswer = (id: string) => {
     answerQuestion(id);
-    notify(
+    const dismiss = notify(
       {
         body: '목록에서 뺐어요',
-        // 되돌리기가 붙어 있어 알림(3초)보다 길게 둔다. 기록 되돌리기와 같은 8초
-        autoHideDuration: 8000,
-        endContent: <Button label="되돌리기" variant="secondary" size="lg" onClick={() => unanswerQuestion(id)} />,
+        endContent: (
+          <Button
+            label="되돌리기"
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              unanswerQuestion(id);
+              dismiss();
+            }}
+          />
+        ),
       },
       'question-undo',
     );
@@ -586,12 +612,20 @@ function Shell() {
           const removed = app.deleteAnswer(id);
           closeAnswerSheet();
           if (removed === null) return;
-          notify(
+          // 질문은 「사범님께 물을 것」으로 돌아간다(7차 써 보기 2). 되돌리기는 8초(`toastDuration`)
+          const dismiss = notify(
             {
               body: '답을 지웠어요',
-              autoHideDuration: 5000,
               endContent: (
-                <Button label="되돌리기" variant="secondary" size="lg" onClick={() => app.restoreAnswer(id, removed)} />
+                <Button
+                  label="되돌리기"
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => {
+                    app.restoreAnswer(id, removed);
+                    dismiss();
+                  }}
+                />
               ),
             },
             'question-undo',
@@ -601,9 +635,18 @@ function Shell() {
     );
   const answeredSheetEl = (
     <AnsweredSheet
-      isOpen={isAnsweredOpen && answered.length > 0}
+      isOpen={isAnsweredOpen && hasAnsweredSheet}
       questions={answered}
+      skipped={skipped}
       onEdit={(question) => openAnswerSheet({ kind: 'edit', question })}
+      onReopen={(question) => {
+        const isReopened = app.reopenSkipped(question.id);
+        notify({ body: isReopened ? '물을 것에 담았어요' : '이미 물을 것에 있어요' });
+      }}
+      onOpenTechnique={(techniqueId) => {
+        setAnswersFocus(techniqueId);
+        setAnsweredOpen(false);
+      }}
       onClose={() => setAnsweredOpen(false)}
     />
   );
@@ -822,8 +865,11 @@ function Shell() {
             ownQuestions={openQuestions(state.questions).filter((q) => q.origin === 'mine' && q.techniqueId === tech.id)}
             onWriteQuestion={() => openQuestionSheet({ kind: 'new', techniqueId: tech.id })}
             onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
+            onAnswerQuestion={(question) => openAnswerSheet({ kind: 'answer', question })}
             answeredQuestions={answered.filter((q) => q.techniqueId === tech.id)}
             onEditAnswer={(question) => openAnswerSheet({ kind: 'edit', question })}
+            isAnswersFocused={answersFocus === tech.id}
+            onAnswersFocused={() => setAnswersFocus(null)}
           />
         );
       }
@@ -889,6 +935,7 @@ function Shell() {
             onEditQuestion={(question) => openQuestionSheet({ kind: 'edit', question })}
             onAnswerQuestion={(question) => openAnswerSheet({ kind: 'answer', question })}
             answeredCount={answered.length}
+            skippedCount={skipped.length}
             onOpenAnswered={() => setAnsweredOpen(true)}
           />
         );

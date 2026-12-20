@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { List } from '@astryxdesign/core/List';
@@ -35,6 +35,7 @@ import type { AskProps } from './Guide';
 import { APP_TOKENS } from '../design-tokens';
 import StepList from '../components/StepList';
 import { MINE_TAG } from '../components/tag-styles';
+import { followMainToElement } from '../components/ScrollMemory';
 
 // 가이드 본문(원본 JSON 포함)은 가이드가 있는 기술을 열 때만 불러온다. 첫 화면 번들에서 뺀다.
 const loadGuide = () => import('./Guide');
@@ -70,9 +71,15 @@ interface DetailProps extends AskProps {
   /** 「내 말로 질문 적기」: 이 기술의 질문으로 담는 시트 */
   onWriteQuestion: () => void;
   onEditQuestion: (question: InstructorQuestion) => void;
+  /** 내 질문 「답 들었어요」: 홈과 같은 답 적기 시트(7차 써 보기 6) */
+  onAnswerQuestion: (question: InstructorQuestion) => void;
   /** 이 기술의 답 적힌 질문(출처 상관없이, 새로 들은 것이 위, 스펙 14 4장) */
   answeredQuestions: InstructorQuestion[];
   onEditAnswer: (question: InstructorQuestion) => void;
+  /** 홈 「들은 답」 시트의 기술 링크로 왔으면 true. 「들은 답」 카드로 스크롤한다(7차 써 보기 4). 다른 이동은 맨 위 */
+  isAnswersFocused: boolean;
+  /** 스크롤을 맞췄다(한 번만) */
+  onAnswersFocused: () => void;
 }
 
 /**
@@ -121,8 +128,11 @@ export default function Detail({
   ownQuestions,
   onWriteQuestion,
   onEditQuestion,
+  onAnswerQuestion,
   answeredQuestions,
   onEditAnswer,
+  isAnswersFocused,
+  onAnswersFocused,
 }: DetailProps) {
   const level = GUIDE_SAFETY_LEVEL[tech.id];
   const hasGuide = level !== undefined;
@@ -141,6 +151,17 @@ export default function Detail({
       </VStack>
     ));
   const [tab, setTab] = useState('자세히');
+  /** 「들은 답」 카드. 홈 「들은 답」 시트에서 기술 링크로 오면 여기로 스크롤한다 */
+  const answersRef = useRef<HTMLDivElement>(null);
+  const hasAnswers = answeredQuestions.length > 0;
+  useEffect(() => {
+    if (!isAnswersFocused) return;
+    onAnswersFocused();
+    if (!hasAnswers) return;
+    // 카드는 「자세히」 탭에 있다. 위쪽 가이드 본문이 지연 로딩이라 그려지기를 기다리며 따라간다
+    setTab('자세히');
+    followMainToElement(() => answersRef.current);
+  }, [isAnswersFocused, onAnswersFocused, hasAnswers]);
   const [term, setTerm] = useState<TermHit | null>(null);
   const latest = notes[0];
   const recordTag = recordCountLabel(reps, 'tag');
@@ -280,8 +301,30 @@ export default function Detail({
         </VStack>
       ) : null}
 
+      {/* 들은 답(스펙 14 4장, 7차 써 보기 4): 이 기술의 답 적힌 질문. 「내가 물어볼 것」 상자 맨 아래에 있어 찾기 어려워
+          따로 흰 카드로 그 위에 둔다(답이 있을 때만). 셋보다 많으면 새것 셋만 두고 접는다 */}
+      {tab === '자세히' && hasAnswers ? (
+        <Card elevation="low" padding={4} ref={answersRef}>
+          <VStack gap={3}>
+            <Text type="label">들은 답</Text>
+            {answeredRows(answeredQuestions.slice(0, VISIBLE_ANSWERS))}
+            {answeredQuestions.length > VISIBLE_ANSWERS ? (
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={<Text type="label">들은 답 {answeredQuestions.length - VISIBLE_ANSWERS}개 더 보기</Text>}
+              >
+                <VStack gap={3}>
+                  <Divider />
+                  {answeredRows(answeredQuestions.slice(VISIBLE_ANSWERS))}
+                </VStack>
+              </Collapsible>
+            ) : null}
+          </VStack>
+        </Card>
+      ) : null}
+
       {/* 내가 물어볼 것(스펙 12 4장): 본문 아래, 다른 이름 위. 가이드가 있든 없든 모든 기술에 있다.
-          「답 들었어요」는 홈에서만(답은 도장 다녀와서 홈에서 뺀다) */}
+          줄마다 「고치기」와 홈과 같은 「답 들었어요」(7차 써 보기 6) */}
       {tab === '자세히' ? (
         <Card elevation="low" padding={4}>
           <VStack gap={3}>
@@ -290,33 +333,15 @@ export default function Detail({
               <VStack key={q.id} gap={3}>
                 {i > 0 ? <Divider /> : null}
                 <Text>{q.text}</Text>
-                <HStack hAlign="end">
+                <HStack gap={2} hAlign="end" vAlign="center" wrap="wrap">
                   <Button label="고치기" variant="ghost" size="lg" onClick={() => onEditQuestion(q)} />
+                  <Button label="답 들었어요" variant="secondary" size="lg" onClick={() => onAnswerQuestion(q)} />
                 </HStack>
               </VStack>
             ))}
             <HStack>
               <Button label="내 말로 질문 적기" variant="secondary" size="lg" onClick={onWriteQuestion} />
             </HStack>
-            {/* 들은 답(스펙 14 4장): 이 기술의 답 적힌 질문. 셋보다 많으면 새것 셋만 두고 접는다 */}
-            {answeredQuestions.length > 0 ? (
-              <>
-                <Divider />
-                <Text type="label">들은 답</Text>
-                {answeredRows(answeredQuestions.slice(0, VISIBLE_ANSWERS))}
-                {answeredQuestions.length > VISIBLE_ANSWERS ? (
-                  <Collapsible
-                    defaultIsOpen={false}
-                    trigger={<Text type="label">들은 답 {answeredQuestions.length - VISIBLE_ANSWERS}개 더 보기</Text>}
-                  >
-                    <VStack gap={3}>
-                      <Divider />
-                      {answeredRows(answeredQuestions.slice(VISIBLE_ANSWERS))}
-                    </VStack>
-                  </Collapsible>
-                ) : null}
-              </>
-            ) : null}
           </VStack>
         </Card>
       ) : null}

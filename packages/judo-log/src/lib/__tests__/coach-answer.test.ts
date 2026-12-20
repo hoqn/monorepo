@@ -12,7 +12,9 @@ import {
   editAnswer,
   editOwnQuestionWithCard,
   openQuestions,
+  reopenSkipped,
   restoreAnswer,
+  skippedQuestions,
   tidyAnswerText,
   unanswerQuestion,
 } from '../questions';
@@ -116,22 +118,38 @@ describe('답 고치기·지우기', () => {
     expect(editAnswer(graded, 'q2', '답')).toBe(graded);
   });
 
-  it('지우면 답과 카드가 없어지고 「답 들음」은 남는다. 되돌리면 같은 카드(id·간격·자리)가 돌아온다', () => {
+  it('지우면 답과 카드가 없어지고 질문은 「사범님께 물을 것」(안 물은 상태)으로 돌아간다(7차 써 보기 2). 되돌리면 같은 카드(id·간격·자리)·같은 날', () => {
     const other: Card = { id: 'c0', type: '명칭', front: '?', step: 0, dueDate: TODAY };
     const s0 = answered();
     const s = { ...s0, cards: [s0.cards[0]!, other].map((c) => (c.id === 'card-answer-1' ? { ...c, step: 3, dueDate: '2027-01-01' } : c)) };
     const { state, removed } = deleteAnswer(s, 'q1');
     expect(state.cards.map((c) => c.id)).toEqual(['c0']);
-    expect(state.questions[0]).toEqual({ ...guideQ, answeredAt: TODAY });
+    expect(state.questions[0]).toEqual(guideQ);
     expect(answeredQuestions(state.questions)).toEqual([]);
-    expect(openQuestions(state.questions).map((q) => q.id)).toEqual(['q2']);
-    expect(removed).toEqual({ answer: '세 단계', card: s.cards[0], index: 0 });
+    expect(skippedQuestions(state.questions)).toEqual([]);
+    expect(openQuestions(state.questions).map((q) => q.id)).toEqual(['q1', 'q2']);
+    expect(removed).toEqual({ answer: '세 단계', answeredAt: TODAY, card: s.cards[0], index: 0 });
     const back = restoreAnswer(state, 'q1', removed!);
     expect(back).toEqual(s);
     // 두 번 되돌려도 하나
     expect(restoreAnswer(back, 'q1', removed!)).toBe(back);
     // 답 없는 질문은 지울 것이 없다
     expect(deleteAnswer(s, 'q2')).toEqual({ state: s, removed: null });
+  });
+
+  it('지운 뒤 그 질문을 「답 없이 빼기」로 뺐거나 새 답을 적었으면 되돌리기는 아무것도 안 한다', () => {
+    const { state, removed } = deleteAnswer(answered(), 'q1');
+    const skipped = { ...state, questions: answerQuestion(state.questions, 'q1', '2026-12-18') };
+    expect(restoreAnswer(skipped, 'q1', removed!)).toBe(skipped);
+    const again = answerWithText(state, 'q1', '네 단계', '2026-12-18', () => 'card-2');
+    expect(restoreAnswer(again, 'q1', removed!)).toBe(again);
+  });
+
+  it('지운 질문은 열린 질문이라 다시 답을 적을 수 있다', () => {
+    const { state } = deleteAnswer(answered(), 'q1');
+    const out = answerWithText(state, 'q1', '두 단계', '2026-12-18', () => 'card-2');
+    expect(out.questions[0]).toMatchObject({ answer: '두 단계', answeredAt: '2026-12-18', answerCardId: 'card-2' });
+    expect(out.cards.map((c) => c.id)).toEqual(['card-2']);
   });
 
   it('답이 적힌 질문은 「답 없이 빼기」 되돌리기로 다시 열리지 않는다', () => {
@@ -167,6 +185,55 @@ describe('내 질문 문장 고치기와 카드 앞면', () => {
     expect(editOwnQuestionWithCard(s, 'q1', '바꿈')).toBe(s);
     const skipped = { ...s, questions: answerQuestion(s.questions, 'q2', TODAY) };
     expect(editOwnQuestionWithCard(skipped, 'q2', '바꿈')).toBe(skipped);
+  });
+});
+
+describe('내 질문 기술 바꾸기(7차 써 보기 3)', () => {
+  it('고칠 때 기술을 붙이거나 바꾸거나 뗀다. 문장이 같아도 기술이 바뀌면 고친다', () => {
+    const s = base();
+    const out = editOwnQuestionWithCard(s, 'q2', mineQ.text, { techniqueId: 'seoi-nage' });
+    expect(out.questions[1]).toEqual({ ...mineQ, techniqueId: 'seoi-nage' });
+    const off = editOwnQuestionWithCard(out, 'q2', mineQ.text, { techniqueId: undefined });
+    expect(off.questions[1]).toEqual(mineQ);
+    // 기술·문장 모두 그대로면 같은 상태
+    expect(editOwnQuestionWithCard(out, 'q2', mineQ.text, { techniqueId: 'seoi-nage' })).toBe(out);
+    // 기술을 말하지 않으면(change 없음) 기술은 그대로
+    expect(editOwnQuestionWithCard(out, 'q2', '바꿈').questions[1]).toEqual({ ...mineQ, text: '바꿈', techniqueId: 'seoi-nage' });
+  });
+
+  it('답 적힌 내 질문의 기술을 바꾸면 「사범님 답」 카드의 기술도 따라간다', () => {
+    const s = answerWithText(base(), 'q2', '어깨너비로', TODAY, cardId);
+    const out = editOwnQuestionWithCard(s, 'q2', mineQ.text, { techniqueId: 'o-soto-gari' });
+    expect(out.cards[0]).toMatchObject({ techniqueId: 'o-soto-gari', front: mineQ.text, back: '어깨너비로' });
+    const off = editOwnQuestionWithCard(out, 'q2', mineQ.text, { techniqueId: undefined });
+    expect(off.cards[0]?.techniqueId).toBeUndefined();
+    expect('techniqueId' in off.cards[0]!).toBe(false);
+  });
+});
+
+describe('뺀 질문 다시 담기(7차 써 보기 9)', () => {
+  it('뺀 질문: 답 글 없이 뺀 것만, 새로 뺀 것이 위', () => {
+    const list = answerQuestion(answerQuestion([guideQ, mineQ], 'q1', '2026-12-12'), 'q2', '2026-12-14');
+    expect(skippedQuestions(list).map((q) => q.id)).toEqual(['q2', 'q1']);
+    const withAnswer = answerWithText({ questions: [guideQ, mineQ], cards: [] }, 'q1', '답', TODAY, cardId);
+    expect(skippedQuestions(withAnswer.questions)).toEqual([]);
+  });
+
+  it('다시 담으면 열린 질문으로(담은 날 그대로). 답 적힌·열린·없는 질문은 그대로', () => {
+    const list = answerQuestion([guideQ, mineQ], 'q2', TODAY);
+    const out = reopenSkipped(list, 'q2');
+    expect(out.isReopened).toBe(true);
+    expect(out.list).toEqual([guideQ, mineQ]);
+    expect(reopenSkipped(out.list, 'q2')).toEqual({ list: out.list, isReopened: false });
+    expect(reopenSkipped(list, 'nope')).toEqual({ list, isReopened: false });
+    const answered = answerWithText({ questions: [guideQ], cards: [] }, 'q1', '답', TODAY, cardId).questions;
+    expect(reopenSkipped(answered, 'q1')).toEqual({ list: answered, isReopened: false });
+  });
+
+  it('같은 기술·같은 문장이 이미 열려 있으면 다시 담지 않는다(같은 줄 둘 방지)', () => {
+    const old: InstructorQuestion = { ...mineQ, id: 'q-old', answeredAt: '2026-12-01' };
+    const list = [old, mineQ];
+    expect(reopenSkipped(list, 'q-old')).toEqual({ list, isReopened: false });
   });
 });
 

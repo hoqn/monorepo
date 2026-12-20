@@ -6,6 +6,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Link } from '@astryxdesign/core/Link';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import type { InstructorQuestion } from '../types';
 import { byId } from '../data/techniques';
@@ -19,16 +20,64 @@ interface AnsweredSheetProps {
   isOpen: boolean;
   /** 답이 적힌 질문. 새로 들은 것이 위(`answeredQuestions`) */
   questions: InstructorQuestion[];
+  /** 「답 없이 목록에서 빼기」로 뺀 질문. 새로 뺀 것이 위(`skippedQuestions`, 7차 써 보기 9) */
+  skipped: InstructorQuestion[];
   /** 「고치기」: 이 시트 위에 답 고치기 시트가 겹쳐 뜬다 */
   onEdit: (question: InstructorQuestion) => void;
+  /** 뺀 질문 「다시 담기」: 「사범님께 물을 것」으로 되돌린다 */
+  onReopen: (question: InstructorQuestion) => void;
+  /** 기술 이름을 눌러 기술 상세로 갈 때. 상세가 「들은 답」 카드로 스크롤한다(7차 써 보기 4). 주소는 링크가 바꾼다 */
+  onOpenTechnique: (techniqueId: string) => void;
   onClose: () => void;
+}
+
+/** 줄 위 작은 글: 기술(누르면 그 기술 상세) 또는 「내 질문」「대련 목표」 · 날짜 */
+function PlaceLine({
+  question: q,
+  onOpenTechnique,
+}: {
+  question: InstructorQuestion;
+  onOpenTechnique: (techniqueId: string) => void;
+}) {
+  const techniqueId = q.techniqueId;
+  return (
+    <HStack gap={1} vAlign="center" wrap="wrap">
+      {techniqueId !== undefined ? (
+        // 기술로 가면 시트는 닫는다(시트는 화면을 옮겨도 남는다)
+        <Link href={`#/tech/${techniqueId}`} size="sm" color="secondary" hasUnderline onClick={() => onOpenTechnique(techniqueId)}>
+          {byId(techniqueId)?.ko ?? techniqueId}
+        </Link>
+      ) : (
+        <Text type="supporting">{questionPlace(q)}</Text>
+      )}
+      {q.answeredAt !== undefined ? <Text type="supporting">· {formatMonthDay(q.answeredAt)}</Text> : null}
+    </HStack>
+  );
 }
 
 /**
  * 홈 「들은 답 N개」 → 들은 답 시트(스펙 14 3장). 기술 없는 질문의 답도 여기서 본다.
  * 흰 카드 하나 안에 줄마다 어디 질문인지·날짜 / 질문 / 답 / 「고치기」. 길면 시트 안에서 스크롤한다.
+ * 그 아래 「뺀 질문 N개」 접힌 묶음: 「답 없이 목록에서 빼기」로 뺀 질문을 다시 보고 「다시 담기」(7차 써 보기 9).
  */
-export default function AnsweredSheet({ isOpen, questions, onEdit, onClose }: AnsweredSheetProps) {
+export default function AnsweredSheet({ isOpen, questions, skipped, onEdit, onReopen, onOpenTechnique, onClose }: AnsweredSheetProps) {
+  const skippedRows = (
+    <VStack gap={4}>
+      {skipped.map((q, i) => (
+        <VStack key={q.id} gap={4}>
+          {i > 0 ? <Divider /> : null}
+          <VStack gap={2}>
+            {/* 뺀 질문은 상세에 「들은 답」 카드가 없다. 맨 위로 가고 시트만 닫는다 */}
+            <PlaceLine question={q} onOpenTechnique={onClose} />
+            <Text>{q.text}</Text>
+            <HStack hAlign="end">
+              <Button label="다시 담기" variant="secondary" size="lg" onClick={() => onReopen(q)} />
+            </HStack>
+          </VStack>
+        </VStack>
+      ))}
+    </VStack>
+  );
   return (
     <BottomSheet
       isOpen={isOpen}
@@ -40,33 +89,37 @@ export default function AnsweredSheet({ isOpen, questions, onEdit, onClose }: An
     >
       <VStack gap={4} padding={4}>
         <Heading level={2}>들은 답</Heading>
-        <Card elevation="low" padding={4}>
-          <VStack gap={4}>
-            {questions.map((q, i) => (
-              <VStack key={q.id} gap={4}>
-                {i > 0 ? <Divider /> : null}
-                <VStack gap={2}>
-                  <HStack gap={1} vAlign="center" wrap="wrap">
-                    {q.techniqueId !== undefined ? (
-                      // 기술로 가면 시트는 닫는다(시트는 화면을 옮겨도 남는다)
-                      <Link href={`#/tech/${q.techniqueId}`} size="sm" color="secondary" hasUnderline onClick={onClose}>
-                        {byId(q.techniqueId)?.ko ?? q.techniqueId}
-                      </Link>
-                    ) : (
-                      <Text type="supporting">{questionPlace(q)}</Text>
-                    )}
-                    {q.answeredAt !== undefined ? <Text type="supporting">· {formatMonthDay(q.answeredAt)}</Text> : null}
-                  </HStack>
-                  <Text type="supporting">{q.text}</Text>
-                  <Text style={ANSWER_TEXT}>{q.answer}</Text>
-                  <HStack hAlign="end">
-                    <Button label="고치기" variant="ghost" size="lg" onClick={() => onEdit(q)} />
-                  </HStack>
+        {questions.length > 0 ? (
+          <Card elevation="low" padding={4}>
+            <VStack gap={4}>
+              {questions.map((q, i) => (
+                <VStack key={q.id} gap={4}>
+                  {i > 0 ? <Divider /> : null}
+                  <VStack gap={2}>
+                    <PlaceLine question={q} onOpenTechnique={onOpenTechnique} />
+                    <Text type="supporting">{q.text}</Text>
+                    <Text style={ANSWER_TEXT}>{q.answer}</Text>
+                    <HStack hAlign="end">
+                      <Button label="고치기" variant="ghost" size="lg" onClick={() => onEdit(q)} />
+                    </HStack>
+                  </VStack>
                 </VStack>
-              </VStack>
-            ))}
-          </VStack>
-        </Card>
+              ))}
+            </VStack>
+          </Card>
+        ) : null}
+        {/* 뺀 질문(7차 써 보기 9): 들은 답 아래 접힌 묶음. 들은 답이 없으면 이것뿐이라 펼쳐 둔다 */}
+        {skipped.length > 0 ? (
+          <Collapsible
+            key={questions.length > 0 ? 'with-answers' : 'alone'}
+            defaultIsOpen={questions.length === 0}
+            trigger={<Text type="label">뺀 질문 {skipped.length}개</Text>}
+          >
+            <Card elevation="low" padding={4}>
+              {skippedRows}
+            </Card>
+          </Collapsible>
+        ) : null}
         <Button label="닫기" variant="ghost" size="lg" width="100%" onClick={onClose} />
       </VStack>
     </BottomSheet>
