@@ -58,6 +58,7 @@ import { byId } from './data/techniques';
 import { answeredQuestions, isQueued, newestFirst, openQuestions, skippedQuestions } from './lib/questions';
 import { dismissOn, dojoDayOf, isDismissedOn } from './lib/dojo-day';
 import { mirrorOpenQuestionCount } from './lib/question-mirror';
+import { isOpenQuestionsHash, OPEN_QUESTIONS_MESSAGE, OPEN_QUESTIONS_PATH, usePushNotice } from './lib/push';
 import { GearIcon } from './components/GearIcon';
 import { FlowEntryContext, Reveal } from './components/Motion';
 import { useScreenScroll } from './components/ScrollMemory';
@@ -329,10 +330,24 @@ function Shell() {
     dismissOn(today);
     setDojoDismissedOn(today);
   };
-  // 다음 단계(Web Push)에서 서비스 워커가 읽을 물을 것 수. 실패해도 앱은 그대로
+  // 「도장 가는 날」 잠금 화면 알림(public/push-sw.js)이 읽을 물을 것 수. 실패해도 앱은 그대로
   useEffect(() => {
     void mirrorOpenQuestionCount(openQuestionCount);
   }, [openQuestionCount]);
+
+  // ── 「도장 가는 날」 잠금 화면 알림(질문 알림 2단계, lib/push.ts). 알림 서버 설정이 없는 빌드면 null ──
+  const pushNotice = usePushNotice(state.settings.trainingWeekdays);
+  // 알림을 눌렀는데 앱이 이미 열려 있었다: 서비스 워커가 메시지로 알린다 → 이번 주 화면, 물을 것 펼침
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if ((event.data as { type?: unknown } | null)?.type === OPEN_QUESTIONS_MESSAGE) navigate(OPEN_QUESTIONS_PATH);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
+  /** 알림으로 들어온 주소(`#/?open=questions`). 이번 주가 물을 것을 펼친 뒤 `#/`로 바꿔 쓴다 */
+  const isOpenQuestionsRequest = route.name === 'week' && isOpenQuestionsHash(window.location.hash);
 
   // ── 첫 주 흐름(스펙 8-4). 기록 0개면 「처음이에요」 카드와 「첫 기록 남기기」, 첫 정리 전에는 계획 카드를 감춘다 ──
   const stage = firstWeekStage(state);
@@ -899,6 +914,8 @@ function Shell() {
             onOpenRhythm={() => navigate(routeToPath({ name: 'rhythm' }))}
             dojoDay={dojoDay}
             onDismissDojoDay={dismissDojoDay}
+            isOpenQuestionsRequest={isOpenQuestionsRequest}
+            onOpenQuestionsHandled={() => navigate(routeToPath({ name: 'week' }), { replace: true })}
             planCard={
               stage === 'first' ? (
                 <FirstTimeCard
@@ -1232,6 +1249,7 @@ function Shell() {
             : null
         }
         notify={(options) => notify(options)}
+        pushNotice={pushNotice}
       />
     </AppShell>
   );

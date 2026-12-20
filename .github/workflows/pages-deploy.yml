@@ -54,11 +54,16 @@ jobs:
 
       # judo-log의 base는 환경변수로 받는다. Vercel 등 도메인 루트에 올리는 배포처는
       # 기본값 '/'를 쓰고, Pages 서브패스 배포인 여기서만 경로를 넣어준다.
+      #
+      # 「도장 가는 날」 잠금 화면 알림(packages/judo-push/SETUP.md). 저장소 Actions 변수 두 개가 있을 때만 알림 설정이 보인다.
+      # 없으면 빈 값이 들어가고 앱은 알림 줄을 숨긴 채 지금처럼 빌드된다. 공개값이라 secrets가 아니라 vars.
       - name: Build judo-log
         working-directory: packages/judo-log
         run: pnpm run build
         env:
           BASE_PATH: /monorepo/judo-log/
+          VITE_PUSH_API_URL: ${{ vars.VITE_PUSH_API_URL }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
 
       - name: Assemble Pages site
         run: |

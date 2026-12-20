@@ -1,0 +1,20 @@
+{
+  "name": "@hoqn/judo-push",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "유도 복습(judo-log) 도장 가는 날 잠금 화면 알림. Cloudflare Worker(Cron + KV) + 페이로드 없는 Web Push",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "vapid": "node scripts/gen-vapid.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

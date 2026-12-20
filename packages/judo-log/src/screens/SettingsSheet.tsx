@@ -22,6 +22,8 @@ import { summarize } from '../lib/migrate';
 import { introSkipPreference } from '../lib/youtube';
 import { weekdayLabel } from '../lib/date';
 import ConfirmSheet from './ConfirmSheet';
+import PushNoticeCard from './PushNoticeCard';
+import type { PushNotice } from '../lib/push';
 
 interface SettingsSheetProps {
   isOpen: boolean;
@@ -44,6 +46,8 @@ interface SettingsSheetProps {
   onOpenRestWeeks: () => void;
   /** 알림 토스트. `App`의 `notify`라 정리·복습에 들어가면 닫힌다(`lib/toast-rule.ts`) */
   notify: (options: ToastOptions) => void;
+  /** 「도장 가는 날 알림」. 알림 서버 설정(VITE_PUSH_API_URL·VITE_VAPID_PUBLIC_KEY)이 없으면 null이고 줄 자체를 숨긴다 */
+  pushNotice: PushNotice | null;
 }
 
 /** 월요일부터. 직장인의 한 주는 월요일에 시작한다. */
@@ -51,7 +55,8 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
  * 톱니 시트 (설계 9-6). 수련 요일·쉬는 주(리듬 시트로), 영상 자동 재생, 백업, 데이터 지우기.
- * 검증 데이터는 `?debug`일 때만, 접어 두고 숫자 하나만(루프가 닫힌 수련). 주간 목표·알림은 1단계 이후.
+ * 검증 데이터는 `?debug`일 때만, 접어 두고 숫자 하나만(루프가 닫힌 수련).
+ * 「도장 가는 날 알림」은 알림 서버 설정이 있는 빌드에서만(`PushNoticeCard`).
  */
 export default function SettingsSheet({
   isOpen,
@@ -67,6 +72,7 @@ export default function SettingsSheet({
   isRestWeek,
   onOpenRestWeeks,
   notify,
+  pushNotice,
 }: SettingsSheetProps) {
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<AppState | null>(null);
@@ -137,6 +143,10 @@ export default function SettingsSheet({
               </List>
             </VStack>
           </Card>
+
+          {pushNotice === null ? null : (
+            <PushNoticeCard notice={pushNotice} trainingWeekdays={trainingWeekdays} notify={notify} />
+          )}
 
           <Card elevation="low" padding={4}>
             <VStack gap={2}>

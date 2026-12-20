@@ -84,6 +84,9 @@ interface ThisWeekProps {
   onOpenRhythm: () => void;
   /** 「도장 가는 날」 카드(`dojoDayOf`). 안 띄울 날이거나 그날 닫았으면 null */
   dojoDay: DojoDayKind | null;
+  /** 잠금 화면 알림을 눌러 들어왔다(`#/?open=questions`). 물을 것을 펼치고 `onOpenQuestionsHandled`로 주소를 되돌린다 */
+  isOpenQuestionsRequest?: boolean;
+  onOpenQuestionsHandled?: () => void;
   /** 카드 「닫기」: 그날은 다시 안 보인다 */
   onDismissDojoDay: () => void;
 }
@@ -249,6 +252,8 @@ export default function ThisWeek({
   canOpenRhythm,
   onOpenRhythm,
   dojoDay,
+  isOpenQuestionsRequest = false,
+  onOpenQuestionsHandled,
   onDismissDojoDay,
 }: ThisWeekProps) {
   const monday = startOfWeek(today);
@@ -289,6 +294,13 @@ export default function ThisWeek({
     setQuestionsOpenState(true);
     questionListPref.set(true);
   }
+  // 잠금 화면 알림으로 들어왔다: 물을 것을 펼친다. 화면은 맨 위에서 연다(화면 이동 규칙). 「도장 가는 날」 카드와 물을 것 수가 맨 위에 있다
+  useEffect(() => {
+    if (!isOpenQuestionsRequest) return;
+    setQuestionsOpenState(true);
+    questionListPref.set(true);
+    onOpenQuestionsHandled?.();
+  }, [isOpenQuestionsRequest, onOpenQuestionsHandled]);
   const questionSectionRef = useRef<HTMLElement>(null);
   /** 「도장 가는 날」 카드 → 물을 것 묶음을 펼치고 그 머리를 본문 맨 위로(움직임 없이 바로, 스크롤 규칙과 같게) */
   const openQuestionList = () => {
