@@ -201,14 +201,14 @@ export function useAppState() {
   }, []);
 
   /** 가이드의 질문을 「사범님께 물을 것」에 담는다. 규칙은 `lib/questions.ts`. */
-  const addQuestion = useCallback((techniqueId: string, text: string) => {
+  const addQuestion = useCallback((techniqueId: string | undefined, text: string, origin: 'guide' | 'template' = 'guide') => {
     setState((prev) => ({
       ...prev,
-      questions: questions.addQuestion(prev.questions, techniqueId, text, todayISO(), () => createId('question')),
+      questions: questions.addQuestion(prev.questions, techniqueId, text, todayISO(), () => createId('question'), origin),
     }));
   }, []);
 
-  const removeQuestion = useCallback((techniqueId: string, text: string) => {
+  const removeQuestion = useCallback((techniqueId: string | undefined, text: string) => {
     setState((prev) => ({ ...prev, questions: questions.removeQuestion(prev.questions, techniqueId, text) }));
   }, []);
 

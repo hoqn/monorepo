@@ -25,6 +25,9 @@ import {
   introSkipPreference,
   loadYouTubeIframeApi,
   marksFor,
+  markDisplayLabel,
+  REPEAT_RATE,
+  repeatRangeFor,
   sceneAt,
   shortcutsFor,
   mutePreference,
@@ -60,6 +63,16 @@ interface VideoPlayerProps {
    * 24svh는 375×812에서 195px라 그 폭의 영상(192px)은 줄지 않는다. 영상 도구 줄은 폭을 그대로 쓴다.
    */
   maxHeight?: string;
+  /**
+   * 바깥에서 「이 단계 자리로」(10차 써 보기 5, 단계 옆 「영상에서 보기」). `seq`가 바뀔 때마다 그 이름의 단계 칩을 누른 것과 같다.
+   */
+  jumpRequest?: { label: string; seq: number };
+  /**
+   * 화면 위에 붙어 따라오기(10차 써 보기 5, PO 결정). 주면 영상·막대·바로 가기 줄을 한 덩어리로 부모(상세 VStack)의 자식으로 내놓아
+   * `position: sticky`가 화면 전체 높이를 따라갈 수 있게 한다(도구 줄은 따라오지 않는다). `isActive`일 때만 붙는다.
+   * `parentGap`은 부모 VStack 간격(도구 줄을 영상 덩어리에 8px로 붙이려고 그만큼 당긴다).
+   */
+  sticky?: { isActive: boolean; parentGap: string; scrollPadding: string };
 }
 
 const YT_ENDED = 0;
@@ -137,6 +150,10 @@ const TOOL: CSSProperties = {
  * (전에는 그 폭이 모자라 320에서만 체크 없이 남색 채움이었다). 폭과 상관없이 같은 꼴이다.
  */
 const HALF_TOOL: CSSProperties = { ...TOOL, gap: 'var(--spacing-1)', paddingInline: 'var(--spacing-0-5)' };
+/** 막대 줄에 반복 단추를 함께 둘 때 막대 칸(남는 폭을 다 쓴다) */
+const SLIDER_CELL: CSSProperties = { flex: '1 1 0%', minWidth: 0 };
+/** 막대 줄 끝의 「↻ 반복」(360 미만): 제 폭만 */
+const REPEAT_BESIDE_SLIDER: CSSProperties = { ...HALF_TOOL, flex: 'none' };
 /**
  * 이보다 좁으면(Z씨 결정): 재생/멈춤과 소리는 아이콘만(이름은 aria-label).
  * 0.5배 켜짐은 폭과 상관없이 「✓ 0.5배」(secondary + 체크) 한 꼴이다(6차 써 보기: 320에서만 남색 채움이라 다른 단추처럼 보였다).
@@ -206,7 +223,16 @@ function isOnline(): boolean {
  * YT.Player가 DOM 노드를 iframe으로 바꿔 끼우므로 div가 필요하다. 그래서 화면 파일(`screens/`)이
  * 아니라 `components/`에 격리했다(설계 가정 A3).
  */
-export default function VideoPlayer({ videoId, title, autoplay = true, isSuspended = false, marks, maxHeight }: VideoPlayerProps) {
+export default function VideoPlayer({
+  videoId,
+  title,
+  autoplay = true,
+  isSuspended = false,
+  marks,
+  maxHeight,
+  jumpRequest,
+  sticky,
+}: VideoPlayerProps) {
   // 시트가 떠 있는 채로 열리면(#/tech/:id/vs로 바로 들어오면) 자동 재생을 미룬다. `autoplay: 1`이라 플레이어를 만들면
   // onReady 전에 이미 돌기 시작해, 시트 영상과 상세 영상이 함께 재생됐다. 시트가 내려가면 그때 만든다(deferredBySuspend)
   const [isRequested, setIsRequested] = useState(() => autoplay && isOnline() && !isSuspended);
@@ -284,6 +310,13 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * 그 사이 칩은 눌린 표시(`activeMark`)로 남는다. 다른 칩을 누르면 바뀌고, 다른 기술로 옮기면 비운다.
    */
   const pendingMark = useRef<VideoMark | null>(null);
+  /**
+   * 「짓기→걸기 반복」(10차 써 보기 6, PO 결정). 켜면 짓기 자리부터 걸기 뒤 `REPEAT_TAIL_S`까지 0.5배로 되풀이한다.
+   * 구간은 재생 위치를 읽는 주기(`POSITION_POLL_MS`)에 본다. 칩·±0.2초·막대·멈춤을 누르면 꺼진다. 끄면 그 자리에서 그대로 이어 돈다
+   * (빠르기는 0.5배 설정대로 돌린다). 준비 중에 켜면 시작 표시가 걷히는 대로 짓기 자리로 간다.
+   */
+  const [isRepeating, setIsRepeating] = useState(false);
+  const repeatRef = useRef<{ start: number; end: number } | null>(null);
   /** 막대를 끄는 중(손을 떼기 전). 그동안은 재생 위치를 읽어 손잡이를 옮기지 않는다 */
   const [isScrubbing, setIsScrubbing] = useState(false);
   const scrubbingRef = useRef(false);
@@ -300,6 +333,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         if (d > 0) setDuration((old) => (old === d ? old : d));
         const t = stepCursor.current ?? player.getCurrentTime();
         setPos((old) => (old === t ? old : t));
+        // 「짓기→걸기 반복」: 시작 표시가 걷힌 뒤 도는 중에 구간 밖이면 짓기 자리로
+        const range = repeatRef.current;
+        if (range !== null && hasRevealedRef.current && player.getPlayerState() === YT_PLAYING) {
+          if (player.getPlaybackRate() !== REPEAT_RATE) player.setPlaybackRate(REPEAT_RATE);
+          if (t > range.end || t < range.start - 0.5) player.seekTo(range.start, true);
+        }
       } catch {
         // 플레이어가 아직 준비되지 않았다
       }
@@ -340,6 +379,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setIsStepping(false);
     setActiveMark(null);
     pendingMark.current = null;
+    repeatRef.current = null;
+    setIsRepeating(false);
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
@@ -502,6 +543,12 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
                       pendingMark.current = null;
                       holdFrame(event.target, pending.at);
                     }
+                    // 준비 중에 켠 「짓기→걸기 반복」
+                    const range = repeatRef.current;
+                    if (range !== null) {
+                      event.target.setPlaybackRate(REPEAT_RATE);
+                      event.target.seekTo(range.start, true);
+                    }
                   }, REVEAL_AFTER_PLAYING_MS);
                 } else if (hasRevealedRef.current && pendingMark.current !== null) {
                   // 한 번 걷힌 뒤 멈췄다 다시 도는 중에 기다리던 바로 가기
@@ -525,7 +572,8 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
               // 반복재생: `loop` 파라미터는 다시 돌 때 `start`를 무시하고 0초부터 튼다. 그래서 끝나면 직접 인트로
               // 건너뛰기 지점으로 돌아간다(덮개는 그대로 걷힌 채).
               if (event.data === YT_ENDED) {
-                event.target.seekTo(introSkipPreference.get() ? skipTo : 0, true);
+                const range = repeatRef.current;
+                event.target.seekTo(range !== null ? range.start : introSkipPreference.get() ? skipTo : 0, true);
                 event.target.playVideo();
               }
             },
@@ -655,9 +703,22 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     }, HOLD_CONFIRM_MS);
   };
 
+  /** 반복을 끈다. 빠르기는 0.5배 설정대로 돌린다(끄면 그 자리에서 그대로 돈다) */
+  const stopRepeat = () => {
+    if (repeatRef.current === null) return;
+    repeatRef.current = null;
+    setIsRepeating(false);
+    try {
+      playerRef.current?.setPlaybackRate(halfSpeedPreference.get() ? HALF_SPEED_RATE : 1);
+    } catch {
+      // 아직 준비 전
+    }
+  };
+
   const pause = () => {
     const player = playerRef.current;
     if (player === null) return;
+    stopRepeat();
     holdFrame(player, player.getCurrentTime());
   };
 
@@ -688,6 +749,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     if (player === null) return;
     const from = stepCursor.current ?? player.getCurrentTime();
     setActiveMark(null);
+    stopRepeat();
     holdFrame(player, stepFrom(from, delta));
   };
 
@@ -699,6 +761,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * (자동 재생을 껐거나 막혔다) 재생을 시작한다.
    */
   const jumpTo = (mark: VideoMark) => {
+    stopRepeat();
     setActiveMark(mark);
     const player = playerRef.current;
     if (player === null || !isPlaying || !hasRevealedRef.current) {
@@ -728,6 +791,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     const player = playerRef.current;
     if (player === null) return;
     setActiveMark(null);
+    stopRepeat();
     if (!scrubbingRef.current) {
       scrubbingRef.current = true;
       setIsScrubbing(true);
@@ -771,6 +835,49 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
     setAttempt((n) => n + 1);
   };
 
+  const repeatRange = repeatRangeFor(steps);
+  /** 「짓기→걸기 반복」 켜기·끄기 */
+  const toggleRepeat = (on: boolean) => {
+    if (!on || repeatRange === undefined) {
+      stopRepeat();
+      return;
+    }
+    // 멈춘 자리·기다리던 바로 가기를 풀고 짓기 자리부터 돈다
+    pendingMark.current = null;
+    setActiveMark(null);
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    if (confirmTimer.current !== null) window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = null;
+    stepCursor.current = null;
+    userPausedRef.current = false;
+    setIsUserPaused(false);
+    setIsStepping(false);
+    repeatRef.current = repeatRange;
+    setIsRepeating(true);
+    const player = playerRef.current;
+    if (player === null || !hasRevealedRef.current) {
+      // 아직 준비 중: 시작 표시가 걷히면 짓기 자리로(onStateChange의 reveal). 재생 요청 전이면 직접 누른 것으로 시작
+      if (!isRequested || !autoplayGatePassed.current) play();
+      return;
+    }
+    player.setPlaybackRate(REPEAT_RATE);
+    player.seekTo(repeatRange.start, true);
+    resumingRef.current = true;
+    player.playVideo();
+  };
+
+  // 바깥(단계 옆 「영상에서 보기」)에서 누른 단계 자리로. seq가 바뀔 때만
+  const lastJumpSeq = useRef(jumpRequest?.seq);
+  useEffect(() => {
+    if (jumpRequest === undefined || jumpRequest.seq === lastJumpSeq.current) return;
+    lastJumpSeq.current = jumpRequest.seq;
+    const mark = steps.find((m) => m.label === jumpRequest.label);
+    if (mark !== undefined) jumpTo(mark);
+    // jumpTo·steps는 렌더마다 새로 만든다. 요청이 바뀔 때만 부른다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpRequest?.seq]);
+
   // 정지 화면은 플레이어 뒤에 깔려 있다. 재생 요청 전에는 그것만 보이고, 재생이 시작되면 내린다(플레이어 앞에는 아무것도 없다)
   const showPoster = !isRequested || hasError || !isPlaying;
   const canPlay = online || isRequested;
@@ -789,9 +896,11 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
    * 영상 위가 아니라 **바로 가기 줄 맨 앞**(「바로 가기」 머리말 자리)에 보인다(YouTube RMF 「Overlays and frames」, 스펙 13 1-2).
    * 머리말 칸은 고정 폭이라 멈춰도 칩·도구 줄이 밀리지 않는다
    */
-  const sceneName = isStepping || isScrubbing ? (activeMark?.label ?? sceneAt(scenes, pos)?.label) : undefined;
+  const rawSceneName = isStepping || isScrubbing ? (activeMark?.label ?? sceneAt(scenes, pos)?.label) : undefined;
+  // 화면 말로(「발 가까이」 → 「발 크게」, 10차 써 보기 7)
+  const sceneName = rawSceneName === undefined ? undefined : markDisplayLabel(rawSceneName);
   /** 머리말 칸 폭을 잡을 글들: 이 영상에서 나올 수 있는 장면 이름 전부(멈출 때 칩이 옆으로 밀리지 않게) */
-  const sceneLabels = [...new Set([...shortcuts, ...scenes].map((m) => m.label))];
+  const sceneLabels = [...new Set([...shortcuts, ...scenes].map((m) => markDisplayLabel(m.label)))];
   /**
    * 막대가 흐린 까닭 말풍선. 영상이 나오기 시작하면(재생 중이거나 한 번 걷혔으면) 내린다(S씨 써 보기 5). 비교 시트에서 영상이
    * 이미 돌고 있는데 덮개 시간 동안 말풍선이 떠 있었다. 그 사이 막대는 흐린 채 말없이 기다린다
@@ -804,8 +913,30 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
   const isPreparing = isRequested && !hasRevealed && online && !hasError;
   const sliderMarks = [...steps, ...scenes].sort((a, b) => a.at - b.at).map((m) => ({ value: m.at }));
 
-  return (
-    <VStack gap={2}>
+  /*
+    「짓기→걸기 반복」 토글(10차 써 보기 6). 짓기·걸기 자리가 둘 다 있는 영상만. 보이는 이름은 「↻ 반복」, 화면 낭독기는 「짓기에서 걸기까지 반복」.
+    칩 줄 끝에 두면 320·375에서 칩이 두 줄이 되어 한눈에 카드가 첫 화면 밖으로 밀렸다(PO 결정: 도구 줄 오른쪽 끝).
+    폭 360 이상은 도구 줄 끝(재생·소리는 아이콘만, 이름은 aria-label). 360 미만은 도구 줄에 44px 단추 여섯이 안 들어가
+    (최소 약 310px > 288px) 막대 줄 오른쪽 끝에 둔다.
+  */
+  const repeatButton = (
+    <Button
+      label="짓기에서 걸기까지 반복"
+      variant="secondary"
+      size="lg"
+      // 도구 줄에서는 다른 단추처럼 남는 폭을 나눠 갖고, 막대 줄에서는 제 폭만(막대가 남는 폭을 쓴다)
+      style={isNarrow ? REPEAT_BESIDE_SLIDER : HALF_TOOL}
+      aria-pressed={isRepeating}
+      icon={isRepeating ? <Icon icon="check" /> : undefined}
+      isDisabled={!canPlay || hasError}
+      onClick={() => toggleRepeat(!isRepeating)}
+    >
+      <span aria-hidden="true">↻ 반복</span>
+    </Button>
+  );
+  const isToolsCompact = isNarrow || repeatRange !== undefined;
+  const head = (
+    <>
       {/* 높이 상한으로 폭을 줄여도 플레이어 세로가 최소 크기(200px) 밑으로 가지 않게 폭 하한을 둔다 */}
       <div
         style={
@@ -893,22 +1024,46 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
         영상 막대(스펙 9-2-1). 영상 안에 겹치지 않는다(발이 영상 아래쪽에 있다). 처음부터 자리를 두고, 덮개가 한 번 걷히기 전에는 흐리다
         (그 전에 멈추면 YouTube 시작 표시가 프레임 위에 남는다). 누르는 높이는 Astryx Slider 그대로 20px(Z씨 결정: 막대만 예외, 실기기 확인 뒤 다시 본다).
       */}
-      <Slider
-        label="영상 위치"
-        isLabelHidden
-        width="100%"
-        min={0}
-        max={sliderMax}
-        step={FRAME_STEP_SECONDS}
-        value={Math.min(pos, sliderMax)}
-        isDisabled={!canStep || hasError}
-        disabledMessage={sliderDisabledMessage}
-        marks={sliderMarks}
-        valueDisplay="tooltip"
-        formatValue={formatVideoTime}
-        onChange={scrub}
-        onChangeEnd={scrubEnd}
-      />
+      {repeatRange !== undefined && isNarrow ? (
+        <HStack gap={2} vAlign="center">
+          <VStack style={SLIDER_CELL}>
+            <Slider
+              label="영상 위치"
+              isLabelHidden
+              width="100%"
+              min={0}
+              max={sliderMax}
+              step={FRAME_STEP_SECONDS}
+              value={Math.min(pos, sliderMax)}
+              isDisabled={!canStep || hasError}
+              disabledMessage={sliderDisabledMessage}
+              marks={sliderMarks}
+              valueDisplay="tooltip"
+              formatValue={formatVideoTime}
+              onChange={scrub}
+              onChangeEnd={scrubEnd}
+            />
+          </VStack>
+          {repeatButton}
+        </HStack>
+      ) : (
+        <Slider
+          label="영상 위치"
+          isLabelHidden
+          width="100%"
+          min={0}
+          max={sliderMax}
+          step={FRAME_STEP_SECONDS}
+          value={Math.min(pos, sliderMax)}
+          isDisabled={!canStep || hasError}
+          disabledMessage={sliderDisabledMessage}
+          marks={sliderMarks}
+          valueDisplay="tooltip"
+          formatValue={formatVideoTime}
+          onChange={scrub}
+          onChangeEnd={scrubEnd}
+        />
+      )}
       {/*
         「바로 가기」 한 줄(스펙 9-2-2, 「단계로」「장면」 두 줄을 합쳤다). 자료가 있는 영상만, 처음부터 자리를 둔다(나중에 생기면 도구 줄이 밀린다).
         준비 중에도 누를 수 있다: 누른 자리를 기억했다가 준비되면 간다(`jumpTo`). 그동안 머리말 자리에 「준비 중…」.
@@ -929,13 +1084,24 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
           onJump={jumpTo}
         />
       ) : null}
+    </>
+  );
+  const tools = (
+    <>
       {/*
         한 줄로 고정한다(2차 써 보기): 0.5배 · −0.2초 · 멈춤/재생 · +0.2초 · 소리. 멈춰도 단추가 바뀌거나 두 줄로 밀리지 않는다.
         켜고 끄는 것은 accent 채움(칩 선택 규칙) 대신 secondary + 체크로 가볍게 둔다(6라운드). 상태는 aria-pressed로 읽힌다.
         폭 360 미만은 NARROW_QUERY 규칙. 어느 폭에서도 글자가 말줄임되지 않는다(scripts/check-video-pause.mjs가 잰다).
         「인트로 건너뛰기」는 톱니 시트로 옮겼다(스펙 7-3).
       */}
-      <HStack gap={1} hAlign="between" vAlign="center" role="group" aria-label="영상 도구">
+      <HStack
+        gap={1}
+        hAlign="between"
+        vAlign="center"
+        role="group"
+        aria-label="영상 도구"
+        style={sticky === undefined ? undefined : { marginBlockStart: `calc(-1 * ${sticky.parentGap})` }}
+      >
         <Button
           label="0.5배"
           variant="secondary"
@@ -961,7 +1127,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             variant="secondary"
             size="lg"
             style={TOOL}
-            isIconOnly={isNarrow}
+            isIconOnly={isToolsCompact}
             icon={<Icon icon={PlayIcon} />}
             isDisabled={!isUserPaused && isRequested}
             onClick={isUserPaused ? resume : play}
@@ -972,7 +1138,7 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
             variant="secondary"
             size="lg"
             style={TOOL}
-            isIconOnly={isNarrow}
+            isIconOnly={isToolsCompact}
             icon={<Icon icon={PauseIcon} />}
             onClick={pause}
           />
@@ -992,14 +1158,54 @@ export default function VideoPlayer({ videoId, title, autoplay = true, isSuspend
           variant="secondary"
           size="lg"
           style={TOOL}
-          isIconOnly={isNarrow}
+          isIconOnly={isToolsCompact}
           aria-pressed={!muted}
           icon={<Icon icon={muted ? SpeakerOffIcon : SpeakerOnIcon} />}
           onClick={() => setSound(muted)}
         />
+        {repeatRange !== undefined && !isNarrow ? repeatButton : null}
       </HStack>
-    </VStack>
+    </>
   );
+
+  if (sticky === undefined) {
+    return (
+      <VStack gap={2}>
+        {head}
+        {tools}
+      </VStack>
+    );
+  }
+  /*
+    화면 위에 붙는 영상(10차 써 보기 5). 영상 덩어리는 부모의 자식이라 상세 끝까지 따라올 수 있다. 붙어 있을 때 그 아래로 글이 지나가므로
+    화면 바탕색을 깔고, 붙었을 때만 그림자. YouTube 정책: 플레이어 위에는 아무것도 덮지 않는다(덩어리 자체가 맨 위 층, 200×200 이상 그대로)
+  */
+  return (
+    <>
+      <VStack gap={2} style={stickyHead(sticky.isActive, sticky.scrollPadding)} data-video-sticky={sticky.isActive ? 'on' : 'off'}>
+        {head}
+      </VStack>
+      {tools}
+    </>
+  );
+}
+
+/**
+ * 붙는 영상 덩어리. 늘 아래 여백 8px(붙고 떨어질 때 높이가 바뀌어 글이 튀지 않게), 붙을 때만 sticky·그림자.
+ * 스크롤 칸 안쪽 여백(`scrollPadding`)만큼 위로 당겨 붙인다: top 0이면 그 여백 줄 사이로 아래 글이 비쳤다.
+ * 그 자리는 같은 만큼의 위 여백(바탕색)으로 덮고, 흐름 자리는 음수 위 마진으로 그대로 둔다.
+ */
+function stickyHead(isActive: boolean, scrollPadding: string): CSSProperties {
+  return {
+    position: isActive ? 'sticky' : 'relative',
+    top: `calc(-1 * ${scrollPadding})`,
+    marginBlockStart: `calc(-1 * ${scrollPadding})`,
+    paddingBlockStart: scrollPadding,
+    zIndex: 1,
+    backgroundColor: 'var(--color-background-body)',
+    paddingBlockEnd: 'var(--spacing-2)',
+    boxShadow: isActive ? 'var(--shadow-low)' : 'none',
+  };
 }
 
 /**
@@ -1096,7 +1302,7 @@ function MarkRow({
       {marks.map((m) => (
         <Button
           key={`${m.kind}-${m.at}`}
-          label={m.label}
+          label={markDisplayLabel(m.label)}
           variant="secondary"
           size="lg"
           style={isSameMark(active, m) ? MARK_CHIP_ACTIVE : MARK_CHIP}

@@ -27,8 +27,9 @@ const SAMPLE: Record<string, VideoMark[]> = {
 describe('장면·단계 바로 가기(스펙 7-3)', () => {
   it('확인된 줄만 싣는다(스펙 9-3-2). 표와 같은지는 video-scene-table.test.ts, 여기서는 영상별 바로 가기 줄', () => {
     const row = (id: string) => shortcutsFor(marksFor(id)).map((m) => `${m.label} ${m.at}`);
-    expect(row('3Jb3tZvr9Ng')).toEqual(['발 가까이 24.5', '짓기 27.5', '걸기 28']);
-    expect(row('zIq0xI0ogxk')).toEqual(['옆 가까이 31', '짓기 34', '걸기 35.5']);
+    // 단계 먼저, 그다음 장면(10차 써 보기 8)
+    expect(row('3Jb3tZvr9Ng')).toEqual(['짓기 27.5', '걸기 28', '발 가까이 24.5']);
+    expect(row('zIq0xI0ogxk')).toEqual(['짓기 34', '걸기 35.5', '옆 가까이 31']);
     // 밭다리후리기: 무너뜨리기는 뺐고(허리 아래 판), 장면 바로 가기는 달지 않는다(Z씨 결정)
     expect(row('c-A_nP7mKAc')).toEqual(['짓기 12.5', '걸기 13']);
     expect(row('0itJFhV9pDQ')).toEqual(['짓기 15', '걸기 15.75', '발 가까이 36.5']);
@@ -42,7 +43,7 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     expect(marksFor('other', SAMPLE)).toEqual({ steps: [], scenes: [] });
   });
 
-  it('바로 가기 한 줄(스펙 9-2-2): 단계 전부 + 고른 장면, 최대 3개, 넘치면 단계 먼저, 시간 순', () => {
+  it('바로 가기 한 줄(스펙 9-2-2): 단계 전부 + 고른 장면, 최대 3개, 넘치면 단계 먼저, 단계 순서 → 장면(10차 8)', () => {
     const marks: VideoMark[] = [
       { at: 5.5, label: '처음', kind: 'scene' },
       { at: 18, label: '느린 화면', kind: 'scene', isShortcut: true },
@@ -52,8 +53,8 @@ describe('장면·단계 바로 가기(스펙 7-3)', () => {
     ];
     const pick = (list: VideoMark[]) => shortcutsFor(marksFor('v', { v: list })).map((m) => m.label);
     expect(MAX_SHORTCUTS).toBe(3);
-    // 단계 2 + 고른 장면 2 = 4 → 단계를 먼저 넣고 앞선 장면 하나. 보이는 순서는 시간 순
-    expect(pick(marks)).toEqual(['느린 화면', '짓기', '걸기']);
+    // 단계 2 + 고른 장면 2 = 4 → 단계를 먼저 넣고 앞선 장면 하나. 보이는 순서는 단계 먼저
+    expect(pick(marks)).toEqual(['짓기', '걸기', '느린 화면']);
     // 단계 3개면 장면은 눈금으로만
     expect(pick([...marks, { at: 20, label: '무너뜨리기', kind: 'step' }])).toEqual(['무너뜨리기', '짓기', '걸기']);
     // 고르지 않은 장면은 줄에 없다

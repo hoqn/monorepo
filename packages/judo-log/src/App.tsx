@@ -66,6 +66,7 @@ import {
 } from './lib/router';
 import { closesOnRouteChange, toastDuration, type ToastKind } from './lib/toast-rule';
 import { byId } from './data/techniques';
+import { pickCandidates } from './lib/compare-pick';
 import {
   answeredQuestions,
   answerWithText,
@@ -167,7 +168,7 @@ function headingOf(route: Route): string {
 
 /** 기술 상세(또는 그 비교 시트)면 그 기술 ID */
 function shownDetailId(route: Route): string | null {
-  return route.name === 'tech-detail' || route.name === 'tech-compare' ? route.id : null;
+  return route.name === 'tech-detail' || route.name === 'tech-compare' || route.name === 'tech-pick' ? route.id : null;
 }
 
 function isTechSubpage(route: Route): boolean {
@@ -338,7 +339,7 @@ function Shell() {
   const baseRef = useRef<Route>({ name: 'week' });
   if (!SHEET_ROUTES.has(route.name)) baseRef.current = route;
   // 비교 시트는 그 기술 상세 위에 뜬다(주소로 바로 들어와도)
-  if (route.name === 'tech-compare') baseRef.current = { name: 'tech-detail', id: route.id };
+  if (route.name === 'tech-compare' || route.name === 'tech-pick') baseRef.current = { name: 'tech-detail', id: route.id };
   const base = baseRef.current;
 
   // v1 데이터를 옮겼으면 한 번 알린다.
@@ -533,7 +534,7 @@ function Shell() {
   }, [route, viewTechnique]);
   useEffect(() => {
     if (detailFrom === null) return;
-    if (route.name === 'tech-detail' || route.name === 'tech-compare' || route.name === detailFrom.flow) return;
+    if (route.name === 'tech-detail' || route.name === 'tech-compare' || route.name === 'tech-pick' || route.name === detailFrom.flow) return;
     setDetailFrom(null);
   }, [route.name, detailFrom]);
 
@@ -550,6 +551,33 @@ function Shell() {
     } else {
       removeQuestion(techniqueId, text);
     }
+  };
+  /**
+   * 검색 결과 없음의 「사범님께 물을 것에 담기」(10차 써 보기 2). 기술 없이 앱이 쓴 질문 틀로 담고, 되돌리기 8초(`question-undo`)
+   */
+  const toggleUnknownQuestion = (text: string, next: boolean) => {
+    if (!next) {
+      removeQuestion(undefined, text);
+      return;
+    }
+    addQuestion(undefined, text, 'template');
+    const dismiss = notify(
+      {
+        body: '사범님께 물을 것에 담았어요. 「이번 주」에서 볼 수 있어요',
+        endContent: (
+          <Button
+            label="되돌리기"
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              removeQuestion(undefined, text);
+              dismiss();
+            }}
+          />
+        ),
+      },
+      'question-undo',
+    );
   };
   /**
    * 내 말로 질문 적기·고치기 시트(스펙 12). 홈과 기술 상세가 같이 쓴다. 열 때마다 새로 그린다(key).
@@ -942,6 +970,8 @@ function Shell() {
               openTermNext(id);
               navigate(routeToPath({ name: 'glossary' }));
             }}
+            isUnknownQueued={(text) => isQueued(state.questions, undefined, text)}
+            onToggleUnknown={toggleUnknownQuestion}
           />
         );
       case 'tech-detail': {
@@ -959,6 +989,18 @@ function Shell() {
             isCompareOpen={route.name === 'tech-compare' && route.id === tech.id}
             onOpenCompare={() => navigate(routeToPath({ name: 'tech-compare', id: tech.id }))}
             onCloseCompare={closeOverlay}
+            compareWith={route.name === 'tech-compare' && route.id === tech.id ? route.with : undefined}
+            isPickOpen={route.name === 'tech-pick' && route.id === tech.id}
+            onOpenPick={() => navigate(routeToPath({ name: 'tech-pick', id: tech.id }))}
+            onClosePick={closeOverlay}
+            onPick={(id) => navigate(routeToPath({ name: 'tech-compare', id: tech.id, with: id }), { replace: true })}
+            pickCandidates={pickCandidates({
+              today,
+              sessions: state.sessions,
+              recentViews: state.recentViews ?? [],
+              excludeId: tech.id,
+              isTechnique: (id) => byId(id) !== undefined,
+            })}
             onSwitchTechnique={(id) => navigate(routeToPath({ name: 'tech-detail', id }), { replace: true })}
             onEditMemo={(note, memo) => {
               app.editMemo({ techniqueId: tech.id, ...note }, memo);

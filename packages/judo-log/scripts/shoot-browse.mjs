@@ -243,7 +243,9 @@ try {
     await p.click('멈춤', 1500);
     text = await body(p);
     const hasStep = await p.eval(`['0.2초 뒤로', '0.2초 앞으로'].every((l) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === l))`);
-    expect(hasStep && text.includes('재생'), '멈추면 ‹ ›와 「재생」');
+    // 「↻ 반복」이 있는 영상은 도구 줄의 재생·소리가 아이콘만이라(10차 써 보기 6) 이름(aria-label)으로 본다
+    const hasPlay = await p.eval(`[...document.querySelectorAll('[aria-label="영상 도구"] button')].some((b) => b.getAttribute('aria-label') === '재생' || b.textContent.trim() === '재생')`);
+    expect(hasStep && hasPlay, '멈추면 ‹ ›와 「재생」');
     const before = (await p.eval(PROBE))?.t ?? 0;
     await p.click('0.2초 앞으로', 700);
     await p.click('0.2초 앞으로', 700);
@@ -603,7 +605,7 @@ try {
     await s.click('밭다리걸기', 900);
     text = await body(s);
     expect(text.includes('밭다리걸기는 아직 영상이 없어요'), '영상 없는 기술은 「밭다리걸기는 아직 영상이 없어요」');
-    expect(text.includes('밭다리후리기와 거의 같아 가려내기 어려워요.') && text.includes('밭다리걸기 가이드 · 핵심 포인트') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 차이 문장과 「물어볼 목록에 담기」');
+    expect(text.includes('밭다리후리기는 상대 다리를 후리고, 밭다리걸기는 후리지 않고') && text.includes('밭다리걸기 가이드 · 핵심 포인트') && text.includes('물어볼 목록에 담기'), '밭다리후리기 묶음: 차이 문장과 「물어볼 목록에 담기」');
     expect(text.includes('걸기(가케): 오른다리를 상대 오른다리 바깥·뒤·위에서 내려'), '밭다리걸기 거는 곳이 비교 줄에');
     await shot(s, 'compare-osoto');
     await s.close();
@@ -735,10 +737,11 @@ try {
       await sleep(900);
     };
     const VIDEOS = [
-      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '발 가까이·짓기·걸기', marks: 10, pauseAt: 26, scene: '발 가까이', extra: { pauseAt: 15, scene: '다리 가까이', shot: 'leg' } },
-      { id: 'seoi-nage', name: '업어치기', row: '옆 가까이·짓기·걸기', marks: 12, pauseAt: 33, scene: '옆 가까이' },
-      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 가까이' },
-      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 가까이', marks: 11, pauseAt: 13, scene: '느린 화면' },
+      // 칩 순서는 단계 먼저, 가까이 장면은 화면 이름(「발 크게」 등)으로(10차 써 보기 7·8). 「↻ 반복」은 칩 줄이 아니라 도구 줄(360 미만은 막대 줄)
+      { id: 'ko-uchi-gari', name: '안뒤축후리기', row: '짓기·걸기·발 크게', marks: 10, pauseAt: 26, scene: '발 크게', extra: { pauseAt: 15, scene: '다리 크게', shot: 'leg' } },
+      { id: 'seoi-nage', name: '업어치기', row: '짓기·걸기·옆 크게', marks: 12, pauseAt: 33, scene: '옆 크게' },
+      { id: 'o-soto-gari', name: '밭다리후리기', row: '짓기·걸기', marks: 10, pauseAt: 13, scene: '발 크게' },
+      { id: 'o-uchi-gari', name: '안다리후리기', row: '짓기·걸기·발 크게', marks: 11, pauseAt: 13, scene: '느린 화면' },
     ];
     for (const [w, h] of [
       [375, 812],
@@ -859,12 +862,12 @@ try {
       await p.screenshot(join(OUT, `browse-scenes-${w}-step.png`));
 
       // 장면 단추도 단계와 같다(2026-12-16 PO 결정): 그 자리로 가서 멈춘다. 「눌러서 소리 켜기」는 덮지 않는다
-      await p.click('발 가까이', 1500);
+      await p.click('발 크게', 1500);
       const sceneStop = await until(p, (x) => x.state !== 1 && Math.abs(x.t - 24.5) <= 0.1 && x.poster < 0.1, 6000);
       const scenePressed = await p.eval(PRESSED);
       expect(
-        sceneStop !== null && sceneStop.scene === '발 가까이' && scenePressed === '발 가까이' && !(await p.eval(SOUND_HINT)),
-        `${w} 장면 「발 가까이」 → 24.5초 ±0.1에 멈춤, 소리 덮개 없음, 칩 눌림 「${scenePressed}」 (${JSON.stringify(await p.eval(STATE))})`,
+        sceneStop !== null && sceneStop.scene === '발 크게' && scenePressed === '발 크게' && !(await p.eval(SOUND_HINT)),
+        `${w} 장면 「발 크게」 → 24.5초 ±0.1에 멈춤, 소리 덮개 없음, 칩 눌림 「${scenePressed}」 (${JSON.stringify(await p.eval(STATE))})`,
       );
       await toTop(p);
       await sleep(400);
@@ -900,7 +903,7 @@ try {
         cur = await p.eval(STATE);
         names.push(`${cur.t}:${cur.scene}`);
       }
-      expect(names[1].endsWith('발 가까이') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「발 가까이」 → 「반대쪽에서」 (${names.join(' → ')})`);
+      expect(names[1].endsWith('발 크게') && cur.t < 24.5 && cur.scene === '반대쪽에서', `${w} ±0.2초로 24.5초 경계를 넘으면 「발 크게」 → 「반대쪽에서」 (${names.join(' → ')})`);
       await p.close();
     }
   }

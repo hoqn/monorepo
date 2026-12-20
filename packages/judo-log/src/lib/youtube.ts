@@ -238,14 +238,57 @@ export interface VideoMark {
 /** 「바로 가기」 줄에 올리는 최대 개수(스펙 9-2-2). 320폭 한 줄: 「바로 가기」 + 5글자 이하 단추 3개 */
 export const MAX_SHORTCUTS = 3;
 
+/** 단계 칩 순서(가이드 단계 머리말 순서). 이 밖의 단계 이름(「닿는 순간」·「거는 순간」)은 그 뒤 */
+const STEP_ORDER = ['무너뜨리기', '짓기', '걸기'];
+const stepRank = (m: VideoMark) => {
+  const i = STEP_ORDER.indexOf(m.label);
+  return i < 0 ? STEP_ORDER.length : i;
+};
+
 /**
- * 「바로 가기」 한 줄(스펙 9-2-2). 단계 자리 전부 + 오너가 고른 장면(`isShortcut`). 최대 3개이고 넘치면 단계를 먼저 넣는다. 보여 주는 순서는 시간 순.
+ * 「바로 가기」 한 줄(스펙 9-2-2). 단계 자리 전부 + 오너가 고른 장면(`isShortcut`). 최대 3개이고 넘치면 단계를 먼저 넣는다.
+ * 보여 주는 순서는 기술마다 같게(10차 써 보기 8, PO 결정): 단계(무너뜨리기 · 짓기 · 걸기) 먼저, 그다음 장면(시간 순).
+ * 전에는 시간 순이라 안뒤축후리기는 「발 가까이 · 짓기 · 걸기」, 안다리후리기는 「짓기 · 걸기 · 발 가까이」였다.
  * 나머지 장면은 막대 눈금으로만 남는다(Z씨 결정 6: 「단계로」「장면」 두 줄을 이 한 줄로 합친다).
  */
 export function shortcutsFor(marks: { steps: readonly VideoMark[]; scenes: readonly VideoMark[] }): VideoMark[] {
-  return [...marks.steps, ...marks.scenes.filter((m) => m.isShortcut === true)]
-    .slice(0, MAX_SHORTCUTS)
-    .sort((a, b) => a.at - b.at);
+  const steps = [...marks.steps].sort((a, b) => stepRank(a) - stepRank(b) || a.at - b.at);
+  const scenes = marks.scenes.filter((m) => m.isShortcut === true).sort((a, b) => a.at - b.at);
+  return [...steps, ...scenes].slice(0, MAX_SHORTCUTS);
+}
+
+/**
+ * 장면 이름의 화면 말(10차 써 보기 7, PO 결정). 「발 가까이」는 눌러 보기 전엔 뭔지 몰랐다(발을 크게 보여 주는 장면).
+ * 저장된 이름(`VIDEO_SCENES`·장면 표)은 그대로 두고 칩과 멈춘 장면 이름에서만 바꿔 보인다. 바로 가기 이름 규칙(`MARK_LABEL_MAX`, 띄어쓰기 포함 5자) 안.
+ * 「옆에서 크게」(6자)는 320폭에서 칩이 둘째 줄로 밀려(shoot-browse 스펙 13 한 줄 규칙) 「옆 크게」로 줄였다.
+ */
+export const SCENE_DISPLAY_LABEL: Readonly<Record<string, string>> = {
+  '발 가까이': '발 크게',
+  '옆 가까이': '옆 크게',
+  '뒤 가까이': '뒤 크게',
+  '앞 가까이': '앞 크게',
+  '다리 가까이': '다리 크게',
+};
+/** 화면 이름 글자 수 상한(바로 가기 이름 `MARK_LABEL_MAX`와 같은 5, 띄어쓰기 포함) */
+export const DISPLAY_LABEL_MAX = 5;
+
+export function markDisplayLabel(label: string): string {
+  return SCENE_DISPLAY_LABEL[label] ?? label;
+}
+
+/** 「짓기→걸기 반복」 끝: 걸기 자리 뒤 이만큼(영상 초)까지 보고 짓기로 돌아간다(0.5배라 실제로는 두 배) */
+export const REPEAT_TAIL_S = 1.5;
+/** 반복 중 재생 빠르기 */
+export const REPEAT_RATE = 0.5;
+
+/**
+ * 「짓기→걸기 반복」 구간(10차 써 보기 6, PO 결정). 짓기·걸기 단계 자리가 둘 다 있는 영상만. 없으면 undefined(토글 없음)
+ */
+export function repeatRangeFor(steps: readonly VideoMark[]): { start: number; end: number } | undefined {
+  const tsukuri = steps.find((m) => m.kind === 'step' && m.label === '짓기');
+  const kake = steps.find((m) => m.kind === 'step' && m.label === '걸기');
+  if (tsukuri === undefined || kake === undefined || kake.at < tsukuri.at) return undefined;
+  return { start: tsukuri.at, end: kake.at + REPEAT_TAIL_S };
 }
 
 /** 가이드 단계가 없는 기술이 둘 수 있는 단계 자리 이름(스펙 9-3-3). 발기술은 발이 상대 발에 닿는 첫 프레임 */
