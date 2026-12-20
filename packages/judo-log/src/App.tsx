@@ -20,6 +20,7 @@ import { firstWeekStage } from './lib/first-week';
 import {
   firstReviewDate,
   madeKindsLine,
+  draftFor,
   organizeCount,
   organizedCopy,
   organizeOrder,
@@ -863,7 +864,8 @@ function Shell() {
         session={pending}
         today={today}
         hasReflectStep={reflectPlan !== undefined}
-        draft={state.organizeDraft}
+        // 이 기록의 초안(다른 기록을 먼저 정리하느라 밀려나 있던 것 포함)
+        draft={draftFor(state, pending.id)}
         onChangeDraft={app.saveOrganizeDraft}
         onNext={(draft) => {
           setSkipNotice(null);

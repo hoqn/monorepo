@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState, InstructorQuestion, PlanCheck, Session } from '../../types';
-import { organizeLead, organizeOrder, organizeSubject, organizeTargetOf } from '../organize';
+import type { AppState, InstructorQuestion, OrganizeDraft, PlanCheck, Session } from '../../types';
+import {
+  draftFor,
+  organizeLead,
+  organizeOrder,
+  organizeState,
+  organizeSubject,
+  organizeTargetOf,
+  resumeOrganize,
+  writeDraftState,
+} from '../organize';
+import { deleteRecord, lossOf } from '../records';
 import { reflectPlanOf } from '../plan-loop';
 import { createObservePlan, savedReachLine, savedToast } from '../plan';
 import { dockLabelWidthFor, labelWidth, organizeDockLabel, planDock, type PrimaryActionInput } from '../primary-action';
@@ -211,3 +221,46 @@ function dock(overrides: Partial<PrimaryActionInput> = {}): PrimaryActionInput {
     ...overrides,
   };
 }
+
+describe('지난 기록 초안이 오늘 기록 정리로 덮이지 않는다(8차 후속)', () => {
+  const old = session('old', OLD, [OUCHI]);
+  const today = session('today', TODAY, [KATA]);
+  const oldDraft: OrganizeDraft = { sessionId: 'old', techniqueId: OUCHI, memo: '오른발을 깊게 디뎠어요', done: [] };
+  const todayDraft: OrganizeDraft = { sessionId: 'today', techniqueId: KATA, memo: '어깨에 걸쳤어요', done: [] };
+  const base = (): AppState => ({ ...createInitialState('2026-12-01'), sessions: [old, today], organizeDraft: oldDraft });
+
+  it('오늘 기록에 글을 쓰면 지난 기록 초안은 밀려나 남고, 다시 열면 그 글부터', () => {
+    const s = writeDraftState(base(), todayDraft);
+    expect(s.organizeDraft).toEqual(todayDraft);
+    expect(s.parkedDrafts).toEqual([oldDraft]);
+    expect(draftFor(s, 'old')).toEqual(oldDraft);
+    expect(resumeOrganize(old, draftFor(s, 'old')).memo).toBe('오른발을 깊게 디뎠어요');
+    // 지난 기록을 다시 쓰면 오늘 초안이 밀려나고 지난 초안은 목록에서 빠진다
+    const back = writeDraftState(s, { ...oldDraft, memo: '오른발을 깊게 디뎠어요. 깃을 당겼어요' });
+    expect(back.organizeDraft?.sessionId).toBe('old');
+    expect(back.parkedDrafts).toEqual([todayDraft]);
+  });
+
+  it('글이 없는 초안은 밀어 두지 않는다', () => {
+    const s = writeDraftState({ ...base(), organizeDraft: { ...oldDraft, memo: '  ' } }, todayDraft);
+    expect(s.parkedDrafts).toBeUndefined();
+  });
+
+  it('오늘 기록 정리를 끝내도 밀려난 초안은 남고, 그 기록을 끝내면 사라진다', () => {
+    const s = writeDraftState(base(), todayDraft);
+    let n = 0;
+    const done = organizeState(s, 'today', [{ techniqueId: KATA, memo: '어깨에 걸쳤어요' }], TODAY, () => `c${(n += 1)}`).state;
+    expect(draftFor(done, 'old')).toEqual(oldDraft);
+    const both = organizeState(done, 'old', [{ techniqueId: OUCHI, memo: '오른발을 깊게 디뎠어요' }], TODAY, () => `d${(n += 1)}`).state;
+    expect(both.parkedDrafts).toBeUndefined();
+    expect(both.organizeDraft).toBeNull();
+  });
+
+  it('저장·백업을 거쳐도 남고, 기록을 지우면 같이 지운다', () => {
+    const s = writeDraftState(base(), todayDraft);
+    const reloaded = reconcile(JSON.parse(JSON.stringify(s)), createInitialState('2026-12-01'));
+    expect(reloaded.parkedDrafts).toEqual([oldDraft]);
+    expect(deleteRecord(s, 'old').parkedDrafts).toBeUndefined();
+    expect(lossOf(s, old, []).memos).toBe(1);
+  });
+});

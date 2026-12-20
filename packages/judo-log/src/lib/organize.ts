@@ -202,6 +202,43 @@ export function advanceDraft(session: Session, draft: OrganizeDraft | null, done
   return writingDraft(session, base, { techniqueId: next.techniqueId ?? '', memo: next.memo, done });
 }
 
+/** 이 초안에 쓰던 글이 있는가(쓰는 중·넘긴 기술의 글·맡아 둔 글·건너뛰며 남긴 글) */
+export function hasDraftWriting(draft: OrganizeDraft): boolean {
+  return (
+    draft.memo.trim() !== '' ||
+    draft.done.some((e) => e.memo !== null && e.memo.trim() !== '') ||
+    (draft.held !== undefined && draft.held.memo.trim() !== '') ||
+    Object.values(draft.kept ?? {}).some((m) => m.trim() !== '')
+  );
+}
+
+/** 이 기록의 초안: 지금 쓰는 초안이 이 기록 것이면 그것, 아니면 밀려나 있던 것 */
+export function draftFor(
+  state: Pick<AppState, 'organizeDraft' | 'parkedDrafts'>,
+  sessionId: string,
+): OrganizeDraft | null {
+  if (state.organizeDraft?.sessionId === sessionId) return state.organizeDraft;
+  return state.parkedDrafts?.find((d) => d.sessionId === sessionId) ?? null;
+}
+
+/**
+ * 초안 쓰기. 다른 기록의 초안을 쓰고 있었고 거기 글이 있으면 덮지 않고 `parkedDrafts`로 밀어 둔다(8차 써 보기 후속:
+ * 지난 기록을 쓰다 나가 오늘 기록을 먼저 정리하면 지난 기록 글이 사라졌다). 이 기록의 밀려난 초안은 이제 지금 초안이 된다.
+ */
+export function writeDraftState<S extends Pick<AppState, 'organizeDraft' | 'parkedDrafts'>>(prev: S, next: OrganizeDraft): S {
+  const now = prev.organizeDraft;
+  const parked = (prev.parkedDrafts ?? []).filter((d) => d.sessionId !== next.sessionId && d.sessionId !== now?.sessionId);
+  if (now !== null && now.sessionId !== next.sessionId && hasDraftWriting(now)) parked.push(now);
+  const { parkedDrafts: _old, ...rest } = prev;
+  return { ...(rest as S), organizeDraft: next, ...(parked.length > 0 ? { parkedDrafts: parked } : {}) };
+}
+
+/** 밀려난 초안 목록을 고쳐 쓴다. 비면 키를 지운다 */
+export function withParked<S extends Pick<AppState, 'parkedDrafts'>>(state: S, parked: OrganizeDraft[]): S {
+  const { parkedDrafts: _old, ...rest } = state;
+  return { ...(rest as S), ...(parked.length > 0 ? { parkedDrafts: parked } : {}) };
+}
+
 /** 되돌릴 때 건너뛰기 전 값으로 돌리는 키. 정리가 끝난 뒤의 되돌리기에만 쓴다. */
 export type OrganizeSlice = Pick<AppState, 'cards' | 'notes' | 'sessions'>;
 
@@ -215,11 +252,11 @@ export function undoSkipState(prev: AppState, draft: OrganizeDraft, before: Orga
     now !== null && now.sessionId === draft.sessionId && now.techniqueId !== draft.techniqueId && now.memo.trim() !== ''
       ? { held: { techniqueId: now.techniqueId, memo: now.memo } }
       : {};
-  return {
-    ...prev,
-    ...(before === null ? {} : { cards: before.cards, notes: before.notes, sessions: before.sessions }),
-    organizeDraft: { ...draft, ...typed },
-  };
+  // 다른 기록의 초안을 쓰던 중이면 덮지 않고 밀어 둔다
+  return writeDraftState(
+    { ...prev, ...(before === null ? {} : { cards: before.cards, notes: before.notes, sessions: before.sessions }) },
+    { ...draft, ...typed },
+  );
 }
 
 /** 저장된 초안 확인. 없어졌거나 이미 정리한 기록의 초안, 형태가 깨진 초안은 버리고 살릴 수 있는 메모는 살린다. */
@@ -358,14 +395,24 @@ export function organizeState(
     s.id === sessionId ? organizedSession(s, entries, skippedTechniqueIds, today) : s,
   );
   const left = sessions.find((s) => s.id === sessionId)?.skippedTechniqueIds ?? [];
+  // 이 기록의 초안은 지금 것이든 밀려나 있던 것이든 건너뛴 기술의 글만 남긴다
+  const parkedMine = prev.parkedDrafts?.find((d) => d.sessionId === sessionId);
+  const parkedKept = parkedMine !== undefined ? keptDraft(parkedMine, left) : null;
+  const parked = [
+    ...(prev.parkedDrafts ?? []).filter((d) => d.sessionId !== sessionId),
+    ...(parkedKept !== null ? [parkedKept] : []),
+  ];
   return {
-    state: {
-      ...prev,
-      cards,
-      notes,
-      sessions,
-      organizeDraft: prev.organizeDraft?.sessionId === sessionId ? keptDraft(prev.organizeDraft, left) : prev.organizeDraft,
-    },
+    state: withParked(
+      {
+        ...prev,
+        cards,
+        notes,
+        sessions,
+        organizeDraft: prev.organizeDraft?.sessionId === sessionId ? keptDraft(prev.organizeDraft, left) : prev.organizeDraft,
+      },
+      parked,
+    ),
     made: cards.length - prev.cards.length,
     madeCards: cards.slice(prev.cards.length),
   };

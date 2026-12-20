@@ -1,5 +1,5 @@
 import type { AppState, Card, OrganizeDraft, PlanCheck, Session, TechniqueNote } from '../types';
-import { hasLeftToOrganize } from './organize';
+import { draftFor, hasLeftToOrganize, withParked } from './organize';
 import { type DateString } from './date';
 
 /**
@@ -17,7 +17,16 @@ import { type DateString } from './date';
  */
 
 /** 되돌리기가 바꾸는 키. 나머지 키는 그사이 바뀌었어도 건드리지 않는다 */
-export const RECORD_KEYS = ['sessions', 'cards', 'notes', 'reps', 'planChecks', 'reviewProgress', 'organizeDraft'] as const;
+export const RECORD_KEYS = [
+  'sessions',
+  'cards',
+  'notes',
+  'reps',
+  'planChecks',
+  'reviewProgress',
+  'organizeDraft',
+  'parkedDrafts',
+] as const;
 export type RecordSnapshot = Pick<AppState, (typeof RECORD_KEYS)[number]>;
 
 export function snapshotRecords(state: AppState): RecordSnapshot {
@@ -29,12 +38,15 @@ export function snapshotRecords(state: AppState): RecordSnapshot {
     planChecks: state.planChecks,
     reviewProgress: state.reviewProgress,
     organizeDraft: state.organizeDraft,
+    // 밀려난 초안(선택 키)도 되돌린다. 없던 상태로 돌아가면 키도 없앤다(restoreRecords)
+    parkedDrafts: state.parkedDrafts,
   };
 }
 
 /** 「되돌리기」. 정한 키만 바로 전 값으로 */
 export function restoreRecords(state: AppState, snapshot: RecordSnapshot): AppState {
-  return { ...state, ...snapshot };
+  const { parkedDrafts, ...rest } = snapshot;
+  return withParked({ ...state, ...rest }, parkedDrafts ?? []);
 }
 
 export interface Loss {
@@ -86,7 +98,9 @@ function draftWriting(draft: OrganizeDraft | null, sessionId: string, removed: s
 export function lossOf(state: AppState, session: Session, next: string[]): Loss {
   const removed = session.techniqueIds.filter((id) => !next.includes(id));
   const o = owned(state, session, removed);
-  return { memos: o.memos + draftWriting(state.organizeDraft, session.id, removed), cards: o.cardIds.size };
+  // 밀려난 초안도 센다(그 기록 것은 하나뿐이다)
+  const draft = draftFor(state, session.id);
+  return { memos: o.memos + draftWriting(draft, session.id, removed), cards: o.cardIds.size };
 }
 
 /** 하던 복습에서 사라진 카드를 뺀다. 이미 본 쪽에서 빠진 만큼 자리를 당기고, 다 빠지면 null */
@@ -139,12 +153,15 @@ export function deleteRecord(state: AppState, sessionId: string): AppState {
   const session = state.sessions.find((s) => s.id === sessionId);
   if (session === undefined) return state;
   const next = removeTechniques(state, session, session.techniqueIds);
-  return {
-    ...next,
-    sessions: next.sessions.filter((s) => s.id !== sessionId),
-    planChecks: next.planChecks.filter((c) => c.sessionId !== sessionId),
-    organizeDraft: next.organizeDraft?.sessionId === sessionId ? null : next.organizeDraft,
-  };
+  return withParked(
+    {
+      ...next,
+      sessions: next.sessions.filter((s) => s.id !== sessionId),
+      planChecks: next.planChecks.filter((c) => c.sessionId !== sessionId),
+      organizeDraft: next.organizeDraft?.sessionId === sessionId ? null : next.organizeDraft,
+    },
+    (next.parkedDrafts ?? []).filter((d) => d.sessionId !== sessionId),
+  );
 }
 
 export interface RecordEdit {
@@ -227,13 +244,19 @@ export function editRecord(
         ? [...others, planCheck.check]
         : [...others, ...mine.map((c) => ({ ...c, date: edit.date }))];
 
-  return {
-    ...next,
-    reps,
-    sessions,
-    planChecks,
-    organizeDraft: pruneDraft(next.organizeDraft, edited, removed),
-  };
+  return withParked(
+    {
+      ...next,
+      reps,
+      sessions,
+      planChecks,
+      organizeDraft: pruneDraft(next.organizeDraft, edited, removed),
+    },
+    (next.parkedDrafts ?? []).flatMap((d) => {
+      const pruned = pruneDraft(d, edited, removed);
+      return pruned === null ? [] : [pruned];
+    }),
+  );
 }
 
 /** 이 기록에 지금 정리할 것이 있는가(「건너뛴 기술 적기」 포함) */
