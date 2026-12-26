@@ -68,15 +68,31 @@ function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] })
 
 export default function CompareTabScreen() {
   const colors = useThemeColors();
-  const { compareSlots } = usePreferences();
+  const { compareSlots, swapCompareSlots, clearCompareSlot } = usePreferences();
 
   const techA = compareSlots.a ? byId(compareSlots.a) : undefined;
   const techB = compareSlots.b ? byId(compareSlots.b) : undefined;
   const canCompare = Boolean(techA && techB && techA.id !== techB.id);
+  const canSwap = Boolean(techA || techB);
 
   const openPicker = (slot: 'a' | 'b') => {
     void Haptics.selectionAsync();
-    router.push({ pathname: '/pick-technique', params: { mode: 'slot', slot } });
+    const excludeId = slot === 'a' ? compareSlots.b : compareSlots.a;
+    router.push({
+      pathname: '/pick-technique',
+      params: excludeId ? { mode: 'slot', slot, excludeId } : { mode: 'slot', slot },
+    });
+  };
+
+  const handleSwap = () => {
+    if (!canSwap) return;
+    void Haptics.selectionAsync();
+    swapCompareSlots();
+  };
+
+  const handleClear = (slot: 'a' | 'b') => {
+    void Haptics.selectionAsync();
+    clearCompareSlot(slot);
   };
 
   const openCompare = (ids: string[]) => {
@@ -107,47 +123,94 @@ export default function CompareTabScreen() {
         >
           <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>직접 골라 비교하기</Text>
           <View style={styles.slotRow}>
-            <Pressable
-              onPress={() => openPicker('a')}
-              style={({ pressed }) => [
-                styles.slotBtn,
+            <View
+              style={[
+                styles.slotWrap,
                 {
                   backgroundColor: colors.bg,
                   borderColor: techA ? colors.accent : colors.border,
-                  opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
-              <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 A</Text>
-              <Text
-                style={[styles.slotTitle, { color: techA ? colors.text : colors.textSecondary }]}
-                numberOfLines={1}
+              <Pressable
+                onPress={() => openPicker('a')}
+                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
               >
-                {techA ? techA.ko : '고르기'}
-              </Text>
-            </Pressable>
-
-            <Ionicons name="swap-horizontal" size={18} color={colors.textTertiary} />
+                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 A</Text>
+                <Text
+                  style={[styles.slotTitle, { color: techA ? colors.text : colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {techA ? techA.ko : '고르기'}
+                </Text>
+              </Pressable>
+              {techA && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="기술 A 선택 해제"
+                  hitSlop={8}
+                  onPress={() => handleClear('a')}
+                  style={styles.clearSlotBtn}
+                >
+                  <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
+                </Pressable>
+              )}
+            </View>
 
             <Pressable
-              onPress={() => openPicker('b')}
+              accessibilityRole="button"
+              accessibilityLabel="기술 A와 B 바꾸기"
+              disabled={!canSwap}
+              onPress={handleSwap}
+              hitSlop={6}
               style={({ pressed }) => [
-                styles.slotBtn,
+                styles.swapBtn,
+                {
+                  backgroundColor: colors.surfaceSecondary,
+                  opacity: !canSwap ? 0.4 : pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name="swap-horizontal"
+                size={18}
+                color={canSwap ? colors.text : colors.textTertiary}
+              />
+            </Pressable>
+
+            <View
+              style={[
+                styles.slotWrap,
                 {
                   backgroundColor: colors.bg,
                   borderColor: techB ? colors.accent : colors.border,
-                  opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
-              <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 B</Text>
-              <Text
-                style={[styles.slotTitle, { color: techB ? colors.text : colors.textSecondary }]}
-                numberOfLines={1}
+              <Pressable
+                onPress={() => openPicker('b')}
+                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
               >
-                {techB ? techB.ko : '고르기'}
-              </Text>
-            </Pressable>
+                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 B</Text>
+                <Text
+                  style={[styles.slotTitle, { color: techB ? colors.text : colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {techB ? techB.ko : '고르기'}
+                </Text>
+              </Pressable>
+              {techB && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="기술 B 선택 해제"
+                  hitSlop={8}
+                  onPress={() => handleClear('b')}
+                  style={styles.clearSlotBtn}
+                >
+                  <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <Pressable
@@ -224,13 +287,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACE.sm,
   },
-  slotBtn: {
+  slotWrap: {
     flex: 1,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    paddingHorizontal: SPACE.md,
+    position: 'relative',
+  },
+  slotBtn: {
+    paddingLeft: SPACE.md,
+    paddingRight: 28,
     paddingVertical: SPACE.md,
     gap: 2,
+  },
+  clearSlotBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+  },
+  swapBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   slotHint: {
     fontSize: 11,

@@ -6,6 +6,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +38,7 @@ export default function TechniqueDetailScreen() {
   const headerOffset = insets.top + 52;
   const { isBookmarked, toggleBookmark, recordRecent } = usePreferences();
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const technique = id ? byId(id) : undefined;
   const guide = id ? guideFor(id) : undefined;
@@ -43,10 +46,13 @@ export default function TechniqueDetailScreen() {
   const confusable = id ? confusableOf(id) : undefined;
 
   const [videoMode, setVideoMode] = useState<'main' | 'escape'>('main');
+  const [isVideoPinned, setIsVideoPinned] = useState(true);
+  const [showHeaderTitle, setShowHeaderTitle] = useState(false);
 
   useEffect(() => {
     if (technique) recordRecent(technique.id);
     setVideoMode('main');
+    setShowHeaderTitle(false);
   }, [technique, recordRecent]);
 
   const activeVideoId =
@@ -93,32 +99,77 @@ export default function TechniqueDetailScreen() {
   const ukeSplit = guide ? splitUkeStages(guide.safety.forUke) : null;
   const relationCount = (guide?.combinations.length ?? 0) + (guide?.counters.length ?? 0);
 
+  const handleComparePress = () => {
+    void Haptics.selectionAsync();
+    if (confusable) {
+      router.push({
+        pathname: '/compare',
+        params: { ids: orderedFor(confusable, technique.id).join(',') },
+      });
+      return;
+    }
+    router.push({
+      pathname: '/pick-technique',
+      params: { mode: 'compare', baseId: technique.id },
+    });
+  };
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = e.nativeEvent.contentOffset.y > 96;
+    if (next !== showHeaderTitle) setShowHeaderTitle(next);
+  };
+
+  const handleStepJump = (at: number) => {
+    if (!isVideoPinned) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    }
+    playerRef.current?.jumpTo(at);
+  };
+
   return (
     <>
       <Stack.Screen
         options={{
-          title: technique.ko,
+          title: showHeaderTitle ? technique.ko : '',
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={bookmarked ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-              hitSlop={10}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                toggleBookmark(technique.id);
-              }}
-            >
-              <Ionicons
-                name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-                size={22}
-                color={bookmarked ? colors.amber : colors.accent}
-              />
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="다른 기술과 비교"
+                hitSlop={10}
+                onPress={handleComparePress}
+              >
+                <Ionicons name="git-compare-outline" size={21} color={colors.accent} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={bookmarked ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                hitSlop={10}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  toggleBookmark(technique.id);
+                }}
+              >
+                <Ionicons
+                  name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+                  size={22}
+                  color={bookmarked ? colors.amber : colors.accent}
+                />
+              </Pressable>
+            </View>
           ),
         }}
       />
 
-      <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      <ScrollView
+        ref={scrollViewRef}
+        style={[styles.container, { backgroundColor: colors.bg }]}
+        contentContainerStyle={styles.scrollContent}
+        stickyHeaderIndices={isVideoPinned ? [0] : []}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        showsVerticalScrollIndicator={false}
+      >
         {/* 상단 고정 영상 영역 (AppleZoom 전환 타깃) */}
         <View
           style={[
@@ -129,22 +180,13 @@ export default function TechniqueDetailScreen() {
           <Link.AppleZoomTarget>
             <View collapsable={false}>
               {activeVideoId ? (
-                <>
-                  {technique.escapeVideoId && (
-                    <View style={styles.videoSwitchWrap}>
-                      <SegmentedControl
-                        options={VIDEO_SWITCH_OPTIONS}
-                        value={videoMode}
-                        onChange={setVideoMode}
-                      />
-                    </View>
-                  )}
-                  <YoutubeVideoPlayer
-                    ref={playerRef}
-                    videoId={activeVideoId}
-                    marks={activeMarks}
-                  />
-                </>
+                <YoutubeVideoPlayer
+                  ref={playerRef}
+                  videoId={activeVideoId}
+                  marks={activeMarks}
+                  pinned={isVideoPinned}
+                  onTogglePin={() => setIsVideoPinned((p) => !p)}
+                />
               ) : (
                 <View
                   style={[
@@ -163,10 +205,18 @@ export default function TechniqueDetailScreen() {
         </View>
 
         {/* 스크롤 본문 */}
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={styles.scrollBody}>
+          {/* 탈출법 영상 전환 (고정 영역 압축을 위해 본문 최상단 배치) */}
+          {technique.escapeVideoId && (
+            <View style={styles.videoSwitchWrap}>
+              <SegmentedControl
+                options={VIDEO_SWITCH_OPTIONS}
+                value={videoMode}
+                onChange={setVideoMode}
+              />
+            </View>
+          )}
+
           {/* 기술 머리말 */}
           <View style={styles.titleBlock}>
             <View style={styles.badgeLine}>
@@ -281,7 +331,7 @@ export default function TechniqueDetailScreen() {
                     <Pressable
                       key={`${idx}-${stepText}`}
                       disabled={!mark}
-                      onPress={() => mark && playerRef.current?.jumpTo(mark.at)}
+                      onPress={() => mark && handleStepJump(mark.at)}
                       style={({ pressed }) => [
                         styles.stepItem,
                         {
@@ -514,9 +564,9 @@ export default function TechniqueDetailScreen() {
             </CollapsibleSection>
           )}
 
-          {/* 안전 · 공식 출처 */}
+          {/* 안전 · 참고 출처 */}
           {guide && (
-            <CollapsibleSection title="안전 · 공식 출처" icon="document-text-outline" count={sources.length}>
+            <CollapsibleSection title="안전 · 참고 출처" icon="document-text-outline" count={sources.length}>
               {guide.safety.forUke.length > 0 && (
                 <View style={styles.subGroup}>
                   <Text style={[styles.subLabel, { color: colors.textSecondary }]}>받는 쪽 안전</Text>
@@ -566,76 +616,57 @@ export default function TechniqueDetailScreen() {
             </CollapsibleSection>
           )}
 
-          {/* 비교하기 CTA */}
-          <View
-            style={[
-              styles.compareCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            {confusable && (
-              <>
-                <Text style={[styles.compareLabel, { color: colors.accent }]}>
-                  헷갈리는 기술과 비교
-                </Text>
-                <Text style={[styles.compareNames, { color: colors.text }]}>
-                  {orderedFor(confusable, technique.id)
-                    .map((tid) => byId(tid)?.ko ?? tid)
-                    .join(' · ')}
-                </Text>
-                {confusable.differences[0] && (
-                  <Text
-                    style={[styles.comparePreview, { color: colors.textSecondary }]}
-                    numberOfLines={2}
-                  >
-                    {hideHanjaInParens(confusable.differences[0].text)}
-                  </Text>
-                )}
-                <Pressable
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push({
-                      pathname: '/compare',
-                      params: { ids: orderedFor(confusable, technique.id).join(',') },
-                    });
-                  }}
-                  style={({ pressed }) => [
-                    styles.comparePrimaryBtn,
-                    { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-                  ]}
-                >
-                  <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
-                  <Text style={[styles.comparePrimaryText, { color: colors.onAccent }]}>
-                    나란히 비교하기
-                  </Text>
-                </Pressable>
-              </>
-            )}
-
-            <Pressable
-              onPress={() => {
-                void Haptics.selectionAsync();
-                router.push({
-                  pathname: '/pick-technique',
-                  params: { mode: 'compare', baseId: technique.id },
-                });
-              }}
-              style={({ pressed }) => [
-                styles.compareSecondaryBtn,
-                { backgroundColor: colors.bg, borderColor: colors.border, opacity: pressed ? 0.78 : 1 },
+          {/* 헷갈리는 기술 비교 카드 (혼동 묶음이 있을 때만 맥락 추천 노출) */}
+          {confusable && (
+            <View
+              style={[
+                styles.compareCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
               ]}
             >
-              <Text style={[styles.compareSecondaryText, { color: colors.text }]}>
-                다른 기술과 비교하기
+              <Text style={[styles.compareLabel, { color: colors.accent }]}>
+                헷갈리는 기술과 비교
               </Text>
-            </Pressable>
-          </View>
+              <Text style={[styles.compareNames, { color: colors.text }]}>
+                {orderedFor(confusable, technique.id)
+                  .map((tid) => byId(tid)?.ko ?? tid)
+                  .join(' · ')}
+              </Text>
+              {confusable.differences[0] && (
+                <Text
+                  style={[styles.comparePreview, { color: colors.textSecondary }]}
+                  numberOfLines={2}
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {hideHanjaInParens(confusable.differences[0].text)}
+                </Text>
+              )}
+              <Pressable
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({
+                    pathname: '/compare',
+                    params: { ids: orderedFor(confusable, technique.id).join(',') },
+                  });
+                }}
+                style={({ pressed }) => [
+                  styles.comparePrimaryBtn,
+                  { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
+                <Text style={[styles.comparePrimaryText, { color: colors.onAccent }]}>
+                  나란히 비교하기
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           <Text style={[styles.attributionNote, { color: colors.textTertiary }]}>
             시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
           </Text>
-        </ScrollView>
-      </View>
+        </View>
+      </ScrollView>
     </>
   );
 }
@@ -644,10 +675,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  heroWrap: {},
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  scrollContent: {
+    paddingBottom: 40,
+  },
+  heroWrap: {
+    zIndex: 2,
+  },
   videoSwitchWrap: {
-    paddingHorizontal: SPACE.lg,
-    paddingBottom: SPACE.sm,
+    paddingBottom: SPACE.xs,
   },
   noVideoHeader: {
     height: 132,
@@ -666,10 +706,9 @@ const styles = StyleSheet.create({
   noVideoNote: {
     fontSize: 13,
   },
-  scroll: {
+  scrollBody: {
     padding: SPACE.lg,
     gap: SPACE.md,
-    paddingBottom: 40,
   },
   titleBlock: {
     gap: 6,

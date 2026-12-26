@@ -21,6 +21,8 @@ interface PreferencesContextValue {
   // 비교 탭에서 슬롯 A/B를 선택할 때 화면 간 전달용 (영구 저장 불필요)
   compareSlots: { a?: string; b?: string };
   setCompareSlot: (slot: 'a' | 'b', id: string) => void;
+  swapCompareSlots: () => void;
+  clearCompareSlot: (slot: 'a' | 'b') => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -101,6 +103,18 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     setCompareSlots((prev) => ({ ...prev, [slot]: id }));
   }, []);
 
+  const swapCompareSlots = useCallback(() => {
+    setCompareSlots((prev) => ({ a: prev.b, b: prev.a }));
+  }, []);
+
+  const clearCompareSlot = useCallback((slot: 'a' | 'b') => {
+    setCompareSlots((prev) => {
+      const next = { ...prev };
+      delete next[slot];
+      return next;
+    });
+  }, []);
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       loaded,
@@ -114,8 +128,22 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       clearRecent,
       compareSlots,
       setCompareSlot,
+      swapCompareSlots,
+      clearCompareSlot,
     }),
-    [loaded, prefs, recordRecent, toggleBookmark, isBookmarked, updateVideoPrefs, clearRecent, compareSlots, setCompareSlot],
+    [
+      loaded,
+      prefs,
+      recordRecent,
+      toggleBookmark,
+      isBookmarked,
+      updateVideoPrefs,
+      clearRecent,
+      compareSlots,
+      setCompareSlot,
+      swapCompareSlots,
+      clearCompareSlot,
+    ],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

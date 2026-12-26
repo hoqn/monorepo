@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.hoqn.judoapp",
-      "supportsTablet": true
+      "supportsTablet": false
     },
     "android": {
       "package": "com.hoqn.judoapp",

@@ -11,34 +11,43 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { TECHNIQUES, byId, searchTechniques } from '@/data/techniques';
+import { similarTechniques } from '@/lib/similar-names';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function PickTechniqueScreen() {
-  const { mode, slot, baseId } = useLocalSearchParams<{
+  const { mode, slot, baseId, excludeId } = useLocalSearchParams<{
     mode?: 'slot' | 'compare';
     slot?: 'a' | 'b';
     baseId?: string;
+    excludeId?: string;
   }>();
   const colors = useThemeColors();
   const { recentIds, setCompareSlot } = usePreferences();
   const [query, setQuery] = useState('');
 
+  const excluded = excludeId ?? baseId;
   const trimmed = query.trim();
   const list = useMemo(() => {
     const base = trimmed ? searchTechniques(trimmed) : TECHNIQUES;
-    return baseId ? base.filter((t) => t.id !== baseId) : base;
-  }, [trimmed, baseId]);
+    return excluded ? base.filter((t) => t.id !== excluded) : base;
+  }, [trimmed, excluded]);
+
+  const similar = useMemo(() => {
+    if (!trimmed || list.length > 0) return [];
+    const pool = excluded ? TECHNIQUES.filter((t) => t.id !== excluded) : TECHNIQUES;
+    return similarTechniques(trimmed, pool, 4);
+  }, [trimmed, list.length, excluded]);
 
   const recentList = useMemo(
     () =>
       recentIds
-        .filter((id) => id !== baseId)
+        .filter((id) => id !== excluded)
         .map(byId)
         .filter((t): t is NonNullable<typeof t> => t !== undefined)
         .slice(0, 5),
-    [recentIds, baseId],
+    [recentIds, excluded],
   );
 
   const handleSelect = (id: string) => {
@@ -123,17 +132,49 @@ export default function PickTechniqueScreen() {
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
             {trimmed ? `검색 결과 ${list.length}개` : `전체 기술 ${list.length}개`}
           </Text>
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {list.map((t, idx) => (
-              <TechniqueRow
-                key={t.id}
-                technique={t}
-                compact
-                onPress={() => handleSelect(t.id)}
-                showDivider={idx < list.length - 1}
-              />
-            ))}
-          </View>
+          {list.length > 0 ? (
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {list.map((t, idx) => (
+                <TechniqueRow
+                  key={t.id}
+                  technique={t}
+                  compact
+                  onPress={() => handleSelect(t.id)}
+                  showDivider={idx < list.length - 1}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.emptyWrap}>
+              <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Ionicons name="search-outline" size={26} color={colors.textTertiary} />
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  「{trimmed}」 검색 결과가 없어요
+                </Text>
+                <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
+                  다른 이름, 일본어 발음, 초성(ㅇㄷㄹ)으로 찾아보세요.
+                </Text>
+              </View>
+              {similar.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                    비슷한 기술을 찾으셨나요?
+                  </Text>
+                  <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    {similar.map((t, idx) => (
+                      <TechniqueRow
+                        key={t.id}
+                        technique={t}
+                        compact
+                        onPress={() => handleSelect(t.id)}
+                        showDivider={idx < similar.length - 1}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
         </View>
       </ScrollView>
     </>
@@ -195,5 +236,24 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
+  },
+  emptyWrap: {
+    gap: SPACE.lg,
+  },
+  emptyCard: {
+    borderRadius: RADIUS.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.xl,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  emptySub: {
+    fontSize: 13,
+    textAlign: 'center',
   },
 });

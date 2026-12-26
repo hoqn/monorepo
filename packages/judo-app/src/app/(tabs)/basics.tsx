@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL, type TermCategory } from '@/data/glossary-types';
+import { searchTerms } from '@/lib/unified-search';
+import { GlossedText } from '@/components/GlossedText';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
@@ -62,18 +64,9 @@ export default function BasicsScreen() {
   );
 
   const filteredTerms = useMemo(() => {
-    const q = termQuery.trim().toLowerCase();
-    return TERMS.filter((t) => {
-      if (termCat !== 'all' && t.category !== termCat) return false;
-      if (!q) return true;
-      return (
-        t.term.toLowerCase().includes(q) ||
-        (t.japanese?.toLowerCase().includes(q) ?? false) ||
-        (t.romaji?.toLowerCase().includes(q) ?? false) ||
-        t.shortDefinition.toLowerCase().includes(q) ||
-        (t.aliases?.some((a) => a.toLowerCase().includes(q)) ?? false)
-      );
-    });
+    const categoryTerms = termCat === 'all' ? TERMS : TERMS.filter((t) => t.category === termCat);
+    const q = termQuery.trim();
+    return q ? searchTerms(q, categoryTerms) : categoryTerms;
   }, [termQuery, termCat]);
 
   return (
@@ -142,9 +135,10 @@ export default function BasicsScreen() {
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
-              <Text style={[styles.fDesc, { color: colors.textSecondary }]}>
-                {selectedFundamental.description}
-              </Text>
+              <GlossedText
+                text={selectedFundamental.description}
+                style={[styles.fDesc, { color: colors.textSecondary }]}
+              />
             </View>
 
             <View
@@ -177,7 +171,10 @@ export default function BasicsScreen() {
                         {seg.romaji}
                       </Text>
                     </View>
-                    <Text style={[styles.segNote, { color: colors.textSecondary }]}>{seg.note}</Text>
+                    <GlossedText
+                      text={seg.note}
+                      style={[styles.segNote, { color: colors.textSecondary }]}
+                    />
                   </View>
                 </View>
               ))}
@@ -195,7 +192,11 @@ export default function BasicsScreen() {
                   <Text style={[styles.tipsTitle, { color: colors.amber }]}>기억할 점</Text>
                 </View>
                 {selectedFundamental.tips.map((tip) => (
-                  <Text key={tip} style={[styles.tipItem, { color: colors.text }]}>
+                  <Text
+                    key={tip}
+                    style={[styles.tipItem, { color: colors.text }]}
+                    lineBreakStrategyIOS="hangul-word"
+                  >
                     • {tip}
                   </Text>
                 ))}

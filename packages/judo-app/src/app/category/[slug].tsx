@@ -1,29 +1,65 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { TECHNIQUES } from '@/data/techniques';
+import { Ionicons } from '@expo/vector-icons';
+import { CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { categoryMetaOf } from '@/data/categories';
+import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
+
+type CoreFilter = 'all' | 'throw' | 'grapple';
 
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const colors = useThemeColors();
-  const meta = slug ? categoryMetaOf(slug) : undefined;
+  const { bookmarkIds } = usePreferences();
+  const isCoreView = slug === 'core';
+  const isBookmarksView = slug === 'bookmarks';
+  const meta = !isCoreView && !isBookmarksView && slug ? categoryMetaOf(slug) : undefined;
   const [coreOnly, setCoreOnly] = useState(false);
+  const [coreGroup, setCoreGroup] = useState<CoreFilter>('all');
 
-  const items = useMemo(
-    () => TECHNIQUES.filter((t) => t.category === slug),
-    [slug],
+  useEffect(() => {
+    setCoreOnly(false);
+    setCoreGroup('all');
+  }, [slug]);
+
+  const items = useMemo(() => {
+    if (isCoreView) return CORE_TECHNIQUES;
+    if (isBookmarksView) {
+      return bookmarkIds
+        .map(byId)
+        .filter((t): t is NonNullable<typeof t> => t !== undefined);
+    }
+    return TECHNIQUES.filter((t) => t.category === slug);
+  }, [isCoreView, isBookmarksView, bookmarkIds, slug]);
+
+  const hasCore = useMemo(() => !isCoreView && !isBookmarksView && items.some((t) => t.isCore), [
+    isCoreView,
+    isBookmarksView,
+    items,
+  ]);
+  const throwCount = useMemo(
+    () => items.filter((t) => groupOf(t.category) === '메치기').length,
+    [items],
   );
-  const hasCore = useMemo(() => items.some((t) => t.isCore), [items]);
-  const visible = useMemo(
-    () => (coreOnly ? items.filter((t) => t.isCore) : items),
-    [coreOnly, items],
+  const grappleCount = useMemo(
+    () => items.filter((t) => groupOf(t.category) === '굳히기').length,
+    [items],
   );
 
-  if (!meta) {
+  const visible = useMemo(() => {
+    if (isCoreView) {
+      if (coreGroup === 'throw') return items.filter((t) => groupOf(t.category) === '메치기');
+      if (coreGroup === 'grapple') return items.filter((t) => groupOf(t.category) === '굳히기');
+      return items;
+    }
+    return coreOnly ? items.filter((t) => t.isCore) : items;
+  }, [isCoreView, coreGroup, coreOnly, items]);
+
+  if (!isCoreView && !isBookmarksView && !meta) {
     return (
       <View style={[styles.missing, { backgroundColor: colors.bg }]}>
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
@@ -33,11 +69,17 @@ export default function CategoryScreen() {
     );
   }
 
-  const tint = categoryTint(colors, meta.slug);
+  const headerTitle = isCoreView
+    ? '입문 핵심 기술'
+    : isBookmarksView
+      ? '즐겨찾기'
+      : meta!.label;
+
+  const tint = meta ? categoryTint(colors, meta.slug) : null;
 
   return (
     <>
-      <Stack.Screen options={{ title: meta.label }} />
+      <Stack.Screen options={{ title: headerTitle }} />
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.bg }}
         contentInsetAdjustmentBehavior="automatic"
@@ -49,18 +91,71 @@ export default function CategoryScreen() {
             { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          <View style={[styles.kanjiChip, { backgroundColor: tint.bg }]}>
-            <Text style={[styles.kanjiText, { color: tint.fg }]}>{meta.kanji}</Text>
-          </View>
+          {isCoreView ? (
+            <View style={[styles.kanjiChip, { backgroundColor: colors.accentSoft }]}>
+              <Text style={[styles.kanjiText, { color: colors.accent }]}>핵심</Text>
+            </View>
+          ) : isBookmarksView ? (
+            <View style={[styles.kanjiChip, { backgroundColor: colors.amberSoft }]}>
+              <Ionicons name="bookmark" size={16} color={colors.amber} />
+            </View>
+          ) : (
+            <View style={[styles.kanjiChip, { backgroundColor: tint!.bg }]}>
+              <Text style={[styles.kanjiText, { color: tint!.fg }]}>{meta!.kanji}</Text>
+            </View>
+          )}
           <View style={styles.bannerBody}>
             <Text style={[styles.bannerTitle, { color: colors.text }]}>
-              {meta.group} · {meta.count}개
+              {isCoreView
+                ? `입문 핵심 · ${items.length}개`
+                : isBookmarksView
+                  ? `즐겨찾기 · ${items.length}개`
+                  : `${meta!.group} · ${meta!.count}개`}
             </Text>
             <Text style={[styles.bannerSub, { color: colors.textSecondary }]}>
-              {meta.subtitle}
+              {isCoreView
+                ? '유도를 시작할 때 가장 먼저 익히면 좋은 기술'
+                : isBookmarksView
+                  ? '저장해 둔 기술을 한 번에 꺼내 봐요'
+                  : meta!.subtitle}
             </Text>
           </View>
         </View>
+
+        {isCoreView && (
+          <View style={styles.filterRow}>
+            {[
+              { label: `전체 ${items.length}`, active: coreGroup === 'all', value: 'all' as const },
+              { label: `메치기 ${throwCount}`, active: coreGroup === 'throw', value: 'throw' as const },
+              { label: `굳히기 ${grappleCount}`, active: coreGroup === 'grapple', value: 'grapple' as const },
+            ].map((chip) => (
+              <Pressable
+                key={chip.value}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setCoreGroup(chip.value);
+                }}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: chip.active ? colors.accent : colors.surface,
+                    borderColor: chip.active ? colors.accent : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    { color: chip.active ? colors.onAccent : colors.textSecondary },
+                  ]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {chip.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         {hasCore && (
           <View style={styles.filterRow}>
@@ -91,6 +186,7 @@ export default function CategoryScreen() {
                     styles.filterText,
                     { color: chip.active ? colors.onAccent : colors.textSecondary },
                   ]}
+                  maxFontSizeMultiplier={1.2}
                 >
                   {chip.label}
                 </Text>
@@ -99,21 +195,57 @@ export default function CategoryScreen() {
           </View>
         )}
 
-        <View
-          style={[
-            styles.listCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          {visible.map((tech, idx) => (
-            <TechniqueRow
-              key={tech.id}
-              technique={tech}
-              href={`/technique/${tech.id}`}
-              showDivider={idx < visible.length - 1}
-            />
-          ))}
-        </View>
+        {isBookmarksView && visible.length === 0 ? (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.emptyIcon, { backgroundColor: colors.amberSoft }]}>
+              <Ionicons name="bookmark-outline" size={24} color={colors.amber} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              아직 즐겨찾기한 기술이 없어요
+            </Text>
+            <Text
+              style={[styles.emptySub, { color: colors.textSecondary }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
+              기술 상세 우측 상단 북마크를 눌러 저장해 보세요.
+            </Text>
+            <Pressable
+              onPress={() => {
+                void Haptics.selectionAsync();
+                router.push('/category/core');
+              }}
+              style={({ pressed }) => [
+                styles.emptyCta,
+                { backgroundColor: colors.accent, opacity: pressed ? 0.82 : 1 },
+              ]}
+            >
+              <Text style={[styles.emptyCtaText, { color: colors.onAccent }]}>
+                입문 핵심 보러 가기
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.listCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {visible.map((tech, idx) => (
+              <TechniqueRow
+                key={tech.id}
+                technique={tech}
+                href={`/technique/${tech.id}`}
+                showDivider={idx < visible.length - 1}
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </>
   );
@@ -137,6 +269,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   kanjiText: {
     fontSize: 15,
@@ -155,6 +289,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACE.sm,
   },
   filterChip: {
@@ -173,6 +308,43 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
+  },
+  emptyCard: {
+    borderRadius: RADIUS.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.xxl,
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptySub: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  emptyCta: {
+    marginTop: SPACE.sm,
+    height: 42,
+    paddingHorizontal: SPACE.xl,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCtaText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   missing: {
     flex: 1,

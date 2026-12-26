@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,17 +21,18 @@ import {
 } from '@/data/techniques';
 import { GRAPPLE_CATEGORIES, THROW_CATEGORIES, type CategoryMeta } from '@/data/categories';
 import { guideFor } from '@/data/technique-guides';
-import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
+import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { usePressScale } from '@/lib/use-press-scale';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
-import { OVERLAY_PILL, RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const HERO_POOL = CORE_TECHNIQUES.filter((t) => Boolean(t.videoId));
 const THROW_COUNT = THROW_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
 const GRAPPLE_COUNT = GRAPPLE_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
+const CORE_RAIL_LIMIT = 6;
 
 function pickFeaturedTechnique(): Technique | undefined {
   if (HERO_POOL.length === 0) return CORE_TECHNIQUES[0];
@@ -40,25 +40,69 @@ function pickFeaturedTechnique(): Technique | undefined {
   return HERO_POOL[dayIndex % HERO_POOL.length];
 }
 
-function FeaturedHeroCard({ technique }: { technique: Technique }) {
+function QuickStartCard({
+  icon,
+  iconBg,
+  iconColor,
+  title,
+  subtitle,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  iconBg: string;
+  iconColor: string;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}) {
   const colors = useThemeColors();
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.max(240, width - SPACE.lg * 2);
-  const thumbHeight = Math.round((cardWidth * 9) / 16);
+  const { scale, onPressIn, onPressOut } = usePressScale(0.965);
+
+  return (
+    <Pressable
+      style={styles.startSlot}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        onPress();
+      }}
+    >
+      <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+        <View style={StyleSheet.flatten([styles.startCard, { backgroundColor: colors.surface }])}>
+          <View style={[styles.startIconBox, { backgroundColor: iconBg }]}>
+            <Ionicons name={icon} size={18} color={iconColor} />
+          </View>
+          <View style={styles.startTextBlock}>
+            <Text style={[styles.startTitle, { color: colors.text }]} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text
+              style={[styles.startSub, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
+          </View>
+          <View
+            pointerEvents="none"
+            style={[styles.cardBorder, { borderColor: colors.border }]}
+          />
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function CompactFeaturedCard({ technique }: { technique: Technique }) {
+  const colors = useThemeColors();
   const tint = groupTint(colors, groupOf(technique.category));
-  const [thumbStage, setThumbStage] = useState<'hd' | 'mq' | 'failed'>('hd');
   const { scale, onPressIn, onPressOut } = usePressScale(0.975);
+  const [thumbFailed, setThumbFailed] = useState(false);
 
   useEffect(() => {
-    setThumbStage('hd');
+    setThumbFailed(false);
   }, [technique.videoId]);
-
-  const thumbUri =
-    technique.videoId && thumbStage !== 'failed'
-      ? thumbStage === 'hd'
-        ? youtubeHqThumbnailUrl(technique.videoId)
-        : youtubeThumbnailUrl(technique.videoId)
-      : null;
 
   const summary = useMemo(() => {
     const raw = guideFor(technique.id)?.glance ?? glanceFromTechnique(technique);
@@ -66,102 +110,60 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
   }, [technique]);
 
   return (
-    <View style={styles.heroWrap}>
-      <Link href={`/technique/${technique.id}`} asChild>
-        <Pressable
-          style={{ width: cardWidth }}
-          onPressIn={onPressIn}
-          onPressOut={onPressOut}
-          onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-        >
-          <Animated.View style={{ transform: [{ scale }] }}>
-            <Link.AppleZoom>
-              <View
-                collapsable={false}
-                style={StyleSheet.flatten([
-                  styles.heroCard,
-                  {
-                    width: cardWidth,
-                    backgroundColor: colors.surface,
-                  },
-                ])}
-              >
-                <View
-                  style={[
-                    styles.heroThumbBox,
-                    { width: cardWidth, height: thumbHeight, backgroundColor: tint.bg },
-                  ]}
-                >
-                  {thumbUri ? (
-                    <Image
-                      source={{ uri: thumbUri }}
-                      style={StyleSheet.absoluteFill}
-                      resizeMode="cover"
-                      onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
-                    />
-                  ) : (
-                    <Text style={[styles.heroKanjiFallback, { color: tint.fg }]}>
-                      {technique.kanji}
-                    </Text>
-                  )}
-                  <View style={styles.heroEyebrowPill}>
-                    <View style={[styles.heroEyebrowDot, { backgroundColor: colors.amber }]} />
-                    <Text style={styles.heroEyebrowText} maxFontSizeMultiplier={1.15}>
-                      오늘의 핵심 기술
-                    </Text>
-                  </View>
-                  {technique.videoId && (
-                    <View style={styles.heroPlayBadge}>
-                      <Ionicons name="play" size={16} color={OVERLAY_PILL.fg} />
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.heroBody}>
-                  <View style={styles.heroMetaRow}>
-                    <View style={styles.heroMetaLeft}>
-                      <View style={[styles.heroCatBadge, { backgroundColor: tint.bg }]}>
-                        <Text style={[styles.heroCatText, { color: tint.fg }]}>
-                          {CATEGORY_LABEL[technique.category]}
-                        </Text>
-                      </View>
-                      <Text style={[styles.heroJp, { color: colors.textSecondary }]} numberOfLines={1}>
-                        {technique.jp}
-                      </Text>
-                    </View>
-                    <Text style={[styles.heroKanji, { color: colors.textTertiary }]}>
-                      {technique.kanji}
-                    </Text>
-                  </View>
-
-                  <View style={styles.heroTitleRow}>
-                    <Text style={[styles.heroTitle, { color: colors.text }]} numberOfLines={1}>
-                      {technique.ko}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-                  </View>
-
-                  {summary.length > 0 && (
-                    <Text
-                      style={[styles.heroSummary, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {summary}
-                    </Text>
-                  )}
-                </View>
-
-                <View
-                  pointerEvents="none"
-                  style={[styles.heroBorder, { borderColor: colors.border }]}
+    <Link href={`/technique/${technique.id}`} asChild>
+      <Pressable
+        style={styles.featuredPressable}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+      >
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <View
+            style={StyleSheet.flatten([
+              styles.featuredRow,
+              { backgroundColor: colors.surface },
+            ])}
+          >
+            <View style={[styles.featuredThumb, { backgroundColor: tint.bg }]}>
+              {technique.videoId && !thumbFailed ? (
+                <Image
+                  source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  onError={() => setThumbFailed(true)}
                 />
-              </View>
-            </Link.AppleZoom>
-          </Animated.View>
-        </Pressable>
-      </Link>
-    </View>
+              ) : (
+                <Text style={[styles.featuredKanji, { color: tint.fg }]}>
+                  {technique.kanji.slice(0, 2)}
+                </Text>
+              )}
+            </View>
+            <View style={styles.featuredBody}>
+              <Text style={[styles.featuredEyebrow, { color: colors.amber }]}>
+                오늘의 추천
+              </Text>
+              <Text style={[styles.featuredTitle, { color: colors.text }]} numberOfLines={1}>
+                {technique.ko} · {CATEGORY_LABEL[technique.category]}
+              </Text>
+              {summary.length > 0 && (
+                <Text
+                  style={[styles.featuredSub, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {summary}
+                </Text>
+              )}
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+            <View
+              pointerEvents="none"
+              style={[styles.cardBorder, { borderColor: colors.border }]}
+            />
+          </View>
+        </Animated.View>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -251,6 +253,8 @@ export default function ExploreScreen() {
     () => bookmarkIds.map(byId).filter((t): t is NonNullable<typeof t> => t !== undefined),
     [bookmarkIds],
   );
+  const isReturning = recentTechniques.length > 0 || bookmarkedTechniques.length > 0;
+  const corePreview = useMemo(() => CORE_TECHNIQUES.slice(0, CORE_RAIL_LIMIT), []);
 
   const openTechnique = (id: string) => {
     void Haptics.selectionAsync();
@@ -264,95 +268,123 @@ export default function ExploreScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
       >
+        {/* 상단 헤더 */}
         <View style={styles.header}>
-          <Text style={[styles.largeTitle, { color: colors.text }]}>유도 도감</Text>
+          <View style={styles.headerRow}>
+            <Text style={[styles.largeTitle, { color: colors.text }]}>유도 도감</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="앱 정보 및 영상 설정"
+              hitSlop={10}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                router.push('/app-info');
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={24}
+                color={colors.textSecondary}
+              />
+            </Pressable>
+          </View>
           <Text style={[styles.totalBadge, { color: colors.textSecondary }]}>
             메치기 {THROW_COUNT} · 굳히기 {GRAPPLE_COUNT} · 총 {TECHNIQUES.length}개 기술
           </Text>
         </View>
 
-        {/* 오늘의 핵심 기술 히어로 */}
-        {featured && <FeaturedHeroCard technique={featured} />}
-
-        {/* 최근 본 기술 */}
-        {recentTechniques.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>최근 본 기술</Text>
-              <Pressable onPress={clearRecent} hitSlop={8}>
-                <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>지우기</Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hRail}
-            >
-              {recentTechniques.map((t) => (
-                <TechniqueThumbCard key={t.id} technique={t} width={160} />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* 즐겨찾기 */}
-        {bookmarkedTechniques.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>즐겨찾기</Text>
-              <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-                {bookmarkedTechniques.length}
-              </Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRail}
-            >
-              {bookmarkedTechniques.map((t) => (
-                <Pressable
-                  key={t.id}
-                  onPress={() => openTechnique(t.id)}
-                  style={({ pressed }) => [
-                    styles.bookmarkChip,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
+        {/* 상태 기반 빠른 진입 */}
+        {isReturning ? (
+          <>
+            {bookmarkedTechniques.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>즐겨찾기</Text>
+                  <Pressable
+                    hitSlop={8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      router.push('/category/bookmarks');
+                    }}
+                    style={styles.sectionLink}
+                  >
+                    <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>
+                      전체 보기
+                    </Text>
+                    <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipRail}
                 >
-                  <Ionicons name="bookmark" size={14} color={colors.amber} />
-                  <Text style={[styles.bookmarkChipText, { color: colors.text }]}>{t.ko}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
+                  {bookmarkedTechniques.map((t) => (
+                    <Pressable
+                      key={t.id}
+                      onPress={() => openTechnique(t.id)}
+                      style={({ pressed }) => [
+                        styles.bookmarkChip,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="bookmark" size={14} color={colors.amber} />
+                      <Text style={[styles.bookmarkChipText, { color: colors.text }]}>{t.ko}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            {recentTechniques.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>최근 본 기술</Text>
+                  <Pressable onPress={clearRecent} hitSlop={8}>
+                    <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>
+                      지우기
+                    </Text>
+                  </Pressable>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.hRail}
+                >
+                  {recentTechniques.map((t) => (
+                    <TechniqueThumbCard key={t.id} technique={t} width={152} />
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+          </>
+        ) : (
+          <View style={styles.startRow}>
+            <QuickStartCard
+              icon="body-outline"
+              iconBg={colors.amberSoft}
+              iconColor={colors.amber}
+              title="낙법부터 시작"
+              subtitle="다치지 않는 기초"
+              onPress={() =>
+                router.push({ pathname: '/(tabs)/basics', params: { fundamentalId: 'ukemi' } })
+              }
+            />
+            <QuickStartCard
+              icon="star-outline"
+              iconBg={colors.accentSoft}
+              iconColor={colors.accent}
+              title={`입문 핵심 ${CORE_TECHNIQUES.length}기술`}
+              subtitle="가장 먼저 볼 기술"
+              onPress={() => router.push('/category/core')}
+            />
           </View>
         )}
-
-        {/* 입문 핵심 기술 */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>입문 핵심 기술</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-              {CORE_TECHNIQUES.length}
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hRail}
-          >
-            {CORE_TECHNIQUES.map((t) => (
-              <TechniqueThumbCard
-                key={t.id}
-                technique={t}
-                width={188}
-                showCoreBadge={false}
-              />
-            ))}
-          </ScrollView>
-        </View>
 
         {/* 메치기 분류 */}
         <View style={styles.section}>
@@ -381,6 +413,49 @@ export default function ExploreScreen() {
           </View>
           <CategoryGrid items={GRAPPLE_CATEGORIES} />
         </View>
+
+        {/* 입문 핵심 기술 (상위 6개 + 전체 보기) */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              입문 핵심 {CORE_TECHNIQUES.length}기술
+            </Text>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                router.push('/category/core');
+              }}
+              style={styles.sectionLink}
+            >
+              <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>
+                전체 {CORE_TECHNIQUES.length}개 보기
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hRail}
+          >
+            {corePreview.map((t) => (
+              <TechniqueThumbCard
+                key={t.id}
+                technique={t}
+                width={176}
+                showCoreBadge={false}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* 오늘의 추천 (컴팩트 1줄) */}
+        {featured && (
+          <View style={styles.section}>
+            <CompactFeaturedCard technique={featured} />
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -394,6 +469,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
     gap: 4,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   largeTitle: {
     fontSize: 32,
@@ -410,115 +490,81 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
     gap: SPACE.xl,
   },
-  heroWrap: {
+  startRow: {
+    flexDirection: 'row',
     paddingHorizontal: SPACE.lg,
-    marginTop: -SPACE.xs,
+    gap: SPACE.md,
   },
-  heroCard: {
-    borderRadius: RADIUS.xl,
+  startSlot: {
+    flex: 1,
+  },
+  startCard: {
+    flex: 1,
+    minHeight: 86,
+    borderRadius: RADIUS.lg,
     borderCurve: 'continuous',
     overflow: 'hidden',
-  },
-  heroBorder: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: RADIUS.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  heroThumbBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  heroKanjiFallback: {
-    fontSize: 40,
-    fontWeight: '800',
-    opacity: 0.85,
-  },
-  heroEyebrowPill: {
-    position: 'absolute',
-    left: SPACE.md,
-    top: SPACE.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: OVERLAY_PILL.badgeBg,
-  },
-  heroEyebrowDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  heroEyebrowText: {
-    color: OVERLAY_PILL.fg,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  heroPlayBadge: {
-    position: 'absolute',
-    right: SPACE.md,
-    bottom: SPACE.md,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: OVERLAY_PILL.playBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 2,
-  },
-  heroBody: {
-    padding: SPACE.lg,
-    gap: 6,
-  },
-  heroMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: SPACE.md + 2,
     justifyContent: 'space-between',
     gap: SPACE.sm,
   },
-  heroMetaLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    flex: 1,
-  },
-  heroCatBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  startIconBox: {
+    width: 32,
+    height: 32,
     borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  heroCatText: {
+  startTextBlock: {
+    gap: 2,
+  },
+  startTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  startSub: {
+    fontSize: 12,
+  },
+  featuredPressable: {
+    paddingHorizontal: SPACE.lg,
+  },
+  featuredRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACE.md,
+    borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    gap: SPACE.md,
+  },
+  featuredThumb: {
+    width: 64,
+    height: 48,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featuredKanji: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  featuredBody: {
+    flex: 1,
+    gap: 2,
+  },
+  featuredEyebrow: {
     fontSize: 11,
     fontWeight: '700',
   },
-  heroJp: {
-    fontSize: 13,
-    fontWeight: '500',
-    flexShrink: 1,
+  featuredTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  heroKanji: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.sm,
-    marginTop: 2,
-  },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    flex: 1,
-  },
-  heroSummary: {
-    fontSize: 14,
-    lineHeight: 20,
+  featuredSub: {
+    fontSize: 12.5,
   },
   section: {
     gap: SPACE.md,
@@ -528,6 +574,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACE.lg,
+  },
+  sectionLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   groupTitleRow: {
     flexDirection: 'row',

@@ -70,6 +70,15 @@ export default function RootLayout() {
                 headerShown: false,
               }}
             />
+            <Stack.Screen
+              name="app-info"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.55, 0.85],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
           </Stack>
         </PreferencesProvider>
       </SafeAreaProvider>

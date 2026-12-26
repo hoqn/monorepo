@@ -1,32 +1,42 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import type { SearchBarCommands } from 'react-native-screens';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { CORE_TECHNIQUES, byId } from '@/data/techniques';
+import { byId } from '@/data/techniques';
+import { CATEGORIES } from '@/data/categories';
+import { CONFUSABLES } from '@/data/confusables';
 import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { searchAll } from '@/lib/unified-search';
+import { hideHanjaInParens } from '@/lib/glance';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 const SUGGESTED_KEYWORDS = [
-  '업어치기',
+  'ㅇㄷㄹ',
+  '허벅다리후리기',
   '안뒤축',
   '구즈시',
-  '쓰리테',
-  '낙법',
   '후방낙법',
+  '업어치기',
   '누르기',
 ];
 
 export default function UnifiedSearchScreen() {
+  const { q } = useLocalSearchParams<{ q?: string }>();
   const colors = useThemeColors();
   const { recentIds, clearRecent } = usePreferences();
   const searchBarRef = useRef<SearchBarCommands | null>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(typeof q === 'string' ? q : '');
+
+  useEffect(() => {
+    if (typeof q === 'string' && q.length > 0) {
+      setQuery(q);
+      searchBarRef.current?.setText(q);
+    }
+  }, [q]);
 
   const trimmed = query.trim();
   const results = useMemo(() => searchAll(trimmed), [trimmed]);
@@ -36,7 +46,11 @@ export default function UnifiedSearchScreen() {
     results.fundamentals.length > 0;
 
   const recentTechniques = useMemo(
-    () => recentIds.map(byId).filter((t): t is NonNullable<typeof t> => t !== undefined),
+    () =>
+      recentIds
+        .map(byId)
+        .filter((t): t is NonNullable<typeof t> => t !== undefined)
+        .slice(0, 6),
     [recentIds],
   );
 
@@ -85,7 +99,7 @@ export default function UnifiedSearchScreen() {
       >
         {trimmed.length === 0 ? (
           <>
-            {/* 추천 검색어 */}
+            {/* 추천 검색어 + 검색 팁 */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, styles.px, { color: colors.text }]}>
                 추천 검색어
@@ -109,9 +123,15 @@ export default function UnifiedSearchScreen() {
                   </Pressable>
                 ))}
               </View>
+              <Text
+                style={[styles.searchTip, styles.px, { color: colors.textSecondary }]}
+                lineBreakStrategyIOS="hangul-word"
+              >
+                초성(ㅇㄷㄹ), 도장 별칭, 오타, 일본어 발음으로 바로 찾을 수 있어요.
+              </Text>
             </View>
 
-            {/* 최근 본 기술 */}
+            {/* 최근 본 기술 (컴팩트 칩 최대 6개) */}
             {recentTechniques.length > 0 && (
               <View style={styles.section}>
                 <View style={[styles.sectionHeader, styles.px]}>
@@ -125,32 +145,126 @@ export default function UnifiedSearchScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.hRail}
+                  contentContainerStyle={styles.chipRail}
                 >
                   {recentTechniques.map((t) => (
-                    <TechniqueThumbCard key={t.id} technique={t} width={156} />
+                    <Pressable
+                      key={t.id}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        void Haptics.selectionAsync();
+                        router.push(`/technique/${t.id}`);
+                      }}
+                      style={({ pressed }) => [
+                        styles.recentChip,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="time-outline" size={13} color={colors.textTertiary} />
+                      <Text style={[styles.recentChipText, { color: colors.text }]}>{t.ko}</Text>
+                    </Pressable>
                   ))}
                 </ScrollView>
               </View>
             )}
 
-            {/* 입문 핵심 기술 */}
+            {/* 빠른 분류 이동 */}
             <View style={styles.section}>
-              <View style={[styles.sectionHeader, styles.px]}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>입문 핵심 기술</Text>
-                <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-                  {CORE_TECHNIQUES.length}
-                </Text>
+              <Text style={[styles.sectionTitle, styles.px, { color: colors.text }]}>
+                빠른 분류 이동
+              </Text>
+              <View style={[styles.chipWrap, styles.px]}>
+                {CATEGORIES.map((cat) => {
+                  const tint = categoryTint(colors, cat.slug);
+                  return (
+                    <Pressable
+                      key={cat.slug}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        void Haptics.selectionAsync();
+                        router.push(`/category/${cat.slug}`);
+                      }}
+                      style={({ pressed }) => [
+                        styles.catChip,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={[styles.catDot, { backgroundColor: tint.fg }]} />
+                      <Text style={[styles.catChipLabel, { color: colors.text }]}>{cat.label}</Text>
+                      <Text style={[styles.catChipCount, { color: colors.textTertiary }]}>
+                        {cat.count}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.hRail}
-              >
-                {CORE_TECHNIQUES.map((t) => (
-                  <TechniqueThumbCard key={t.id} technique={t} width={160} />
-                ))}
-              </ScrollView>
+            </View>
+
+            {/* 자주 헷갈리는 기술 */}
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, styles.px, { color: colors.text }]}>
+                자주 헷갈리는 기술
+              </Text>
+              <View style={styles.px}>
+                <View
+                  style={[
+                    styles.listCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  {CONFUSABLES.map((group, idx) => {
+                    const names = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
+                    const preview = group.differences[0]?.text
+                      ? hideHanjaInParens(group.differences[0].text)
+                      : '';
+                    return (
+                      <Pressable
+                        key={group.ids.join('-')}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          router.push({ pathname: '/compare', params: { ids: group.ids.join(',') } });
+                        }}
+                        style={({ pressed }) => [
+                          styles.confuseRow,
+                          {
+                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                            borderBottomColor: colors.border,
+                            borderBottomWidth:
+                              idx < CONFUSABLES.length - 1 ? StyleSheet.hairlineWidth : 0,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+                          <Ionicons name="git-compare-outline" size={16} color={colors.accent} />
+                        </View>
+                        <View style={styles.itemBody}>
+                          <Text style={[styles.confuseTitle, { color: colors.text }]} numberOfLines={1}>
+                            {names}
+                          </Text>
+                          {preview.length > 0 && (
+                            <Text
+                              style={[styles.itemDesc, { color: colors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {preview}
+                            </Text>
+                          )}
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
             </View>
           </>
         ) : (
@@ -355,7 +469,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
   },
   section: {
-    gap: SPACE.md,
+    gap: SPACE.sm + 2,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -393,9 +507,60 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  hRail: {
+  searchTip: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  chipRail: {
     paddingHorizontal: SPACE.lg,
+    gap: SPACE.sm,
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  recentChipText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  catDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  catChipLabel: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  catChipCount: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  confuseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     gap: SPACE.md,
+  },
+  confuseTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   resultsWrap: {
     paddingHorizontal: SPACE.lg,

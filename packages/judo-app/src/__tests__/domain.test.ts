@@ -161,3 +161,30 @@ describe('firstPlayStart helper', () => {
     expect(firstPlayStart(introSkipFor('VoktcQAxEPg'), false)).toBe(0);
   });
 });
+
+describe('UX flow helpers', () => {
+  it('finds related techniques for a glossary term up to the limit', async () => {
+    const { relatedTechniquesForTerm } = await import('@/lib/unified-search');
+    const kuzushi = TERMS.find((t) => t.id === 'kuzushi') ?? TERMS.find((t) => t.term.includes('무너뜨리기'));
+    expect(kuzushi).toBeDefined();
+    const hits = relatedTechniquesForTerm(kuzushi!, 3);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.length).toBeLessThanOrEqual(3);
+  });
+
+  it('scopes searchTerms to filtered term categories', async () => {
+    const { searchTerms } = await import('@/lib/unified-search');
+    const ukemiTerms = TERMS.filter((t) => t.category === 'ukemi');
+    const hits = searchTerms('낙법', ukemiTerms);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((t) => t.category === 'ukemi')).toBe(true);
+  });
+
+  it('supports pairwise step comparisons across 3-item confusable groups', () => {
+    const trio = CONFUSABLES.find((g) => g.ids.length >= 3);
+    expect(trio).toBeDefined();
+    const [a, b, c] = trio!.ids.map((id) => byId(id)!);
+    expect(buildStepCompareRows(a, c).length).toBeGreaterThan(0);
+    expect(buildStepCompareRows(b, c).length).toBeGreaterThan(0);
+  });
+});

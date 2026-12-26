@@ -65,6 +65,10 @@ interface YoutubeVideoPlayerProps {
   horizontalInset?: number;
   /** rounded card 안인지 (true면 모서리 둥글게) */
   rounded?: boolean;
+  /** 상단 고정 상태(외부 컨트롤 독의 핀 토글 버튼용) */
+  pinned?: boolean;
+  /** 전달 시 컨트롤 줄 우측에 핀 토글 버튼을 렌더링한다 */
+  onTogglePin?: () => void;
 }
 
 interface PlayerEvent {
@@ -189,7 +193,10 @@ function buildEmbedHtml(videoId: string, start: number, mediaBg: string): string
 }
 
 export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVideoPlayerProps>(
-  function YoutubeVideoPlayer({ videoId, marks, badgeLabel, horizontalInset = 0, rounded = false }, ref) {
+  function YoutubeVideoPlayer(
+    { videoId, marks, badgeLabel, horizontalInset = 0, rounded = false, pinned, onTogglePin },
+    ref,
+  ) {
     const colors = useThemeColors();
     const { width } = useWindowDimensions();
     const { videoPrefs, updateVideoPrefs } = usePreferences();
@@ -755,10 +762,37 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
           >
             <Ionicons
               name={videoPrefs.muted ? 'volume-mute-outline' : 'volume-high-outline'}
-              size={18}
+              size={17}
               color={videoPrefs.muted ? colors.textSecondary : colors.accent}
             />
           </Pressable>
+
+          {onTogglePin && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={pinned ? '영상 상단 고정 해제' : '영상 상단 고정'}
+              hitSlop={4}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                onTogglePin();
+              }}
+              style={({ pressed }) => [
+                styles.ctrlIconBtn,
+                {
+                  backgroundColor: pinned ? colors.accentSoft : colors.surfaceSecondary,
+                  borderColor: pinned ? colors.accent : 'transparent',
+                  borderWidth: 1,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name={pinned ? 'pin' : 'pin-outline'}
+                size={16}
+                color={pinned ? colors.accent : colors.textSecondary}
+              />
+            </Pressable>
+          )}
 
           <Pressable
             accessibilityRole="button"
@@ -770,7 +804,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Ionicons name="open-outline" size={17} color={colors.textSecondary} />
+            <Ionicons name="open-outline" size={16} color={colors.textSecondary} />
           </Pressable>
         </View>
 
@@ -880,7 +914,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.xs + 2,
+    paddingTop: 4,
     gap: SPACE.sm,
   },
   statusText: {
@@ -900,7 +934,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.xs + 2,
+    paddingTop: 2,
     gap: SPACE.sm,
   },
   timeText: {
@@ -911,7 +945,7 @@ const styles = StyleSheet.create({
   },
   barTouch: {
     flex: 1,
-    height: 28,
+    height: 24,
     justifyContent: 'center',
   },
   barTrack: {
@@ -942,37 +976,37 @@ const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACE.md + 2,
-    paddingVertical: SPACE.xs + 1,
-    gap: 5,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 4,
+    gap: 4,
   },
   ctrlBtnPrimary: {
-    width: 40,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctrlBtn: {
-    minWidth: 38,
-    height: 38,
-    paddingHorizontal: 6,
+    minWidth: 34,
+    height: 36,
+    paddingHorizontal: 5,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctrlBtnWide: {
-    height: 38,
-    paddingHorizontal: 8,
+    height: 36,
+    paddingHorizontal: 7,
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
   },
   ctrlIconBtn: {
-    width: 36,
-    height: 38,
+    width: 34,
+    height: 36,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -984,16 +1018,16 @@ const styles = StyleSheet.create({
   },
   shortcutRow: {
     paddingHorizontal: SPACE.lg,
-    paddingTop: 2,
-    paddingBottom: SPACE.sm,
+    paddingTop: 0,
+    paddingBottom: 6,
     gap: SPACE.sm,
   },
   shortcutChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    height: 36,
+    paddingHorizontal: 11,
+    height: 32,
     borderRadius: RADIUS.pill,
   },
   shortcutText: {
