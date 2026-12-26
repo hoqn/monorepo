@@ -144,3 +144,9 @@
   - [TechniqueRow.tsx](src/components/TechniqueRow.tsx): 리스트 행에서 `<Link.AppleZoom>` 및 `collapsable={false}` 제거.
   - [index.tsx](src/app/(tabs)/index.tsx): `CategoryGrid` 카드에서 `<Link.AppleZoom>` 제거 (`borderCurve: 'continuous'` + `cardBorder` 유지).
   - [compare.tsx](src/app/(tabs)/compare.tsx) & [compare/index.tsx](src/app/compare/index.tsx): 비교 묶음 카드에서 `<Link.AppleZoom>`, 비교 상세에서 `<Link.AppleZoomTarget>` 및 미사용 `Link` import 제거.
+
+## 2026-12-27 · 홈 화면 비주얼 고도화 (히어로 카드 · 입문 레일 · 한자 워터마크 분류 카드)
+- **HD 썸네일 헬퍼** ([video-scenes.ts](src/data/video-scenes.ts)): `youtubeHqThumbnailUrl` (`maxresdefault.jpg`) 추가 (실패 시 `mqdefault.jpg` → 한자 폴백 3단계).
+- **오늘의 핵심 기술 히어로 카드** ([index.tsx](src/app/(tabs)/index.tsx)): 영상 보유 입문 핵심 기술 중 날짜 기반 고정 선택(`pickFeaturedTechnique`)으로 16:9 대형 에디토리얼 카드 배치. `Link.AppleZoom` + `borderCurve: 'continuous'` + 분리 `heroBorder` 유지, 상단 `오늘의 핵심 기술` 필·우하단 재생 배지·하단 분류/원어/한자/요약 2줄 구성. 헤더 하단에는 `메치기 · 굳히기 · 총 개수` 요약 추가.
+- **입문 핵심 레일 카드 개선** ([TechniqueThumbCard.tsx](src/components/TechniqueThumbCard.tsx)): HD 썸네일 폴백, 분류 마이크로 라벨 + 기술명(`15pt`) + `일본어 · 한자` 타이포 위계 정비, `showCoreBadge` prop 추가(입문 핵심 레일은 중복 배지 숨김, 카드 폭 `188pt`).
+- **분류 카드 무드 업그레이드** ([index.tsx](src/app/(tabs)/index.tsx)): 메치기/굳히기 섹션 헤더에 그룹 컬러 도트 및 개수 표시, 각 분류 카드 우하단에 은은한 첫 글자 한자 워터마크(`opacity` 라이트 `0.06` / 다크 `0.09`), `minHeight: 124`, 개수+셰브론 정렬. *(색상 토큰 `colors.ts`는 요청에 따라 미변경)*

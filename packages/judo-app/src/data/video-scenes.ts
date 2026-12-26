@@ -69,6 +69,10 @@ export function youtubeThumbnailUrl(videoId: string): string {
   return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 }
 
+export function youtubeHqThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+}
+
 export function youtubeWatchUrl(videoId: string, startSeconds = 0): string {
   const s = Math.floor(Math.max(0, startSeconds));
   return s > 0 ? `https://www.youtube.com/watch?v=${videoId}&t=${s}s` : `https://www.youtube.com/watch?v=${videoId}`;

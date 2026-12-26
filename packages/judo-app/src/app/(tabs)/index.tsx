@@ -1,14 +1,163 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { CORE_TECHNIQUES, TECHNIQUES, byId } from '@/data/techniques';
+import {
+  CATEGORY_LABEL,
+  CORE_TECHNIQUES,
+  TECHNIQUES,
+  byId,
+  groupOf,
+} from '@/data/techniques';
 import { GRAPPLE_CATEGORIES, THROW_CATEGORIES, type CategoryMeta } from '@/data/categories';
+import { guideFor } from '@/data/technique-guides';
+import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
+import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
-import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
+import type { Technique } from '@/types';
+
+const HERO_POOL = CORE_TECHNIQUES.filter((t) => Boolean(t.videoId));
+const THROW_COUNT = THROW_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
+const GRAPPLE_COUNT = GRAPPLE_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
+
+function pickFeaturedTechnique(): Technique | undefined {
+  if (HERO_POOL.length === 0) return CORE_TECHNIQUES[0];
+  const dayIndex = Math.floor(Date.now() / 86_400_000);
+  return HERO_POOL[dayIndex % HERO_POOL.length];
+}
+
+function FeaturedHeroCard({ technique }: { technique: Technique }) {
+  const colors = useThemeColors();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(240, width - SPACE.lg * 2);
+  const thumbHeight = Math.round((cardWidth * 9) / 16);
+  const tint = groupTint(colors, groupOf(technique.category));
+  const [thumbStage, setThumbStage] = useState<'hd' | 'mq' | 'failed'>('hd');
+
+  useEffect(() => {
+    setThumbStage('hd');
+  }, [technique.videoId]);
+
+  const thumbUri =
+    technique.videoId && thumbStage !== 'failed'
+      ? thumbStage === 'hd'
+        ? youtubeHqThumbnailUrl(technique.videoId)
+        : youtubeThumbnailUrl(technique.videoId)
+      : null;
+
+  const summary = useMemo(() => {
+    const raw = guideFor(technique.id)?.glance ?? glanceFromTechnique(technique);
+    return raw ? hideHanjaInParens(raw) : '';
+  }, [technique]);
+
+  return (
+    <View style={styles.heroWrap}>
+      <Link href={`/technique/${technique.id}`} asChild>
+        <Pressable
+          style={{ width: cardWidth }}
+          onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+        >
+          {({ pressed }) => (
+            <Link.AppleZoom>
+              <View
+                collapsable={false}
+                style={StyleSheet.flatten([
+                  styles.heroCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: colors.surface,
+                    opacity: pressed ? 0.92 : 1,
+                  },
+                ])}
+              >
+                <View
+                  style={[
+                    styles.heroThumbBox,
+                    { width: cardWidth, height: thumbHeight, backgroundColor: tint.bg },
+                  ]}
+                >
+                  {thumbUri ? (
+                    <Image
+                      source={{ uri: thumbUri }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                      onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
+                    />
+                  ) : (
+                    <Text style={[styles.heroKanjiFallback, { color: tint.fg }]}>
+                      {technique.kanji}
+                    </Text>
+                  )}
+                  <View style={styles.heroEyebrowPill}>
+                    <View style={[styles.heroEyebrowDot, { backgroundColor: colors.amber }]} />
+                    <Text style={styles.heroEyebrowText}>오늘의 핵심 기술</Text>
+                  </View>
+                  {technique.videoId && (
+                    <View style={styles.heroPlayBadge}>
+                      <Ionicons name="play" size={16} color="#FFFFFF" />
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.heroBody}>
+                  <View style={styles.heroMetaRow}>
+                    <View style={styles.heroMetaLeft}>
+                      <View style={[styles.heroCatBadge, { backgroundColor: tint.bg }]}>
+                        <Text style={[styles.heroCatText, { color: tint.fg }]}>
+                          {CATEGORY_LABEL[technique.category]}
+                        </Text>
+                      </View>
+                      <Text style={[styles.heroJp, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {technique.jp}
+                      </Text>
+                    </View>
+                    <Text style={[styles.heroKanji, { color: colors.textTertiary }]}>
+                      {technique.kanji}
+                    </Text>
+                  </View>
+
+                  <View style={styles.heroTitleRow}>
+                    <Text style={[styles.heroTitle, { color: colors.text }]} numberOfLines={1}>
+                      {technique.ko}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                  </View>
+
+                  {summary.length > 0 && (
+                    <Text
+                      style={[styles.heroSummary, { color: colors.textSecondary }]}
+                      numberOfLines={2}
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {summary}
+                    </Text>
+                  )}
+                </View>
+
+                <View
+                  pointerEvents="none"
+                  style={[styles.heroBorder, { borderColor: colors.border }]}
+                />
+              </View>
+            </Link.AppleZoom>
+          )}
+        </Pressable>
+      </Link>
+    </View>
+  );
+}
 
 function CategoryGrid({ items }: { items: CategoryMeta[] }) {
   const colors = useThemeColors();
@@ -29,21 +178,36 @@ function CategoryGrid({ items }: { items: CategoryMeta[] }) {
                     },
                   ])}
                 >
+                  <Text
+                    pointerEvents="none"
+                    style={[
+                      styles.catWatermark,
+                      { color: tint.fg, opacity: colors.isDark ? 0.09 : 0.06 },
+                    ]}
+                  >
+                    {cat.kanji.charAt(0)}
+                  </Text>
                   <View style={styles.catTop}>
                     <View style={[styles.catKanjiPill, { backgroundColor: tint.bg }]}>
                       <Text style={[styles.catKanji, { color: tint.fg }]}>{cat.kanji}</Text>
                     </View>
-                    <Text style={[styles.catCount, { color: colors.textTertiary }]}>
-                      {cat.count}
+                    <View style={styles.catCountRow}>
+                      <Text style={[styles.catCount, { color: colors.textTertiary }]}>
+                        {cat.count}
+                      </Text>
+                      <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} />
+                    </View>
+                  </View>
+                  <View style={styles.catTextBlock}>
+                    <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
+                    <Text
+                      style={[styles.catSub, { color: colors.textSecondary }]}
+                      numberOfLines={2}
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {cat.subtitle}
                     </Text>
                   </View>
-                  <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
-                  <Text
-                    style={[styles.catSub, { color: colors.textSecondary }]}
-                    numberOfLines={2}
-                  >
-                    {cat.subtitle}
-                  </Text>
                   <View
                     pointerEvents="none"
                     style={[styles.cardBorder, { borderColor: colors.border }]}
@@ -62,6 +226,7 @@ export default function ExploreScreen() {
   const colors = useThemeColors();
   const { recentIds, bookmarkIds, clearRecent } = usePreferences();
 
+  const featured = useMemo(() => pickFeaturedTechnique(), []);
   const recentTechniques = useMemo(
     () => recentIds.map(byId).filter((t): t is NonNullable<typeof t> => t !== undefined),
     [recentIds],
@@ -85,10 +250,13 @@ export default function ExploreScreen() {
       >
         <View style={styles.header}>
           <Text style={[styles.largeTitle, { color: colors.text }]}>유도 도감</Text>
-          <Text style={[styles.totalBadge, { color: colors.textTertiary }]}>
-            {TECHNIQUES.length}개 기술
+          <Text style={[styles.totalBadge, { color: colors.textSecondary }]}>
+            메치기 {THROW_COUNT} · 굳히기 {GRAPPLE_COUNT} · 총 {TECHNIQUES.length}개 기술
           </Text>
         </View>
+
+        {/* 오늘의 핵심 기술 히어로 */}
+        {featured && <FeaturedHeroCard technique={featured} />}
 
         {/* 최근 본 기술 */}
         {recentTechniques.length > 0 && (
@@ -105,7 +273,7 @@ export default function ExploreScreen() {
               contentContainerStyle={styles.hRail}
             >
               {recentTechniques.map((t) => (
-                <TechniqueThumbCard key={t.id} technique={t} width={156} />
+                <TechniqueThumbCard key={t.id} technique={t} width={160} />
               ))}
             </ScrollView>
           </View>
@@ -160,7 +328,12 @@ export default function ExploreScreen() {
             contentContainerStyle={styles.hRail}
           >
             {CORE_TECHNIQUES.map((t) => (
-              <TechniqueThumbCard key={t.id} technique={t} width={168} />
+              <TechniqueThumbCard
+                key={t.id}
+                technique={t}
+                width={188}
+                showCoreBadge={false}
+              />
             ))}
           </ScrollView>
         </View>
@@ -168,8 +341,13 @@ export default function ExploreScreen() {
         {/* 메치기 분류 */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>메치기</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>서서 기술</Text>
+            <View style={styles.groupTitleRow}>
+              <View style={[styles.groupDot, { backgroundColor: colors.throwTint }]} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>메치기</Text>
+            </View>
+            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
+              서서 기술 · {THROW_COUNT}
+            </Text>
           </View>
           <CategoryGrid items={THROW_CATEGORIES} />
         </View>
@@ -177,8 +355,13 @@ export default function ExploreScreen() {
         {/* 굳히기 분류 */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>굳히기</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>바닥 기술</Text>
+            <View style={styles.groupTitleRow}>
+              <View style={[styles.groupDot, { backgroundColor: colors.grappleTint }]} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>굳히기</Text>
+            </View>
+            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
+              바닥 기술 · {GRAPPLE_COUNT}
+            </Text>
           </View>
           <CategoryGrid items={GRAPPLE_CATEGORIES} />
         </View>
@@ -194,9 +377,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
+    gap: 4,
   },
   largeTitle: {
     fontSize: 32,
@@ -205,21 +386,142 @@ const styles = StyleSheet.create({
   },
   totalBadge: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   scroll: {
     paddingTop: SPACE.xs,
     paddingBottom: 110,
     gap: SPACE.xl,
   },
+  heroWrap: {
+    paddingHorizontal: SPACE.lg,
+    marginTop: -SPACE.xs,
+  },
+  heroCard: {
+    borderRadius: RADIUS.xl,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  heroBorder: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: RADIUS.xl,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  heroThumbBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  heroKanjiFallback: {
+    fontSize: 40,
+    fontWeight: '800',
+    opacity: 0.85,
+  },
+  heroEyebrowPill: {
+    position: 'absolute',
+    left: SPACE.md,
+    top: SPACE.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+  },
+  heroEyebrowDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  heroEyebrowText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  heroPlayBadge: {
+    position: 'absolute',
+    right: SPACE.md,
+    bottom: SPACE.md,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: 2,
+  },
+  heroBody: {
+    padding: SPACE.lg,
+    gap: 6,
+  },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+  },
+  heroMetaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    flex: 1,
+  },
+  heroCatBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  heroCatText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  heroJp: {
+    fontSize: 13,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  heroKanji: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+    marginTop: 2,
+  },
+  heroTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    flex: 1,
+  },
+  heroSummary: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
   section: {
     gap: SPACE.md,
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACE.lg,
+  },
+  groupTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  groupDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   sectionTitle: {
     fontSize: 18,
@@ -229,6 +531,7 @@ const styles = StyleSheet.create({
   sectionMeta: {
     fontSize: 13,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   sectionAction: {
     fontSize: 13,
@@ -268,11 +571,20 @@ const styles = StyleSheet.create({
   },
   catCard: {
     flex: 1,
+    minHeight: 124,
     borderRadius: RADIUS.lg,
     borderCurve: 'continuous',
     overflow: 'hidden',
     padding: SPACE.lg,
-    gap: 6,
+    justifyContent: 'space-between',
+    position: 'relative',
+  },
+  catWatermark: {
+    position: 'absolute',
+    right: -4,
+    bottom: -14,
+    fontSize: 72,
+    fontWeight: '800',
   },
   cardBorder: {
     ...StyleSheet.absoluteFill,
@@ -284,7 +596,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
   catKanjiPill: {
     paddingHorizontal: 8,
@@ -295,17 +606,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  catCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
   catCount: {
     fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  catTextBlock: {
+    gap: 3,
+    marginTop: SPACE.md,
+  },
   catTitle: {
     fontSize: 16,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   catSub: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 17,
   },
 });
