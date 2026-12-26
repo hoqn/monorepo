@@ -1,0 +1,128 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_PREFS,
+  MAX_RECENT_IDS,
+  loadPrefs,
+  savePrefs,
+  type PersistedPrefs,
+  type VideoPrefs,
+} from '@/lib/storage';
+
+interface PreferencesContextValue {
+  loaded: boolean;
+  recentIds: string[];
+  bookmarkIds: string[];
+  videoPrefs: VideoPrefs;
+  recordRecent: (id: string) => void;
+  toggleBookmark: (id: string) => boolean;
+  isBookmarked: (id: string) => boolean;
+  updateVideoPrefs: (patch: Partial<VideoPrefs>) => void;
+  clearRecent: () => void;
+  // 비교 탭에서 슬롯 A/B를 선택할 때 화면 간 전달용 (영구 저장 불필요)
+  compareSlots: { a?: string; b?: string };
+  setCompareSlot: (slot: 'a' | 'b', id: string) => void;
+}
+
+const PreferencesContext = createContext<PreferencesContextValue | null>(null);
+
+export function PreferencesProvider({ children }: { children: React.ReactNode }) {
+  const [loaded, setLoaded] = useState(false);
+  const [prefs, setPrefs] = useState<PersistedPrefs>(DEFAULT_PREFS);
+  const [compareSlots, setCompareSlots] = useState<{ a?: string; b?: string }>({});
+  const prefsRef = useRef<PersistedPrefs>(DEFAULT_PREFS);
+
+  useEffect(() => {
+    let active = true;
+    loadPrefs().then((stored) => {
+      if (!active) return;
+      prefsRef.current = stored;
+      setPrefs(stored);
+      setLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const commit = useCallback((updater: (prev: PersistedPrefs) => PersistedPrefs) => {
+    const next = updater(prefsRef.current);
+    prefsRef.current = next;
+    setPrefs(next);
+    void savePrefs(next);
+    return next;
+  }, []);
+
+  const recordRecent = useCallback(
+    (id: string) => {
+      commit((prev) => {
+        if (prev.recentIds[0] === id) return prev;
+        return {
+          ...prev,
+          recentIds: [id, ...prev.recentIds.filter((x) => x !== id)].slice(0, MAX_RECENT_IDS),
+        };
+      });
+    },
+    [commit],
+  );
+
+  const toggleBookmark = useCallback(
+    (id: string) => {
+      let added = false;
+      commit((prev) => {
+        const exists = prev.bookmarkIds.includes(id);
+        added = !exists;
+        return {
+          ...prev,
+          bookmarkIds: exists ? prev.bookmarkIds.filter((x) => x !== id) : [id, ...prev.bookmarkIds],
+        };
+      });
+      return added;
+    },
+    [commit],
+  );
+
+  const isBookmarked = useCallback((id: string) => prefs.bookmarkIds.includes(id), [prefs.bookmarkIds]);
+
+  const updateVideoPrefs = useCallback(
+    (patch: Partial<VideoPrefs>) => {
+      commit((prev) => ({
+        ...prev,
+        videoPrefs: { ...prev.videoPrefs, ...patch },
+      }));
+    },
+    [commit],
+  );
+
+  const clearRecent = useCallback(() => {
+    commit((prev) => ({ ...prev, recentIds: [] }));
+  }, [commit]);
+
+  const setCompareSlot = useCallback((slot: 'a' | 'b', id: string) => {
+    setCompareSlots((prev) => ({ ...prev, [slot]: id }));
+  }, []);
+
+  const value = useMemo<PreferencesContextValue>(
+    () => ({
+      loaded,
+      recentIds: prefs.recentIds,
+      bookmarkIds: prefs.bookmarkIds,
+      videoPrefs: prefs.videoPrefs,
+      recordRecent,
+      toggleBookmark,
+      isBookmarked,
+      updateVideoPrefs,
+      clearRecent,
+      compareSlots,
+      setCompareSlot,
+    }),
+    [loaded, prefs, recordRecent, toggleBookmark, isBookmarked, updateVideoPrefs, clearRecent, compareSlots, setCompareSlot],
+  );
+
+  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+}
+
+export function usePreferences(): PreferencesContextValue {
+  const ctx = useContext(PreferencesContext);
+  if (!ctx) throw new Error('usePreferences must be used within PreferencesProvider');
+  return ctx;
+}

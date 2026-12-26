@@ -1,0 +1,974 @@
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
+import WebView, { type WebViewMessageEvent } from 'react-native-webview';
+import type { IOSWebViewProps } from 'react-native-webview/lib/WebViewTypes';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  FRAME_STEP_SECONDS,
+  HALF_SPEED_RATE,
+  REPEAT_RATE,
+  REVEAL_AFTER_PLAYING_MS,
+  firstPlayStart,
+  formatVideoTime,
+  introSkipFor,
+  markDisplayLabel,
+  repeatRangeFor,
+  sceneAt,
+  shortcutsFor,
+  stepFrom,
+  youtubeThumbnailUrl,
+  youtubeWatchUrl,
+  type VideoMark,
+} from '@/data/video-scenes';
+import { usePreferences } from '@/context/PreferencesContext';
+import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+
+// react-native-webview v14의 generic index.d.ts가 RN 0.88 타입과 충돌해 명시적 컴포넌트 타입으로 사용한다.
+const TypedWebView = WebView as unknown as React.ComponentType<
+  IOSWebViewProps & {
+    domStorageEnabled?: boolean;
+    allowsFullscreenVideo?: boolean;
+    ref?: React.Ref<{ injectJavaScript: (js: string) => void }>;
+  }
+>;
+
+export interface YoutubeVideoPlayerHandle {
+  jumpTo: (seconds: number, options?: { pause?: boolean }) => void;
+}
+
+interface YoutubeVideoPlayerProps {
+  videoId: string;
+  marks?: { steps: readonly VideoMark[]; scenes: readonly VideoMark[] };
+  /** 시크바 위 상태 줄에 표시할 라벨(예: 기술명/탈출법). 영상 프레임 자체는 가리지 않는다. */
+  badgeLabel?: string;
+  /** true면 부모가 너비를 제한할 때 16:9 계산에서 뺀 좌우 패딩 */
+  horizontalInset?: number;
+  /** rounded card 안인지 (true면 모서리 둥글게) */
+  rounded?: boolean;
+}
+
+interface PlayerEvent {
+  type: 'ready' | 'state' | 'time' | 'error';
+  state?: number;
+  currentTime?: number;
+  duration?: number;
+  code?: number;
+}
+
+const YT_BASE_URL = 'https://www.youtube-nocookie.com';
+
+function buildEmbedHtml(videoId: string, start: number): string {
+  const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeStart = Math.max(0, Math.floor(start));
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0F172A;
+      overflow: hidden;
+    }
+    #player {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="player"></div>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    var player = null;
+    var timer = null;
+    function send(payload) {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+      }
+    }
+    function startPoll() {
+      if (timer) return;
+      timer = setInterval(function() {
+        if (!player || typeof player.getCurrentTime !== 'function') return;
+        try {
+          send({
+            type: 'time',
+            currentTime: player.getCurrentTime() || 0,
+            duration: player.getDuration() || 0
+          });
+        } catch (e) {}
+      }, 250);
+    }
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        videoId: '${safeId}',
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: {
+          playsinline: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          rel: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          autoplay: 1,
+          mute: 1,
+          start: ${safeStart},
+          origin: '${YT_BASE_URL}'
+        },
+        events: {
+          onReady: function() {
+            // iOS WKWebView 자동 재생 신뢰도를 위해 시작 전에는 음소거를 유지하고, 재생 시작 뒤 React 쪽에서 동기화한다.
+            send({
+              type: 'ready',
+              currentTime: player.getCurrentTime() || 0,
+              duration: player.getDuration() || 0
+            });
+            startPoll();
+          },
+          onStateChange: function(e) {
+            send({
+              type: 'state',
+              state: e.data,
+              currentTime: player.getCurrentTime() || 0,
+              duration: player.getDuration() || 0
+            });
+          },
+          onError: function(e) {
+            send({ type: 'error', code: e.data });
+          }
+        }
+      });
+    }
+    window.__judoCmd = function(cmd, arg1) {
+      if (!player) return;
+      try {
+        if (cmd === 'play') player.playVideo();
+        else if (cmd === 'pause') player.pauseVideo();
+        else if (cmd === 'seek') player.seekTo(arg1, true);
+        else if (cmd === 'stepSeek') {
+          player.pauseVideo();
+          player.seekTo(arg1, true);
+        }
+        else if (cmd === 'rate') player.setPlaybackRate(arg1);
+        else if (cmd === 'mute') { if (arg1) player.mute(); else player.unMute(); }
+      } catch (e) {}
+    };
+  </script>
+</body>
+</html>`;
+}
+
+export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVideoPlayerProps>(
+  function YoutubeVideoPlayer({ videoId, marks, badgeLabel, horizontalInset = 0, rounded = false }, ref) {
+    const colors = useThemeColors();
+    const { width } = useWindowDimensions();
+    const { videoPrefs, updateVideoPrefs } = usePreferences();
+    const webViewRef = useRef<{ injectJavaScript: (js: string) => void }>(null);
+
+    const playerWidth = Math.max(240, width - horizontalInset * 2);
+    // YouTube RMF 최소 플레이어 크기(200×200) 보장
+    const playerHeight = Math.max(200, Math.round((playerWidth * 9) / 16));
+
+    const skipAt = useMemo(() => introSkipFor(videoId), [videoId]);
+    const startAt = useMemo(
+      () => firstPlayStart(skipAt, videoPrefs.introSkip),
+      [skipAt, videoPrefs.introSkip],
+    );
+    const effectiveMarks = marks ?? { steps: [], scenes: [] };
+    const shortcuts = useMemo(() => shortcutsFor(effectiveMarks), [effectiveMarks]);
+    const repeatRange = useMemo(() => repeatRangeFor(effectiveMarks.steps), [effectiveMarks.steps]);
+
+    const [ready, setReady] = useState(false);
+    const [hasPlayed, setHasPlayed] = useState(false);
+    const [playing, setPlaying] = useState(false);
+    const [currentTime, setCurrentTime] = useState(startAt);
+    const [duration, setDuration] = useState(0);
+    const [errorCode, setErrorCode] = useState<number | null>(null);
+    const [repeating, setRepeating] = useState(false);
+    const [barWidth, setBarWidth] = useState(playerWidth - 32);
+    const [thumbFailed, setThumbFailed] = useState(false);
+    // 시각적 덮개 없이 0.5배속 적용 시점만 인트로 이후로 미루기 위한 플래그
+    const [introPassed, setIntroPassed] = useState(false);
+
+    const repeatingRef = useRef(repeating);
+    repeatingRef.current = repeating;
+    const readyRef = useRef(ready);
+    readyRef.current = ready;
+    const introPassedRef = useRef(introPassed);
+    introPassedRef.current = introPassed;
+    const playingRef = useRef(playing);
+    playingRef.current = playing;
+    const currentTimeRef = useRef(currentTime);
+    currentTimeRef.current = currentTime;
+    const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingJumpRef = useRef<{ seconds: number; pause: boolean } | null>(null);
+
+    const clearTimers = useCallback(() => {
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+    }, []);
+
+    // 영상이 바뀌면 상태·타이머 초기화
+    useEffect(() => {
+      clearTimers();
+      setReady(false);
+      setHasPlayed(false);
+      setPlaying(false);
+      setCurrentTime(startAt);
+      setDuration(0);
+      setErrorCode(null);
+      setRepeating(false);
+      setThumbFailed(false);
+      setIntroPassed(false);
+      introPassedRef.current = false;
+      pendingJumpRef.current = null;
+      return clearTimers;
+    }, [videoId, startAt, clearTimers]);
+
+    const runCmd = useCallback((js: string) => {
+      webViewRef.current?.injectJavaScript(`window.__judoCmd && ${js}; true;`);
+    }, []);
+
+    const performJump = useCallback(
+      (seconds: number, pause: boolean) => {
+        const clamped =
+          duration > 0 ? Math.min(Math.max(0, seconds), duration) : Math.max(0, seconds);
+        setCurrentTime(clamped);
+        if (pause) {
+          setRepeating(false);
+          setPlaying(false);
+          if (!readyRef.current) {
+            pendingJumpRef.current = { seconds: clamped, pause: true };
+            return;
+          }
+          runCmd(`window.__judoCmd('stepSeek', ${clamped})`);
+          return;
+        }
+        if (!readyRef.current) {
+          pendingJumpRef.current = { seconds: clamped, pause: false };
+          return;
+        }
+        runCmd(`window.__judoCmd('seek', ${clamped})`);
+        runCmd(`window.__judoCmd('play')`);
+        setPlaying(true);
+      },
+      [duration, runCmd],
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        jumpTo: (seconds: number, options?: { pause?: boolean }) => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          performJump(seconds, options?.pause ?? false);
+        },
+      }),
+      [performJump],
+    );
+
+    // 0.5배속은 인트로 구간이 지난 뒤(또는 정지 후) 적용해 첫 시연 진입을 늦추지 않는다.
+    useEffect(() => {
+      if (!ready) return;
+      if (!introPassed && playing && !repeating) return;
+      const rate = repeating ? REPEAT_RATE : videoPrefs.halfSpeed ? HALF_SPEED_RATE : 1;
+      runCmd(`window.__judoCmd('rate', ${rate})`);
+    }, [ready, introPassed, playing, repeating, videoPrefs.halfSpeed, runCmd]);
+
+    useEffect(() => {
+      if (!ready || !hasPlayed) return;
+      runCmd(`window.__judoCmd('mute', ${videoPrefs.muted ? 'true' : 'false'})`);
+    }, [ready, hasPlayed, videoPrefs.muted, runCmd]);
+
+    const handleMessage = useCallback(
+      (event: WebViewMessageEvent) => {
+        let data: PlayerEvent;
+        try {
+          data = JSON.parse(event.nativeEvent.data) as PlayerEvent;
+        } catch {
+          return;
+        }
+
+        if (data.type === 'ready') {
+          setReady(true);
+          if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
+          if (pendingJumpRef.current) {
+            const { seconds, pause } = pendingJumpRef.current;
+            pendingJumpRef.current = null;
+            if (pause) {
+              runCmd(`window.__judoCmd('stepSeek', ${seconds})`);
+              setPlaying(false);
+            } else {
+              runCmd(`window.__judoCmd('seek', ${seconds})`);
+              runCmd(`window.__judoCmd('play')`);
+            }
+          } else {
+            runCmd(`window.__judoCmd('play')`);
+          }
+          return;
+        }
+
+        if (data.type === 'state') {
+          if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
+          if (typeof data.currentTime === 'number') setCurrentTime(data.currentTime);
+
+          // YT.PlayerState: 1 PLAYING, 2 PAUSED, 0 ENDED
+          if (data.state === 1) {
+            setHasPlayed(true);
+            setPlaying(true);
+            if (!introPassedRef.current && !revealTimerRef.current) {
+              revealTimerRef.current = setTimeout(() => {
+                revealTimerRef.current = null;
+                introPassedRef.current = true;
+                setIntroPassed(true);
+              }, REVEAL_AFTER_PLAYING_MS);
+            }
+          } else if (data.state === 2) {
+            setPlaying(false);
+          } else if (data.state === 0) {
+            const loopStart =
+              repeatingRef.current && repeatRange
+                ? repeatRange.start
+                : videoPrefs.introSkip
+                  ? skipAt
+                  : 0;
+            runCmd(`window.__judoCmd('seek', ${loopStart})`);
+            runCmd(`window.__judoCmd('play')`);
+            setCurrentTime(loopStart);
+            setPlaying(true);
+          }
+          return;
+        }
+
+        if (data.type === 'time') {
+          if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
+          if (typeof data.currentTime === 'number') {
+            setCurrentTime(data.currentTime);
+            if (repeatingRef.current && repeatRange && data.currentTime >= repeatRange.end) {
+              runCmd(`window.__judoCmd('seek', ${repeatRange.start})`);
+              setCurrentTime(repeatRange.start);
+            }
+          }
+          return;
+        }
+
+        if (data.type === 'error') {
+          setErrorCode(data.code ?? -1);
+          setPlaying(false);
+        }
+      },
+      [repeatRange, runCmd, skipAt, videoPrefs.introSkip],
+    );
+
+    const togglePlay = useCallback(() => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (playing) {
+        setRepeating(false);
+        runCmd(`window.__judoCmd('pause')`);
+        setPlaying(false);
+      } else {
+        if (!ready) return;
+        runCmd(`window.__judoCmd('play')`);
+        setPlaying(true);
+      }
+    }, [playing, ready, runCmd]);
+
+    const handleStepFrame = useCallback(
+      (delta: number) => {
+        void Haptics.selectionAsync();
+        performJump(stepFrom(currentTimeRef.current, delta), true);
+      },
+      [performJump],
+    );
+
+    const toggleHalfSpeed = useCallback(() => {
+      void Haptics.selectionAsync();
+      setRepeating(false);
+      updateVideoPrefs({ halfSpeed: !videoPrefs.halfSpeed });
+    }, [updateVideoPrefs, videoPrefs.halfSpeed]);
+
+    const toggleRepeat = useCallback(() => {
+      if (!repeatRange) return;
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (repeating) {
+        setRepeating(false);
+      } else {
+        setRepeating(true);
+        runCmd(`window.__judoCmd('rate', ${REPEAT_RATE})`);
+        runCmd(`window.__judoCmd('seek', ${repeatRange.start})`);
+        runCmd(`window.__judoCmd('play')`);
+        setCurrentTime(repeatRange.start);
+        setPlaying(true);
+      }
+    }, [repeatRange, repeating, runCmd]);
+
+    const toggleMute = useCallback(() => {
+      void Haptics.selectionAsync();
+      updateVideoPrefs({ muted: !videoPrefs.muted });
+    }, [updateVideoPrefs, videoPrefs.muted]);
+
+    const handleBarLayout = useCallback((e: LayoutChangeEvent) => {
+      const w = e.nativeEvent.layout.width;
+      if (w > 0) setBarWidth(w);
+    }, []);
+
+    const handleScrub = useCallback(
+      (e: GestureResponderEvent) => {
+        if (duration <= 0 || barWidth <= 0) return;
+        const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / barWidth));
+        const target = ratio * duration;
+        setRepeating(false);
+        setCurrentTime(target);
+        if (playingRef.current) {
+          runCmd(`window.__judoCmd('seek', ${target})`);
+        } else {
+          runCmd(`window.__judoCmd('stepSeek', ${target})`);
+        }
+      },
+      [barWidth, duration, runCmd],
+    );
+
+    const activeScene = !playing ? sceneAt(effectiveMarks.scenes, currentTime) : undefined;
+    const progressRatio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+    const html = useMemo(
+      () => buildEmbedHtml(videoId, startAt),
+      // videoId 변경 시에만 WebView HTML 재생성 (음소거/속도는 재생 시작 뒤 injectJavaScript로 제어)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [videoId],
+    );
+
+    return (
+      <View
+        style={[
+          styles.wrapper,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+          rounded && {
+            borderRadius: RADIUS.lg,
+            overflow: 'hidden',
+            borderBottomWidth: 0,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        {/* 16:9 비디오 프레임 — YouTube RMF 준수: 플레이어 앞에 어떠한 덮개도 두지 않음 */}
+        <View style={{ width: playerWidth, height: playerHeight, backgroundColor: colors.mediaBg }}>
+          {errorCode === null ? (
+            <>
+              {/* 포스터 썸네일은 플레이어 뒤(아래 층)에만 두어 로딩 전 배경으로만 사용 */}
+              {!hasPlayed && !thumbFailed && (
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Image
+                    source={{ uri: youtubeThumbnailUrl(videoId) }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                    onError={() => setThumbFailed(true)}
+                  />
+                </View>
+              )}
+              <TypedWebView
+                key={videoId}
+                ref={webViewRef}
+                source={{ html, baseUrl: YT_BASE_URL }}
+                style={styles.webview}
+                originWhitelist={['*']}
+                allowsInlineMediaPlayback
+                mediaPlaybackRequiresUserAction={false}
+                javaScriptEnabled
+                domStorageEnabled
+                scrollEnabled={false}
+                bounces={false}
+                allowsFullscreenVideo={false}
+                onMessage={handleMessage}
+                onError={() => setErrorCode(-2)}
+              />
+            </>
+          ) : (
+            <View style={styles.errorBox}>
+              {!thumbFailed && (
+                <Image
+                  source={{ uri: youtubeThumbnailUrl(videoId) }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  onError={() => setThumbFailed(true)}
+                />
+              )}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+              <Ionicons name="videocam-off-outline" size={28} color="#FFFFFF" />
+              <Text style={styles.errorTitle}>앱 안에서 영상을 열지 못했어요</Text>
+              <Text style={styles.errorSub}>
+                오류 코드 {errorCode} · 오프라인이거나 임베드가 제한될 수 있어요
+              </Text>
+              <Pressable
+                style={[styles.openYtBtn, { backgroundColor: colors.accent }]}
+                onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
+              >
+                <Ionicons name="logo-youtube" size={16} color="#FFFFFF" />
+                <Text style={styles.openYtBtnText}>YouTube에서 열기</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+
+        {/* 영상 밖 상태 줄 (장면 이름 · 라벨) */}
+        {(activeScene || badgeLabel) && (
+          <View style={styles.statusRow}>
+            {activeScene ? (
+              <Text style={[styles.statusText, { color: colors.textSecondary }]} numberOfLines={1}>
+                현재 장면 · {markDisplayLabel(activeScene.label)}
+              </Text>
+            ) : (
+              <View />
+            )}
+            {badgeLabel && (
+              <View style={[styles.statusPill, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.statusPillText, { color: colors.textSecondary }]}>
+                  {badgeLabel}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* 커스텀 시크바 */}
+        <View style={styles.scrubRow}>
+          <Text style={[styles.timeText, { color: colors.textSecondary }]}>
+            {formatVideoTime(currentTime)}
+          </Text>
+          <View
+            style={styles.barTouch}
+            onLayout={handleBarLayout}
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderGrant={handleScrub}
+            onResponderMove={handleScrub}
+          >
+            <View style={[styles.barTrack, { backgroundColor: colors.surfaceSecondary }]}>
+              <View
+                style={[
+                  styles.barFill,
+                  {
+                    backgroundColor: repeating ? colors.amber : colors.accent,
+                    width: `${progressRatio * 100}%`,
+                  },
+                ]}
+              />
+              {duration > 0 &&
+                effectiveMarks.scenes.map((m, idx) => (
+                  <View
+                    key={`sc-${idx}-${m.at}`}
+                    style={[
+                      styles.sceneTick,
+                      {
+                        left: `${Math.min(99, (m.at / duration) * 100)}%`,
+                        backgroundColor: colors.textTertiary,
+                      },
+                    ]}
+                  />
+                ))}
+              {duration > 0 &&
+                effectiveMarks.steps.map((m, idx) => (
+                  <View
+                    key={`st-${idx}-${m.at}`}
+                    style={[
+                      styles.stepDot,
+                      {
+                        left: `${Math.min(98, (m.at / duration) * 100)}%`,
+                        backgroundColor: colors.amber,
+                        borderColor: colors.surface,
+                      },
+                    ]}
+                  />
+                ))}
+            </View>
+          </View>
+          <Text style={[styles.timeText, { color: colors.textSecondary, textAlign: 'right' }]}>
+            {duration > 0 ? formatVideoTime(duration) : '--:--'}
+          </Text>
+        </View>
+
+        {/* 엄지 컨트롤 줄 */}
+        <View style={styles.controlsRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={playing ? '일시정지' : '재생'}
+            hitSlop={4}
+            onPress={togglePlay}
+            style={({ pressed }) => [
+              styles.ctrlBtnPrimary,
+              { backgroundColor: colors.accent, opacity: pressed ? 0.8 : ready ? 1 : 0.5 },
+            ]}
+          >
+            <Ionicons name={playing ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="0.2초 뒤로"
+            hitSlop={4}
+            onPress={() => handleStepFrame(-FRAME_STEP_SECONDS)}
+            style={({ pressed }) => [
+              styles.ctrlBtn,
+              { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text style={[styles.ctrlBtnText, { color: colors.text }]}>−0.2</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="0.2초 앞으로"
+            hitSlop={4}
+            onPress={() => handleStepFrame(FRAME_STEP_SECONDS)}
+            style={({ pressed }) => [
+              styles.ctrlBtn,
+              { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text style={[styles.ctrlBtnText, { color: colors.text }]}>+0.2</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={videoPrefs.halfSpeed ? '0.5배속 끄기' : '0.5배속 켜기'}
+            hitSlop={4}
+            onPress={toggleHalfSpeed}
+            style={({ pressed }) => [
+              styles.ctrlBtn,
+              {
+                backgroundColor:
+                  videoPrefs.halfSpeed && !repeating
+                    ? colors.accentSoft
+                    : colors.surfaceSecondary,
+                borderColor: videoPrefs.halfSpeed && !repeating ? colors.accent : 'transparent',
+                borderWidth: 1,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.ctrlBtnText,
+                { color: videoPrefs.halfSpeed && !repeating ? colors.accent : colors.text },
+              ]}
+            >
+              0.5x
+            </Text>
+          </Pressable>
+
+          {repeatRange && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="짓기에서 걸기까지 반복"
+              hitSlop={4}
+              onPress={toggleRepeat}
+              style={({ pressed }) => [
+                styles.ctrlBtnWide,
+                {
+                  backgroundColor: repeating ? colors.amberSoft : colors.surfaceSecondary,
+                  borderColor: repeating ? colors.amber : 'transparent',
+                  borderWidth: 1,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="repeat" size={15} color={repeating ? colors.amber : colors.text} />
+              <Text style={[styles.ctrlBtnText, { color: repeating ? colors.amber : colors.text }]}>
+                반복
+              </Text>
+            </Pressable>
+          )}
+
+          <View style={{ flex: 1 }} />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={videoPrefs.muted ? '소리 켜기' : '음소거'}
+            hitSlop={4}
+            onPress={toggleMute}
+            style={({ pressed }) => [
+              styles.ctrlIconBtn,
+              { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Ionicons
+              name={videoPrefs.muted ? 'volume-mute-outline' : 'volume-high-outline'}
+              size={18}
+              color={videoPrefs.muted ? colors.textSecondary : colors.accent}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="YouTube에서 열기"
+            hitSlop={4}
+            onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
+            style={({ pressed }) => [
+              styles.ctrlIconBtn,
+              { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Ionicons name="open-outline" size={17} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+
+        {/* 단계 · 장면 바로가기 칩 줄 */}
+        {shortcuts.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.shortcutRow}
+          >
+            {shortcuts.map((m) => {
+              const isStep = m.kind === 'step';
+              const isNear = Math.abs(currentTime - m.at) < 0.6;
+              return (
+                <Pressable
+                  key={`${m.kind}-${m.at}-${m.label}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    performJump(m.at, false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.shortcutChip,
+                    {
+                      backgroundColor: isNear
+                        ? isStep
+                          ? colors.amberSoft
+                          : colors.accentSoft
+                        : colors.surfaceSecondary,
+                      borderColor: isNear ? (isStep ? colors.amber : colors.accent) : 'transparent',
+                      borderWidth: 1,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={isStep ? 'locate-outline' : 'play-skip-forward-outline'}
+                    size={13}
+                    color={isStep ? colors.amber : colors.accent}
+                  />
+                  <Text
+                    style={[
+                      styles.shortcutText,
+                      { color: isNear ? (isStep ? colors.amber : colors.accent) : colors.text },
+                    ]}
+                  >
+                    {markDisplayLabel(m.label)}
+                  </Text>
+                  <Text style={[styles.shortcutTime, { color: colors.textTertiary }]}>
+                    {formatVideoTime(m.at).replace(/\.0$/, '')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+    );
+  },
+);
+
+const styles = StyleSheet.create({
+  wrapper: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  webview: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  errorBox: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACE.xl,
+    gap: SPACE.xs,
+  },
+  errorTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  errorSub: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  openYtBtn: {
+    marginTop: SPACE.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: RADIUS.pill,
+  },
+  openYtBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.xs + 2,
+    gap: SPACE.sm,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  scrubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.xs + 2,
+    gap: SPACE.sm,
+  },
+  timeText: {
+    width: 44,
+    fontSize: 11,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  barTouch: {
+    flex: 1,
+    height: 28,
+    justifyContent: 'center',
+  },
+  barTrack: {
+    height: 4,
+    borderRadius: 2,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  barFill: {
+    height: 4,
+    borderRadius: 2,
+  },
+  sceneTick: {
+    position: 'absolute',
+    width: 2,
+    height: 8,
+    borderRadius: 1,
+    marginLeft: -1,
+  },
+  stepDot: {
+    position: 'absolute',
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    marginLeft: -4.5,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACE.md + 2,
+    paddingVertical: SPACE.xs + 1,
+    gap: 5,
+  },
+  ctrlBtnPrimary: {
+    width: 40,
+    height: 38,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctrlBtn: {
+    minWidth: 38,
+    height: 38,
+    paddingHorizontal: 6,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctrlBtnWide: {
+    height: 38,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  ctrlIconBtn: {
+    width: 36,
+    height: 38,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctrlBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  shortcutRow: {
+    paddingHorizontal: SPACE.lg,
+    paddingTop: 2,
+    paddingBottom: SPACE.sm,
+    gap: SPACE.sm,
+  },
+  shortcutChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: RADIUS.pill,
+  },
+  shortcutText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  shortcutTime: {
+    fontSize: 11,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+});

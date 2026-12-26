@@ -1,5 +1,6 @@
 packages:
   - "packages/*"
+  - "!packages/judo-app"
 
 # @astryxdesign/core의 .d.ts는 react 타입을 import하지만 @types/react를 peer로 선언하지 않는다.
 # 선언이 없으면 .pnpm/node_modules에 끌어올려진 버전(다른 패키지가 쓰는 React 18 타입)을 집어

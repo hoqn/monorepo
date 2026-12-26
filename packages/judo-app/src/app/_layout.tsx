@@ -1,0 +1,78 @@
+import React, { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PreferencesProvider } from '@/context/PreferencesContext';
+import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
+
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const colors = scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.bg);
+  }, [colors.bg]);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaProvider>
+        <PreferencesProvider>
+          <StatusBar style={colors.isDark ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{
+              headerTransparent: true,
+              headerTintColor: colors.accent,
+              headerTitleStyle: { color: colors.text, fontWeight: '700' },
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="category/[slug]"
+              options={{
+                title: '',
+                headerBackTitle: '탐색',
+              }}
+            />
+            <Stack.Screen
+              name="technique/[id]"
+              options={{
+                title: '',
+                headerBackTitle: '뒤로',
+              }}
+            />
+            <Stack.Screen
+              name="compare/index"
+              options={{
+                title: '기술 비교',
+                headerBackTitle: '뒤로',
+              }}
+            />
+            <Stack.Screen
+              name="term/[id]"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.45, 0.78],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="pick-technique"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.85],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+          </Stack>
+        </PreferencesProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
