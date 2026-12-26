@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
-import { Stack } from 'expo-router';
+import { Pressable, Text, useColorScheme } from 'react-native';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -35,7 +35,7 @@ export default function RootLayout() {
               name="category/[slug]"
               options={{
                 title: '',
-                headerBackTitle: '탐색',
+                headerBackTitle: '기술',
               }}
             />
             <Stack.Screen
@@ -71,12 +71,23 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
-              name="app-info"
+              name="settings"
               options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.55, 0.85],
-                sheetGrabberVisible: true,
-                headerShown: false,
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                title: '설정',
+                headerStyle: { backgroundColor: colors.bg },
+                headerTintColor: colors.accent,
+                headerTitleStyle: { color: colors.text, fontWeight: '700' },
+                headerShadowVisible: false,
+                headerRight: () => (
+                  <Pressable hitSlop={10} onPress={() => router.back()}>
+                    <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>
+                      완료
+                    </Text>
+                  </Pressable>
+                ),
               }}
             />
           </Stack>

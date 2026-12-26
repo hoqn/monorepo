@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,66 +8,10 @@ import { CONFUSABLES } from '@/data/confusables';
 import { byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { hideHanjaInParens } from '@/lib/glance';
-import { EASE_OUT, PRESS_RETENTION_OFFSET, usePressScale } from '@/lib/use-press-scale';
+import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
-
-function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] }) {
-  const colors = useThemeColors();
-  const { scale, onPressIn, onPressOut } = usePressScale(0.975);
-  const names = group.ids.map((id) => byId(id)?.ko ?? id);
-  const firstDiff = group.differences[0]?.text;
-
-  return (
-    <Link href={{ pathname: '/compare', params: { ids: group.ids.join(',') } }} asChild>
-      <Pressable
-        style={styles.groupPressable}
-        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
-        onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-      >
-        <Animated.View style={{ transform: [{ scale }] }}>
-          <View
-            style={StyleSheet.flatten([
-              styles.groupCard,
-              {
-                backgroundColor: colors.surface,
-              },
-            ])}
-          >
-            <View style={styles.groupTop}>
-              <View style={styles.nameChips}>
-                {names.map((name) => (
-                  <View
-                    key={name}
-                    style={[styles.nameChip, { backgroundColor: colors.accentSoft }]}
-                  >
-                    <Text style={[styles.nameChipText, { color: colors.accent }]}>{name}</Text>
-                  </View>
-                ))}
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-            </View>
-            {firstDiff && (
-              <Text
-                style={[styles.diffPreview, { color: colors.textSecondary }]}
-                numberOfLines={2}
-              >
-                {hideHanjaInParens(firstDiff)}
-              </Text>
-            )}
-            <View
-              pointerEvents="none"
-              style={[styles.cardBorder, { borderColor: colors.border }]}
-            />
-          </View>
-        </Animated.View>
-      </Pressable>
-    </Link>
-  );
-}
 
 export default function CompareTabScreen() {
   const colors = useThemeColors();
@@ -105,11 +49,6 @@ export default function CompareTabScreen() {
     }
   };
 
-  const swapRotate = swapSpin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
-
   const handleClear = (slot: 'a' | 'b') => {
     void Haptics.selectionAsync();
     clearCompareSlot(slot);
@@ -120,10 +59,15 @@ export default function CompareTabScreen() {
     router.push({ pathname: '/compare', params: { ids: ids.join(',') } });
   };
 
+  const swapRotate = swapSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={[styles.largeTitle, { color: colors.text }]}>기술 비교</Text>
+        <Text style={[styles.largeTitle, { color: colors.text }]}>비교</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           비슷한 두 기술의 차이를 영상과 단계로 나란히 봐요
         </Text>
@@ -134,14 +78,14 @@ export default function CompareTabScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
       >
-        {/* 아무 두 기술 골라 비교하기 */}
+        {/* 직접 비교하기 카드 */}
         <View
           style={[
             styles.pickerCard,
             { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>직접 골라 비교하기</Text>
+          <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>직접 비교하기</Text>
           <View style={styles.slotRow}>
             <View
               style={[
@@ -153,6 +97,7 @@ export default function CompareTabScreen() {
               ]}
             >
               <Pressable
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openPicker('a')}
                 style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
               >
@@ -211,6 +156,7 @@ export default function CompareTabScreen() {
               ]}
             >
               <Pressable
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openPicker('b')}
                 style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
               >
@@ -256,13 +202,56 @@ export default function CompareTabScreen() {
           </ScalePressable>
         </View>
 
-        {/* 자주 헷갈리는 기술 묶음 */}
+        {/* 자주 헷갈리는 기술 (단일 Grouped Inset 카드 4행) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>자주 헷갈리는 기술</Text>
-          <View style={styles.groupList}>
-            {CONFUSABLES.map((group) => (
-              <ConfusableGroupCard key={group.ids.join('-')} group={group} />
-            ))}
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            자주 헷갈리는 기술
+          </Text>
+          <View
+            style={[
+              styles.groupCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {CONFUSABLES.map((group, idx) => {
+              const title = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
+              const firstDiff = group.differences[0]?.text
+                ? hideHanjaInParens(group.differences[0].text)
+                : '';
+
+              return (
+                <Pressable
+                  key={group.ids.join('-')}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => openCompare(group.ids)}
+                  style={({ pressed }) => [
+                    styles.groupRow,
+                    {
+                      backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                      borderBottomColor: colors.border,
+                      borderBottomWidth:
+                        idx < CONFUSABLES.length - 1 ? StyleSheet.hairlineWidth : 0,
+                    },
+                  ]}
+                >
+                  <View style={styles.groupRowBody}>
+                    <Text style={[styles.groupTitle, { color: colors.text }]} numberOfLines={1}>
+                      {title}
+                    </Text>
+                    {firstDiff.length > 0 && (
+                      <Text
+                        style={[styles.groupDiff, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {firstDiff}
+                      </Text>
+                    )}
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
@@ -352,55 +341,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   section: {
-    gap: SPACE.md,
+    gap: SPACE.sm + 2,
   },
-  sectionTitle: {
-    fontSize: 18,
+  sectionLabel: {
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  groupList: {
-    gap: SPACE.md,
-  },
-  groupPressable: {
-    width: '100%',
+    paddingHorizontal: 4,
   },
   groupCard: {
     borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    padding: SPACE.lg,
-    gap: SPACE.sm,
-  },
-  cardBorder: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
-  groupTop: {
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md + 2,
+    gap: SPACE.md,
   },
-  nameChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+  groupRowBody: {
     flex: 1,
+    gap: 3,
   },
-  nameChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-  },
-  nameChipText: {
-    fontSize: 13,
+  groupTitle: {
+    fontSize: 15,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  diffPreview: {
-    fontSize: 14,
-    lineHeight: 20,
+  groupDiff: {
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

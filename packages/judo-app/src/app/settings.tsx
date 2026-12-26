@@ -9,11 +9,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '@/context/PreferencesContext';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 const KODOKAN_CHANNEL_URL = 'https://www.youtube.com/@KODOKANJUDO';
@@ -68,7 +68,7 @@ function SettingRow({
   );
 }
 
-export default function AppInfoSheetScreen() {
+export default function SettingsScreen() {
   const colors = useThemeColors();
   const { videoPrefs, updateVideoPrefs, recentIds, clearRecent } = usePreferences();
 
@@ -99,27 +99,9 @@ export default function AppInfoSheetScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.scroll}
+      contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
-      {/* 헤더 */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: colors.text }]}>앱 정보 · 설정</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {appName} · 비공식 유도 학습 도감
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          onPress={() => router.back()}
-          hitSlop={10}
-          style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
-        >
-          <Ionicons name="close" size={18} color={colors.textSecondary} />
-        </Pressable>
-      </View>
-
       {/* 영상 기본 설정 */}
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>영상 기본 설정</Text>
@@ -179,6 +161,7 @@ export default function AppInfoSheetScreen() {
           </View>
           <Pressable
             accessibilityRole="link"
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={() => void Linking.openURL(KODOKAN_CHANNEL_URL)}
             style={({ pressed }) => [
               styles.linkRow,
@@ -221,6 +204,7 @@ export default function AppInfoSheetScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={recentIds.length === 0}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={handleClearRecent}
             style={({ pressed }) => [
               styles.linkRow,
@@ -257,35 +241,10 @@ export default function AppInfoSheetScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: SPACE.xl,
+    padding: SPACE.lg,
+    paddingTop: SPACE.xl,
     gap: SPACE.xl,
-    paddingBottom: 40,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: SPACE.md,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingBottom: 48,
   },
   section: {
     gap: SPACE.sm,

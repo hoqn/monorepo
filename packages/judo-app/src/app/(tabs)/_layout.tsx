@@ -10,10 +10,10 @@ export default function TabsLayout() {
     <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon
-          sf={{ default: 'safari', selected: 'safari.fill' }}
-          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="explore" />}
+          sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }}
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="grid-view" />}
         />
-        <NativeTabs.Trigger.Label>탐색</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>기술</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="compare">
         <NativeTabs.Trigger.Icon
@@ -24,10 +24,17 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="basics">
         <NativeTabs.Trigger.Icon
-          sf={{ default: 'book', selected: 'book.fill' }}
+          sf="figure.martial.arts"
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="sports-martial-arts" />}
+        />
+        <NativeTabs.Trigger.Label>기초</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="glossary">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'character.book.closed', selected: 'character.book.closed.fill' }}
           src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="menu-book" />}
         />
-        <NativeTabs.Trigger.Label>기초·용어</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>용어</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="search" role="search">
         <NativeTabs.Trigger.Icon
