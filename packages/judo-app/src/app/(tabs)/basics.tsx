@@ -188,6 +188,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -233,6 +234,7 @@ const styles = StyleSheet.create({
   },
   tipsCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     padding: SPACE.lg,
     borderWidth: StyleSheet.hairlineWidth,
     gap: SPACE.xs,

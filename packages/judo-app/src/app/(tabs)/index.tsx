@@ -45,6 +45,8 @@ function CategoryListRow({
         <Text
           style={[styles.kanjiPillText, { color: tint.fg }]}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
           maxFontSizeMultiplier={1.15}
         >
           {cat.kanji}
@@ -162,7 +164,15 @@ export default function TechniquesHomeScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>최근 본 기술</Text>
-              <Pressable onPress={clearRecent} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="최근 본 기술 지우기"
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  clearRecent();
+                }}
+                hitSlop={8}
+              >
                 <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>지우기</Text>
               </Pressable>
             </View>
@@ -330,6 +340,7 @@ const styles = StyleSheet.create({
   },
   groupCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -349,8 +360,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   kanjiPill: {
-    minWidth: 58,
-    paddingHorizontal: 7,
+    width: 64,
+    paddingHorizontal: 4,
     paddingVertical: 6,
     borderRadius: RADIUS.sm,
     alignItems: 'center',

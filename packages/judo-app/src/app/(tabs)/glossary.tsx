@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -67,7 +68,15 @@ export default function GlossaryScreen() {
             autoCapitalize="none"
           />
           {termQuery.length > 0 && (
-            <Pressable onPress={() => setTermQuery('')} hitSlop={8}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setTermQuery('');
+              }}
+              hitSlop={8}
+            >
               <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
             </Pressable>
           )}
@@ -75,6 +84,7 @@ export default function GlossaryScreen() {
 
         <ScrollView
           horizontal
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipRow}
         >
@@ -114,6 +124,7 @@ export default function GlossaryScreen() {
       <ScrollView
         contentContainerStyle={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
@@ -135,6 +146,7 @@ export default function GlossaryScreen() {
                 key={term.id}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => {
+                  Keyboard.dismiss();
                   void Haptics.selectionAsync();
                   router.push(`/term/${term.id}`);
                 }}
@@ -150,7 +162,11 @@ export default function GlossaryScreen() {
               >
                 <View style={styles.termMain}>
                   <View style={styles.termTop}>
-                    <Text style={[styles.termName, { color: colors.text }]} numberOfLines={1}>
+                    <Text
+                      style={[styles.termName, { color: colors.text }]}
+                      numberOfLines={2}
+                      lineBreakStrategyIOS="hangul-word"
+                    >
                       {term.term}
                     </Text>
                     {(term.japanese || term.romaji) && (
@@ -243,6 +259,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -260,12 +277,13 @@ const styles = StyleSheet.create({
   termTop: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: 6,
   },
   termName: {
     fontSize: 16,
     fontWeight: '700',
-    flexShrink: 0,
+    flexShrink: 1,
   },
   termMeta: {
     fontSize: 12,

@@ -256,6 +256,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -300,11 +301,14 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   linkLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
+    marginRight: SPACE.sm,
   },
   linkText: {
+    flexShrink: 1,
     fontSize: 14.5,
     fontWeight: '600',
   },

@@ -102,7 +102,15 @@ export default function UnifiedSearchScreen() {
                   <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                     최근 본 기술
                   </Text>
-                  <Pressable onPress={clearRecent} hitSlop={8}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="최근 본 기술 지우기"
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      clearRecent();
+                    }}
+                    hitSlop={8}
+                  >
                     <Text style={[styles.sectionAction, { color: colors.textSecondary }]}>
                       지우기
                     </Text>
@@ -149,7 +157,12 @@ export default function UnifiedSearchScreen() {
                     ]}
                   >
                     <Ionicons name="search-outline" size={13} color={colors.textTertiary} />
-                    <Text style={[styles.keywordText, { color: colors.text }]}>{word}</Text>
+                    <Text
+                      style={[styles.keywordText, { color: colors.text }]}
+                      maxFontSizeMultiplier={1.25}
+                    >
+                      {word}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -232,6 +245,7 @@ export default function UnifiedSearchScreen() {
                         <Text
                           style={[styles.itemDesc, { color: colors.textSecondary }]}
                           numberOfLines={2}
+                          lineBreakStrategyIOS="hangul-word"
                         >
                           {term.shortDefinition}
                         </Text>
@@ -295,6 +309,7 @@ export default function UnifiedSearchScreen() {
                         <Text
                           style={[styles.itemDesc, { color: colors.textSecondary }]}
                           numberOfLines={2}
+                          lineBreakStrategyIOS="hangul-word"
                         >
                           {fundamental.description}
                         </Text>
@@ -313,7 +328,10 @@ export default function UnifiedSearchScreen() {
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
                   「{trimmed}」 검색 결과가 없어요
                 </Text>
-                <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.emptySub, { color: colors.textSecondary }]}
+                  lineBreakStrategyIOS="hangul-word"
+                >
                   기술명, 도장 별칭, 일본어, 용어, 기본기, 초성으로 찾아보세요.
                 </Text>
 
@@ -394,7 +412,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    height: 36,
+    minHeight: 36,
+    paddingVertical: 6,
     paddingHorizontal: 13,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
@@ -412,6 +431,7 @@ const styles = StyleSheet.create({
   },
   listCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

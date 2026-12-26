@@ -68,7 +68,10 @@ export default function CompareTabScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.largeTitle, { color: colors.text }]}>비교</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <Text
+          style={[styles.subtitle, { color: colors.textSecondary }]}
+          lineBreakStrategyIOS="hangul-word"
+        >
           비슷한 두 기술의 차이를 영상과 단계로 나란히 봐요
         </Text>
       </View>
@@ -196,6 +199,7 @@ export default function CompareTabScreen() {
                 styles.ctaText,
                 { color: canCompare ? colors.onAccent : colors.textTertiary },
               ]}
+              maxFontSizeMultiplier={1.25}
             >
               {canCompare ? '나란히 비교하기' : '서로 다른 두 기술을 골라 주세요'}
             </Text>
@@ -235,7 +239,11 @@ export default function CompareTabScreen() {
                   ]}
                 >
                   <View style={styles.groupRowBody}>
-                    <Text style={[styles.groupTitle, { color: colors.text }]} numberOfLines={1}>
+                    <Text
+                      style={[styles.groupTitle, { color: colors.text }]}
+                      numberOfLines={2}
+                      lineBreakStrategyIOS="hangul-word"
+                    >
                       {title}
                     </Text>
                     {firstDiff.length > 0 && (
@@ -285,6 +293,7 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     padding: SPACE.lg,
     borderWidth: StyleSheet.hairlineWidth,
     gap: SPACE.md,
@@ -331,7 +340,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   ctaBtn: {
-    height: 46,
+    minHeight: 46,
+    paddingVertical: 10,
+    paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -350,6 +361,7 @@ const styles = StyleSheet.create({
   },
   groupCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
