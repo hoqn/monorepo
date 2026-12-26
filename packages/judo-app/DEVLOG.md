@@ -133,3 +133,7 @@
 - **수정**:
   - [_layout.tsx](src/app/_layout.tsx): `SystemUI.setBackgroundColorAsync(colors.bg)` 및 `<GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>` 적용.
   - [compare/index.tsx](src/app/compare/index.tsx) & [category/[slug].tsx](src/app/category/[slug].tsx): 상단 히어로/배너를 `<Link.AppleZoomTarget><View collapsable={false}>`로 감싸 탐색 탭과 동일하게 전환 타깃 정렬.
+
+## 2026-12-27 · 분류 목록(`category/[slug].tsx`) `AppleZoomTarget` 제거
+- **원인**: 작은 상단 배너에 `<Link.AppleZoomTarget>`을 걸면서 iOS Zoom Transition이 배너의 높이·위치 기준으로 화면 전체 리스트를 스케일 인 시켜 부자연스럽게 과확대되는 현상 발생.
+- **수정**: [category/[slug].tsx](src/app/category/[slug].tsx)에서 `<Link.AppleZoomTarget>`과 `collapsable={false}`, 미사용 `Link` import를 제거해 이전처럼 자연스러운 전체 화면 확장으로 복구.

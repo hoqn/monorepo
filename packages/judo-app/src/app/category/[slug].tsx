@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { TECHNIQUES } from '@/data/techniques';
 import { categoryMetaOf } from '@/data/categories';
@@ -43,27 +43,24 @@ export default function CategoryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.scroll}
       >
-        <Link.AppleZoomTarget>
-          <View
-            collapsable={false}
-            style={[
-              styles.banner,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={[styles.kanjiChip, { backgroundColor: tint.bg }]}>
-              <Text style={[styles.kanjiText, { color: tint.fg }]}>{meta.kanji}</Text>
-            </View>
-            <View style={styles.bannerBody}>
-              <Text style={[styles.bannerTitle, { color: colors.text }]}>
-                {meta.group} · {meta.count}개
-              </Text>
-              <Text style={[styles.bannerSub, { color: colors.textSecondary }]}>
-                {meta.subtitle}
-              </Text>
-            </View>
+        <View
+          style={[
+            styles.banner,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={[styles.kanjiChip, { backgroundColor: tint.bg }]}>
+            <Text style={[styles.kanjiText, { color: tint.fg }]}>{meta.kanji}</Text>
           </View>
-        </Link.AppleZoomTarget>
+          <View style={styles.bannerBody}>
+            <Text style={[styles.bannerTitle, { color: colors.text }]}>
+              {meta.group} · {meta.count}개
+            </Text>
+            <Text style={[styles.bannerSub, { color: colors.textSecondary }]}>
+              {meta.subtitle}
+            </Text>
+          </View>
+        </View>
 
         {hasCore && (
           <View style={styles.filterRow}>
