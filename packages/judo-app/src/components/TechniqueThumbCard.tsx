@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
+import { usePressScale } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
@@ -22,6 +23,7 @@ export function TechniqueThumbCard({
   const colors = useThemeColors();
   const tint = groupTint(colors, groupOf(technique.category));
   const [thumbStage, setThumbStage] = useState<'hd' | 'mq' | 'failed'>('hd');
+  const { scale, onPressIn, onPressOut } = usePressScale(0.965);
   const thumbHeight = Math.round((width * 9) / 16);
 
   useEffect(() => {
@@ -37,8 +39,13 @@ export function TechniqueThumbCard({
 
   return (
     <Link href={`/technique/${technique.id}`} asChild>
-      <Pressable style={{ width }} onPress={() => void Haptics.selectionAsync()}>
-        {({ pressed }) => (
+      <Pressable
+        style={{ width }}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => void Haptics.selectionAsync()}
+      >
+        <Animated.View style={{ transform: [{ scale }] }}>
           <Link.AppleZoom>
             <View
               collapsable={false}
@@ -47,7 +54,6 @@ export function TechniqueThumbCard({
                 {
                   width,
                   backgroundColor: colors.surface,
-                  opacity: pressed ? 0.88 : 1,
                 },
               ])}
             >
@@ -92,7 +98,7 @@ export function TechniqueThumbCard({
               />
             </View>
           </Link.AppleZoom>
-        )}
+        </Animated.View>
       </Pressable>
     </Link>
   );

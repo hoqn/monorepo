@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -8,7 +8,63 @@ import { CONFUSABLES } from '@/data/confusables';
 import { byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { hideHanjaInParens } from '@/lib/glance';
+import { usePressScale } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+
+function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] }) {
+  const colors = useThemeColors();
+  const { scale, onPressIn, onPressOut } = usePressScale(0.975);
+  const names = group.ids.map((id) => byId(id)?.ko ?? id);
+  const firstDiff = group.differences[0]?.text;
+
+  return (
+    <Link href={{ pathname: '/compare', params: { ids: group.ids.join(',') } }} asChild>
+      <Pressable
+        style={styles.groupPressable}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+      >
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <View
+            style={StyleSheet.flatten([
+              styles.groupCard,
+              {
+                backgroundColor: colors.surface,
+              },
+            ])}
+          >
+            <View style={styles.groupTop}>
+              <View style={styles.nameChips}>
+                {names.map((name) => (
+                  <View
+                    key={name}
+                    style={[styles.nameChip, { backgroundColor: colors.accentSoft }]}
+                  >
+                    <Text style={[styles.nameChipText, { color: colors.accent }]}>{name}</Text>
+                  </View>
+                ))}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+            </View>
+            {firstDiff && (
+              <Text
+                style={[styles.diffPreview, { color: colors.textSecondary }]}
+                numberOfLines={2}
+              >
+                {hideHanjaInParens(firstDiff)}
+              </Text>
+            )}
+            <View
+              pointerEvents="none"
+              style={[styles.cardBorder, { borderColor: colors.border }]}
+            />
+          </View>
+        </Animated.View>
+      </Pressable>
+    </Link>
+  );
+}
 
 export default function CompareTabScreen() {
   const colors = useThemeColors();
@@ -120,66 +176,9 @@ export default function CompareTabScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>자주 헷갈리는 기술</Text>
           <View style={styles.groupList}>
-            {CONFUSABLES.map((group) => {
-              const names = group.ids.map((id) => byId(id)?.ko ?? id);
-              const firstDiff = group.differences[0]?.text;
-              return (
-                <Link
-                  key={group.ids.join('-')}
-                  href={{ pathname: '/compare', params: { ids: group.ids.join(',') } }}
-                  asChild
-                >
-                  <Pressable
-                    style={styles.groupPressable}
-                    onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-                  >
-                    {({ pressed }) => (
-                      <View
-                        style={StyleSheet.flatten([
-                          styles.groupCard,
-                          {
-                            backgroundColor: colors.surface,
-                            opacity: pressed ? 0.85 : 1,
-                          },
-                        ])}
-                      >
-                        <View style={styles.groupTop}>
-                          <View style={styles.nameChips}>
-                            {names.map((name) => (
-                              <View
-                                key={name}
-                                style={[styles.nameChip, { backgroundColor: colors.accentSoft }]}
-                              >
-                                <Text style={[styles.nameChipText, { color: colors.accent }]}>
-                                  {name}
-                                </Text>
-                              </View>
-                            ))}
-                          </View>
-                          <Ionicons
-                            name="chevron-forward"
-                            size={18}
-                            color={colors.textTertiary}
-                          />
-                        </View>
-                        {firstDiff && (
-                          <Text
-                            style={[styles.diffPreview, { color: colors.textSecondary }]}
-                            numberOfLines={2}
-                          >
-                            {hideHanjaInParens(firstDiff)}
-                          </Text>
-                        )}
-                        <View
-                          pointerEvents="none"
-                          style={[styles.cardBorder, { borderColor: colors.border }]}
-                        />
-                      </View>
-                    )}
-                  </Pressable>
-                </Link>
-              );
-            })}
+            {CONFUSABLES.map((group) => (
+              <ConfusableGroupCard key={group.ids.join('-')} group={group} />
+            ))}
           </View>
         </View>
       </ScrollView>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -23,6 +24,7 @@ import { GRAPPLE_CATEGORIES, THROW_CATEGORIES, type CategoryMeta } from '@/data/
 import { guideFor } from '@/data/technique-guides';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
+import { usePressScale } from '@/lib/use-press-scale';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
 import { RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
@@ -45,6 +47,7 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
   const thumbHeight = Math.round((cardWidth * 9) / 16);
   const tint = groupTint(colors, groupOf(technique.category));
   const [thumbStage, setThumbStage] = useState<'hd' | 'mq' | 'failed'>('hd');
+  const { scale, onPressIn, onPressOut } = usePressScale(0.975);
 
   useEffect(() => {
     setThumbStage('hd');
@@ -67,9 +70,11 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
       <Link href={`/technique/${technique.id}`} asChild>
         <Pressable
           style={{ width: cardWidth }}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
         >
-          {({ pressed }) => (
+          <Animated.View style={{ transform: [{ scale }] }}>
             <Link.AppleZoom>
               <View
                 collapsable={false}
@@ -78,7 +83,6 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
                   {
                     width: cardWidth,
                     backgroundColor: colors.surface,
-                    opacity: pressed ? 0.92 : 1,
                   },
                 ])}
               >
@@ -152,72 +156,82 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
                 />
               </View>
             </Link.AppleZoom>
-          )}
+          </Animated.View>
         </Pressable>
       </Link>
     </View>
   );
 }
 
-function CategoryGrid({ items }: { items: CategoryMeta[] }) {
+function CategoryCardItem({ cat }: { cat: CategoryMeta }) {
   const colors = useThemeColors();
+  const tint = categoryTint(colors, cat.slug);
+  const { scale, onPressIn, onPressOut } = usePressScale(0.965);
+
+  return (
+    <Link href={`/category/${cat.slug}`} asChild>
+      <Pressable
+        style={styles.catSlot}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => void Haptics.selectionAsync()}
+      >
+        <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+          <View
+            style={StyleSheet.flatten([
+              styles.catCard,
+              {
+                backgroundColor: colors.surface,
+              },
+            ])}
+          >
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.catWatermark,
+                { color: tint.fg, opacity: colors.isDark ? 0.09 : 0.06 },
+              ]}
+            >
+              {cat.kanji.charAt(0)}
+            </Text>
+            <View style={styles.catTop}>
+              <View style={[styles.catKanjiPill, { backgroundColor: tint.bg }]}>
+                <Text style={[styles.catKanji, { color: tint.fg }]}>{cat.kanji}</Text>
+              </View>
+              <View style={styles.catCountRow}>
+                <Text style={[styles.catCount, { color: colors.textTertiary }]}>
+                  {cat.count}
+                </Text>
+                <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} />
+              </View>
+            </View>
+            <View style={styles.catTextBlock}>
+              <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
+              <Text
+                style={[styles.catSub, { color: colors.textSecondary }]}
+                numberOfLines={2}
+                lineBreakStrategyIOS="hangul-word"
+              >
+                {cat.subtitle}
+              </Text>
+            </View>
+            <View
+              pointerEvents="none"
+              style={[styles.cardBorder, { borderColor: colors.border }]}
+            />
+          </View>
+        </Animated.View>
+      </Pressable>
+    </Link>
+  );
+}
+
+function CategoryGrid({ items }: { items: CategoryMeta[] }) {
   return (
     <View style={styles.grid}>
-      {items.map((cat) => {
-        const tint = categoryTint(colors, cat.slug);
-        return (
-          <Link key={cat.slug} href={`/category/${cat.slug}`} asChild>
-            <Pressable style={styles.catSlot} onPress={() => void Haptics.selectionAsync()}>
-              {({ pressed }) => (
-                <View
-                  style={StyleSheet.flatten([
-                    styles.catCard,
-                    {
-                      backgroundColor: colors.surface,
-                      opacity: pressed ? 0.85 : 1,
-                    },
-                  ])}
-                >
-                  <Text
-                    pointerEvents="none"
-                    style={[
-                      styles.catWatermark,
-                      { color: tint.fg, opacity: colors.isDark ? 0.09 : 0.06 },
-                    ]}
-                  >
-                    {cat.kanji.charAt(0)}
-                  </Text>
-                  <View style={styles.catTop}>
-                    <View style={[styles.catKanjiPill, { backgroundColor: tint.bg }]}>
-                      <Text style={[styles.catKanji, { color: tint.fg }]}>{cat.kanji}</Text>
-                    </View>
-                    <View style={styles.catCountRow}>
-                      <Text style={[styles.catCount, { color: colors.textTertiary }]}>
-                        {cat.count}
-                      </Text>
-                      <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} />
-                    </View>
-                  </View>
-                  <View style={styles.catTextBlock}>
-                    <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
-                    <Text
-                      style={[styles.catSub, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {cat.subtitle}
-                    </Text>
-                  </View>
-                  <View
-                    pointerEvents="none"
-                    style={[styles.cardBorder, { borderColor: colors.border }]}
-                  />
-                </View>
-              )}
-            </Pressable>
-          </Link>
-        );
-      })}
+      {items.map((cat) => (
+        <CategoryCardItem key={cat.slug} cat={cat} />
+      ))}
     </View>
   );
 }
