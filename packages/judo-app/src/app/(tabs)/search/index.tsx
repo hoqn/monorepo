@@ -77,7 +77,7 @@ export default function UnifiedSearchScreen() {
       <Stack.Screen
         options={{
           title: '검색',
-          headerLargeTitle: true,
+          headerLargeTitleEnabled: true,
           headerSearchBarOptions: {
             ref: searchBarRef,
             placeholder: '기술, 용어, 기본기, 초성(ㅇㄷㄹ)',
@@ -484,6 +484,7 @@ const styles = StyleSheet.create({
   sectionMeta: {
     fontSize: 13,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   sectionAction: {
     fontSize: 13,

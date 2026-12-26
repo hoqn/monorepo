@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
-import { usePressScale } from '@/lib/use-press-scale';
+import { usePressScale, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { OVERLAY_PILL, RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
@@ -41,6 +41,7 @@ export function TechniqueThumbCard({
     <Link href={`/technique/${technique.id}`} asChild>
       <Pressable
         style={{ width }}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={() => void Haptics.selectionAsync()}
@@ -141,6 +142,7 @@ const styles = StyleSheet.create({
     color: OVERLAY_PILL.fg,
     fontSize: 10,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   playBadge: {
     position: 'absolute',

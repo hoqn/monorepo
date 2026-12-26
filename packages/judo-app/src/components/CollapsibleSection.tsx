@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -10,11 +11,28 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+const COLLAPSE_LAYOUT_CONFIG = {
+  duration: 220,
+  create: {
+    type: LayoutAnimation.Types.easeOut,
+    property: LayoutAnimation.Properties.opacity,
+  },
+  update: {
+    type: LayoutAnimation.Types.easeOut,
+  },
+  delete: {
+    type: LayoutAnimation.Types.easeOut,
+    property: LayoutAnimation.Properties.opacity,
+  },
+};
 
 interface CollapsibleSectionProps {
   title: string;
@@ -32,13 +50,36 @@ export function CollapsibleSection({
   children,
 }: CollapsibleSectionProps) {
   const colors = useThemeColors();
+  const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(defaultOpen);
+  const rotateAnim = useRef(new Animated.Value(defaultOpen ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      rotateAnim.stopAnimation();
+      rotateAnim.setValue(open ? 1 : 0);
+      return;
+    }
+    Animated.timing(rotateAnim, {
+      toValue: open ? 1 : 0,
+      duration: 200,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start();
+  }, [open, reducedMotion, rotateAnim]);
 
   const toggle = () => {
     void Haptics.selectionAsync();
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (!reducedMotion) {
+      LayoutAnimation.configureNext(COLLAPSE_LAYOUT_CONFIG);
+    }
     setOpen((prev) => !prev);
   };
+
+  const chevronRotate = rotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
 
   return (
     <View
@@ -52,9 +93,13 @@ export function CollapsibleSection({
     >
       <Pressable
         onPress={toggle}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [styles.header, { opacity: pressed ? 0.72 : 1 }]}
+        style={({ pressed }) => [
+          styles.header,
+          { backgroundColor: pressed ? colors.surfaceSecondary : 'transparent' },
+        ]}
       >
         <View style={styles.headerLeft}>
           {icon && <Ionicons name={icon} size={18} color={colors.accent} />}
@@ -65,11 +110,9 @@ export function CollapsibleSection({
             </View>
           )}
         </View>
-        <Ionicons
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={18}
-          color={colors.textTertiary}
-        />
+        <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+          <Ionicons name="chevron-down" size={18} color={colors.textTertiary} />
+        </Animated.View>
       </Pressable>
       {open && (
         <View style={[styles.body, { borderTopColor: colors.border }]}>{children}</View>

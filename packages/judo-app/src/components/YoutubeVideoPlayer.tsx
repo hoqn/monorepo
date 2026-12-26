@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Animated,
   Image,
   Linking,
   Pressable,
@@ -41,6 +42,9 @@ import {
   type VideoMark,
 } from '@/data/video-scenes';
 import { usePreferences } from '@/context/PreferencesContext';
+import { ScalePressable } from '@/components/ScalePressable';
+import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 // react-native-webview v14의 generic index.d.ts가 RN 0.88 타입과 충돌해 명시적 컴포넌트 타입으로 사용한다.
@@ -198,6 +202,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     ref,
   ) {
     const colors = useThemeColors();
+    const reducedMotion = useReducedMotion();
     const { width } = useWindowDimensions();
     const { videoPrefs, updateVideoPrefs } = usePreferences();
     const webViewRef = useRef<{ injectJavaScript: (js: string) => void }>(null);
@@ -224,6 +229,8 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const [repeating, setRepeating] = useState(false);
     const [barWidth, setBarWidth] = useState(playerWidth - 32);
     const [thumbFailed, setThumbFailed] = useState(false);
+    const [isScrubbing, setIsScrubbing] = useState(false);
+    const [scrubTime, setScrubTime] = useState(startAt);
     // 시각적 덮개 없이 0.5배속 적용 시점만 인트로 이후로 미루기 위한 플래그
     const [introPassed, setIntroPassed] = useState(false);
 
@@ -237,6 +244,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     playingRef.current = playing;
     const currentTimeRef = useRef(currentTime);
     currentTimeRef.current = currentTime;
+    const scrubbingRef = useRef(false);
+    const scrubTimeRef = useRef(startAt);
+    const lastDetentRef = useRef<number | null>(null);
+    const lastSeekSentRef = useRef(0);
+    const thumbScale = useRef(new Animated.Value(0.85)).current;
     const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingJumpRef = useRef<{ seconds: number; pause: boolean } | null>(null);
 
@@ -380,7 +392,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
 
         if (data.type === 'time') {
           if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
-          if (typeof data.currentTime === 'number') {
+          if (typeof data.currentTime === 'number' && !scrubbingRef.current) {
             setCurrentTime(data.currentTime);
             if (repeatingRef.current && repeatRange && data.currentTime >= repeatRange.end) {
               runCmd(`window.__judoCmd('seek', ${repeatRange.start})`);
@@ -450,24 +462,103 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       if (w > 0) setBarWidth(w);
     }, []);
 
-    const handleScrub = useCallback(
+    const scrubTargetFromEvent = useCallback(
       (e: GestureResponderEvent) => {
-        if (duration <= 0 || barWidth <= 0) return;
         const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / barWidth));
-        const target = ratio * duration;
-        setRepeating(false);
-        setCurrentTime(target);
+        return ratio * duration;
+      },
+      [barWidth, duration],
+    );
+
+    const animateThumb = useCallback(
+      (toValue: number, ms: number) => {
+        if (reducedMotion) {
+          thumbScale.stopAnimation();
+          thumbScale.setValue(0.85);
+          return;
+        }
+        thumbScale.stopAnimation();
+        Animated.timing(thumbScale, {
+          toValue,
+          duration: ms,
+          easing: EASE_OUT,
+          useNativeDriver: true,
+        }).start();
+      },
+      [reducedMotion, thumbScale],
+    );
+
+    const commitScrubSeek = useCallback(
+      (target: number) => {
         if (playingRef.current) {
           runCmd(`window.__judoCmd('seek', ${target})`);
         } else {
           runCmd(`window.__judoCmd('stepSeek', ${target})`);
         }
       },
-      [barWidth, duration, runCmd],
+      [runCmd],
     );
 
-    const activeScene = !playing ? sceneAt(effectiveMarks.scenes, currentTime) : undefined;
-    const progressRatio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+    const handleScrubGrant = useCallback(
+      (e: GestureResponderEvent) => {
+        if (duration <= 0 || barWidth <= 0) return;
+        const target = scrubTargetFromEvent(e);
+        scrubbingRef.current = true;
+        scrubTimeRef.current = target;
+        lastDetentRef.current = null;
+        lastSeekSentRef.current = Date.now();
+        setRepeating(false);
+        setIsScrubbing(true);
+        setScrubTime(target);
+        setCurrentTime(target);
+        animateThumb(1.3, 110);
+        void Haptics.selectionAsync();
+        commitScrubSeek(target);
+      },
+      [animateThumb, barWidth, commitScrubSeek, duration, scrubTargetFromEvent],
+    );
+
+    const handleScrubMove = useCallback(
+      (e: GestureResponderEvent) => {
+        if (!scrubbingRef.current || duration <= 0 || barWidth <= 0) return;
+        const target = scrubTargetFromEvent(e);
+        scrubTimeRef.current = target;
+        setScrubTime(target);
+
+        // 단계 마커를 지날 때 교차당 정확히 1회 디텐트 햅틱
+        const hitStep = effectiveMarks.steps.find((m) => Math.abs(target - m.at) <= 0.45);
+        if (hitStep) {
+          if (lastDetentRef.current !== hitStep.at) {
+            lastDetentRef.current = hitStep.at;
+            void Haptics.selectionAsync();
+          }
+        } else {
+          lastDetentRef.current = null;
+        }
+
+        const now = Date.now();
+        if (now - lastSeekSentRef.current >= 150) {
+          lastSeekSentRef.current = now;
+          commitScrubSeek(target);
+        }
+      },
+      [barWidth, commitScrubSeek, duration, effectiveMarks.steps, scrubTargetFromEvent],
+    );
+
+    const handleScrubRelease = useCallback(() => {
+      if (!scrubbingRef.current) return;
+      const finalTime = scrubTimeRef.current;
+      scrubbingRef.current = false;
+      lastDetentRef.current = null;
+      setIsScrubbing(false);
+      setCurrentTime(finalTime);
+      animateThumb(0.85, 140);
+      commitScrubSeek(finalTime);
+    }, [animateThumb, commitScrubSeek]);
+
+    const displayTime = isScrubbing ? scrubTime : currentTime;
+    const activeScene = !playing ? sceneAt(effectiveMarks.scenes, displayTime) : undefined;
+    const progressRatio = duration > 0 ? Math.min(1, Math.max(0, displayTime / duration)) : 0;
 
     const html = useMemo(
       () => buildEmbedHtml(videoId, startAt, colors.mediaBg),
@@ -545,15 +636,16 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               <Text style={styles.errorSub}>
                 오류 코드 {errorCode} · 오프라인이거나 임베드가 제한될 수 있어요
               </Text>
-              <Pressable
-                style={[styles.openYtBtn, { backgroundColor: colors.accent }]}
+              <ScalePressable
+                scaleTo={0.96}
                 onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
+                contentStyle={[styles.openYtBtn, { backgroundColor: colors.accent }]}
               >
                 <Ionicons name="logo-youtube" size={16} color={colors.onAccent} />
                 <Text style={[styles.openYtBtnText, { color: colors.onAccent }]}>
                   YouTube에서 열기
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           )}
         </View>
@@ -588,18 +680,24 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         {/* 커스텀 시크바 */}
         <View style={styles.scrubRow}>
           <Text
-            style={[styles.timeText, { color: colors.textSecondary }]}
+            style={[
+              styles.timeText,
+              { color: isScrubbing ? colors.accent : colors.textSecondary },
+            ]}
             maxFontSizeMultiplier={1.15}
           >
-            {formatVideoTime(currentTime)}
+            {formatVideoTime(displayTime)}
           </Text>
           <View
             style={styles.barTouch}
             onLayout={handleBarLayout}
             onStartShouldSetResponder={() => true}
             onMoveShouldSetResponder={() => true}
-            onResponderGrant={handleScrub}
-            onResponderMove={handleScrub}
+            onResponderTerminationRequest={() => false}
+            onResponderGrant={handleScrubGrant}
+            onResponderMove={handleScrubMove}
+            onResponderRelease={handleScrubRelease}
+            onResponderTerminate={handleScrubRelease}
           >
             <View style={[styles.barTrack, { backgroundColor: colors.surfaceSecondary }]}>
               <View
@@ -638,6 +736,20 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                     ]}
                   />
                 ))}
+              {duration > 0 && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.scrubThumb,
+                    {
+                      left: `${progressRatio * 100}%`,
+                      backgroundColor: repeating ? colors.amber : colors.accent,
+                      borderColor: colors.surface,
+                      transform: [{ scale: thumbScale }],
+                    },
+                  ]}
+                />
+              )}
             </View>
           </View>
           <Text
@@ -650,23 +762,25 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
 
         {/* 엄지 컨트롤 줄 */}
         <View style={styles.controlsRow}>
-          <Pressable
+          <ScalePressable
+            scaleTo={0.92}
             accessibilityRole="button"
             accessibilityLabel={playing ? '일시정지' : '재생'}
             hitSlop={4}
             onPress={togglePlay}
-            style={({ pressed }) => [
+            contentStyle={[
               styles.ctrlBtnPrimary,
-              { backgroundColor: colors.accent, opacity: pressed ? 0.8 : ready ? 1 : 0.5 },
+              { backgroundColor: colors.accent, opacity: ready ? 1 : 0.5 },
             ]}
           >
             <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.onAccent} />
-          </Pressable>
+          </ScalePressable>
 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="0.2초 뒤로"
             hitSlop={4}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={() => handleStepFrame(-FRAME_STEP_SECONDS)}
             style={({ pressed }) => [
               styles.ctrlBtn,
@@ -682,6 +796,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             accessibilityRole="button"
             accessibilityLabel="0.2초 앞으로"
             hitSlop={4}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={() => handleStepFrame(FRAME_STEP_SECONDS)}
             style={({ pressed }) => [
               styles.ctrlBtn,
@@ -697,6 +812,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             accessibilityRole="button"
             accessibilityLabel={videoPrefs.halfSpeed ? '0.5배속 끄기' : '0.5배속 켜기'}
             hitSlop={4}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={toggleHalfSpeed}
             style={({ pressed }) => [
               styles.ctrlBtn,
@@ -727,6 +843,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               accessibilityRole="button"
               accessibilityLabel="짓기에서 걸기까지 반복"
               hitSlop={4}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
               onPress={toggleRepeat}
               style={({ pressed }) => [
                 styles.ctrlBtnWide,
@@ -754,6 +871,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             accessibilityRole="button"
             accessibilityLabel={videoPrefs.muted ? '소리 켜기' : '음소거'}
             hitSlop={4}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={toggleMute}
             style={({ pressed }) => [
               styles.ctrlIconBtn,
@@ -772,6 +890,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               accessibilityRole="button"
               accessibilityLabel={pinned ? '영상 상단 고정 해제' : '영상 상단 고정'}
               hitSlop={4}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
               onPress={() => {
                 void Haptics.selectionAsync();
                 onTogglePin();
@@ -798,6 +917,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             accessibilityRole="button"
             accessibilityLabel="YouTube에서 열기"
             hitSlop={4}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
             style={({ pressed }) => [
               styles.ctrlIconBtn,
@@ -822,6 +942,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 <Pressable
                   key={`${m.kind}-${m.at}-${m.label}`}
                   accessibilityRole="button"
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     performJump(m.at, false);
@@ -972,6 +1093,14 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 1.5,
     marginLeft: -4.5,
+  },
+  scrubThumb: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    marginLeft: -6,
   },
   controlsRow: {
     flexDirection: 'row',

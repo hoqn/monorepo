@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +8,9 @@ import { CONFUSABLES } from '@/data/confusables';
 import { byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { hideHanjaInParens } from '@/lib/glance';
-import { usePressScale } from '@/lib/use-press-scale';
+import { EASE_OUT, PRESS_RETENTION_OFFSET, usePressScale } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] }) {
@@ -21,6 +23,7 @@ function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] })
     <Link href={{ pathname: '/compare', params: { ids: group.ids.join(',') } }} asChild>
       <Pressable
         style={styles.groupPressable}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
@@ -68,7 +71,10 @@ function ConfusableGroupCard({ group }: { group: (typeof CONFUSABLES)[number] })
 
 export default function CompareTabScreen() {
   const colors = useThemeColors();
+  const reducedMotion = useReducedMotion();
   const { compareSlots, swapCompareSlots, clearCompareSlot } = usePreferences();
+  const swapSpin = useRef(new Animated.Value(0)).current;
+  const swapCountRef = useRef(0);
 
   const techA = compareSlots.a ? byId(compareSlots.a) : undefined;
   const techB = compareSlots.b ? byId(compareSlots.b) : undefined;
@@ -88,7 +94,21 @@ export default function CompareTabScreen() {
     if (!canSwap) return;
     void Haptics.selectionAsync();
     swapCompareSlots();
+    if (!reducedMotion) {
+      swapCountRef.current += 1;
+      Animated.timing(swapSpin, {
+        toValue: swapCountRef.current,
+        duration: 200,
+        easing: EASE_OUT,
+        useNativeDriver: true,
+      }).start();
+    }
   };
+
+  const swapRotate = swapSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
 
   const handleClear = (slot: 'a' | 'b') => {
     void Haptics.selectionAsync();
@@ -157,26 +177,29 @@ export default function CompareTabScreen() {
               )}
             </View>
 
-            <Pressable
+            <ScalePressable
+              scaleTo={0.9}
               accessibilityRole="button"
               accessibilityLabel="기술 A와 B 바꾸기"
               disabled={!canSwap}
               onPress={handleSwap}
               hitSlop={6}
-              style={({ pressed }) => [
+              contentStyle={[
                 styles.swapBtn,
                 {
                   backgroundColor: colors.surfaceSecondary,
-                  opacity: !canSwap ? 0.4 : pressed ? 0.72 : 1,
+                  opacity: canSwap ? 1 : 0.4,
                 },
               ]}
             >
-              <Ionicons
-                name="swap-horizontal"
-                size={18}
-                color={canSwap ? colors.text : colors.textTertiary}
-              />
-            </Pressable>
+              <Animated.View style={{ transform: [{ rotate: swapRotate }] }}>
+                <Ionicons
+                  name="swap-horizontal"
+                  size={18}
+                  color={canSwap ? colors.text : colors.textTertiary}
+                />
+              </Animated.View>
+            </ScalePressable>
 
             <View
               style={[
@@ -213,15 +236,13 @@ export default function CompareTabScreen() {
             </View>
           </View>
 
-          <Pressable
+          <ScalePressable
+            scaleTo={0.97}
             disabled={!canCompare}
             onPress={() => techA && techB && openCompare([techA.id, techB.id])}
-            style={({ pressed }) => [
+            contentStyle={[
               styles.ctaBtn,
-              {
-                backgroundColor: canCompare ? colors.accent : colors.surfaceSecondary,
-                opacity: pressed ? 0.85 : 1,
-              },
+              { backgroundColor: canCompare ? colors.accent : colors.surfaceSecondary },
             ]}
           >
             <Text
@@ -232,7 +253,7 @@ export default function CompareTabScreen() {
             >
               {canCompare ? '나란히 비교하기' : '서로 다른 두 기술을 골라 주세요'}
             </Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {/* 자주 헷갈리는 기술 묶음 */}
@@ -261,6 +282,7 @@ const styles = StyleSheet.create({
   },
   largeTitle: {
     fontSize: 32,
+    lineHeight: 38,
     fontWeight: '800',
     letterSpacing: -0.6,
   },

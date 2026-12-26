@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Linking,
   Pressable,
   ScrollView,
@@ -24,6 +25,9 @@ import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/
 import { GlossedText } from '@/components/GlossedText';
 import { CollapsibleSection } from '@/components/CollapsibleSection';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { ScalePressable } from '@/components/ScalePressable';
+import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const VIDEO_SWITCH_OPTIONS = [
@@ -34,11 +38,13 @@ const VIDEO_SWITCH_OPTIONS = [
 export default function TechniqueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useThemeColors();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
   const { isBookmarked, toggleBookmark, recordRecent } = usePreferences();
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const bookmarkScale = useRef(new Animated.Value(1)).current;
 
   const technique = id ? byId(id) : undefined;
   const guide = id ? guideFor(id) : undefined;
@@ -126,6 +132,32 @@ export default function TechniqueDetailScreen() {
     playerRef.current?.jumpTo(at);
   };
 
+  const handleToggleBookmark = () => {
+    const added = toggleBookmark(technique.id);
+    if (added) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (!reducedMotion) {
+        bookmarkScale.stopAnimation();
+        Animated.sequence([
+          Animated.timing(bookmarkScale, {
+            toValue: 1.2,
+            duration: 90,
+            easing: EASE_OUT,
+            useNativeDriver: true,
+          }),
+          Animated.timing(bookmarkScale, {
+            toValue: 1,
+            duration: 130,
+            easing: EASE_OUT,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+    } else {
+      void Haptics.selectionAsync();
+    }
+  };
+
   return (
     <>
       <Stack.Screen
@@ -133,29 +165,32 @@ export default function TechniqueDetailScreen() {
           title: showHeaderTitle ? technique.ko : '',
           headerRight: () => (
             <View style={styles.headerActions}>
-              <Pressable
+              <ScalePressable
+                scaleTo={0.9}
                 accessibilityRole="button"
                 accessibilityLabel="다른 기술과 비교"
-                hitSlop={10}
+                hitSlop={8}
                 onPress={handleComparePress}
+                contentStyle={styles.headerIconBtn}
               >
                 <Ionicons name="git-compare-outline" size={21} color={colors.accent} />
-              </Pressable>
-              <Pressable
+              </ScalePressable>
+              <ScalePressable
+                scaleTo={0.9}
                 accessibilityRole="button"
                 accessibilityLabel={bookmarked ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-                hitSlop={10}
-                onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  toggleBookmark(technique.id);
-                }}
+                hitSlop={8}
+                onPress={handleToggleBookmark}
+                contentStyle={styles.headerIconBtn}
               >
-                <Ionicons
-                  name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-                  size={22}
-                  color={bookmarked ? colors.amber : colors.accent}
-                />
-              </Pressable>
+                <Animated.View style={{ transform: [{ scale: bookmarkScale }] }}>
+                  <Ionicons
+                    name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+                    size={22}
+                    color={bookmarked ? colors.amber : colors.accent}
+                  />
+                </Animated.View>
+              </ScalePressable>
             </View>
           ),
         }}
@@ -331,6 +366,7 @@ export default function TechniqueDetailScreen() {
                     <Pressable
                       key={`${idx}-${stepText}`}
                       disabled={!mark}
+                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
                       onPress={() => mark && handleStepJump(mark.at)}
                       style={({ pressed }) => [
                         styles.stepItem,
@@ -641,7 +677,8 @@ export default function TechniqueDetailScreen() {
                   {hideHanjaInParens(confusable.differences[0].text)}
                 </Text>
               )}
-              <Pressable
+              <ScalePressable
+                scaleTo={0.97}
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push({
@@ -649,16 +686,13 @@ export default function TechniqueDetailScreen() {
                     params: { ids: orderedFor(confusable, technique.id).join(',') },
                   });
                 }}
-                style={({ pressed }) => [
-                  styles.comparePrimaryBtn,
-                  { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-                ]}
+                contentStyle={[styles.comparePrimaryBtn, { backgroundColor: colors.accent }]}
               >
                 <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
                 <Text style={[styles.comparePrimaryText, { color: colors.onAccent }]}>
                   나란히 비교하기
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           )}
 
@@ -678,7 +712,13 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
+    gap: SPACE.sm,
+  },
+  headerIconBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollContent: {
     paddingBottom: 40,
@@ -727,9 +767,11 @@ const styles = StyleSheet.create({
   catBadgeText: {
     fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   title: {
     fontSize: 28,
+    lineHeight: 34,
     fontWeight: '800',
     letterSpacing: -0.5,
   },

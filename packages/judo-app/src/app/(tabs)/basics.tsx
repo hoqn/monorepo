@@ -343,6 +343,7 @@ const styles = StyleSheet.create({
   },
   largeTitle: {
     fontSize: 32,
+    lineHeight: 38,
     fontWeight: '800',
     letterSpacing: -0.6,
   },

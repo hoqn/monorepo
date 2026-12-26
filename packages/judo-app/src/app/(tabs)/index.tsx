@@ -23,7 +23,7 @@ import { GRAPPLE_CATEGORIES, THROW_CATEGORIES, type CategoryMeta } from '@/data/
 import { guideFor } from '@/data/technique-guides';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
-import { usePressScale } from '@/lib/use-press-scale';
+import { usePressScale, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
 import { RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
@@ -61,6 +61,7 @@ function QuickStartCard({
   return (
     <Pressable
       style={styles.startSlot}
+      pressRetentionOffset={PRESS_RETENTION_OFFSET}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       onPress={() => {
@@ -113,6 +114,7 @@ function CompactFeaturedCard({ technique }: { technique: Technique }) {
     <Link href={`/technique/${technique.id}`} asChild>
       <Pressable
         style={styles.featuredPressable}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
@@ -176,6 +178,7 @@ function CategoryCardItem({ cat }: { cat: CategoryMeta }) {
     <Link href={`/category/${cat.slug}`} asChild>
       <Pressable
         style={styles.catSlot}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={() => void Haptics.selectionAsync()}
@@ -477,6 +480,7 @@ const styles = StyleSheet.create({
   },
   largeTitle: {
     fontSize: 32,
+    lineHeight: 38,
     fontWeight: '800',
     letterSpacing: -0.6,
   },
@@ -557,6 +561,7 @@ const styles = StyleSheet.create({
   featuredEyebrow: {
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   featuredTitle: {
     fontSize: 15,

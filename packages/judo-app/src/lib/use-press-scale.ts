@@ -1,30 +1,55 @@
-import { useCallback, useRef } from 'react';
-import { Animated } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { Animated, Easing } from 'react-native';
+import { useReducedMotion } from './use-reduced-motion';
+
+/** Emil / Apple UI 기본 강도 ease-out 커브 */
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+/** 손가락이 약간 미끄러져도 탭을 유지하는 여유 영역 */
+export const PRESS_RETENTION_OFFSET = {
+  top: 12,
+  bottom: 12,
+  left: 12,
+  right: 12,
+} as const;
 
 /**
- * Apple App Store · CardButtonStyle 감성의 절제된 터치 축소 스프링 훅.
- * 네이티브 UI 스레드(useNativeDriver: true)로 동작해 스크롤·줌 전환과 충돌하지 않는다.
+ * 무바운스 커스텀 ease-out 터치 축소 피드백 훅.
+ * - 네이티브 UI 스레드(useNativeDriver: true)에서 transform만 애니메이션한다.
+ * - 동작 줄이기(Reduced Motion)가 켜져 있으면 scale 변화를 생략한다.
  */
 export function usePressScale(pressedScale = 0.965) {
   const scale = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reducedMotion) {
+      scale.stopAnimation();
+      scale.setValue(1);
+    }
+  }, [reducedMotion, scale]);
 
   const onPressIn = useCallback(() => {
-    Animated.spring(scale, {
+    if (reducedMotion) return;
+    scale.stopAnimation();
+    Animated.timing(scale, {
       toValue: pressedScale,
-      speed: 32,
-      bounciness: 0,
+      duration: 110,
+      easing: EASE_OUT,
       useNativeDriver: true,
     }).start();
-  }, [pressedScale, scale]);
+  }, [pressedScale, reducedMotion, scale]);
 
   const onPressOut = useCallback(() => {
-    Animated.spring(scale, {
+    if (reducedMotion) return;
+    scale.stopAnimation();
+    Animated.timing(scale, {
       toValue: 1,
-      speed: 24,
-      bounciness: 2,
+      duration: 140,
+      easing: EASE_OUT,
       useNativeDriver: true,
     }).start();
-  }, [scale]);
+  }, [reducedMotion, scale]);
 
-  return { scale, onPressIn, onPressOut };
+  return { scale, reducedMotion, onPressIn, onPressOut };
 }

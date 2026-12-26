@@ -1,6 +1,15 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, useThemeColors } from '@/theme/colors';
 
 export interface SegmentOption<T extends string> {
@@ -14,15 +23,73 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
 }
 
+const TRACK_PADDING = 3;
+
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
 }: SegmentedControlProps<T>) {
   const colors = useThemeColors();
+  const reducedMotion = useReducedMotion();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const didMeasureRef = useRef(false);
+
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((opt) => opt.value === value),
+  );
+  const segmentWidth =
+    trackWidth > TRACK_PADDING * 2 && options.length > 0
+      ? (trackWidth - TRACK_PADDING * 2) / options.length
+      : 0;
+
+  useEffect(() => {
+    if (segmentWidth <= 0) return;
+    const targetX = activeIndex * segmentWidth;
+
+    if (!didMeasureRef.current || reducedMotion) {
+      didMeasureRef.current = true;
+      translateX.setValue(targetX);
+      return;
+    }
+
+    Animated.spring(translateX, {
+      toValue: targetX,
+      tension: 320,
+      friction: 34,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, reducedMotion, segmentWidth, translateX]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const nextWidth = e.nativeEvent.layout.width;
+    if (nextWidth > 0 && nextWidth !== trackWidth) {
+      setTrackWidth(nextWidth);
+    }
+  };
 
   return (
-    <View style={[styles.track, { backgroundColor: colors.surfaceSecondary }]}>
+    <View
+      onLayout={handleLayout}
+      style={[styles.track, { backgroundColor: colors.surfaceSecondary }]}
+    >
+      {segmentWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.indicator,
+            {
+              width: segmentWidth,
+              backgroundColor: colors.surface,
+              shadowColor: '#000',
+              shadowOpacity: colors.isDark ? 0.35 : 0.08,
+              transform: [{ translateX }],
+            },
+          ]}
+        />
+      )}
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -30,22 +97,16 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={() => {
               if (!active) {
                 void Haptics.selectionAsync();
                 onChange(opt.value);
               }
             }}
-            style={[
+            style={({ pressed }) => [
               styles.segment,
-              active && [
-                styles.activeSegment,
-                {
-                  backgroundColor: colors.surface,
-                  shadowColor: '#000',
-                  shadowOpacity: colors.isDark ? 0.35 : 0.08,
-                },
-              ],
+              !active && pressed ? { opacity: 0.65 } : null,
             ]}
           >
             <Text
@@ -71,20 +132,26 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    padding: 3,
+    padding: TRACK_PADDING,
     borderRadius: RADIUS.md,
     height: 40,
+    position: 'relative',
+  },
+  indicator: {
+    position: 'absolute',
+    left: TRACK_PADDING,
+    top: TRACK_PADDING,
+    bottom: TRACK_PADDING,
+    borderRadius: RADIUS.sm + 1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 3,
+    elevation: 2,
   },
   segment: {
     flex: 1,
     borderRadius: RADIUS.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  activeSegment: {
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
-    elevation: 2,
   },
   label: {
     fontSize: 14,

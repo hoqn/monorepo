@@ -8,6 +8,7 @@ import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { guideFor } from '@/data/technique-guides';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueRowProps {
@@ -104,7 +105,11 @@ export function TechniqueRow({
   if (href) {
     return (
       <Link href={href} asChild>
-        <Pressable style={styles.rowPressable} onPress={handlePress}>
+        <Pressable
+          style={styles.rowPressable}
+          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+          onPress={handlePress}
+        >
           {({ pressed }) => renderContent(pressed)}
         </Pressable>
       </Link>
@@ -112,7 +117,11 @@ export function TechniqueRow({
   }
 
   return (
-    <Pressable style={styles.rowPressable} onPress={handlePress}>
+    <Pressable
+      style={styles.rowPressable}
+      pressRetentionOffset={PRESS_RETENTION_OFFSET}
+      onPress={handlePress}
+    >
       {({ pressed }) => renderContent(pressed)}
     </Pressable>
   );
@@ -161,6 +170,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   meta: {
     fontSize: 13,

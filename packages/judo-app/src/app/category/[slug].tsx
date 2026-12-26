@@ -7,6 +7,7 @@ import { CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { categoryMetaOf } from '@/data/categories';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
+import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 type CoreFilter = 'all' | 'throw' | 'grapple';
@@ -214,20 +215,18 @@ export default function CategoryScreen() {
             >
               기술 상세 우측 상단 북마크를 눌러 저장해 보세요.
             </Text>
-            <Pressable
+            <ScalePressable
+              scaleTo={0.97}
               onPress={() => {
                 void Haptics.selectionAsync();
                 router.push('/category/core');
               }}
-              style={({ pressed }) => [
-                styles.emptyCta,
-                { backgroundColor: colors.accent, opacity: pressed ? 0.82 : 1 },
-              ]}
+              contentStyle={[styles.emptyCta, { backgroundColor: colors.accent }]}
             >
               <Text style={[styles.emptyCtaText, { color: colors.onAccent }]}>
                 입문 핵심 보러 가기
               </Text>
-            </Pressable>
+            </ScalePressable>
           </View>
         ) : (
           <View
@@ -303,6 +302,7 @@ const styles = StyleSheet.create({
   filterText: {
     fontSize: 13,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   listCard: {
     borderRadius: RADIUS.lg,
