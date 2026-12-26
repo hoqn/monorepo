@@ -137,3 +137,10 @@
 ## 2026-12-27 · 분류 목록(`category/[slug].tsx`) `AppleZoomTarget` 제거
 - **원인**: 작은 상단 배너에 `<Link.AppleZoomTarget>`을 걸면서 iOS Zoom Transition이 배너의 높이·위치 기준으로 화면 전체 리스트를 스케일 인 시켜 부자연스럽게 과확대되는 현상 발생.
 - **수정**: [category/[slug].tsx](src/app/category/[slug].tsx)에서 `<Link.AppleZoomTarget>`과 `collapsable={false}`, 미사용 `Link` import를 제거해 이전처럼 자연스러운 전체 화면 확장으로 복구.
+
+## 2026-12-27 · Zoom Transition을 16:9 썸네일 카드 전용으로 정리 (Apple WWDC24·HIG 기준)
+- **유지**: `TechniqueThumbCard` → `technique/[id].tsx` (16:9 미디어 카드 ↔ 영상 히어로 `AppleZoom` / `AppleZoomTarget`).
+- **표준 Push 전환**:
+  - [TechniqueRow.tsx](src/components/TechniqueRow.tsx): 리스트 행에서 `<Link.AppleZoom>` 및 `collapsable={false}` 제거.
+  - [index.tsx](src/app/(tabs)/index.tsx): `CategoryGrid` 카드에서 `<Link.AppleZoom>` 제거 (`borderCurve: 'continuous'` + `cardBorder` 유지).
+  - [compare.tsx](src/app/(tabs)/compare.tsx) & [compare/index.tsx](src/app/compare/index.tsx): 비교 묶음 카드에서 `<Link.AppleZoom>`, 비교 상세에서 `<Link.AppleZoomTarget>` 및 미사용 `Link` import 제거.

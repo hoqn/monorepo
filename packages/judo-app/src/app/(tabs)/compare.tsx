@@ -134,50 +134,47 @@ export default function CompareTabScreen() {
                     onPress={() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
                   >
                     {({ pressed }) => (
-                      <Link.AppleZoom>
-                        <View
-                          collapsable={false}
-                          style={StyleSheet.flatten([
-                            styles.groupCard,
-                            {
-                              backgroundColor: colors.surface,
-                              opacity: pressed ? 0.85 : 1,
-                            },
-                          ])}
-                        >
-                          <View style={styles.groupTop}>
-                            <View style={styles.nameChips}>
-                              {names.map((name) => (
-                                <View
-                                  key={name}
-                                  style={[styles.nameChip, { backgroundColor: colors.accentSoft }]}
-                                >
-                                  <Text style={[styles.nameChipText, { color: colors.accent }]}>
-                                    {name}
-                                  </Text>
-                                </View>
-                              ))}
-                            </View>
-                            <Ionicons
-                              name="chevron-forward"
-                              size={18}
-                              color={colors.textTertiary}
-                            />
+                      <View
+                        style={StyleSheet.flatten([
+                          styles.groupCard,
+                          {
+                            backgroundColor: colors.surface,
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ])}
+                      >
+                        <View style={styles.groupTop}>
+                          <View style={styles.nameChips}>
+                            {names.map((name) => (
+                              <View
+                                key={name}
+                                style={[styles.nameChip, { backgroundColor: colors.accentSoft }]}
+                              >
+                                <Text style={[styles.nameChipText, { color: colors.accent }]}>
+                                  {name}
+                                </Text>
+                              </View>
+                            ))}
                           </View>
-                          {firstDiff && (
-                            <Text
-                              style={[styles.diffPreview, { color: colors.textSecondary }]}
-                              numberOfLines={2}
-                            >
-                              {hideHanjaInParens(firstDiff)}
-                            </Text>
-                          )}
-                          <View
-                            pointerEvents="none"
-                            style={[styles.cardBorder, { borderColor: colors.border }]}
+                          <Ionicons
+                            name="chevron-forward"
+                            size={18}
+                            color={colors.textTertiary}
                           />
                         </View>
-                      </Link.AppleZoom>
+                        {firstDiff && (
+                          <Text
+                            style={[styles.diffPreview, { color: colors.textSecondary }]}
+                            numberOfLines={2}
+                          >
+                            {hideHanjaInParens(firstDiff)}
+                          </Text>
+                        )}
+                        <View
+                          pointerEvents="none"
+                          style={[styles.cardBorder, { borderColor: colors.border }]}
+                        />
+                      </View>
                     )}
                   </Pressable>
                 </Link>

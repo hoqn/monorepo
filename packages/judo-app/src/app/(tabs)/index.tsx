@@ -20,38 +20,35 @@ function CategoryGrid({ items }: { items: CategoryMeta[] }) {
           <Link key={cat.slug} href={`/category/${cat.slug}`} asChild>
             <Pressable style={styles.catSlot} onPress={() => void Haptics.selectionAsync()}>
               {({ pressed }) => (
-                <Link.AppleZoom>
-                  <View
-                    collapsable={false}
-                    style={StyleSheet.flatten([
-                      styles.catCard,
-                      {
-                        backgroundColor: colors.surface,
-                        opacity: pressed ? 0.85 : 1,
-                      },
-                    ])}
-                  >
-                    <View style={styles.catTop}>
-                      <View style={[styles.catKanjiPill, { backgroundColor: tint.bg }]}>
-                        <Text style={[styles.catKanji, { color: tint.fg }]}>{cat.kanji}</Text>
-                      </View>
-                      <Text style={[styles.catCount, { color: colors.textTertiary }]}>
-                        {cat.count}
-                      </Text>
+                <View
+                  style={StyleSheet.flatten([
+                    styles.catCard,
+                    {
+                      backgroundColor: colors.surface,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ])}
+                >
+                  <View style={styles.catTop}>
+                    <View style={[styles.catKanjiPill, { backgroundColor: tint.bg }]}>
+                      <Text style={[styles.catKanji, { color: tint.fg }]}>{cat.kanji}</Text>
                     </View>
-                    <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
-                    <Text
-                      style={[styles.catSub, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                    >
-                      {cat.subtitle}
+                    <Text style={[styles.catCount, { color: colors.textTertiary }]}>
+                      {cat.count}
                     </Text>
-                    <View
-                      pointerEvents="none"
-                      style={[styles.cardBorder, { borderColor: colors.border }]}
-                    />
                   </View>
-                </Link.AppleZoom>
+                  <Text style={[styles.catTitle, { color: colors.text }]}>{cat.label}</Text>
+                  <Text
+                    style={[styles.catSub, { color: colors.textSecondary }]}
+                    numberOfLines={2}
+                  >
+                    {cat.subtitle}
+                  </Text>
+                  <View
+                    pointerEvents="none"
+                    style={[styles.cardBorder, { borderColor: colors.border }]}
+                  />
+                </View>
               )}
             </Pressable>
           </Link>

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_LABEL, byId } from '@/data/techniques';
@@ -67,36 +67,32 @@ export default function CompareDetailScreen() {
             { backgroundColor: colors.bg, paddingTop: headerOffset },
           ]}
         >
-          <Link.AppleZoomTarget>
-            <View collapsable={false}>
-              <View style={styles.switchWrap}>
-                <SegmentedControl
-                  options={segmentOptions}
-                  value={activeTech.id}
-                  onChange={setActiveId}
-                />
-              </View>
-              {activeTech.videoId ? (
-                <YoutubeVideoPlayer
-                  videoId={activeTech.videoId}
-                  marks={activeMarks}
-                  badgeLabel={activeTech.ko}
-                />
-              ) : (
-                <View
-                  style={[
-                    styles.noVideo,
-                    { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.noVideoTitle, { color: colors.text }]}>{activeTech.kanji}</Text>
-                  <Text style={[styles.noVideoSub, { color: colors.textSecondary }]}>
-                    {activeTech.ko} · 등록된 영상 없음
-                  </Text>
-                </View>
-              )}
+          <View style={styles.switchWrap}>
+            <SegmentedControl
+              options={segmentOptions}
+              value={activeTech.id}
+              onChange={setActiveId}
+            />
+          </View>
+          {activeTech.videoId ? (
+            <YoutubeVideoPlayer
+              videoId={activeTech.videoId}
+              marks={activeMarks}
+              badgeLabel={activeTech.ko}
+            />
+          ) : (
+            <View
+              style={[
+                styles.noVideo,
+                { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.noVideoTitle, { color: colors.text }]}>{activeTech.kanji}</Text>
+              <Text style={[styles.noVideoSub, { color: colors.textSecondary }]}>
+                {activeTech.ko} · 등록된 영상 없음
+              </Text>
             </View>
-          </Link.AppleZoomTarget>
+          )}
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

@@ -44,7 +44,6 @@ export function TechniqueRow({
 
   const renderContent = (pressed: boolean) => (
     <View
-      collapsable={false}
       style={StyleSheet.flatten([
         styles.row,
         {
@@ -106,7 +105,7 @@ export function TechniqueRow({
     return (
       <Link href={href} asChild>
         <Pressable style={styles.rowPressable} onPress={handlePress}>
-          {({ pressed }) => <Link.AppleZoom>{renderContent(pressed)}</Link.AppleZoom>}
+          {({ pressed }) => renderContent(pressed)}
         </Pressable>
       </Link>
     );
