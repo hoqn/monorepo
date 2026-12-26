@@ -114,7 +114,7 @@ export default function BasicsScreen() {
                   <Text
                     style={[
                       styles.catChipText,
-                      { color: active ? '#FFFFFF' : colors.text },
+                      { color: active ? colors.onAccent : colors.text },
                     ]}
                   >
                     {f.koreanName}
@@ -253,7 +253,7 @@ export default function BasicsScreen() {
                     <Text
                       style={[
                         styles.filterChipText,
-                        { color: active ? '#FFFFFF' : colors.textSecondary },
+                        { color: active ? colors.onAccent : colors.textSecondary },
                       ]}
                     >
                       {item.label}

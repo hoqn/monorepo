@@ -27,7 +27,7 @@ import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { usePressScale } from '@/lib/use-press-scale';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
-import { RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
+import { OVERLAY_PILL, RADIUS, SPACE, categoryTint, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const HERO_POOL = CORE_TECHNIQUES.filter((t) => Boolean(t.videoId));
@@ -106,11 +106,13 @@ function FeaturedHeroCard({ technique }: { technique: Technique }) {
                   )}
                   <View style={styles.heroEyebrowPill}>
                     <View style={[styles.heroEyebrowDot, { backgroundColor: colors.amber }]} />
-                    <Text style={styles.heroEyebrowText}>오늘의 핵심 기술</Text>
+                    <Text style={styles.heroEyebrowText} maxFontSizeMultiplier={1.15}>
+                      오늘의 핵심 기술
+                    </Text>
                   </View>
                   {technique.videoId && (
                     <View style={styles.heroPlayBadge}>
-                      <Ionicons name="play" size={16} color="#FFFFFF" />
+                      <Ionicons name="play" size={16} color={OVERLAY_PILL.fg} />
                     </View>
                   )}
                 </View>
@@ -443,7 +445,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: OVERLAY_PILL.badgeBg,
   },
   heroEyebrowDot: {
     width: 6,
@@ -451,7 +453,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   heroEyebrowText: {
-    color: '#FFFFFF',
+    color: OVERLAY_PILL.fg,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: OVERLAY_PILL.playBg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingLeft: 2,

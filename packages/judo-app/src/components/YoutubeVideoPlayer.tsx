@@ -77,9 +77,10 @@ interface PlayerEvent {
 
 const YT_BASE_URL = 'https://www.youtube-nocookie.com';
 
-function buildEmbedHtml(videoId: string, start: number): string {
+function buildEmbedHtml(videoId: string, start: number, mediaBg: string): string {
   const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
   const safeStart = Math.max(0, Math.floor(start));
+  const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(mediaBg) ? mediaBg : '#0F172A';
 
   return `<!DOCTYPE html>
 <html>
@@ -92,7 +93,7 @@ function buildEmbedHtml(videoId: string, start: number): string {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #0F172A;
+      background: ${safeBg};
       overflow: hidden;
     }
     #player {
@@ -462,11 +463,18 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const progressRatio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
     const html = useMemo(
-      () => buildEmbedHtml(videoId, startAt),
-      // videoId 변경 시에만 WebView HTML 재생성 (음소거/속도는 재생 시작 뒤 injectJavaScript로 제어)
+      () => buildEmbedHtml(videoId, startAt, colors.mediaBg),
+      // videoId 변경 시에만 WebView HTML 재생성 (음소거/속도/배경색은 injectJavaScript로 제어)
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [videoId],
     );
+
+    useEffect(() => {
+      const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(colors.mediaBg) ? colors.mediaBg : '#0F172A';
+      webViewRef.current?.injectJavaScript(
+        `document.documentElement.style.background='${safeBg}';document.body.style.background='${safeBg}';true;`,
+      );
+    }, [colors.mediaBg]);
 
     return (
       <View
@@ -534,8 +542,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 style={[styles.openYtBtn, { backgroundColor: colors.accent }]}
                 onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
               >
-                <Ionicons name="logo-youtube" size={16} color="#FFFFFF" />
-                <Text style={styles.openYtBtnText}>YouTube에서 열기</Text>
+                <Ionicons name="logo-youtube" size={16} color={colors.onAccent} />
+                <Text style={[styles.openYtBtnText, { color: colors.onAccent }]}>
+                  YouTube에서 열기
+                </Text>
               </Pressable>
             </View>
           )}
@@ -545,7 +555,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         {(activeScene || badgeLabel) && (
           <View style={styles.statusRow}>
             {activeScene ? (
-              <Text style={[styles.statusText, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text
+                style={[styles.statusText, { color: colors.textSecondary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.25}
+              >
                 현재 장면 · {markDisplayLabel(activeScene.label)}
               </Text>
             ) : (
@@ -553,7 +567,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             )}
             {badgeLabel && (
               <View style={[styles.statusPill, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text style={[styles.statusPillText, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.statusPillText, { color: colors.textSecondary }]}
+                  maxFontSizeMultiplier={1.15}
+                >
                   {badgeLabel}
                 </Text>
               </View>
@@ -563,7 +580,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
 
         {/* 커스텀 시크바 */}
         <View style={styles.scrubRow}>
-          <Text style={[styles.timeText, { color: colors.textSecondary }]}>
+          <Text
+            style={[styles.timeText, { color: colors.textSecondary }]}
+            maxFontSizeMultiplier={1.15}
+          >
             {formatVideoTime(currentTime)}
           </Text>
           <View
@@ -613,7 +633,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 ))}
             </View>
           </View>
-          <Text style={[styles.timeText, { color: colors.textSecondary, textAlign: 'right' }]}>
+          <Text
+            style={[styles.timeText, { color: colors.textSecondary, textAlign: 'right' }]}
+            maxFontSizeMultiplier={1.15}
+          >
             {duration > 0 ? formatVideoTime(duration) : '--:--'}
           </Text>
         </View>
@@ -630,7 +653,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               { backgroundColor: colors.accent, opacity: pressed ? 0.8 : ready ? 1 : 0.5 },
             ]}
           >
-            <Ionicons name={playing ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+            <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.onAccent} />
           </Pressable>
 
           <Pressable
@@ -643,7 +666,9 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Text style={[styles.ctrlBtnText, { color: colors.text }]}>−0.2</Text>
+            <Text style={[styles.ctrlBtnText, { color: colors.text }]} maxFontSizeMultiplier={1.25}>
+              −0.2
+            </Text>
           </Pressable>
 
           <Pressable
@@ -656,7 +681,9 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Text style={[styles.ctrlBtnText, { color: colors.text }]}>+0.2</Text>
+            <Text style={[styles.ctrlBtnText, { color: colors.text }]} maxFontSizeMultiplier={1.25}>
+              +0.2
+            </Text>
           </Pressable>
 
           <Pressable
@@ -682,6 +709,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 styles.ctrlBtnText,
                 { color: videoPrefs.halfSpeed && !repeating ? colors.accent : colors.text },
               ]}
+              maxFontSizeMultiplier={1.25}
             >
               0.5x
             </Text>
@@ -704,7 +732,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               ]}
             >
               <Ionicons name="repeat" size={15} color={repeating ? colors.amber : colors.text} />
-              <Text style={[styles.ctrlBtnText, { color: repeating ? colors.amber : colors.text }]}>
+              <Text
+                style={[styles.ctrlBtnText, { color: repeating ? colors.amber : colors.text }]}
+                maxFontSizeMultiplier={1.25}
+              >
                 반복
               </Text>
             </Pressable>
@@ -785,10 +816,14 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                       styles.shortcutText,
                       { color: isNear ? (isStep ? colors.amber : colors.accent) : colors.text },
                     ]}
+                    maxFontSizeMultiplier={1.25}
                   >
                     {markDisplayLabel(m.label)}
                   </Text>
-                  <Text style={[styles.shortcutTime, { color: colors.textTertiary }]}>
+                  <Text
+                    style={[styles.shortcutTime, { color: colors.textTertiary }]}
+                    maxFontSizeMultiplier={1.15}
+                  >
                     {formatVideoTime(m.at).replace(/\.0$/, '')}
                   </Text>
                 </Pressable>
@@ -837,7 +872,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   openYtBtnText: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
   },

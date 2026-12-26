@@ -11,6 +11,7 @@ export interface ThemeColors {
   textTertiary: string;
   border: string;
   accent: string;
+  onAccent: string;
   accentSoft: string;
   amber: string;
   amberSoft: string;
@@ -32,17 +33,18 @@ export const LIGHT_COLORS: ThemeColors = {
   surface: '#FFFFFF',
   surfaceSecondary: '#E9E9EF',
   text: '#111827',
-  textSecondary: '#6B7280',
-  textTertiary: '#9CA3AF',
-  border: 'rgba(17, 24, 39, 0.08)',
-  accent: '#1D4ED8',
-  accentSoft: 'rgba(29, 78, 216, 0.10)',
-  amber: '#B45309',
-  amberSoft: 'rgba(180, 83, 9, 0.11)',
-  danger: '#DC2626',
-  dangerSoft: 'rgba(220, 38, 38, 0.10)',
-  green: '#047857',
-  greenSoft: 'rgba(4, 120, 87, 0.10)',
+  textSecondary: '#525866',
+  textTertiary: '#606774',
+  border: 'rgba(17, 24, 39, 0.09)',
+  accent: '#18181B',
+  onAccent: '#FFFFFF',
+  accentSoft: 'rgba(24, 24, 27, 0.08)',
+  amber: '#92400E',
+  amberSoft: 'rgba(146, 64, 14, 0.11)',
+  danger: '#B91C1C',
+  dangerSoft: 'rgba(185, 28, 28, 0.10)',
+  green: '#046C4E',
+  greenSoft: 'rgba(4, 108, 78, 0.10)',
   throwTint: '#1D4ED8',
   throwSoft: 'rgba(29, 78, 216, 0.09)',
   grappleTint: '#9A3412',
@@ -58,10 +60,11 @@ export const DARK_COLORS: ThemeColors = {
   surfaceSecondary: '#2C2C2E',
   text: '#F9FAFB',
   textSecondary: '#9CA3AF',
-  textTertiary: '#6B7280',
-  border: 'rgba(255, 255, 255, 0.11)',
-  accent: '#60A5FA',
-  accentSoft: 'rgba(96, 165, 250, 0.18)',
+  textTertiary: '#8D95A3',
+  border: 'rgba(255, 255, 255, 0.12)',
+  accent: '#F4F4F5',
+  onAccent: '#09090B',
+  accentSoft: 'rgba(244, 244, 245, 0.14)',
   amber: '#FBBF24',
   amberSoft: 'rgba(251, 191, 36, 0.16)',
   danger: '#F87171',
@@ -75,6 +78,16 @@ export const DARK_COLORS: ThemeColors = {
   mediaBg: '#09090B',
   scrim: 'rgba(0, 0, 0, 0.68)',
 };
+
+/**
+ * 정적 썸네일 이미지 위 명도 보장용 고정 다크 오버레이 상수.
+ * YouTube RMF 준수: YoutubeVideoPlayer 영상 프레임 위에는 절대 사용하지 않는다.
+ */
+export const OVERLAY_PILL = {
+  badgeBg: 'rgba(15, 23, 42, 0.72)',
+  playBg: 'rgba(15, 23, 42, 0.62)',
+  fg: '#FFFFFF',
+} as const;
 
 export function useThemeColors(): ThemeColors {
   const scheme = useColorScheme();

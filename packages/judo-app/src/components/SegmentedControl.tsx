@@ -57,6 +57,7 @@ export function SegmentedControl<T extends string>({
                 },
               ]}
               numberOfLines={1}
+              maxFontSizeMultiplier={1.25}
             >
               {opt.label}
             </Text>

@@ -89,7 +89,7 @@ export default function CategoryScreen() {
                 <Text
                   style={[
                     styles.filterText,
-                    { color: chip.active ? '#FFFFFF' : colors.textSecondary },
+                    { color: chip.active ? colors.onAccent : colors.textSecondary },
                   ]}
                 >
                   {chip.label}

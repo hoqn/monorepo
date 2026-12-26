@@ -604,8 +604,10 @@ export default function TechniqueDetailScreen() {
                     { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
                   ]}
                 >
-                  <Ionicons name="git-compare-outline" size={17} color="#FFFFFF" />
-                  <Text style={styles.comparePrimaryText}>나란히 비교하기</Text>
+                  <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
+                  <Text style={[styles.comparePrimaryText, { color: colors.onAccent }]}>
+                    나란히 비교하기
+                  </Text>
                 </Pressable>
               </>
             )}
@@ -929,7 +931,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   comparePrimaryText: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },

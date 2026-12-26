@@ -30,7 +30,7 @@ export function GlossedText({ text, style, numberOfLines, disableLinks = false }
             style={{
               color: colors.accent,
               textDecorationLine: 'underline',
-              textDecorationColor: colors.accentSoft,
+              textDecorationColor: colors.amber,
               fontWeight: '600',
             }}
             onPress={() => {

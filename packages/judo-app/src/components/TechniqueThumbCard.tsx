@@ -7,7 +7,7 @@ import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePressScale } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { OVERLAY_PILL, RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
   technique: Technique;
@@ -72,12 +72,14 @@ export function TechniqueThumbCard({
                 )}
                 {showCoreBadge && technique.isCore && (
                   <View style={styles.corePill}>
-                    <Text style={styles.corePillText}>입문</Text>
+                    <Text style={styles.corePillText} maxFontSizeMultiplier={1.15}>
+                      입문
+                    </Text>
                   </View>
                 )}
                 {technique.videoId && (
                   <View style={styles.playBadge}>
-                    <Ionicons name="play" size={12} color="#FFFFFF" />
+                    <Ionicons name="play" size={12} color={OVERLAY_PILL.fg} />
                   </View>
                 )}
               </View>
@@ -133,10 +135,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: OVERLAY_PILL.badgeBg,
   },
   corePillText: {
-    color: '#FFFFFF',
+    color: OVERLAY_PILL.fg,
     fontSize: 10,
     fontWeight: '700',
   },
@@ -147,7 +149,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(15, 23, 42, 0.62)',
+    backgroundColor: OVERLAY_PILL.playBg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingLeft: 1.5,

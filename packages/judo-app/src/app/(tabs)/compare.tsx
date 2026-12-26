@@ -164,7 +164,7 @@ export default function CompareTabScreen() {
             <Text
               style={[
                 styles.ctaText,
-                { color: canCompare ? '#FFFFFF' : colors.textTertiary },
+                { color: canCompare ? colors.onAccent : colors.textTertiary },
               ]}
             >
               {canCompare ? '나란히 비교하기' : '서로 다른 두 기술을 골라 주세요'}
