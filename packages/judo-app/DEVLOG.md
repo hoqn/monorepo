@@ -157,3 +157,8 @@
   - `FeaturedHeroCard` ([index.tsx](src/app/(tabs)/index.tsx)) & `ConfusableGroupCard` ([compare.tsx](src/app/(tabs)/compare.tsx)): 대형 카드 **`0.975`**.
   - `TechniqueThumbCard` ([TechniqueThumbCard.tsx](src/components/TechniqueThumbCard.tsx)) & `CategoryCardItem` ([index.tsx](src/app/(tabs)/index.tsx)): 중형 카드 **`0.965`**.
   - 기존 불투명도(`opacity`) 페이드 제거 및 `<Link.AppleZoom>` 직계 `<View collapsable={false}>` 구조 유지.
+
+## 2026-12-27 · Android 에뮬레이터 실행 검증 & `NativeTabs` 아이콘 수정
+- **원인**: `Pixel_7_API_34` 에뮬레이터 첫 실행 시 `NativeTabs.Trigger.Icon`의 `md` prop이 `expo-symbols` 패키지를 요구해 런타임 에러 발생.
+- **수정**: [(tabs)/_layout.tsx](src/app/(tabs)/_layout.tsx)에서 추가 네이티브 의존성 없이 기존 `@expo/vector-icons/MaterialIcons` + `src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="..." />}`로 전환(`explore`, `compare-arrows`, `menu-book`, `search`), iOS `sf` 심볼은 그대로 유지.
+- **검증**: `Pixel_7_API_34` (`-gpu swiftshader_indirect`)에서 Debug APK 빌드(`BUILD SUCCESSFUL`), Metro `:8081` 연동, `ReactNativeJS` 에러 0건 및 화면 렌더링(비교 탭·`기술 B 고르기` 시트 포함) 확인. *(시트 내 `ScrollView` 스크롤 오프셋 경계/클리핑 미세 조정 여부는 추후 Android UI 점검 시 확인)*
