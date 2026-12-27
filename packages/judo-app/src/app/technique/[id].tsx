@@ -18,7 +18,9 @@ import { CATEGORY_LABEL, byId, groupOf } from '@/data/techniques';
 import { collectSources, guideFor, guideSourceIds, sourceShortName, splitUkeStages } from '@/data/technique-guides';
 import { defenseFor, defenseSources } from '@/data/defense-guides';
 import { confusableOf, orderedFor } from '@/data/confusables';
+import { gokyoLabelFor } from '@/data/tracks';
 import { formatVideoTime, marksFor, stepMarkForText } from '@/data/video-scenes';
+import { flowFor } from '@/lib/flow-graph';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { usePreferences } from '@/context/PreferencesContext';
 import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/YoutubeVideoPlayer';
@@ -50,6 +52,8 @@ export default function TechniqueDetailScreen() {
   const guide = id ? guideFor(id) : undefined;
   const defense = id ? defenseFor(id) : undefined;
   const confusable = id ? confusableOf(id) : undefined;
+  const techFlow = useMemo(() => (id ? flowFor(id) : null), [id]);
+  const gokyoLabel = id ? gokyoLabelFor(id) : undefined;
 
   const [videoMode, setVideoMode] = useState<'main' | 'escape'>('main');
   const [isVideoPinned, setIsVideoPinned] = useState(true);
@@ -280,6 +284,16 @@ export default function TechniqueDetailScreen() {
                   {CATEGORY_LABEL[technique.category]}
                 </Text>
               </View>
+              {gokyoLabel && (
+                <View style={[styles.catBadge, { backgroundColor: colors.surfaceSecondary }]}>
+                  <Text
+                    style={[styles.catBadgeText, { color: colors.textSecondary }]}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    {gokyoLabel}
+                  </Text>
+                </View>
+              )}
               {technique.isCore && (
                 <View style={[styles.catBadge, { backgroundColor: colors.accentSoft }]}>
                   <Text
@@ -521,9 +535,13 @@ export default function TechniqueDetailScreen() {
           )}
 
           {/* 연결 · 되치기 */}
-          {guide && relationCount > 0 && (
-            <CollapsibleSection title="연결 · 되치기" icon="git-branch-outline" count={relationCount}>
-              {guide.combinations.length > 0 && (
+          {((guide && relationCount > 0) || (techFlow && techFlow.totalEdges > 0)) && (
+            <CollapsibleSection
+              title="연결 · 되치기"
+              icon="git-branch-outline"
+              count={techFlow && techFlow.totalEdges > 0 ? techFlow.totalEdges : relationCount}
+            >
+              {guide && guide.combinations.length > 0 && (
                 <View style={styles.subGroup}>
                   <Text style={[styles.subLabel, { color: colors.textSecondary }]}>이어지는 기술</Text>
                   {guide.combinations.map((c, i) => {
@@ -566,7 +584,7 @@ export default function TechniqueDetailScreen() {
                 </View>
               )}
 
-              {guide.counters.length > 0 && (
+              {guide && guide.counters.length > 0 && (
                 <View style={styles.subGroup}>
                   <Text style={[styles.subLabel, { color: colors.textSecondary }]}>되치기</Text>
                   {guide.counters.map((c, i) => {
@@ -614,6 +632,35 @@ export default function TechniqueDetailScreen() {
                     );
                   })}
                 </View>
+              )}
+
+              {techFlow && techFlow.totalEdges > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${technique.ko} 연결·되치기 흐름 지도로 보기`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    router.push(`/flow/${technique.id}`);
+                  }}
+                  style={({ pressed }) => [
+                    styles.flowMapBtn,
+                    {
+                      backgroundColor: pressed ? colors.surfaceSecondary : colors.accentSoft,
+                    },
+                  ]}
+                >
+                  <View style={styles.flowMapLeft}>
+                    <Ionicons name="git-branch-outline" size={16} color={colors.accent} />
+                    <Text
+                      style={[styles.flowMapText, { color: colors.accent }]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      흐름 지도로 보기
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+                </Pressable>
               )}
             </CollapsibleSection>
           )}
@@ -1078,6 +1125,26 @@ const styles = StyleSheet.create({
   relDesc: {
     fontSize: 13,
     lineHeight: 19,
+  },
+  flowMapBtn: {
+    minHeight: 42,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+  },
+  flowMapLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  flowMapText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   sourceWrap: {
     flexDirection: 'row',

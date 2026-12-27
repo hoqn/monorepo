@@ -54,6 +54,34 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="flow/index"
+              options={{
+                title: '연결·되치기 흐름',
+                headerBackTitle: '기술',
+              }}
+            />
+            <Stack.Screen
+              name="flow/[id]"
+              options={{
+                title: '',
+                headerBackTitle: '뒤로',
+              }}
+            />
+            <Stack.Screen
+              name="tracks/index"
+              options={{
+                title: '학습 트랙',
+                headerBackTitle: '기술',
+              }}
+            />
+            <Stack.Screen
+              name="tracks/[slug]"
+              options={{
+                title: '',
+                headerBackTitle: '트랙',
+              }}
+            />
+            <Stack.Screen
               name="term/[id]"
               options={{
                 presentation: 'formSheet',

@@ -6,6 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CORE_TECHNIQUES, byId } from '@/data/techniques';
 import { GRAPPLE_CATEGORIES, THROW_CATEGORIES, type CategoryMeta } from '@/data/categories';
+import { CURATED_TRACKS } from '@/data/tracks';
+import { flowHubs } from '@/lib/flow-graph';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
@@ -14,6 +16,7 @@ import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 const THROW_COUNT = THROW_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
 const GRAPPLE_COUNT = GRAPPLE_CATEGORIES.reduce((sum, c) => sum + c.count, 0);
+const FLOW_HUB_COUNT = flowHubs().length;
 
 function CategoryListRow({
   cat,
@@ -212,8 +215,26 @@ export default function TechniquesHomeScreen() {
               iconColor={colors.amber}
               title="즐겨찾기"
               count={bookmarkIds.length}
-              showDivider={isFirstVisit}
+              showDivider
               onPress={() => router.push('/category/bookmarks')}
+            />
+            <CollectionRow
+              icon="layers-outline"
+              iconBg={colors.accentSoft}
+              iconColor={colors.accent}
+              title="학습 트랙 · 고쿄노와자"
+              count={CURATED_TRACKS.length}
+              showDivider
+              onPress={() => router.push('/tracks')}
+            />
+            <CollectionRow
+              icon="git-branch-outline"
+              iconBg={colors.throwSoft}
+              iconColor={colors.throwTint}
+              title="연결·되치기 흐름"
+              count={FLOW_HUB_COUNT}
+              showDivider={isFirstVisit}
+              onPress={() => router.push('/flow')}
             />
             {isFirstVisit && (
               <CollectionRow
