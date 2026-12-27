@@ -26,7 +26,7 @@
   - 헤더 `연결 세트에 담기` · `비교` · `저장(북마크)` 액션
   - 연결 세트로 열면(`?playlistId=`) 영상 바로 아래 큐 막대: 세트 이름 · `2/3` + `이전` · `다음: 기술명 ›` (`router.replace`)
   - `?resumeSec=`로 열면 플레이어가 준비된 뒤 그 위치로 이어서 재생 (`YoutubeVideoPlayer`의 `resumeAt`, WebView 재생성 없음)
-- **연결 세트** (`src/app/playlist/[id].tsx`) — 연결 흐름 미리보기, `순서대로 보기`, `+ 기술 추가`, `01 · 02 · 03` 순서 목록. `편집`에서 이름 바꾸기 · ↑↓ 순서 · 빼기 · 세트 삭제
+- **연결 세트** (`src/app/playlist/[id].tsx`) — 연결 흐름 미리보기, `순서대로 보기` · `연습 타이머` 두 버튼, `+ 기술 추가`, `01 · 02 · 03` 순서 목록. `편집`에서 이름 바꾸기 · ↑↓ 순서 · 빼기 · 세트 삭제 (삭제하면 `router.dismissTo('/')`로 홈까지 닫아 지운 세트 화면이 뒤로 가기에 남지 않음, 세트가 없으면 `편집` 숨김)
   - 하단 `안전 · 참고 출처` 한 줄 → `technique-info` 모달
 - **기초** (`src/app/basics.tsx`) — `낙법` | `예법` | `움직임` 세그먼트 + 풀블리드 영상 + 세부 동작 (`fundamentalId` 파라미터 지원)
 - **헷갈리는 기술** (`src/app/confusables.tsx`) — 자주 헷갈리는 4묶음을 위에, `직접 두 기술 비교` A · B 슬롯을 아래에
@@ -36,9 +36,14 @@
 ### 시트 · 모달
 - `src/app/term/[id].tsx` (`formSheet`, 그래버) — 용어 풀이 + 관련 기술 + 홈 검색으로 찾기
 - `src/app/pick-technique.tsx` (`formSheet`, 그래버) — 비교용 기술 선택, `mode=playlist&playlistId=`이면 세트에 담을 기술 선택(이미 담긴 기술 제외)
-- `src/app/add-to-playlist.tsx` (`formSheet` `[0.55, 0.85]`, 그래버, 헤더 없음) — `?techniqueId=` 기술을 세트에 1탭으로 담고 빼기 + 이름 프리셋(`내 주특기 연결` · `시합 루틴` · `오늘 도장 복습`)으로 새 세트 만들고 담기. `?mode=create`면 세트만 만들고 세트 화면으로 이동
+- `src/app/add-to-playlist.tsx` (`formSheet` `[0.55, 0.85]`, 그래버, 헤더 없음) — `?techniqueId=` 기술을 세트에 1탭으로 담고 빼기 + 이름 프리셋(`내 주특기 연결` · `시합 루틴` · `오늘 도장 복습`)으로 새 세트 만들고 담기. `?mode=create`면 세트만 만들고 세트 화면으로 이동. 이때 아래에 「추천 세트로 바로 시작」 카드 4개(`src/data/starter-sets.ts`, 같은 이름 세트가 있으면 숨김)를 두어 1탭으로 기술이 담긴 세트를 만들고 바로 세트 화면으로 이동
 - `src/app/technique-info.tsx` (`modal`) — 받는 쪽 · 거는 쪽 안전, 핵심 포인트, 참고 자료 링크
 - `src/app/settings.tsx` (`modal`) — 영상 기본 설정, 출처 고지, 기기 저장 관리, 버전 정보
+
+- `src/app/practice/[id].tsx` (`modal`, `닫기`) — 연결 세트 「연습 타이머」. 기술마다 연습 → 휴식 → 다음 기술 → 완료(마지막 기술 뒤 휴식 없음). 시작 전 페이스 `가볍게 30/10` · `우치코미 60/15` · `집중 90/20`, 기술 수만큼의 진행 막대, 지금(휴식 중이면 다음) 기술 카드, 64pt `tabular-nums` 카운트다운, `이전` · `시작/일시정지` · `다음`, 단계 햅틱(휴식 Warning · 연습 Medium · 완료 Success). 벽시계 마감 기준이라 밀리지 않고, 앱이 뒤로 가면 멈추며, 기록·연속 일수는 남기지 않음. 상태 기계는 `src/lib/practice-timer.ts`(순수 함수)
+
+### 추천 세트 (`src/data/starter-sets.ts`)
+- `입문 핵심 4기술` · `입문 허리·발 메치기`(`basis: 'core'`, 모두 `isCore`), `안다리후리기 연결`(`hub`, 안다리후리기에서 각 기술로 가는 연결), `누르기 이어가기`(`chain`, 이웃한 두 기술마다 연결). 근거는 `technique-guides.json` combinations에서 `starter-sets-timer.test.ts`가 확인
 
 ### 미니 플레이어 (`src/components/MiniPlayerBar.tsx`)
 - 기술 상세에서 보던 기술을 둘러보기 화면(`/` · `/basics` · `/confusables` · `/glossary` · `/playlist/...`) 하단에 60pt 막대로 띄움. 기술 상세 · 비교 · 시트 · 모달 · 키보드가 열린 동안에는 숨김

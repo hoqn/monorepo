@@ -12,6 +12,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { byId } from '@/data/techniques';
+import { STARTER_COMBO_SETS, type StarterComboSet } from '@/data/starter-sets';
+import { ScalePressable } from '@/components/ScalePressable';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PLAYLIST_NAME_PRESETS } from '@/lib/playlists';
 import {
@@ -48,6 +50,32 @@ export default function AddToPlaylistScreen() {
     const taken = new Set(playlists.map((p) => p.name.trim().toLowerCase()));
     return PLAYLIST_NAME_PRESETS.filter((preset) => !taken.has(preset.trim().toLowerCase()));
   }, [playlists]);
+
+  // 추천 세트: 같은 이름 세트가 이미 있으면 숨긴다. 흐름 글은 도감에 있는 기술만 잇는다.
+  const availableStarters = useMemo(() => {
+    const taken = new Set(playlists.map((p) => p.name.trim().toLowerCase()));
+    return STARTER_COMBO_SETS.filter((set) => !taken.has(set.name.trim().toLowerCase())).map(
+      (set) => ({
+        set,
+        flow: set.techniqueIds
+          .map((tid) => byId(tid)?.ko)
+          .filter((ko): ko is string => ko !== undefined)
+          .join(' → '),
+      }),
+    );
+  }, [playlists]);
+
+  const handleStarter = (set: StarterComboSet) => {
+    if (atLimit) return;
+    Keyboard.dismiss();
+    const created = createPlaylist(set.name, [...set.techniqueIds]);
+    if (!created) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    router.replace(`/playlist/${created.id}`);
+  };
 
   // 칩은 입력란에 실제 텍스트(일반 colors.text)로 채운다. 같은 칩을 다시 누르면 비운다.
   const handlePickPreset = (preset: string) => {
@@ -256,6 +284,58 @@ export default function AddToPlaylistScreen() {
           </>
         )}
       </View>
+
+      {createOnly && !atLimit && availableStarters.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            추천 세트로 바로 시작
+          </Text>
+          <View style={styles.rowList}>
+            {availableStarters.map(({ set, flow }) => (
+              <ScalePressable
+                key={set.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${set.name}, ${set.techniqueIds.length}개 기술, ${set.subtitle}`}
+                accessibilityHint="이 기술들로 세트를 바로 만들어요"
+                onPress={() => handleStarter(set)}
+                contentStyle={[styles.starterCard, { backgroundColor: colors.surfaceSecondary }]}
+              >
+                <View style={styles.starterHead}>
+                  <Text
+                    style={[styles.playlistName, styles.starterName, { color: colors.text }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.25}
+                  >
+                    {set.name}
+                  </Text>
+                  <Text
+                    style={[styles.playlistMeta, { color: colors.textTertiary }]}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {set.techniqueIds.length}개
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.starterSubtitle, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {set.subtitle}
+                </Text>
+                <Text
+                  style={[styles.starterFlow, { color: colors.text }]}
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.2}
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {flow}
+                </Text>
+              </ScalePressable>
+            ))}
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -366,6 +446,31 @@ const styles = StyleSheet.create({
   createText: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  starterCard: {
+    paddingHorizontal: SPACE.md + 2,
+    paddingVertical: SPACE.md,
+    borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
+    gap: 3,
+  },
+  starterHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: SPACE.sm,
+  },
+  starterName: {
+    flexShrink: 1,
+  },
+  starterSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  starterFlow: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    marginTop: 3,
   },
   limitNote: {
     fontSize: 14,

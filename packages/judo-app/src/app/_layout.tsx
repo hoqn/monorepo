@@ -36,6 +36,17 @@ export default function RootLayout() {
     </Pressable>
   );
 
+  const closeButton = () => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="닫기"
+      hitSlop={10}
+      onPress={() => router.back()}
+    >
+      <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>닫기</Text>
+    </Pressable>
+  );
+
   const solidHeader = {
     headerTransparent: false,
     headerStyle: { backgroundColor: canvas },
@@ -145,6 +156,19 @@ export default function RootLayout() {
                 headerStyle: { backgroundColor: canvas },
                 contentStyle: { backgroundColor: canvas },
                 headerRight: doneButton,
+              }}
+            />
+            <Stack.Screen
+              name="practice/[id]"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                title: '연습 타이머',
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                headerRight: closeButton,
               }}
             />
             <Stack.Screen

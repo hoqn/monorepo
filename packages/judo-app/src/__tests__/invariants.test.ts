@@ -144,6 +144,8 @@ describe('v3 tab-less single-stack invariants', () => {
       'pick-technique',
       'technique-info',
       'settings',
+      'playlist/[id]',
+      'practice/[id]',
     ]) {
       expect(layoutSrc, `Missing Stack.Screen name="${name}"`).toContain(`name="${name}"`);
     }

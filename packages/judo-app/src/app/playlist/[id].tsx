@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_LABEL, byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumb } from '@/components/TechniqueThumb';
+import { ScalePressable } from '@/components/ScalePressable';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
@@ -69,10 +70,18 @@ export default function PlaylistDetailScreen() {
   if (!playlist) {
     return (
       <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Stack.Screen options={{ title: '연결 세트' }} />
+        <Stack.Screen options={{ title: '연결 세트', headerRight: () => null }} />
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
           세트를 찾을 수 없어요.
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={10}
+          onPress={() => router.dismissTo('/')}
+          style={({ pressed }) => [styles.missingBtn, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.headerBtn, { color: colors.accent }]}>도감으로</Text>
+        </Pressable>
       </View>
     );
   }
@@ -84,6 +93,11 @@ export default function PlaylistDetailScreen() {
   const handlePlayAll = () => {
     if (!first) return;
     router.push({ pathname: '/technique/[id]', params: { id: first.id, playlistId: playlist.id } });
+  };
+
+  const handlePractice = () => {
+    if (!first) return;
+    router.push({ pathname: '/practice/[id]', params: { id: playlist.id } });
   };
 
   const handleAdd = () => {
@@ -112,8 +126,10 @@ export default function PlaylistDetailScreen() {
         style: 'destructive',
         onPress: () => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          setEditing(false);
           deletePlaylist(playlist.id);
-          router.back();
+          // 기술 화면의 세트 줄에서 들어왔어도 지운 세트 화면이 뒤로 가기에 남지 않게 홈까지 닫는다.
+          router.dismissTo('/');
         },
       },
     ]);
@@ -186,21 +202,47 @@ export default function PlaylistDetailScreen() {
             {items.length}개 기술
           </Text>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !first }}
-            disabled={!first}
-            onPress={handlePlayAll}
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              { backgroundColor: colors.accent, opacity: !first ? 0.4 : pressed ? 0.8 : 1 },
-            ]}
-          >
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Ionicons name="play" size={17} color={colors.onAccent} />
-            </View>
-            <Text style={[styles.primaryText, { color: colors.onAccent }]}>순서대로 보기</Text>
-          </Pressable>
+          <View style={styles.actionRow}>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !first }}
+              disabled={!first}
+              onPress={handlePlayAll}
+              style={[styles.actionFlex, { opacity: !first ? 0.4 : 1 }]}
+              contentStyle={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+            >
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="play" size={17} color={colors.onAccent} />
+              </View>
+              <Text
+                style={[styles.primaryText, { color: colors.onAccent }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                순서대로 보기
+              </Text>
+            </ScalePressable>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !first }}
+              accessibilityHint="기술마다 연습과 휴식 시간을 재 줘요"
+              disabled={!first}
+              onPress={handlePractice}
+              style={[styles.actionFlex, { opacity: !first ? 0.4 : 1 }]}
+              contentStyle={[styles.primaryBtn, { backgroundColor: colors.surfaceSecondary }]}
+            >
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="stopwatch-outline" size={18} color={colors.text} />
+              </View>
+              <Text
+                style={[styles.primaryText, { color: colors.text }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                연습 타이머
+              </Text>
+            </ScalePressable>
+          </View>
 
           <Pressable
             accessibilityRole="button"
@@ -345,6 +387,18 @@ const styles = StyleSheet.create({
   missingText: {
     fontSize: 15,
   },
+  missingBtn: {
+    marginTop: SPACE.md,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: SPACE.sm,
+  },
+  actionFlex: {
+    flex: 1,
+  },
   headerBtn: {
     fontSize: 16,
     fontWeight: '600',
@@ -375,6 +429,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: SPACE.sm,
     gap: 6,
   },
   primaryText: {
