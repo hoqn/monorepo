@@ -82,11 +82,28 @@ export default function TechniqueDetailScreen() {
     const ids = [
       ...defense.signals.flatMap((x) => x.sourceIds),
       ...defense.defenses.flatMap((x) => x.sourceIds),
-      ...defense.counters.flatMap((x) => x.sourceIds),
-      ...defense.safety.sourceIds,
+      ...(defense.safety.ukemiWhen.length > 0 ? defense.safety.sourceIds : []),
     ];
     return defenseSources(ids);
   }, [defense]);
+
+  const steps = useMemo(
+    () => guide?.entry.steps ?? technique?.steps ?? [],
+    [guide, technique],
+  );
+
+  const stepMarks = useMemo(() => {
+    if (videoMode !== 'main') return steps.map(() => undefined);
+    const used = new Set<string>();
+    return steps.map((stepText) => {
+      const mark = stepMarkForText(activeMarks.steps, stepText);
+      if (!mark) return undefined;
+      const key = `${mark.label}@${mark.at}`;
+      if (used.has(key)) return undefined;
+      used.add(key);
+      return mark;
+    });
+  }, [videoMode, steps, activeMarks.steps]);
 
   if (!technique) {
     return (
@@ -101,7 +118,6 @@ export default function TechniqueDetailScreen() {
   const bookmarked = isBookmarked(technique.id);
   const tint = groupTint(colors, groupOf(technique.category));
   const glance = guide?.glance ?? glanceFromTechnique(technique);
-  const steps = guide?.entry.steps ?? technique.steps;
   const ukeSplit = guide ? splitUkeStages(guide.safety.forUke) : null;
   const relationCount = (guide?.combinations.length ?? 0) + (guide?.counters.length ?? 0);
 
@@ -179,6 +195,7 @@ export default function TechniqueDetailScreen() {
                 scaleTo={0.9}
                 accessibilityRole="button"
                 accessibilityLabel={bookmarked ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                accessibilityState={{ selected: bookmarked }}
                 hitSlop={8}
                 onPress={handleToggleBookmark}
                 contentStyle={styles.headerIconBtn}
@@ -256,18 +273,31 @@ export default function TechniqueDetailScreen() {
           <View style={styles.titleBlock}>
             <View style={styles.badgeLine}>
               <View style={[styles.catBadge, { backgroundColor: tint.bg }]}>
-                <Text style={[styles.catBadgeText, { color: tint.fg }]}>
+                <Text
+                  style={[styles.catBadgeText, { color: tint.fg }]}
+                  maxFontSizeMultiplier={1.15}
+                >
                   {CATEGORY_LABEL[technique.category]}
                 </Text>
               </View>
               {technique.isCore && (
                 <View style={[styles.catBadge, { backgroundColor: colors.accentSoft }]}>
-                  <Text style={[styles.catBadgeText, { color: colors.accent }]}>입문 핵심</Text>
+                  <Text
+                    style={[styles.catBadgeText, { color: colors.accent }]}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    입문 핵심
+                  </Text>
                 </View>
               )}
               {technique.isForbidden && (
                 <View style={[styles.catBadge, { backgroundColor: colors.dangerSoft }]}>
-                  <Text style={[styles.catBadgeText, { color: colors.danger }]}>시합 금지</Text>
+                  <Text
+                    style={[styles.catBadgeText, { color: colors.danger }]}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    시합 금지
+                  </Text>
                 </View>
               )}
             </View>
@@ -285,7 +315,10 @@ export default function TechniqueDetailScreen() {
                 ]}
               >
                 <Ionicons name="information-circle-outline" size={16} color={colors.amber} />
-                <Text style={[styles.noticeText, { color: colors.text }]}>
+                <Text
+                  style={[styles.noticeText, { color: colors.text }]}
+                  lineBreakStrategyIOS="hangul-word"
+                >
                   {technique.nameNote}
                 </Text>
               </View>
@@ -356,16 +389,22 @@ export default function TechniqueDetailScreen() {
             {steps.length > 0 ? (
               <View style={styles.stepList}>
                 {steps.map((stepText, idx) => {
-                  const mark =
-                    videoMode === 'main' ? stepMarkForText(activeMarks.steps, stepText) : undefined;
+                  const mark = stepMarks[idx];
                   const colonIdx = stepText.indexOf(':');
                   const head = colonIdx > 0 && colonIdx <= 14 ? stepText.slice(0, colonIdx) : null;
                   const body = head ? stepText.slice(colonIdx + 1).trim() : stepText;
+                  const markTime = mark ? formatVideoTime(mark.at).replace(/\.0$/, '') : null;
 
                   return (
                     <Pressable
                       key={`${idx}-${stepText}`}
                       disabled={!mark}
+                      accessibilityRole={mark ? 'button' : undefined}
+                      accessibilityLabel={
+                        mark && markTime
+                          ? `${head ?? `${idx + 1}단계`}, 영상 ${markTime}로 이동`
+                          : undefined
+                      }
                       pressRetentionOffset={PRESS_RETENTION_OFFSET}
                       onPress={() => mark && handleStepJump(mark.at)}
                       style={({ pressed }) => [
@@ -387,6 +426,7 @@ export default function TechniqueDetailScreen() {
                             styles.stepNumText,
                             { color: mark ? colors.amber : colors.accent },
                           ]}
+                          maxFontSizeMultiplier={1.15}
                         >
                           {idx + 1}
                         </Text>
@@ -399,11 +439,14 @@ export default function TechniqueDetailScreen() {
                               style={[styles.stepHeadText, { color: colors.text }]}
                             />
                           )}
-                          {mark && (
+                          {mark && markTime && (
                             <View style={[styles.jumpPill, { backgroundColor: colors.amberSoft }]}>
                               <Ionicons name="play" size={9} color={colors.amber} />
-                              <Text style={[styles.jumpPillText, { color: colors.amber }]}>
-                                {formatVideoTime(mark.at).replace(/\.0$/, '')}
+                              <Text
+                                style={[styles.jumpPillText, { color: colors.amber }]}
+                                maxFontSizeMultiplier={1.15}
+                              >
+                                {markTime}
                               </Text>
                             </View>
                           )}
@@ -423,7 +466,10 @@ export default function TechniqueDetailScreen() {
                 style={[styles.bodyText, { color: colors.textSecondary }]}
               />
             ) : (
-              <Text style={[styles.bodyText, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.bodyText, { color: colors.textSecondary }]}
+                lineBreakStrategyIOS="hangul-word"
+              >
                 아직 정리된 설명이 없어요. 영상을 천천히 살펴보세요.
               </Text>
             )}
@@ -463,7 +509,11 @@ export default function TechniqueDetailScreen() {
                     </View>
                   ))
                 : technique.mistakes.map((m, i) => (
-                    <Text key={`${i}-${m}`} style={[styles.bulletText, { color: colors.text }]}>
+                    <Text
+                      key={`${i}-${m}`}
+                      style={[styles.bulletText, { color: colors.text }]}
+                      lineBreakStrategyIOS="hangul-word"
+                    >
                       • {m}
                     </Text>
                   ))}
@@ -482,8 +532,21 @@ export default function TechniqueDetailScreen() {
                       <Pressable
                         key={`${i}-${c.name}`}
                         disabled={!target}
-                        onPress={() => target && router.push(`/technique/${target.id}`)}
-                        style={[styles.relRow, { backgroundColor: colors.bg }]}
+                        accessibilityRole={target ? 'button' : undefined}
+                        accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
+                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                        onPress={() => {
+                          if (!target) return;
+                          void Haptics.selectionAsync();
+                          router.push(`/technique/${target.id}`);
+                        }}
+                        style={({ pressed }) => [
+                          styles.relRow,
+                          {
+                            backgroundColor:
+                              pressed && target ? colors.surfaceSecondary : colors.bg,
+                          },
+                        ]}
                       >
                         <View style={{ flex: 1, gap: 2 }}>
                           <Text style={[styles.relTitle, { color: target ? colors.accent : colors.text }]}>
@@ -512,8 +575,21 @@ export default function TechniqueDetailScreen() {
                       <Pressable
                         key={`${i}-${c.name}`}
                         disabled={!target}
-                        onPress={() => target && router.push(`/technique/${target.id}`)}
-                        style={[styles.relRow, { backgroundColor: colors.bg }]}
+                        accessibilityRole={target ? 'button' : undefined}
+                        accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
+                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                        onPress={() => {
+                          if (!target) return;
+                          void Haptics.selectionAsync();
+                          router.push(`/technique/${target.id}`);
+                        }}
+                        style={({ pressed }) => [
+                          styles.relRow,
+                          {
+                            backgroundColor:
+                              pressed && target ? colors.surfaceSecondary : colors.bg,
+                          },
+                        ]}
                       >
                         <View style={{ flex: 1, gap: 2 }}>
                           <Text style={[styles.relTitle, { color: target ? colors.accent : colors.text }]}>
@@ -525,7 +601,10 @@ export default function TechniqueDetailScreen() {
                               style={[styles.relDesc, { color: colors.textSecondary }]}
                             />
                           ) : (
-                            <Text style={[styles.relDesc, { color: colors.textTertiary }]}>
+                            <Text
+                              style={[styles.relDesc, { color: colors.textTertiary }]}
+                              lineBreakStrategyIOS="hangul-word"
+                            >
                               피하는 법은 도장에서 사범님께 확인해 보세요.
                             </Text>
                           )}
@@ -540,7 +619,10 @@ export default function TechniqueDetailScreen() {
           )}
 
           {/* 방어 가이드 */}
-          {defense && (defense.signals.length > 0 || defense.defenses.length > 0) && (
+          {defense &&
+            (defense.signals.length > 0 ||
+              defense.defenses.length > 0 ||
+              defense.safety.ukemiWhen.length > 0) && (
             <CollapsibleSection
               title="상대가 걸 때 방어"
               icon="shield-outline"
@@ -551,13 +633,14 @@ export default function TechniqueDetailScreen() {
                   <Text style={[styles.subLabel, { color: colors.textSecondary }]}>미리 알아채는 신호</Text>
                   {defense.signals.map((s, i) => (
                     <View key={`${i}-${s.signal}`} style={styles.pairItem}>
-                      <Text style={[styles.pairTitle, { color: colors.text }]}>
-                        {hideHanjaInParens(s.signal)}
-                        {s.basis === 'mirrored' ? ' · 사범님 확인 전' : ''}
-                      </Text>
-                      <Text style={[styles.relDesc, { color: colors.textSecondary }]}>
-                        {hideHanjaInParens(s.detail)}
-                      </Text>
+                      <GlossedText
+                        text={`${s.signal}${s.basis === 'mirrored' ? ' · 사범님 확인 전' : ''}`}
+                        style={[styles.pairTitle, { color: colors.text }]}
+                      />
+                      <GlossedText
+                        text={s.detail}
+                        style={[styles.relDesc, { color: colors.textSecondary }]}
+                      />
                     </View>
                   ))}
                 </View>
@@ -567,15 +650,29 @@ export default function TechniqueDetailScreen() {
                   <Text style={[styles.subLabel, { color: colors.textSecondary }]}>막고 피하기</Text>
                   {defense.defenses.map((d, i) => (
                     <View key={`${i}-${d.how}`} style={styles.pairItem}>
-                      <Text style={[styles.bulletText, { color: colors.text }]}>
-                        • {hideHanjaInParens(d.how)}
-                      </Text>
+                      <GlossedText
+                        text={`• ${d.how}`}
+                        style={[styles.bulletText, { color: colors.text }]}
+                      />
                       {d.caution && (
-                        <Text style={[styles.relDesc, { color: colors.amber }]}>
-                          주의: {hideHanjaInParens(d.caution)}
-                        </Text>
+                        <GlossedText
+                          text={`주의: ${d.caution}`}
+                          style={[styles.relDesc, { color: colors.amber }]}
+                        />
                       )}
                     </View>
+                  ))}
+                </View>
+              )}
+              {defense.safety.ukemiWhen.length > 0 && (
+                <View style={styles.subGroup}>
+                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>낙법으로 받을 때</Text>
+                  {defense.safety.ukemiWhen.map((line, i) => (
+                    <GlossedText
+                      key={`ukemi-${i}`}
+                      text={`• ${line}`}
+                      style={[styles.bulletText, { color: colors.text }]}
+                    />
                   ))}
                 </View>
               )}
@@ -585,8 +682,18 @@ export default function TechniqueDetailScreen() {
                     s.kind !== 'instructor' ? (
                       <Pressable
                         key={s.id}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${sourceShortName(s)} 출처 열기`}
+                        hitSlop={8}
+                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
                         onPress={() => void Linking.openURL(s.url)}
-                        style={[styles.sourceChip, { backgroundColor: colors.bg }]}
+                        style={({ pressed }) => [
+                          styles.sourceChip,
+                          {
+                            backgroundColor: colors.bg,
+                            opacity: pressed ? 0.72 : 1,
+                          },
+                        ]}
                       >
                         <Text style={[styles.sourceText, { color: colors.accent }]} numberOfLines={1}>
                           {sourceShortName(s)}
@@ -633,8 +740,16 @@ export default function TechniqueDetailScreen() {
                   {sources.map((s) => (
                     <Pressable
                       key={s.id}
+                      accessibilityRole="link"
+                      accessibilityLabel={`${sourceShortName(s)}, ${s.title} 열기`}
+                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
                       onPress={() => void Linking.openURL(s.url)}
-                      style={[styles.sourceRow, { backgroundColor: colors.bg }]}
+                      style={({ pressed }) => [
+                        styles.sourceRow,
+                        {
+                          backgroundColor: pressed ? colors.surfaceSecondary : colors.bg,
+                        },
+                      ]}
                     >
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.sourceRowTitle, { color: colors.accent }]} numberOfLines={1}>
@@ -679,6 +794,8 @@ export default function TechniqueDetailScreen() {
               )}
               <ScalePressable
                 scaleTo={0.97}
+                accessibilityRole="button"
+                accessibilityLabel="헷갈리는 기술과 나란히 비교하기"
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push({
@@ -689,14 +806,20 @@ export default function TechniqueDetailScreen() {
                 contentStyle={[styles.comparePrimaryBtn, { backgroundColor: colors.accent }]}
               >
                 <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
-                <Text style={[styles.comparePrimaryText, { color: colors.onAccent }]}>
+                <Text
+                  style={[styles.comparePrimaryText, { color: colors.onAccent }]}
+                  maxFontSizeMultiplier={1.25}
+                >
                   나란히 비교하기
                 </Text>
               </ScalePressable>
             </View>
           )}
 
-          <Text style={[styles.attributionNote, { color: colors.textTertiary }]}>
+          <Text
+            style={[styles.attributionNote, { color: colors.textTertiary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
             시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
           </Text>
         </View>
@@ -732,6 +855,7 @@ const styles = StyleSheet.create({
   noVideoHeader: {
     height: 132,
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -801,6 +925,7 @@ const styles = StyleSheet.create({
   },
   highSafetyCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     padding: SPACE.lg,
     gap: 6,
@@ -821,6 +946,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     padding: SPACE.lg,
     gap: SPACE.md,
@@ -986,6 +1112,7 @@ const styles = StyleSheet.create({
   },
   compareCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     padding: SPACE.lg,
     gap: SPACE.sm,
@@ -1003,7 +1130,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   comparePrimaryBtn: {
-    height: 46,
+    minHeight: 46,
+    paddingVertical: 10,
+    paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1014,17 +1143,6 @@ const styles = StyleSheet.create({
   comparePrimaryText: {
     fontSize: 15,
     fontWeight: '700',
-  },
-  compareSecondaryBtn: {
-    height: 44,
-    borderRadius: RADIUS.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compareSecondaryText: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   attributionNote: {
     fontSize: 11,

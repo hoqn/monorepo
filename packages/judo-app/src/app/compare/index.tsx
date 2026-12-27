@@ -12,6 +12,7 @@ import { buildStepCompareRows, sharedDifferencesFor } from '@/lib/step-compare';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function CompareDetailScreen() {
@@ -55,6 +56,16 @@ export default function CompareDetailScreen() {
     [activeTech, partnerTech],
   );
 
+  const activeMarks = useMemo(
+    () => (activeTech?.videoId ? marksFor(activeTech.videoId) : { steps: [], scenes: [] }),
+    [activeTech?.videoId],
+  );
+
+  const segmentOptions = useMemo(
+    () => items.map((t) => ({ value: t.id, label: t.ko })),
+    [items],
+  );
+
   if (items.length < 2 || !activeTech || !partnerTech) {
     return (
       <View style={[styles.missing, { backgroundColor: colors.bg }]}>
@@ -83,11 +94,6 @@ export default function CompareDetailScreen() {
   };
 
   const extraItems = items.filter((t) => t.id !== activeTech.id && t.id !== partnerTech.id);
-  const activeMarks = activeTech.videoId
-    ? marksFor(activeTech.videoId)
-    : { steps: [], scenes: [] };
-
-  const segmentOptions = items.map((t) => ({ value: t.id, label: t.ko }));
 
   return (
     <>
@@ -188,10 +194,28 @@ export default function CompareDetailScreen() {
                     </Text>
                   )}
                   <Pressable
-                    onPress={() => router.push(`/technique/${tech.id}`)}
-                    style={[styles.detailLink, { backgroundColor: colors.bg }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tech.ko} 상세 보기`}
+                    hitSlop={4}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      router.push(`/technique/${tech.id}`);
+                    }}
+                    style={({ pressed }) => [
+                      styles.detailLink,
+                      {
+                        backgroundColor: colors.bg,
+                        opacity: pressed ? 0.72 : 1,
+                      },
+                    ]}
                   >
-                    <Text style={[styles.detailLinkText, { color: colors.accent }]}>상세 보기</Text>
+                    <Text
+                      style={[styles.detailLinkText, { color: colors.accent }]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      상세 보기
+                    </Text>
                     <Ionicons name="chevron-forward" size={13} color={colors.accent} />
                   </Pressable>
                 </View>
@@ -213,6 +237,9 @@ export default function CompareDetailScreen() {
               {extraItems.map((tech) => (
                 <Pressable
                   key={tech.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tech.ko}로 비교 상대 전환`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => {
                     void Haptics.selectionAsync();
                     setPartnerId(tech.id);
@@ -256,6 +283,8 @@ export default function CompareDetailScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="비교 상대 바꾸기"
+                    hitSlop={8}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={handleCyclePartner}
                     style={({ pressed }) => [
                       styles.partnerChip,
@@ -306,7 +335,10 @@ export default function CompareDetailScreen() {
             </View>
           )}
 
-          <Text style={[styles.attributionNote, { color: colors.textTertiary }]}>
+          <Text
+            style={[styles.attributionNote, { color: colors.textTertiary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
             시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
           </Text>
         </View>
@@ -332,6 +364,7 @@ const styles = StyleSheet.create({
   noVideo: {
     height: 140,
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -352,6 +385,7 @@ const styles = StyleSheet.create({
   },
   diffCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     padding: SPACE.lg,
     gap: 8,
@@ -376,6 +410,7 @@ const styles = StyleSheet.create({
   sideCard: {
     flex: 1,
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     padding: SPACE.md,
     gap: 4,
@@ -403,7 +438,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    height: 32,
+    minHeight: 36,
+    paddingVertical: 6,
+    paddingHorizontal: SPACE.sm,
     borderRadius: RADIUS.sm,
   },
   detailLinkText: {
@@ -412,6 +449,7 @@ const styles = StyleSheet.create({
   },
   extraCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     padding: SPACE.lg,
     gap: SPACE.sm,
@@ -444,6 +482,7 @@ const styles = StyleSheet.create({
   },
   stepTableCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     padding: SPACE.lg,
     gap: SPACE.md,

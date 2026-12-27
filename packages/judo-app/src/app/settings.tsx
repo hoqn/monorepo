@@ -55,6 +55,7 @@ function SettingRow({
         )}
       </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={(next) => {
           void Haptics.selectionAsync();
@@ -203,6 +204,7 @@ export default function SettingsScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: recentIds.length === 0 }}
             disabled={recentIds.length === 0}
             pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={handleClearRecent}

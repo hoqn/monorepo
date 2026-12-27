@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -51,6 +52,7 @@ export default function PickTechniqueScreen() {
   );
 
   const handleSelect = (id: string) => {
+    Keyboard.dismiss();
     void Haptics.selectionAsync();
     if (mode === 'slot' && (slot === 'a' || slot === 'b')) {
       setCompareSlot(slot, id);
@@ -75,7 +77,12 @@ export default function PickTechniqueScreen() {
             {mode === 'slot' ? `기술 ${slot === 'b' ? 'B' : 'A'} 고르기` : '비교할 기술 고르기'}
           </Text>
           <Pressable
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="닫기"
+            onPress={() => {
+              void Haptics.selectionAsync();
+              router.back();
+            }}
             hitSlop={10}
             style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
           >
@@ -95,11 +102,20 @@ export default function PickTechniqueScreen() {
             placeholder="기술명 또는 일본어 검색"
             placeholderTextColor={colors.textTertiary}
             style={[styles.searchInput, { color: colors.text }]}
+            returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
           />
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setQuery('');
+              }}
+              hitSlop={8}
+            >
               <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
             </Pressable>
           )}
@@ -110,6 +126,7 @@ export default function PickTechniqueScreen() {
         style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {!trimmed && recentList.length > 0 && (
           <View style={styles.section}>
@@ -151,7 +168,10 @@ export default function PickTechniqueScreen() {
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
                   「{trimmed}」 검색 결과가 없어요
                 </Text>
-                <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.emptySub, { color: colors.textSecondary }]}
+                  lineBreakStrategyIOS="hangul-word"
+                >
                   다른 이름, 일본어 발음, 초성(ㅇㄷㄹ)으로 찾아보세요.
                 </Text>
               </View>
@@ -208,7 +228,8 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 40,
+    minHeight: 40,
+    paddingVertical: 6,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACE.md,
     gap: SPACE.sm,
@@ -231,9 +252,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     paddingHorizontal: 4,
+    fontVariant: ['tabular-nums'],
   },
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -242,6 +265,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SPACE.lg,
     paddingVertical: SPACE.xl,

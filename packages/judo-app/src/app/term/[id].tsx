@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -7,12 +7,26 @@ import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { CATEGORY_LABEL } from '@/data/techniques';
 import { relatedTechniquesForTerm } from '@/lib/unified-search';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function TermSheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useThemeColors();
   const term = TERMS.find((t) => t.id === id);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissingRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      // 시트 자체가 dismissAndNavigate로 닫힐 때(특히 Reduce Motion 즉시 언마운트)는
+      // 예약된 router.push를 취소하지 않고, 비정상 언마운트 시에만 타이머를 정리한다.
+      if (!dismissingRef.current && navTimerRef.current) {
+        clearTimeout(navTimerRef.current);
+        navTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const relatedTechs = useMemo(
     () => (term ? relatedTechniquesForTerm(term, 3) : []),
@@ -20,13 +34,22 @@ export default function TermSheetScreen() {
   );
 
   const dismissAndNavigate = (go: () => void) => {
+    if (dismissingRef.current) return;
+    dismissingRef.current = true;
     void Haptics.selectionAsync();
+    if (navTimerRef.current) {
+      clearTimeout(navTimerRef.current);
+      navTimerRef.current = null;
+    }
     if (router.canDismiss()) {
       router.dismiss();
     } else {
       router.back();
     }
-    setTimeout(go, 150);
+    navTimerRef.current = setTimeout(() => {
+      navTimerRef.current = null;
+      go();
+    }, 150);
   };
 
   if (!term) {
@@ -44,14 +67,20 @@ export default function TermSheetScreen() {
     >
       <View style={styles.topRow}>
         <View style={[styles.catBadge, { backgroundColor: colors.accentSoft }]}>
-          <Text style={[styles.catText, { color: colors.accent }]}>
+          <Text
+            style={[styles.catText, { color: colors.accent }]}
+            maxFontSizeMultiplier={1.15}
+          >
             {TERM_CATEGORY_LABEL[term.category]}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="닫기"
-          onPress={() => router.back()}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            router.back();
+          }}
           hitSlop={10}
           style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
         >
@@ -97,6 +126,10 @@ export default function TermSheetScreen() {
             {relatedTechs.map((tech) => (
               <Pressable
                 key={tech.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${tech.ko}, ${CATEGORY_LABEL[tech.category]} 상세 보기`}
+                hitSlop={4}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => dismissAndNavigate(() => router.push(`/technique/${tech.id}`))}
                 style={({ pressed }) => [
                   styles.relatedChip,
@@ -119,6 +152,9 @@ export default function TermSheetScreen() {
       )}
 
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`통합검색에서 ${term.term} 찾기`}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPress={() =>
           dismissAndNavigate(() =>
             router.push({ pathname: '/(tabs)/search', params: { q: term.term } }),
@@ -216,7 +252,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    height: 36,
+    minHeight: 36,
+    paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
@@ -231,7 +268,9 @@ const styles = StyleSheet.create({
   },
   searchBtn: {
     marginTop: 4,
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',

@@ -11,7 +11,9 @@
       "bundleIdentifier": "com.hoqn.judoapp",
       "supportsTablet": false,
       "infoPlist": {
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "CFBundleLocalizations": ["ko"],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

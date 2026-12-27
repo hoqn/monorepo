@@ -8,6 +8,7 @@ import { categoryMetaOf } from '@/data/categories';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { ScalePressable } from '@/components/ScalePressable';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 type CoreFilter = 'all' | 'throw' | 'grapple';
@@ -37,11 +38,8 @@ export default function CategoryScreen() {
     return TECHNIQUES.filter((t) => t.category === slug);
   }, [isCoreView, isBookmarksView, bookmarkIds, slug]);
 
-  const hasCore = useMemo(() => !isCoreView && !isBookmarksView && items.some((t) => t.isCore), [
-    isCoreView,
-    isBookmarksView,
-    items,
-  ]);
+  const coreCount = useMemo(() => items.filter((t) => t.isCore).length, [items]);
+  const hasCore = !isCoreView && !isBookmarksView && coreCount > 0;
   const throwCount = useMemo(
     () => items.filter((t) => groupOf(t.category) === '메치기').length,
     [items],
@@ -113,7 +111,10 @@ export default function CategoryScreen() {
                   ? `즐겨찾기 · ${items.length}개`
                   : `${meta!.group} · ${meta!.count}개`}
             </Text>
-            <Text style={[styles.bannerSub, { color: colors.textSecondary }]}>
+            <Text
+              style={[styles.bannerSub, { color: colors.textSecondary }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               {isCoreView
                 ? '유도를 시작할 때 가장 먼저 익히면 좋은 기술'
                 : isBookmarksView
@@ -132,6 +133,10 @@ export default function CategoryScreen() {
             ].map((chip) => (
               <Pressable
                 key={chip.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chip.active }}
+                hitSlop={6}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   setCoreGroup(chip.value);
@@ -163,13 +168,17 @@ export default function CategoryScreen() {
             {[
               { label: `전체 ${items.length}`, active: !coreOnly, onPress: () => setCoreOnly(false) },
               {
-                label: `입문 핵심 ${items.filter((t) => t.isCore).length}`,
+                label: `입문 핵심 ${coreCount}`,
                 active: coreOnly,
                 onPress: () => setCoreOnly(true),
               },
             ].map((chip) => (
               <Pressable
                 key={chip.label}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chip.active }}
+                hitSlop={6}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   chip.onPress();
@@ -217,13 +226,18 @@ export default function CategoryScreen() {
             </Text>
             <ScalePressable
               scaleTo={0.97}
+              accessibilityRole="button"
+              accessibilityLabel="입문 핵심 보러 가기"
               onPress={() => {
                 void Haptics.selectionAsync();
                 router.push('/category/core');
               }}
               contentStyle={[styles.emptyCta, { backgroundColor: colors.accent }]}
             >
-              <Text style={[styles.emptyCtaText, { color: colors.onAccent }]}>
+              <Text
+                style={[styles.emptyCtaText, { color: colors.onAccent }]}
+                maxFontSizeMultiplier={1.25}
+              >
                 입문 핵심 보러 가기
               </Text>
             </ScalePressable>
@@ -262,6 +276,7 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     padding: SPACE.lg,
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiChip: {
@@ -292,7 +307,8 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   filterChip: {
-    height: 34,
+    minHeight: 34,
+    paddingVertical: 6,
     paddingHorizontal: 13,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
@@ -306,11 +322,13 @@ const styles = StyleSheet.create({
   },
   listCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   emptyCard: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SPACE.xl,
     paddingVertical: SPACE.xxl,
@@ -336,7 +354,8 @@ const styles = StyleSheet.create({
   },
   emptyCta: {
     marginTop: SPACE.sm,
-    height: 42,
+    minHeight: 44,
+    paddingVertical: 10,
     paddingHorizontal: SPACE.xl,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
