@@ -18,6 +18,7 @@ import { GRAPPLE_CATEGORIES, THROW_CATEGORIES } from '@/data/categories';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { GOKYO_GROUPS } from '@/data/tracks';
 import { flowHubs } from '@/lib/flow-graph';
+import type { PracticeStatus } from '@/lib/storage';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
@@ -25,7 +26,7 @@ import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique, TechniqueCategory } from '@/types';
 
-type PrimaryScope = 'all' | 'core' | 'throw' | 'grapple';
+type PrimaryScope = 'all' | 'core' | 'throw' | 'grapple' | 'mine';
 
 const THROW_TECHNIQUES = TECHNIQUES.filter((t) => groupOf(t.category) === '메치기');
 const GRAPPLE_TECHNIQUES = TECHNIQUES.filter((t) => groupOf(t.category) === '굳히기');
@@ -37,7 +38,20 @@ const PRIMARY_SCOPES: readonly { value: PrimaryScope; label: string }[] = [
   { value: 'core', label: '입문' },
   { value: 'throw', label: '메치기' },
   { value: 'grapple', label: '굳히기' },
+  { value: 'mine', label: '내 유도' },
 ];
+
+const STATUS_LABEL: Record<PracticeStatus, string> = {
+  studying: '보는 중',
+  practicing: '연습 중',
+  ready: '실전 가능',
+};
+
+const STATUS_RANK: Record<PracticeStatus, number> = {
+  practicing: 0,
+  ready: 1,
+  studying: 2,
+};
 
 const RECENT_TILE_H = 54;
 const RECENT_GRID_GAP = 8;
@@ -114,7 +128,7 @@ export default function TechniquesHomeScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
-  const { recentIds, bookmarkIds, clearRecent } = usePreferences();
+  const { recentIds, bookmarkIds, personal, clearRecent } = usePreferences();
 
   const [scope, setScope] = useState<PrimaryScope>('all');
   const [subCategory, setSubCategory] = useState<TechniqueCategory | null>(null);
@@ -150,7 +164,26 @@ export default function TechniquesHomeScreen() {
     [displayedRecentIds],
   );
 
+  const bookmarkSet = useMemo(() => new Set(bookmarkIds), [bookmarkIds]);
+
+  const myTechniques = useMemo(() => {
+    const picked = TECHNIQUES.filter(
+      (t) => Boolean(personal[t.id]) || bookmarkSet.has(t.id),
+    );
+    return picked.sort((a, b) => {
+      const pa = personal[a.id];
+      const pb = personal[b.id];
+      const rankA = pa?.status ? STATUS_RANK[pa.status] : pa ? 3 : 4;
+      const rankB = pb?.status ? STATUS_RANK[pb.status] : pb ? 3 : 4;
+      if (rankA !== rankB) return rankA - rankB;
+      const timeDiff = (pb?.updatedAt ?? 0) - (pa?.updatedAt ?? 0);
+      if (timeDiff !== 0) return timeDiff;
+      return bookmarkIds.indexOf(a.id) - bookmarkIds.indexOf(b.id);
+    });
+  }, [personal, bookmarkSet, bookmarkIds]);
+
   const filteredTechniques = useMemo(() => {
+    if (scope === 'mine') return myTechniques;
     if (scope === 'core') return CORE_TECHNIQUES;
     if (scope === 'throw') {
       return subCategory
@@ -163,7 +196,7 @@ export default function TechniquesHomeScreen() {
         : GRAPPLE_TECHNIQUES;
     }
     return TECHNIQUES;
-  }, [scope, subCategory]);
+  }, [scope, subCategory, myTechniques]);
 
   const subCategories = useMemo(() => {
     if (scope === 'throw') return THROW_CATEGORIES;
@@ -172,6 +205,7 @@ export default function TechniquesHomeScreen() {
   }, [scope]);
 
   const sectionTitle = useMemo(() => {
+    if (scope === 'mine') return '내 유도';
     if (subCategory) return CATEGORY_LABEL[subCategory];
     if (scope === 'core') return '입문 핵심';
     if (scope === 'throw') return '메치기';
@@ -205,17 +239,73 @@ export default function TechniquesHomeScreen() {
   }, [clearRecent]);
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<Technique>) => (
-      <TechniqueRow
-        technique={item}
-        href={`/technique/${item.id}`}
-        useAppleZoom
-        hideSummary
-        showDivider={false}
-      />
-    ),
-    [],
+    ({ item }: ListRenderItemInfo<Technique>) => {
+      if (scope === 'mine') {
+        const p = personal[item.id];
+        const clipCount = p?.clips?.length ?? 0;
+        const parts = [
+          p?.status ? STATUS_LABEL[p.status] : null,
+          clipCount > 0 ? `영상 ${clipCount}` : null,
+          !p && bookmarkSet.has(item.id) ? '즐겨찾기' : null,
+        ].filter(Boolean);
+        return (
+          <TechniqueRow
+            technique={item}
+            href={`/technique/${item.id}`}
+            useAppleZoom
+            hideSummary
+            showDivider={false}
+            extraMeta={parts.length > 0 ? parts.join(' · ') : undefined}
+            noteLine={p?.note}
+          />
+        );
+      }
+      return (
+        <TechniqueRow
+          technique={item}
+          href={`/technique/${item.id}`}
+          useAppleZoom
+          hideSummary
+          showDivider={false}
+        />
+      );
+    },
+    [scope, personal, bookmarkSet],
   );
+
+  const renderEmpty = useCallback(() => {
+    if (scope !== 'mine') return null;
+    return (
+      <View style={styles.emptyMine}>
+        <Text style={[styles.emptyMineTitle, { color: colors.text }]}>
+          아직 기록한 내 유도가 없어요
+        </Text>
+        <Text
+          style={[styles.emptyMineSub, { color: colors.textSecondary }]}
+          lineBreakStrategyIOS="hangul-word"
+        >
+          기술 상세에서 연습 상태, 한 줄 포인트 메모, 경기 YouTube 영상을 저장해 나만의 기술 노트를 만들어 보세요.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="입문 핵심부터 보기"
+          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+          onPress={() => handleSelectScope('core')}
+          style={({ pressed }) => [
+            styles.emptyMineCta,
+            { backgroundColor: colors.accent, opacity: pressed ? 0.78 : 1 },
+          ]}
+        >
+          <Text
+            style={[styles.emptyMineCtaText, { color: colors.onAccent }]}
+            maxFontSizeMultiplier={1.2}
+          >
+            입문 핵심부터 보기
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }, [scope, colors, handleSelectScope]);
 
   const keyExtractor = useCallback((item: Technique) => item.id, []);
 
@@ -447,6 +537,7 @@ export default function TechniquesHomeScreen() {
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
+        ListEmptyComponent={renderEmpty}
         contentContainerStyle={styles.listContent}
         contentInsetAdjustmentBehavior="automatic"
         initialNumToRender={12}
@@ -509,18 +600,18 @@ const styles = StyleSheet.create({
   scopeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   scopePill: {
     minHeight: 34,
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scopeText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   subRow: {
@@ -644,5 +735,34 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+  emptyMine: {
+    paddingHorizontal: SPACE.xl,
+    paddingTop: 48,
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  emptyMineTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.25,
+  },
+  emptyMineSub: {
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+  emptyMineCta: {
+    marginTop: SPACE.md,
+    minHeight: 42,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: 10,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyMineCtaText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

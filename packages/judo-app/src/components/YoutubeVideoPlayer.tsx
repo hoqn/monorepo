@@ -77,6 +77,8 @@ interface YoutubeVideoPlayerProps {
   pinned?: boolean;
   /** 전달 시 컨트롤 줄 우측에 핀 토글 버튼을 렌더링한다 */
   onTogglePin?: () => void;
+  /** 개인 참고 영상 등 지정 시각(초)에서 즉시 시작할 때 사용 */
+  startAtOverride?: number;
 }
 
 interface PlayerEvent {
@@ -218,7 +220,16 @@ function buildEmbedHtml(videoId: string, start: number, mediaBg: string, pollMs:
 
 export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVideoPlayerProps>(
   function YoutubeVideoPlayer(
-    { videoId, marks, badgeLabel, horizontalInset = 0, rounded = false, pinned, onTogglePin },
+    {
+      videoId,
+      marks,
+      badgeLabel,
+      horizontalInset = 0,
+      rounded = false,
+      pinned,
+      onTogglePin,
+      startAtOverride,
+    },
     ref,
   ) {
     const colors = useThemeColors();
@@ -246,9 +257,18 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const playerHeight = Math.max(200, Math.round((playerWidth * 9) / 16));
 
     const skipAt = useMemo(() => introSkipFor(videoId), [videoId]);
+    const normalizedOverride =
+      typeof startAtOverride === 'number' &&
+      Number.isFinite(startAtOverride) &&
+      startAtOverride >= 0
+        ? Math.floor(startAtOverride)
+        : undefined;
     const startAt = useMemo(
-      () => firstPlayStart(skipAt, videoPrefs.introSkip),
-      [skipAt, videoPrefs.introSkip],
+      () =>
+        normalizedOverride !== undefined
+          ? normalizedOverride
+          : firstPlayStart(skipAt, videoPrefs.introSkip),
+      [normalizedOverride, skipAt, videoPrefs.introSkip],
     );
     const startAtRef = useRef(startAt);
     startAtRef.current = startAt;
@@ -296,7 +316,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       }
     }, []);
 
-    // 영상이 바뀌거나 재시도할 때만 WebView 준비 상태·타이머 초기화 (introSkip 설정 토글로는 ready를 잠그지 않음)
+    // 영상·지정 시작 시각이 바뀌거나 재시도할 때만 WebView 준비 상태·타이머 초기화 (introSkip 설정 토글로는 ready를 잠그지 않음)
     useEffect(() => {
       clearTimers();
       const initialStart = startAtRef.current;
@@ -309,12 +329,13 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       setErrorCode(null);
       setRepeating(false);
       setThumbFailed(false);
-      setIntroPassed(false);
-      introPassedRef.current = false;
+      const skipIntroDelay = normalizedOverride !== undefined;
+      setIntroPassed(skipIntroDelay);
+      introPassedRef.current = skipIntroDelay;
       pendingJumpRef.current = null;
       deferredAutoplayRef.current = false;
       return clearTimers;
-    }, [videoId, retryNonce, clearTimers]);
+    }, [videoId, normalizedOverride, retryNonce, clearTimers]);
 
     const runCmd = useCallback((js: string) => {
       webViewRef.current?.injectJavaScript(`window.__judoCmd && ${js}; true;`);
@@ -461,9 +482,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             const loopStart =
               repeatingRef.current && repeatRange
                 ? repeatRange.start
-                : videoPrefs.introSkip
-                  ? skipAt
-                  : 0;
+                : normalizedOverride !== undefined
+                  ? normalizedOverride
+                  : videoPrefs.introSkip
+                    ? skipAt
+                    : 0;
             runCmd(`window.__judoCmd('seek', ${loopStart})`);
             runCmd(`window.__judoCmd('play')`);
             setCurrentTime(loopStart);
@@ -489,7 +512,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
           setPlaying(false);
         }
       },
-      [repeatRange, runCmd, skipAt, videoPrefs.introSkip],
+      [normalizedOverride, repeatRange, runCmd, skipAt, videoPrefs.introSkip],
     );
 
     const togglePlay = useCallback(() => {
@@ -677,7 +700,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       () => buildEmbedHtml(videoId, startAtRef.current, colors.mediaBg, POSITION_POLL_MS),
       // videoId 또는 재시도 시에만 WebView HTML 재생성 (음소거/속도/배경색은 injectJavaScript로 제어)
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [videoId, retryNonce],
+      [videoId, normalizedOverride, retryNonce],
     );
 
     useEffect(() => {
@@ -719,7 +742,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 </View>
               )}
               <TypedWebView
-                key={`${videoId}:${retryNonce}`}
+                key={`${videoId}:${normalizedOverride ?? 'default'}:${retryNonce}`}
                 ref={webViewRef}
                 source={{ html, baseUrl: YT_BASE_URL }}
                 style={styles.webview}

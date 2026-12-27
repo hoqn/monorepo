@@ -100,6 +100,15 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="clip-modal"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.72, 0.92],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
               name="settings"
               options={{
                 presentation: 'modal',

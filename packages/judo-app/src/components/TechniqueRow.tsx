@@ -19,6 +19,8 @@ interface TechniqueRowProps {
   compact?: boolean;
   hideSummary?: boolean;
   useAppleZoom?: boolean;
+  extraMeta?: string;
+  noteLine?: string;
 }
 
 export function TechniqueRow({
@@ -30,6 +32,8 @@ export function TechniqueRow({
   compact = false,
   hideSummary = false,
   useAppleZoom = false,
+  extraMeta,
+  noteLine,
 }: TechniqueRowProps) {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
@@ -125,10 +129,11 @@ export function TechniqueRow({
           <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
             {technique.jp} · {CATEGORY_LABEL[technique.category]}
             {!hideSummary && technique.isCore ? ' · 입문' : ''}
+            {extraMeta ? ` · ${extraMeta}` : ''}
           </Text>
-          {summary && (
+          {(noteLine ?? summary) && (
             <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
-              {summary}
+              {noteLine ?? summary}
             </Text>
           )}
         </View>

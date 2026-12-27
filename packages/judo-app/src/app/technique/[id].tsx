@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
+  Image,
+  Keyboard,
   Linking,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -19,23 +23,58 @@ import { collectSources, guideFor, guideSourceIds, sourceShortName, splitUkeStag
 import { defenseFor, defenseSources } from '@/data/defense-guides';
 import { confusableOf, orderedFor } from '@/data/confusables';
 import { gokyoLabelFor } from '@/data/tracks';
-import { formatVideoTime, marksFor, stepMarkForText } from '@/data/video-scenes';
+import {
+  formatVideoTime,
+  marksFor,
+  stepMarkForText,
+  youtubeThumbnailUrl,
+} from '@/data/video-scenes';
 import { flowFor } from '@/lib/flow-graph';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
+import { MAX_NOTE_LENGTH, type PersonalClip, type PracticeStatus } from '@/lib/storage';
 import { usePreferences } from '@/context/PreferencesContext';
 import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/YoutubeVideoPlayer';
 import { GlossedText } from '@/components/GlossedText';
 import { CollapsibleSection } from '@/components/CollapsibleSection';
-import { SegmentedControl } from '@/components/SegmentedControl';
 import { ScalePressable } from '@/components/ScalePressable';
 import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
-const VIDEO_SWITCH_OPTIONS = [
-  { value: 'main' as const, label: '기술 영상' },
-  { value: 'escape' as const, label: '탈출법' },
+type VideoSource =
+  | { kind: 'main' }
+  | { kind: 'escape' }
+  | { kind: 'clip'; clipId: string };
+
+const PRACTICE_STATUS_OPTIONS: readonly { value: PracticeStatus; label: string }[] = [
+  { value: 'studying', label: '보는 중' },
+  { value: 'practicing', label: '연습 중' },
+  { value: 'ready', label: '실전 가능' },
 ];
+
+function PersonalClipThumb({ videoId }: { videoId: string }) {
+  const colors = useThemeColors();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [videoId]);
+
+  return (
+    <View style={[styles.clipThumb, { backgroundColor: colors.mediaBg }]}>
+      {!failed ? (
+        <Image
+          source={{ uri: youtubeThumbnailUrl(videoId) }}
+          style={[StyleSheet.absoluteFill, styles.clipThumbCrop]}
+          resizeMode="cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Ionicons name="play-circle-outline" size={18} color={colors.textTertiary} />
+      )}
+    </View>
+  );
+}
 
 export default function TechniqueDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
@@ -44,7 +83,16 @@ export default function TechniqueDetailScreen() {
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
-  const { recentIds, isBookmarked, toggleBookmark, recordRecent } = usePreferences();
+  const {
+    recentIds,
+    isBookmarked,
+    toggleBookmark,
+    recordRecent,
+    personalById,
+    setTechniqueStatus,
+    setTechniqueNote,
+    removePersonalClip,
+  } = usePreferences();
   const recentIdsRef = useRef(recentIds);
   recentIdsRef.current = recentIds;
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
@@ -57,11 +105,15 @@ export default function TechniqueDetailScreen() {
   const confusable = id ? confusableOf(id) : undefined;
   const techFlow = useMemo(() => (id ? flowFor(id) : null), [id]);
   const gokyoLabel = id ? gokyoLabelFor(id) : undefined;
+  const personal = id ? personalById(id) : undefined;
+  const personalClips = useMemo(() => personal?.clips ?? [], [personal?.clips]);
 
-  const [videoMode, setVideoMode] = useState<'main' | 'escape'>('main');
+  const [videoSource, setVideoSource] = useState<VideoSource>({ kind: 'main' });
   const [isVideoPinned, setIsVideoPinned] = useState(true);
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
   const showHeaderRef = useRef(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
 
   useEffect(() => {
     // '최근 본' 레일에서 이미 목록에 있는 항목을 열 때는 순서를 0번으로 끌어올리지 않아
@@ -72,19 +124,43 @@ export default function TechniqueDetailScreen() {
         recordRecent(technique.id);
       }
     }
-    setVideoMode('main');
+    setVideoSource({ kind: 'main' });
+    setEditingNote(false);
+    setNoteDraft('');
     showHeaderRef.current = false;
     setShowHeaderTitle(false);
   }, [technique, from, recordRecent]);
 
+  const activeClip = useMemo<PersonalClip | undefined>(
+    () =>
+      videoSource.kind === 'clip'
+        ? personalClips.find((c) => c.id === videoSource.clipId)
+        : undefined,
+    [videoSource, personalClips],
+  );
+
+  useEffect(() => {
+    if (videoSource.kind === 'clip' && !activeClip) {
+      setVideoSource({ kind: 'main' });
+    }
+  }, [videoSource, activeClip]);
+
   const activeVideoId =
-    videoMode === 'escape' && technique?.escapeVideoId
-      ? technique.escapeVideoId
-      : technique?.videoId;
+    videoSource.kind === 'clip' && activeClip
+      ? activeClip.videoId
+      : videoSource.kind === 'escape' && technique?.escapeVideoId
+        ? technique.escapeVideoId
+        : technique?.videoId;
+
+  const activeStartOverride =
+    videoSource.kind === 'clip' && activeClip ? activeClip.startSec : undefined;
 
   const activeMarks = useMemo(
-    () => (activeVideoId ? marksFor(activeVideoId) : { steps: [], scenes: [] }),
-    [activeVideoId],
+    () =>
+      activeVideoId && videoSource.kind !== 'clip'
+        ? marksFor(activeVideoId)
+        : { steps: [], scenes: [] },
+    [activeVideoId, videoSource.kind],
   );
 
   const sources = useMemo(() => {
@@ -109,7 +185,7 @@ export default function TechniqueDetailScreen() {
   );
 
   const stepMarks = useMemo(() => {
-    if (videoMode !== 'main') return steps.map(() => undefined);
+    if (videoSource.kind !== 'main') return steps.map(() => undefined);
     const used = new Set<string>();
     return steps.map((stepText) => {
       const mark = stepMarkForText(activeMarks.steps, stepText);
@@ -119,7 +195,7 @@ export default function TechniqueDetailScreen() {
       used.add(key);
       return mark;
     });
-  }, [videoMode, steps, activeMarks.steps]);
+  }, [videoSource.kind, steps, activeMarks.steps]);
 
   if (!technique) {
     return (
@@ -195,6 +271,46 @@ export default function TechniqueDetailScreen() {
     }
   };
 
+  const handleStartEditNote = () => {
+    setNoteDraft(personal?.note ?? '');
+    setEditingNote(true);
+  };
+
+  const handleSaveNote = () => {
+    Keyboard.dismiss();
+    void Haptics.selectionAsync();
+    setTechniqueNote(technique.id, noteDraft);
+    setEditingNote(false);
+  };
+
+  const handleSelectVideoSource = (next: VideoSource) => {
+    void Haptics.selectionAsync();
+    setVideoSource(next);
+    if (!isVideoPinned) {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  };
+
+  const handleConfirmDeleteClip = (clip: PersonalClip) => {
+    Alert.alert(
+      '참고 영상 삭제',
+      `「${clip.title}」 영상을 내 목록에서 지울까요?`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: () => {
+            removePersonalClip(technique.id, clip.id);
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          },
+        },
+      ],
+    );
+  };
+
+  const showSourceSwitcher = Boolean(technique.escapeVideoId || personalClips.length > 0);
+
   return (
     <>
       <Stack.Screen
@@ -241,6 +357,8 @@ export default function TechniqueDetailScreen() {
         stickyHeaderIndices={isVideoPinned ? [0] : []}
         scrollEventThrottle={64}
         onScroll={handleScroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {/* 상단 고정 영상 영역 (AppleZoom 전환 타깃, YouTube RMF 100% 유지) */}
@@ -257,6 +375,8 @@ export default function TechniqueDetailScreen() {
                   ref={playerRef}
                   videoId={activeVideoId}
                   marks={activeMarks}
+                  badgeLabel={activeClip?.title}
+                  startAtOverride={activeStartOverride}
                   pinned={isVideoPinned}
                   onTogglePin={() => setIsVideoPinned((p) => !p)}
                 />
@@ -279,13 +399,130 @@ export default function TechniqueDetailScreen() {
 
         {/* 오픈 에디토리얼 본문 */}
         <View style={styles.scrollBody}>
-          {/* 탈출법 영상 전환 */}
-          {technique.escapeVideoId && (
-            <SegmentedControl
-              options={VIDEO_SWITCH_OPTIONS}
-              value={videoMode}
-              onChange={setVideoMode}
-            />
+          {/* 통합 영상 소스 스위처 (강도관 시연 · 탈출법 · 내 참고 영상 · + 영상) */}
+          {showSourceSwitcher && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.sourceBar}
+              style={styles.sourceBarWrap}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: videoSource.kind === 'main' }}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() => handleSelectVideoSource({ kind: 'main' })}
+                style={({ pressed }) => [
+                  styles.sourcePill,
+                  {
+                    backgroundColor:
+                      videoSource.kind === 'main' ? colors.accent : colors.surfaceSecondary,
+                    opacity: pressed ? 0.74 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sourcePillText,
+                    {
+                      color:
+                        videoSource.kind === 'main' ? colors.onAccent : colors.textSecondary,
+                    },
+                  ]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  강도관 시연
+                </Text>
+              </Pressable>
+
+              {technique.escapeVideoId && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: videoSource.kind === 'escape' }}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => handleSelectVideoSource({ kind: 'escape' })}
+                  style={({ pressed }) => [
+                    styles.sourcePill,
+                    {
+                      backgroundColor:
+                        videoSource.kind === 'escape' ? colors.accent : colors.surfaceSecondary,
+                      opacity: pressed ? 0.74 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.sourcePillText,
+                      {
+                        color:
+                          videoSource.kind === 'escape' ? colors.onAccent : colors.textSecondary,
+                      },
+                    ]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    탈출법
+                  </Text>
+                </Pressable>
+              )}
+
+              {personalClips.map((clip) => {
+                const active = videoSource.kind === 'clip' && videoSource.clipId === clip.id;
+                return (
+                  <Pressable
+                    key={clip.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => handleSelectVideoSource({ kind: 'clip', clipId: clip.id })}
+                    style={({ pressed }) => [
+                      styles.sourcePill,
+                      styles.sourceClipPill,
+                      {
+                        backgroundColor: active ? colors.accent : colors.surfaceSecondary,
+                        opacity: pressed ? 0.74 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.sourcePillText,
+                        { color: active ? colors.onAccent : colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {clip.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="참고 영상 추가"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() =>
+                  router.push({ pathname: '/clip-modal', params: { techniqueId: technique.id } })
+                }
+                style={({ pressed }) => [
+                  styles.sourcePill,
+                  {
+                    backgroundColor: colors.surfaceSecondary,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.sourcePillText, { color: colors.accent }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  + 영상
+                </Text>
+              </Pressable>
+            </ScrollView>
           )}
 
           {/* 기술 머리말: 단일 타이포그래피 키커 + 시합 금지(기능성 안전 배지만 유지) */}
@@ -361,13 +598,237 @@ export default function TechniqueDetailScreen() {
             </View>
           )}
 
+          {/* 내 노트 · 연습 상태 · 참고 영상 (플랫 surfaceSecondary 패널) */}
+          <View style={[styles.personalPanel, { backgroundColor: colors.surfaceSecondary }]}>
+            <View style={styles.personalHeader}>
+              <Text style={[styles.personalLabel, { color: colors.textSecondary }]}>내 노트</Text>
+              {personal?.status && (
+                <Text style={[styles.personalStatusMeta, { color: colors.textTertiary }]}>
+                  {PRACTICE_STATUS_OPTIONS.find((o) => o.value === personal.status)?.label}
+                </Text>
+              )}
+            </View>
+
+            {/* 3단계 연습 상태 필 */}
+            <View style={styles.statusRow}>
+              {PRACTICE_STATUS_OPTIONS.map((opt) => {
+                const active = personal?.status === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setTechniqueStatus(technique.id, opt.value);
+                    }}
+                    style={({ pressed }) => [
+                      styles.statusPill,
+                      {
+                        backgroundColor: active ? colors.accent : canvas,
+                        opacity: pressed ? 0.76 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusPillText,
+                        { color: active ? colors.onAccent : colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 인라인 포인트 메모 */}
+            {editingNote ? (
+              <View style={styles.noteEditWrap}>
+                <TextInput
+                  value={noteDraft}
+                  onChangeText={setNoteDraft}
+                  placeholder="예: 오른발 먼저 깊게, 팔꿈치 들지 말기"
+                  placeholderTextColor={colors.textTertiary}
+                  style={[styles.noteInput, { backgroundColor: canvas, color: colors.text }]}
+                  maxLength={MAX_NOTE_LENGTH}
+                  multiline
+                  textAlignVertical="top"
+                  autoFocus
+                />
+                <View style={styles.noteEditFooter}>
+                  <Text style={[styles.noteCounter, { color: colors.textTertiary }]}>
+                    {noteDraft.trim().length}/{MAX_NOTE_LENGTH}
+                  </Text>
+                  <View style={styles.noteEditBtns}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="메모 편집 취소"
+                      hitSlop={6}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setEditingNote(false);
+                      }}
+                      style={({ pressed }) => [styles.noteActionBtn, { opacity: pressed ? 0.6 : 1 }]}
+                    >
+                      <Text style={[styles.noteCancelText, { color: colors.textSecondary }]}>
+                        취소
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="메모 저장"
+                      hitSlop={6}
+                      onPress={handleSaveNote}
+                      style={({ pressed }) => [
+                        styles.noteSaveBtn,
+                        { backgroundColor: colors.accent, opacity: pressed ? 0.78 : 1 },
+                      ]}
+                    >
+                      <Text style={[styles.noteSaveText, { color: colors.onAccent }]}>저장</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : personal?.note ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="내 포인트 메모 편집"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={handleStartEditNote}
+                style={({ pressed }) => [
+                  styles.noteDisplay,
+                  { backgroundColor: canvas, opacity: pressed ? 0.76 : 1 },
+                ]}
+              >
+                <Text
+                  style={[styles.noteDisplayText, { color: colors.text }]}
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {personal.note}
+                </Text>
+                <Text style={[styles.noteEditHint, { color: colors.textTertiary }]}>편집</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="내 포인트 메모 추가"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={handleStartEditNote}
+                style={({ pressed }) => [
+                  styles.noteAddRow,
+                  { opacity: pressed ? 0.65 : 1 },
+                ]}
+              >
+                <Ionicons name="create-outline" size={15} color={colors.textSecondary} />
+                <Text style={[styles.noteAddText, { color: colors.textSecondary }]}>
+                  + 내 포인트 메모 추가
+                </Text>
+              </Pressable>
+            )}
+
+            {/* 저장한 참고 영상 목록 + 추가 진입 */}
+            <View style={[styles.clipsSection, { borderTopColor: colors.border }]}>
+              <View style={styles.clipsHeader}>
+                <Text style={[styles.personalLabel, { color: colors.textSecondary }]}>
+                  참고 영상{personalClips.length > 0 ? ` (${personalClips.length})` : ''}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="참고 영상 추가"
+                  hitSlop={8}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() =>
+                    router.push({ pathname: '/clip-modal', params: { techniqueId: technique.id } })
+                  }
+                  style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Text style={[styles.clipAddLink, { color: colors.accent }]}>
+                    + 참고 영상 추가
+                  </Text>
+                </Pressable>
+              </View>
+
+              {personalClips.length > 0 && (
+                <View style={styles.clipList}>
+                  {personalClips.map((clip) => {
+                    const isPlayingClip =
+                      videoSource.kind === 'clip' && videoSource.clipId === clip.id;
+                    return (
+                      <View
+                        key={clip.id}
+                        style={[styles.clipRow, { backgroundColor: canvas }]}
+                      >
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${clip.title}, ${formatVideoTime(clip.startSec).replace(/\.0$/, '')}부터 재생`}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() =>
+                            handleSelectVideoSource({ kind: 'clip', clipId: clip.id })
+                          }
+                          style={({ pressed }) => [
+                            styles.clipRowMain,
+                            { opacity: pressed ? 0.72 : 1 },
+                          ]}
+                        >
+                          <PersonalClipThumb videoId={clip.videoId} />
+                          <View style={styles.clipMeta}>
+                            <View style={styles.clipTitleLine}>
+                              <Text
+                                style={[styles.clipTitle, { color: colors.text }]}
+                                numberOfLines={1}
+                              >
+                                {clip.title}
+                              </Text>
+                              {isPlayingClip && (
+                                <Text
+                                  style={[styles.clipPlayingTag, { color: colors.accent }]}
+                                  maxFontSizeMultiplier={1.15}
+                                >
+                                  재생 중
+                                </Text>
+                              )}
+                            </View>
+                            <Text
+                              style={[styles.clipSub, { color: colors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {formatVideoTime(clip.startSec).replace(/\.0$/, '')}
+                              {clip.note ? ` · ${clip.note}` : ''}
+                            </Text>
+                          </View>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${clip.title} 삭제`}
+                          hitSlop={8}
+                          onPress={() => handleConfirmDeleteClip(clip)}
+                          style={({ pressed }) => [
+                            styles.clipDeleteBtn,
+                            { opacity: pressed ? 0.55 : 1 },
+                          ]}
+                        >
+                          <Ionicons name="trash-outline" size={16} color={colors.textTertiary} />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          </View>
+
           {/* 핵심 단계 (오픈 에디토리얼 01/02/03 + 헤어라인) */}
           <View style={[styles.stepsSection, { borderTopColor: colors.border }]}>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {steps.length > 0 ? '들어가는 법' : '기술 설명'}
               </Text>
-              {activeMarks.steps.length > 0 && videoMode === 'main' && (
+              {activeMarks.steps.length > 0 && videoSource.kind === 'main' && (
                 <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>
                   단계를 누르면 영상 이동
                 </Text>
@@ -929,6 +1390,212 @@ const styles = StyleSheet.create({
   scrollBody: {
     padding: SPACE.lg,
     gap: SPACE.xl,
+  },
+  sourceBarWrap: {
+    marginHorizontal: -SPACE.lg,
+    marginTop: -SPACE.xs,
+  },
+  sourceBar: {
+    paddingHorizontal: SPACE.lg,
+    gap: 8,
+  },
+  sourcePill: {
+    minHeight: 32,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sourceClipPill: {
+    maxWidth: 152,
+  },
+  sourcePillText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  personalPanel: {
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    padding: SPACE.md + 2,
+    gap: SPACE.md,
+  },
+  personalHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  personalLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    fontVariant: ['tabular-nums'],
+  },
+  personalStatusMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statusPill: {
+    flex: 1,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  noteAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  noteAddText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  noteDisplay: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACE.sm,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    padding: SPACE.md,
+  },
+  noteDisplayText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  noteEditHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    paddingTop: 1,
+  },
+  noteEditWrap: {
+    gap: SPACE.sm,
+  },
+  noteInput: {
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    padding: SPACE.md,
+    minHeight: 76,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  noteEditFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  noteCounter: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  noteEditBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  noteActionBtn: {
+    minHeight: 32,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  noteCancelText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  noteSaveBtn: {
+    minHeight: 32,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteSaveText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  clipsSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.md,
+    gap: SPACE.sm + 2,
+  },
+  clipsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  clipAddLink: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  clipList: {
+    gap: SPACE.sm,
+  },
+  clipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    padding: SPACE.sm,
+    gap: SPACE.xs,
+  },
+  clipRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm + 2,
+  },
+  clipThumb: {
+    width: 64,
+    height: 40,
+    borderRadius: 8,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clipThumbCrop: {
+    transform: [{ scale: 1.28 }],
+  },
+  clipMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  clipTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  clipTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  clipPlayingTag: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  clipSub: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  clipDeleteBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleBlock: {
     gap: 6,
