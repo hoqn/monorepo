@@ -34,7 +34,7 @@ export function usePressScale(pressedScale = 0.965) {
     scale.stopAnimation();
     Animated.timing(scale, {
       toValue: pressedScale,
-      duration: 110,
+      duration: 90,
       easing: EASE_OUT,
       useNativeDriver: true,
     }).start();
@@ -43,10 +43,12 @@ export function usePressScale(pressedScale = 0.965) {
   const onPressOut = useCallback(() => {
     if (reducedMotion) return;
     scale.stopAnimation();
-    Animated.timing(scale, {
+    // 임계 감쇠 스프링(ζ ≈ 1.0): 오버슈트 없이 즉각 복원되고 중간 인터럽트가 자연스럽다.
+    Animated.spring(scale, {
       toValue: 1,
-      duration: 140,
-      easing: EASE_OUT,
+      stiffness: 420,
+      damping: 41,
+      mass: 1,
       useNativeDriver: true,
     }).start();
   }, [reducedMotion, scale]);

@@ -574,16 +574,26 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     );
 
     const animateThumb = useCallback(
-      (toValue: number, ms: number) => {
+      (toValue: number, springRelease = false) => {
         if (reducedMotion) {
           thumbScale.stopAnimation();
           thumbScale.setValue(0.85);
           return;
         }
         thumbScale.stopAnimation();
+        if (springRelease) {
+          Animated.spring(thumbScale, {
+            toValue,
+            stiffness: 420,
+            damping: 41,
+            mass: 1,
+            useNativeDriver: true,
+          }).start();
+          return;
+        }
         Animated.timing(thumbScale, {
           toValue,
-          duration: ms,
+          duration: 90,
           easing: EASE_OUT,
           useNativeDriver: true,
         }).start();
@@ -614,7 +624,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         setIsScrubbing(true);
         setScrubTime(target);
         setCurrentTime(target);
-        animateThumb(1.3, 110);
+        animateThumb(1.3, false);
         void Haptics.selectionAsync();
         commitScrubSeek(target);
       },
@@ -655,7 +665,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       lastDetentRef.current = null;
       setIsScrubbing(false);
       setCurrentTime(finalTime);
-      animateThumb(0.85, 140);
+      animateThumb(0.85, true);
       commitScrubSeek(finalTime);
     }, [animateThumb, commitScrubSeek]);
 

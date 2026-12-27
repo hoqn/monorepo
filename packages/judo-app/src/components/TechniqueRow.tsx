@@ -45,68 +45,77 @@ export function TechniqueRow({
 
   const thumbW = compact ? 64 : 84;
   const thumbH = Math.round((thumbW * 9) / 16);
+  const dividerInset = SPACE.lg + thumbW + SPACE.md;
 
   const renderContent = (pressed: boolean) => (
-    <View
-      style={StyleSheet.flatten([
-        styles.row,
-        {
-          backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-          borderBottomColor: colors.border,
-          borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
-        },
-      ])}
-    >
-      <View style={[styles.thumb, { width: thumbW, height: thumbH, backgroundColor: tint.bg }]}>
-        {technique.videoId && !imgErr ? (
-          <Image
-            source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-            onError={() => setImgErr(true)}
-          />
-        ) : (
-          <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
-        )}
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            {technique.ko}
-          </Text>
-          {technique.isCore && (
-            <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-              <Text
-                style={[styles.badgeText, { color: colors.accent }]}
-                maxFontSizeMultiplier={1.15}
-              >
-                입문
-              </Text>
-            </View>
-          )}
-          {technique.isForbidden && (
-            <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
-              <Text
-                style={[styles.badgeText, { color: colors.danger }]}
-                maxFontSizeMultiplier={1.15}
-              >
-                금지
-              </Text>
-            </View>
+    <View style={{ backgroundColor: colors.surface }}>
+      <View
+        style={StyleSheet.flatten([
+          styles.row,
+          {
+            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+          },
+        ])}
+      >
+        <View style={[styles.thumb, { width: thumbW, height: thumbH, backgroundColor: tint.bg }]}>
+          {technique.videoId && !imgErr ? (
+            <Image
+              source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              onError={() => setImgErr(true)}
+            />
+          ) : (
+            <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
           )}
         </View>
-        <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
-          {technique.jp} · {CATEGORY_LABEL[technique.category]}
-        </Text>
-        {summary && (
-          <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
-            {summary}
-          </Text>
-        )}
-      </View>
 
-      {rightElement ?? <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />}
+        <View style={styles.content}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              {technique.ko}
+            </Text>
+            {technique.isCore && (
+              <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
+                <Text
+                  style={[styles.badgeText, { color: colors.accent }]}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  입문
+                </Text>
+              </View>
+            )}
+            {technique.isForbidden && (
+              <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
+                <Text
+                  style={[styles.badgeText, { color: colors.danger }]}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  금지
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
+            {technique.jp} · {CATEGORY_LABEL[technique.category]}
+          </Text>
+          {summary && (
+            <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
+              {summary}
+            </Text>
+          )}
+        </View>
+
+        {rightElement ?? <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />}
+      </View>
+      {showDivider && (
+        <View
+          style={[
+            styles.divider,
+            { backgroundColor: colors.border, marginLeft: dividerInset },
+          ]}
+        />
+      )}
     </View>
   );
 
@@ -159,9 +168,13 @@ const styles = StyleSheet.create({
   },
   thumb: {
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
     fontSize: 13,
@@ -185,6 +198,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
+    borderCurve: 'continuous',
   },
   badgeText: {
     fontSize: 10,

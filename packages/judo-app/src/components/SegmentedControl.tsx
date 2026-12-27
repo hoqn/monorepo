@@ -55,10 +55,12 @@ export function SegmentedControl<T extends string>({
       return;
     }
 
+    // 임계 감쇠 스프링(ζ = 1.0): 바운스 없이 즉각 도달하고 연속 탭 시 현재 위치에서 매끄럽게 전환된다.
     Animated.spring(translateX, {
       toValue: targetX,
-      tension: 320,
-      friction: 34,
+      stiffness: 380,
+      damping: 39,
+      mass: 1,
       useNativeDriver: true,
     }).start();
   }, [activeIndex, reducedMotion, segmentWidth, translateX]);
@@ -136,6 +138,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: TRACK_PADDING,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     height: 40,
     position: 'relative',
   },
@@ -145,6 +148,7 @@ const styles = StyleSheet.create({
     top: TRACK_PADDING,
     bottom: TRACK_PADDING,
     borderRadius: RADIUS.sm + 1,
+    borderCurve: 'continuous',
     shadowOffset: { width: 0, height: 1 },
     shadowRadius: 3,
     elevation: 2,
@@ -153,6 +157,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 4,
     borderRadius: RADIUS.sm + 1,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },

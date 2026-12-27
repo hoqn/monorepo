@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
@@ -60,10 +60,12 @@ export function CollapsibleSection({
       rotateAnim.setValue(open ? 1 : 0);
       return;
     }
-    Animated.timing(rotateAnim, {
+    // 임계 감쇠 스프링(ζ = 1.0): 빠른 토글 시 현재 회전각에서 인터럽트되어 매끄럽게 전환된다.
+    Animated.spring(rotateAnim, {
       toValue: open ? 1 : 0,
-      duration: 200,
-      easing: EASE_OUT,
+      stiffness: 360,
+      damping: 38,
+      mass: 1,
       useNativeDriver: true,
     }).start();
   }, [open, reducedMotion, rotateAnim]);
