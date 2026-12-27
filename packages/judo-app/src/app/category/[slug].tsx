@@ -2,12 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import { CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { categoryMetaOf } from '@/data/categories';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { GroupedCard } from '@/components/GroupedList';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
@@ -17,6 +15,7 @@ type CoreFilter = 'all' | 'throw' | 'grapple';
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { bookmarkIds } = usePreferences();
   const isCoreView = slug === 'core';
   const isBookmarksView = slug === 'bookmarks';
@@ -61,7 +60,7 @@ export default function CategoryScreen() {
 
   if (!isCoreView && !isBookmarksView && !meta) {
     return (
-      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+      <View style={[styles.missing, { backgroundColor: canvas }]}>
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
           분류를 찾을 수 없어요.
         </Text>
@@ -70,7 +69,7 @@ export default function CategoryScreen() {
   }
 
   const headerTitle = isCoreView
-    ? '입문 핵심 기술'
+    ? '입문 핵심'
     : isBookmarksView
       ? '즐겨찾기'
       : meta!.label;
@@ -81,154 +80,120 @@ export default function CategoryScreen() {
     <>
       <Stack.Screen options={{ title: headerTitle }} />
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.bg }}
+        style={{ flex: 1, backgroundColor: canvas }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.pageHeader}>
-          <View style={styles.pageHeaderTop}>
-            {isCoreView ? (
-              <View style={[styles.kanjiChip, { backgroundColor: colors.accentSoft }]}>
-                <Text
-                  style={[styles.kanjiText, { color: colors.accent }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  핵심
-                </Text>
-              </View>
-            ) : isBookmarksView ? (
-              <View style={[styles.kanjiChip, { backgroundColor: colors.amberSoft }]}>
-                <Ionicons name="bookmark" size={14} color={colors.amber} />
-              </View>
-            ) : (
-              <View style={[styles.kanjiChip, { backgroundColor: tint!.bg }]}>
-                <Text
-                  style={[styles.kanjiText, { color: tint!.fg }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  {meta!.kanji}
-                </Text>
-              </View>
-            )}
-            <Text style={[styles.pageTitle, { color: colors.text }]} numberOfLines={1}>
-              {isCoreView
-                ? `입문 핵심 · ${items.length}개`
-                : isBookmarksView
-                  ? `즐겨찾기 · ${items.length}개`
-                  : `${meta!.group} · ${meta!.count}개`}
+        {meta && tint && (
+          <View style={styles.metaRow}>
+            <Text style={[styles.metaKanji, { color: tint.fg }]}>{meta.kanji}</Text>
+            <Text
+              style={[styles.metaSub, { color: colors.textSecondary }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
+              {meta.subtitle}
             </Text>
           </View>
-          <Text
-            style={[styles.pageSub, { color: colors.textSecondary }]}
-            lineBreakStrategyIOS="hangul-word"
-          >
-            {isCoreView
-              ? '유도를 시작할 때 가장 먼저 익히면 좋은 기술'
-              : isBookmarksView
-                ? '저장해 둔 기술을 한 번에 꺼내 봐요'
-                : meta!.subtitle}
-          </Text>
-        </View>
+        )}
 
         {isCoreView && (
-          <View style={styles.filterRow}>
-            {[
-              { label: `전체 ${items.length}`, active: coreGroup === 'all', value: 'all' as const },
-              { label: `메치기 ${throwCount}`, active: coreGroup === 'throw', value: 'throw' as const },
-              { label: `굳히기 ${grappleCount}`, active: coreGroup === 'grapple', value: 'grapple' as const },
-            ].map((chip) => (
-              <Pressable
-                key={chip.value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chip.active }}
-                hitSlop={6}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setCoreGroup(chip.value);
-                }}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: chip.active ? colors.accent : colors.surface,
-                    borderColor: chip.active ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    { color: chip.active ? colors.onAccent : colors.textSecondary },
-                  ]}
-                  maxFontSizeMultiplier={1.2}
+          <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
+            <View style={styles.tabRow}>
+              {[
+                { label: `전체 ${items.length}`, active: coreGroup === 'all', value: 'all' as const },
+                { label: `메치기 ${throwCount}`, active: coreGroup === 'throw', value: 'throw' as const },
+                { label: `굳히기 ${grappleCount}`, active: coreGroup === 'grapple', value: 'grapple' as const },
+              ].map((tab) => (
+                <Pressable
+                  key={tab.value}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab.active }}
+                  hitSlop={6}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setCoreGroup(tab.value);
+                  }}
+                  style={styles.tabItem}
                 >
-                  {chip.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      {
+                        color: tab.active ? colors.text : colors.textTertiary,
+                        fontWeight: tab.active ? '700' : '500',
+                      },
+                    ]}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {tab.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.tabIndicator,
+                      { backgroundColor: tab.active ? colors.accent : 'transparent' },
+                    ]}
+                  />
+                </Pressable>
+              ))}
+            </View>
           </View>
         )}
 
         {hasCore && (
-          <View style={styles.filterRow}>
-            {[
-              { label: `전체 ${items.length}`, active: !coreOnly, onPress: () => setCoreOnly(false) },
-              {
-                label: `입문 핵심 ${coreCount}`,
-                active: coreOnly,
-                onPress: () => setCoreOnly(true),
-              },
-            ].map((chip) => (
-              <Pressable
-                key={chip.label}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chip.active }}
-                hitSlop={6}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  chip.onPress();
-                }}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: chip.active ? colors.accent : colors.surface,
-                    borderColor: chip.active ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    { color: chip.active ? colors.onAccent : colors.textSecondary },
-                  ]}
-                  maxFontSizeMultiplier={1.2}
+          <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
+            <View style={styles.tabRow}>
+              {[
+                { label: `전체 ${items.length}`, active: !coreOnly, onPress: () => setCoreOnly(false) },
+                { label: `입문 핵심 ${coreCount}`, active: coreOnly, onPress: () => setCoreOnly(true) },
+              ].map((tab) => (
+                <Pressable
+                  key={tab.label}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: tab.active }}
+                  hitSlop={6}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    tab.onPress();
+                  }}
+                  style={styles.tabItem}
                 >
-                  {chip.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      {
+                        color: tab.active ? colors.text : colors.textTertiary,
+                        fontWeight: tab.active ? '700' : '500',
+                      },
+                    ]}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {tab.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.tabIndicator,
+                      { backgroundColor: tab.active ? colors.accent : 'transparent' },
+                    ]}
+                  />
+                </Pressable>
+              ))}
+            </View>
           </View>
         )}
 
         {isBookmarksView && visible.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={[styles.emptyIcon, { backgroundColor: colors.amberSoft }]}>
-              <Ionicons name="bookmark-outline" size={24} color={colors.amber} />
-            </View>
+          <View style={styles.emptyBlock}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              아직 즐겨찾기한 기술이 없어요
+              저장한 기술이 없어요
             </Text>
             <Text
               style={[styles.emptySub, { color: colors.textSecondary }]}
               lineBreakStrategyIOS="hangul-word"
             >
-              기술 상세 우측 상단 북마크를 눌러 저장해 보세요.
+              기술 상세 우측 상단 북마크를 눌러 자주 볼 기술을 모아 둘 수 있어요.
             </Text>
             <ScalePressable
               scaleTo={0.97}
@@ -249,7 +214,13 @@ export default function CategoryScreen() {
             </ScalePressable>
           </View>
         ) : (
-          <GroupedCard>
+          <View
+            style={
+              !isCoreView && !hasCore
+                ? [styles.hairlineTop, { borderTopColor: colors.border }]
+                : undefined
+            }
+          >
             {visible.map((tech, idx) => (
               <TechniqueRow
                 key={tech.id}
@@ -258,7 +229,7 @@ export default function CategoryScreen() {
                 showDivider={idx < visible.length - 1}
               />
             ))}
-          </GroupedCard>
+          </View>
         )}
       </ScrollView>
     </>
@@ -267,92 +238,72 @@ export default function CategoryScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: SPACE.lg,
-    gap: SPACE.md,
-    paddingBottom: 32,
-  },
-  pageHeader: {
-    paddingHorizontal: 4,
     paddingTop: SPACE.xs,
-    gap: 5,
+    paddingBottom: 40,
   },
-  pageHeaderTop: {
+  metaRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
   },
-  kanjiChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kanjiText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.1,
-  },
-  pageTitle: {
-    flex: 1,
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '800',
-    letterSpacing: -0.45,
-    fontVariant: ['tabular-nums'],
-  },
-  pageSub: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACE.sm,
-  },
-  filterChip: {
-    minHeight: 34,
-    paddingVertical: 6,
-    paddingHorizontal: 13,
-    borderRadius: RADIUS.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterText: {
+  metaKanji: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  metaSub: {
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  tabBarWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabRow: {
+    flexDirection: 'row',
+    paddingHorizontal: SPACE.lg,
+    gap: SPACE.lg,
+  },
+  tabItem: {
+    paddingTop: SPACE.xs + 2,
+    paddingBottom: SPACE.sm + 2,
+    position: 'relative',
+    alignItems: 'center',
+  },
+  tabLabel: {
+    fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
-  emptyCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+  tabIndicator: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    borderRadius: 1,
+  },
+  hairlineTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  emptyBlock: {
     paddingHorizontal: SPACE.xl,
-    paddingVertical: SPACE.xxl,
+    paddingTop: 64,
     alignItems: 'center',
     gap: SPACE.sm,
-  },
-  emptyIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
   emptySub: {
     fontSize: 14,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 21,
   },
   emptyCta: {
-    marginTop: SPACE.sm,
+    marginTop: SPACE.md,
     minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: SPACE.xl,

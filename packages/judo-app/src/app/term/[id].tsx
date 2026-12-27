@@ -66,14 +66,12 @@ export default function TermSheetScreen() {
       contentContainerStyle={styles.container}
     >
       <View style={styles.topRow}>
-        <View style={[styles.catBadge, { backgroundColor: colors.accentSoft }]}>
-          <Text
-            style={[styles.catText, { color: colors.accent }]}
-            maxFontSizeMultiplier={1.15}
-          >
-            {TERM_CATEGORY_LABEL[term.category]}
-          </Text>
-        </View>
+        <Text
+          style={[styles.catKicker, { color: colors.textSecondary }]}
+          maxFontSizeMultiplier={1.15}
+        >
+          {TERM_CATEGORY_LABEL[term.category]}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="닫기"
@@ -95,7 +93,7 @@ export default function TermSheetScreen() {
         </Text>
       )}
 
-      <View style={[styles.shortBox, { backgroundColor: colors.bg }]}>
+      <View style={[styles.shortRule, { borderLeftColor: colors.accent }]}>
         <Text
           style={[styles.shortText, { color: colors.text }]}
           lineBreakStrategyIOS="hangul-word"
@@ -122,8 +120,8 @@ export default function TermSheetScreen() {
           <Text style={[styles.relatedLabel, { color: colors.textSecondary }]}>
             이 용어가 쓰인 기술
           </Text>
-          <View style={styles.relatedChips}>
-            {relatedTechs.map((tech) => (
+          <View style={styles.relatedList}>
+            {relatedTechs.map((tech, idx) => (
               <Pressable
                 key={tech.id}
                 accessibilityRole="button"
@@ -132,19 +130,19 @@ export default function TermSheetScreen() {
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => dismissAndNavigate(() => router.push(`/technique/${tech.id}`))}
                 style={({ pressed }) => [
-                  styles.relatedChip,
-                  {
-                    backgroundColor: colors.bg,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.72 : 1,
+                  styles.relatedRow,
+                  idx < relatedTechs.length - 1 && {
+                    borderBottomColor: colors.border,
+                    borderBottomWidth: StyleSheet.hairlineWidth,
                   },
+                  { opacity: pressed ? 0.6 : 1 },
                 ]}
               >
-                <Text style={[styles.relatedChipText, { color: colors.text }]}>{tech.ko}</Text>
-                <Text style={[styles.relatedChipMeta, { color: colors.textTertiary }]}>
+                <Text style={[styles.relatedTitle, { color: colors.text }]}>{tech.ko}</Text>
+                <Text style={[styles.relatedMeta, { color: colors.textTertiary }]}>
                   {CATEGORY_LABEL[tech.category]}
                 </Text>
-                <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} />
+                <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
               </Pressable>
             ))}
           </View>
@@ -163,13 +161,11 @@ export default function TermSheetScreen() {
         style={({ pressed }) => [
           styles.searchBtn,
           {
-            backgroundColor: colors.bg,
-            borderColor: colors.border,
-            opacity: pressed ? 0.75 : 1,
+            backgroundColor: colors.surfaceSecondary,
+            opacity: pressed ? 0.72 : 1,
           },
         ]}
       >
-        <Ionicons name="search-outline" size={16} color={colors.accent} />
         <Text style={[styles.searchBtnText, { color: colors.accent }]}>
           통합검색에서 「{term.term}」 찾기
         </Text>
@@ -189,36 +185,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  catBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-  },
-  catText: {
-    fontSize: 12,
-    fontWeight: '700',
+  catKicker: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 26,
     fontWeight: '800',
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
   },
   sub: {
     fontSize: 14,
     fontWeight: '500',
     marginTop: -6,
   },
-  shortBox: {
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    padding: SPACE.lg,
+  shortRule: {
+    borderLeftWidth: 2.5,
+    paddingLeft: SPACE.md,
+    paddingVertical: 2,
     marginTop: 4,
   },
   shortText: {
@@ -232,54 +224,46 @@ const styles = StyleSheet.create({
   },
   aliasText: {
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 2,
   },
   relatedSection: {
-    marginTop: SPACE.xs,
+    marginTop: SPACE.sm,
     paddingTop: SPACE.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: SPACE.sm,
+    gap: SPACE.xs,
   },
   relatedLabel: {
     fontSize: 12.5,
     fontWeight: '600',
     letterSpacing: 0.15,
   },
-  relatedChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACE.sm,
+  relatedList: {
+    gap: 0,
   },
-  relatedChip: {
+  relatedRow: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minHeight: 36,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: SPACE.sm,
+    paddingVertical: SPACE.sm,
   },
-  relatedChipText: {
-    fontSize: 13.5,
-    fontWeight: '700',
+  relatedTitle: {
+    fontSize: 15,
+    fontWeight: '600',
   },
-  relatedChipMeta: {
-    fontSize: 11.5,
-    fontWeight: '500',
+  relatedMeta: {
+    flex: 1,
+    fontSize: 12.5,
   },
   searchBtn: {
-    marginTop: 4,
+    marginTop: SPACE.xs,
     minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
   },
   searchBtnText: {
     fontSize: 14,

@@ -12,13 +12,14 @@ import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
 export default function RootLayout() {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+  const canvas = colors.isDark ? colors.bg : colors.surface;
 
   useEffect(() => {
-    void SystemUI.setBackgroundColorAsync(colors.bg);
-  }, [colors.bg]);
+    void SystemUI.setBackgroundColorAsync(canvas);
+  }, [canvas]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: canvas }}>
       <SafeAreaProvider>
         <PreferencesProvider>
           <StatusBar style={colors.isDark ? 'light' : 'dark'} />
@@ -28,7 +29,7 @@ export default function RootLayout() {
               headerTintColor: colors.accent,
               headerTitleStyle: { color: colors.text, fontWeight: '700' },
               headerShadowVisible: false,
-              contentStyle: { backgroundColor: colors.bg },
+              contentStyle: { backgroundColor: canvas },
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -107,6 +108,7 @@ export default function RootLayout() {
                 headerTransparent: false,
                 title: '설정',
                 headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 headerTintColor: colors.accent,
                 headerTitleStyle: { color: colors.text, fontWeight: '700' },
                 headerShadowVisible: false,

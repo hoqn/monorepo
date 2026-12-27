@@ -40,6 +40,7 @@ const VIDEO_SWITCH_OPTIONS = [
 export default function TechniqueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
@@ -111,7 +112,7 @@ export default function TechniqueDetailScreen() {
 
   if (!technique) {
     return (
-      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+      <View style={[styles.missing, { backgroundColor: canvas }]}>
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
           기술을 찾을 수 없어요.
         </Text>
@@ -124,6 +125,9 @@ export default function TechniqueDetailScreen() {
   const glance = guide?.glance ?? glanceFromTechnique(technique);
   const ukeSplit = guide ? splitUkeStages(guide.safety.forUke) : null;
   const relationCount = (guide?.combinations.length ?? 0) + (guide?.counters.length ?? 0);
+  const kickerSuffix = [gokyoLabel, technique.isCore ? '입문 핵심' : null]
+    .filter(Boolean)
+    .join(' · ');
 
   const handleComparePress = () => {
     void Haptics.selectionAsync();
@@ -219,18 +223,18 @@ export default function TechniqueDetailScreen() {
 
       <ScrollView
         ref={scrollViewRef}
-        style={[styles.container, { backgroundColor: colors.bg }]}
+        style={[styles.container, { backgroundColor: canvas }]}
         contentContainerStyle={styles.scrollContent}
         stickyHeaderIndices={isVideoPinned ? [0] : []}
         scrollEventThrottle={16}
         onScroll={handleScroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* 상단 고정 영상 영역 (AppleZoom 전환 타깃) */}
+        {/* 상단 고정 영상 영역 (AppleZoom 전환 타깃, YouTube RMF 100% 유지) */}
         <View
           style={[
             styles.heroWrap,
-            { backgroundColor: colors.bg, paddingTop: headerOffset },
+            { backgroundColor: canvas, paddingTop: headerOffset },
           ]}
         >
           <Link.AppleZoomTarget>
@@ -260,54 +264,32 @@ export default function TechniqueDetailScreen() {
           </Link.AppleZoomTarget>
         </View>
 
-        {/* 스크롤 본문 */}
+        {/* 오픈 에디토리얼 본문 */}
         <View style={styles.scrollBody}>
-          {/* 탈출법 영상 전환 (고정 영역 압축을 위해 본문 최상단 배치) */}
+          {/* 탈출법 영상 전환 */}
           {technique.escapeVideoId && (
-            <View style={styles.videoSwitchWrap}>
-              <SegmentedControl
-                options={VIDEO_SWITCH_OPTIONS}
-                value={videoMode}
-                onChange={setVideoMode}
-              />
-            </View>
+            <SegmentedControl
+              options={VIDEO_SWITCH_OPTIONS}
+              value={videoMode}
+              onChange={setVideoMode}
+            />
           )}
 
-          {/* 기술 머리말 */}
+          {/* 기술 머리말: 단일 타이포그래피 키커 + 시합 금지(기능성 안전 배지만 유지) */}
           <View style={styles.titleBlock}>
-            <View style={styles.badgeLine}>
-              <View style={[styles.catBadge, { backgroundColor: tint.bg }]}>
-                <Text
-                  style={[styles.catBadgeText, { color: tint.fg }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  {CATEGORY_LABEL[technique.category]}
+            <View style={styles.kickerRow}>
+              <Text style={[styles.kickerCat, { color: tint.fg }]}>
+                {CATEGORY_LABEL[technique.category]}
+              </Text>
+              {kickerSuffix.length > 0 && (
+                <Text style={[styles.kickerMeta, { color: colors.textSecondary }]}>
+                  · {kickerSuffix}
                 </Text>
-              </View>
-              {gokyoLabel && (
-                <View style={[styles.catBadge, { backgroundColor: colors.surfaceSecondary }]}>
-                  <Text
-                    style={[styles.catBadgeText, { color: colors.textSecondary }]}
-                    maxFontSizeMultiplier={1.15}
-                  >
-                    {gokyoLabel}
-                  </Text>
-                </View>
-              )}
-              {technique.isCore && (
-                <View style={[styles.catBadge, { backgroundColor: colors.accentSoft }]}>
-                  <Text
-                    style={[styles.catBadgeText, { color: colors.accent }]}
-                    maxFontSizeMultiplier={1.15}
-                  >
-                    입문 핵심
-                  </Text>
-                </View>
               )}
               {technique.isForbidden && (
-                <View style={[styles.catBadge, { backgroundColor: colors.dangerSoft }]}>
+                <View style={[styles.dangerBadge, { backgroundColor: colors.dangerSoft }]}>
                   <Text
-                    style={[styles.catBadgeText, { color: colors.danger }]}
+                    style={[styles.dangerBadgeText, { color: colors.danger }]}
                     maxFontSizeMultiplier={1.15}
                   >
                     시합 금지
@@ -322,15 +304,9 @@ export default function TechniqueDetailScreen() {
             </Text>
 
             {technique.nameNote && (
-              <View
-                style={[
-                  styles.noticeBox,
-                  { backgroundColor: colors.amberSoft, borderColor: colors.border },
-                ]}
-              >
-                <Ionicons name="information-circle-outline" size={16} color={colors.amber} />
+              <View style={[styles.noticeRule, { borderLeftColor: colors.amber }]}>
                 <Text
-                  style={[styles.noticeText, { color: colors.text }]}
+                  style={[styles.noticeText, { color: colors.textSecondary }]}
                   lineBreakStrategyIOS="hangul-word"
                 >
                   {technique.nameNote}
@@ -346,7 +322,7 @@ export default function TechniqueDetailScreen() {
             )}
           </View>
 
-          {/* 안전 주의 배너 (high 등급일 때 최상단 노출) */}
+          {/* 안전 주의 배너 (high 등급일 때 최상단 노출 — 필수 안전 경고) */}
           {guide?.safety.level === 'high' && (
             <View
               style={[
@@ -355,7 +331,7 @@ export default function TechniqueDetailScreen() {
               ]}
             >
               <View style={styles.highSafetyHeader}>
-                <Ionicons name="shield-checkmark-outline" size={18} color={colors.danger} />
+                <Ionicons name="shield-checkmark-outline" size={17} color={colors.danger} />
                 <Text style={[styles.highSafetyTitle, { color: colors.danger }]}>
                   안전에 주의해야 하는 기술이에요
                 </Text>
@@ -372,27 +348,24 @@ export default function TechniqueDetailScreen() {
             </View>
           )}
 
-          {/* 핵심 단계 (기본 펼침) */}
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={styles.cardHeader}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
+          {/* 핵심 단계 (오픈 에디토리얼 01/02/03 + 헤어라인) */}
+          <View style={[styles.stepsSection, { borderTopColor: colors.border }]}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {steps.length > 0 ? '들어가는 법' : '기술 설명'}
               </Text>
               {activeMarks.steps.length > 0 && videoMode === 'main' && (
-                <Text style={[styles.cardHint, { color: colors.textTertiary }]}>
+                <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>
                   단계를 누르면 영상 이동
                 </Text>
               )}
             </View>
 
             {guide?.entry.kuzushi && (
-              <View style={[styles.kuzushiBox, { backgroundColor: colors.accentSoft }]}>
-                <Text style={[styles.kuzushiLabel, { color: colors.accent }]}>무너뜨리기 방향</Text>
+              <View style={[styles.kuzushiRule, { borderLeftColor: colors.accent }]}>
+                <Text style={[styles.kuzushiLabel, { color: colors.textSecondary }]}>
+                  무너뜨리기
+                </Text>
                 <GlossedText
                   text={guide.entry.kuzushi}
                   style={[styles.kuzushiText, { color: colors.text }]}
@@ -423,48 +396,46 @@ export default function TechniqueDetailScreen() {
                       onPress={() => mark && handleStepJump(mark.at)}
                       style={({ pressed }) => [
                         styles.stepItem,
+                        idx < steps.length - 1 && {
+                          borderBottomColor: colors.border,
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                        },
                         {
-                          backgroundColor: pressed && mark ? colors.accentSoft : colors.bg,
-                          borderColor: mark ? colors.border : 'transparent',
+                          backgroundColor: pressed && mark ? colors.surfaceSecondary : 'transparent',
                         },
                       ]}
                     >
-                      <View
+                      <Text
                         style={[
                           styles.stepNum,
-                          { backgroundColor: mark ? colors.amberSoft : colors.accentSoft },
+                          { color: mark ? colors.amber : colors.textTertiary },
                         ]}
+                        maxFontSizeMultiplier={1.15}
                       >
-                        <Text
-                          style={[
-                            styles.stepNumText,
-                            { color: mark ? colors.amber : colors.accent },
-                          ]}
-                          maxFontSizeMultiplier={1.15}
-                        >
-                          {idx + 1}
-                        </Text>
-                      </View>
+                        {String(idx + 1).padStart(2, '0')}
+                      </Text>
                       <View style={styles.stepBody}>
-                        <View style={styles.stepHeadLine}>
-                          {head && (
-                            <GlossedText
-                              text={head}
-                              style={[styles.stepHeadText, { color: colors.text }]}
-                            />
-                          )}
-                          {mark && markTime && (
-                            <View style={[styles.jumpPill, { backgroundColor: colors.amberSoft }]}>
-                              <Ionicons name="play" size={9} color={colors.amber} />
-                              <Text
-                                style={[styles.jumpPillText, { color: colors.amber }]}
-                                maxFontSizeMultiplier={1.15}
-                              >
-                                {markTime}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
+                        {(head || markTime) && (
+                          <View style={styles.stepHeadLine}>
+                            {head && (
+                              <GlossedText
+                                text={head}
+                                style={[styles.stepHeadText, { color: colors.text }]}
+                              />
+                            )}
+                            {markTime && (
+                              <View style={styles.jumpInline}>
+                                <Ionicons name="play" size={9} color={colors.amber} />
+                                <Text
+                                  style={[styles.jumpInlineText, { color: colors.amber }]}
+                                  maxFontSizeMultiplier={1.15}
+                                >
+                                  {markTime}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        )}
                         <GlossedText
                           text={body}
                           style={[styles.stepDesc, { color: colors.textSecondary }]}
@@ -502,327 +473,362 @@ export default function TechniqueDetailScreen() {
             )}
           </View>
 
-          {/* 흔한 실수 */}
-          {((guide && guide.mistakes.length > 0) || technique.mistakes.length > 0) && (
-            <CollapsibleSection
-              title="흔한 실수"
-              icon="alert-circle-outline"
-              count={guide ? guide.mistakes.length : technique.mistakes.length}
-            >
-              {guide
-                ? guide.mistakes.map((m, i) => (
-                    <View key={`${i}-${m.mistake}`} style={styles.pairItem}>
-                      <GlossedText
-                        text={m.mistake}
-                        style={[styles.pairTitle, { color: colors.text }]}
-                      />
-                      <GlossedText
-                        text={`→ ${m.fix}`}
-                        style={[styles.pairFix, { color: colors.green }]}
-                      />
-                    </View>
-                  ))
-                : technique.mistakes.map((m, i) => (
-                    <Text
-                      key={`${i}-${m}`}
-                      style={[styles.bulletText, { color: colors.text }]}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      • {m}
+          {/* 점진적 공개 아코디언 그룹 */}
+          <View>
+            {/* 흔한 실수 */}
+            {((guide && guide.mistakes.length > 0) || technique.mistakes.length > 0) && (
+              <CollapsibleSection
+                title="흔한 실수"
+                count={guide ? guide.mistakes.length : technique.mistakes.length}
+              >
+                {guide
+                  ? guide.mistakes.map((m, i) => (
+                      <View key={`${i}-${m.mistake}`} style={styles.pairItem}>
+                        <GlossedText
+                          text={m.mistake}
+                          style={[styles.pairTitle, { color: colors.text }]}
+                        />
+                        <GlossedText
+                          text={`→ ${m.fix}`}
+                          style={[styles.pairFix, { color: colors.green }]}
+                        />
+                      </View>
+                    ))
+                  : technique.mistakes.map((m, i) => (
+                      <Text
+                        key={`${i}-${m}`}
+                        style={[styles.bulletText, { color: colors.text }]}
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        • {m}
+                      </Text>
+                    ))}
+              </CollapsibleSection>
+            )}
+
+            {/* 연결 · 되치기 */}
+            {((guide && relationCount > 0) || (techFlow && techFlow.totalEdges > 0)) && (
+              <CollapsibleSection
+                title="연결 · 되치기"
+                count={techFlow && techFlow.totalEdges > 0 ? techFlow.totalEdges : relationCount}
+              >
+                {guide && guide.combinations.length > 0 && (
+                  <View style={styles.subGroup}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                      이어지는 기술
                     </Text>
-                  ))}
-            </CollapsibleSection>
-          )}
-
-          {/* 연결 · 되치기 */}
-          {((guide && relationCount > 0) || (techFlow && techFlow.totalEdges > 0)) && (
-            <CollapsibleSection
-              title="연결 · 되치기"
-              icon="git-branch-outline"
-              count={techFlow && techFlow.totalEdges > 0 ? techFlow.totalEdges : relationCount}
-            >
-              {guide && guide.combinations.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>이어지는 기술</Text>
-                  {guide.combinations.map((c, i) => {
-                    const target = byId(c.toTechniqueId);
-                    return (
-                      <Pressable
-                        key={`${i}-${c.name}`}
-                        disabled={!target}
-                        accessibilityRole={target ? 'button' : undefined}
-                        accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => {
-                          if (!target) return;
-                          void Haptics.selectionAsync();
-                          router.push(`/technique/${target.id}`);
-                        }}
-                        style={({ pressed }) => [
-                          styles.relRow,
-                          {
-                            backgroundColor:
-                              pressed && target ? colors.surfaceSecondary : colors.bg,
-                          },
-                        ]}
-                      >
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text style={[styles.relTitle, { color: target ? colors.accent : colors.text }]}>
-                            {c.direction === 'to'
-                              ? `${technique.ko} → ${c.name}`
-                              : `${c.name} → ${technique.ko}`}
-                          </Text>
-                          <GlossedText
-                            text={c.how}
-                            style={[styles.relDesc, { color: colors.textSecondary }]}
-                          />
-                        </View>
-                        {target && <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-
-              {guide && guide.counters.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>되치기</Text>
-                  {guide.counters.map((c, i) => {
-                    const target = c.byTechniqueId ? byId(c.byTechniqueId) : undefined;
-                    return (
-                      <Pressable
-                        key={`${i}-${c.name}`}
-                        disabled={!target}
-                        accessibilityRole={target ? 'button' : undefined}
-                        accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => {
-                          if (!target) return;
-                          void Haptics.selectionAsync();
-                          router.push(`/technique/${target.id}`);
-                        }}
-                        style={({ pressed }) => [
-                          styles.relRow,
-                          {
-                            backgroundColor:
-                              pressed && target ? colors.surfaceSecondary : colors.bg,
-                          },
-                        ]}
-                      >
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text style={[styles.relTitle, { color: target ? colors.accent : colors.text }]}>
-                            {c.name}
-                          </Text>
-                          {c.howToAvoid ? (
+                    {guide.combinations.map((c, i) => {
+                      const target = byId(c.toTechniqueId);
+                      return (
+                        <Pressable
+                          key={`${i}-${c.name}`}
+                          disabled={!target}
+                          accessibilityRole={target ? 'button' : undefined}
+                          accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() => {
+                            if (!target) return;
+                            void Haptics.selectionAsync();
+                            router.push(`/technique/${target.id}`);
+                          }}
+                          style={({ pressed }) => [
+                            styles.relRow,
+                            i < guide.combinations.length - 1 && {
+                              borderBottomColor: colors.border,
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                            },
+                            {
+                              backgroundColor:
+                                pressed && target ? colors.surfaceSecondary : 'transparent',
+                            },
+                          ]}
+                        >
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text
+                              style={[
+                                styles.relTitle,
+                                { color: target ? colors.accent : colors.text },
+                              ]}
+                            >
+                              {c.direction === 'to'
+                                ? `${technique.ko} → ${c.name}`
+                                : `${c.name} → ${technique.ko}`}
+                            </Text>
                             <GlossedText
-                              text={c.howToAvoid}
+                              text={c.how}
                               style={[styles.relDesc, { color: colors.textSecondary }]}
                             />
-                          ) : (
-                            <Text
-                              style={[styles.relDesc, { color: colors.textTertiary }]}
-                              lineBreakStrategyIOS="hangul-word"
-                            >
-                              피하는 법은 도장에서 사범님께 확인해 보세요.
-                            </Text>
+                          </View>
+                          {target && (
+                            <Ionicons
+                              name="chevron-forward"
+                              size={15}
+                              color={colors.textTertiary}
+                            />
                           )}
-                        </View>
-                        {target && <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
 
-              {techFlow && techFlow.totalEdges > 0 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${technique.ko} 연결·되치기 흐름 지도로 보기`}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    router.push(`/flow/${technique.id}`);
-                  }}
-                  style={({ pressed }) => [
-                    styles.flowMapBtn,
-                    {
-                      backgroundColor: pressed ? colors.surfaceSecondary : colors.accentSoft,
-                    },
-                  ]}
-                >
-                  <View style={styles.flowMapLeft}>
-                    <Ionicons name="git-branch-outline" size={16} color={colors.accent} />
+                {guide && guide.counters.length > 0 && (
+                  <View style={styles.subGroup}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>되치기</Text>
+                    {guide.counters.map((c, i) => {
+                      const target = c.byTechniqueId ? byId(c.byTechniqueId) : undefined;
+                      return (
+                        <Pressable
+                          key={`${i}-${c.name}`}
+                          disabled={!target}
+                          accessibilityRole={target ? 'button' : undefined}
+                          accessibilityLabel={target ? `${target.ko} 상세 보기` : undefined}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() => {
+                            if (!target) return;
+                            void Haptics.selectionAsync();
+                            router.push(`/technique/${target.id}`);
+                          }}
+                          style={({ pressed }) => [
+                            styles.relRow,
+                            i < guide.counters.length - 1 && {
+                              borderBottomColor: colors.border,
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                            },
+                            {
+                              backgroundColor:
+                                pressed && target ? colors.surfaceSecondary : 'transparent',
+                            },
+                          ]}
+                        >
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text
+                              style={[
+                                styles.relTitle,
+                                { color: target ? colors.accent : colors.text },
+                              ]}
+                            >
+                              {c.name}
+                            </Text>
+                            {c.howToAvoid ? (
+                              <GlossedText
+                                text={c.howToAvoid}
+                                style={[styles.relDesc, { color: colors.textSecondary }]}
+                              />
+                            ) : (
+                              <Text
+                                style={[styles.relDesc, { color: colors.textTertiary }]}
+                                lineBreakStrategyIOS="hangul-word"
+                              >
+                                피하는 법은 도장에서 사범님께 확인해 보세요.
+                              </Text>
+                            )}
+                          </View>
+                          {target && (
+                            <Ionicons
+                              name="chevron-forward"
+                              size={15}
+                              color={colors.textTertiary}
+                            />
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {techFlow && techFlow.totalEdges > 0 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${technique.ko} 연결·되치기 흐름 지도로 보기`}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      router.push(`/flow/${technique.id}`);
+                    }}
+                    style={({ pressed }) => [
+                      styles.flowLinkRow,
+                      { opacity: pressed ? 0.6 : 1 },
+                    ]}
+                  >
                     <Text
-                      style={[styles.flowMapText, { color: colors.accent }]}
+                      style={[styles.flowLinkText, { color: colors.accent }]}
                       maxFontSizeMultiplier={1.2}
                     >
                       흐름 지도로 보기
                     </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.accent} />
-                </Pressable>
-              )}
-            </CollapsibleSection>
-          )}
+                    <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+                  </Pressable>
+                )}
+              </CollapsibleSection>
+            )}
 
-          {/* 방어 가이드 */}
-          {defense &&
-            (defense.signals.length > 0 ||
-              defense.defenses.length > 0 ||
-              defense.safety.ukemiWhen.length > 0) && (
-            <CollapsibleSection
-              title="상대가 걸 때 방어"
-              icon="shield-outline"
-              count={defense.defenses.length}
-            >
-              {defense.signals.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>미리 알아채는 신호</Text>
-                  {defense.signals.map((s, i) => (
-                    <View key={`${i}-${s.signal}`} style={styles.pairItem}>
-                      <GlossedText
-                        text={`${s.signal}${s.basis === 'mirrored' ? ' · 사범님 확인 전' : ''}`}
-                        style={[styles.pairTitle, { color: colors.text }]}
-                      />
-                      <GlossedText
-                        text={s.detail}
-                        style={[styles.relDesc, { color: colors.textSecondary }]}
-                      />
+            {/* 방어 가이드 */}
+            {defense &&
+              (defense.signals.length > 0 ||
+                defense.defenses.length > 0 ||
+                defense.safety.ukemiWhen.length > 0) && (
+                <CollapsibleSection
+                  title="상대가 걸 때 방어"
+                  count={defense.defenses.length}
+                >
+                  {defense.signals.length > 0 && (
+                    <View style={styles.subGroup}>
+                      <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                        미리 알아채는 신호
+                      </Text>
+                      {defense.signals.map((s, i) => (
+                        <View key={`${i}-${s.signal}`} style={styles.pairItem}>
+                          <GlossedText
+                            text={`${s.signal}${s.basis === 'mirrored' ? ' · 사범님 확인 전' : ''}`}
+                            style={[styles.pairTitle, { color: colors.text }]}
+                          />
+                          <GlossedText
+                            text={s.detail}
+                            style={[styles.relDesc, { color: colors.textSecondary }]}
+                          />
+                        </View>
+                      ))}
                     </View>
-                  ))}
-                </View>
-              )}
-              {defense.defenses.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>막고 피하기</Text>
-                  {defense.defenses.map((d, i) => (
-                    <View key={`${i}-${d.how}`} style={styles.pairItem}>
-                      <GlossedText
-                        text={`• ${d.how}`}
-                        style={[styles.bulletText, { color: colors.text }]}
-                      />
-                      {d.caution && (
+                  )}
+                  {defense.defenses.length > 0 && (
+                    <View style={styles.subGroup}>
+                      <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                        막고 피하기
+                      </Text>
+                      {defense.defenses.map((d, i) => (
+                        <View key={`${i}-${d.how}`} style={styles.pairItem}>
+                          <GlossedText
+                            text={`• ${d.how}`}
+                            style={[styles.bulletText, { color: colors.text }]}
+                          />
+                          {d.caution && (
+                            <GlossedText
+                              text={`주의: ${d.caution}`}
+                              style={[styles.relDesc, { color: colors.amber }]}
+                            />
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                  {defense.safety.ukemiWhen.length > 0 && (
+                    <View style={styles.subGroup}>
+                      <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                        낙법으로 받을 때
+                      </Text>
+                      {defense.safety.ukemiWhen.map((line, i) => (
                         <GlossedText
-                          text={`주의: ${d.caution}`}
-                          style={[styles.relDesc, { color: colors.amber }]}
+                          key={`ukemi-${i}`}
+                          text={`• ${line}`}
+                          style={[styles.bulletText, { color: colors.text }]}
                         />
+                      ))}
+                    </View>
+                  )}
+                  {defenseSourceList.length > 0 && (
+                    <View style={styles.sourceWrap}>
+                      {defenseSourceList.map((s) =>
+                        s.kind !== 'instructor' ? (
+                          <Pressable
+                            key={s.id}
+                            accessibilityRole="link"
+                            accessibilityLabel={`${sourceShortName(s)} 출처 열기`}
+                            hitSlop={8}
+                            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                            onPress={() => void Linking.openURL(s.url)}
+                            style={({ pressed }) => [
+                              styles.sourceInline,
+                              { opacity: pressed ? 0.6 : 1 },
+                            ]}
+                          >
+                            <Text style={[styles.sourceText, { color: colors.textSecondary }]} numberOfLines={1}>
+                              {sourceShortName(s)}
+                            </Text>
+                            <Ionicons name="open-outline" size={12} color={colors.textTertiary} />
+                          </Pressable>
+                        ) : null,
                       )}
                     </View>
-                  ))}
-                </View>
+                  )}
+                </CollapsibleSection>
               )}
-              {defense.safety.ukemiWhen.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>낙법으로 받을 때</Text>
-                  {defense.safety.ukemiWhen.map((line, i) => (
-                    <GlossedText
-                      key={`ukemi-${i}`}
-                      text={`• ${line}`}
-                      style={[styles.bulletText, { color: colors.text }]}
-                    />
-                  ))}
-                </View>
-              )}
-              {defenseSourceList.length > 0 && (
-                <View style={styles.sourceWrap}>
-                  {defenseSourceList.map((s) =>
-                    s.kind !== 'instructor' ? (
+
+            {/* 안전 · 참고 출처 */}
+            {guide && (
+              <CollapsibleSection title="안전 · 참고 출처" count={sources.length}>
+                {guide.safety.forUke.length > 0 && (
+                  <View style={styles.subGroup}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                      받는 쪽 안전
+                    </Text>
+                    {guide.safety.forUke.map((line, i) => (
+                      <GlossedText
+                        key={`u-${i}`}
+                        text={`• ${line}`}
+                        style={[styles.bulletText, { color: colors.text }]}
+                      />
+                    ))}
+                  </View>
+                )}
+                {guide.safety.forTori.length > 0 && (
+                  <View style={styles.subGroup}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                      거는 쪽 안전
+                    </Text>
+                    {guide.safety.forTori.map((line, i) => (
+                      <GlossedText
+                        key={`t-${i}`}
+                        text={`• ${line}`}
+                        style={[styles.bulletText, { color: colors.text }]}
+                      />
+                    ))}
+                  </View>
+                )}
+                {sources.length > 0 && (
+                  <View style={styles.subGroup}>
+                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+                      참고 자료
+                    </Text>
+                    {sources.map((s, idx) => (
                       <Pressable
                         key={s.id}
                         accessibilityRole="link"
-                        accessibilityLabel={`${sourceShortName(s)} 출처 열기`}
-                        hitSlop={8}
+                        accessibilityLabel={`${sourceShortName(s)}, ${s.title} 열기`}
                         pressRetentionOffset={PRESS_RETENTION_OFFSET}
                         onPress={() => void Linking.openURL(s.url)}
                         style={({ pressed }) => [
-                          styles.sourceChip,
+                          styles.sourceRow,
+                          idx < sources.length - 1 && {
+                            borderBottomColor: colors.border,
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                          },
                           {
-                            backgroundColor: colors.bg,
-                            opacity: pressed ? 0.72 : 1,
+                            backgroundColor: pressed ? colors.surfaceSecondary : 'transparent',
                           },
                         ]}
                       >
-                        <Text style={[styles.sourceText, { color: colors.accent }]} numberOfLines={1}>
-                          {sourceShortName(s)}
-                        </Text>
-                        <Ionicons name="open-outline" size={12} color={colors.accent} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.sourceRowTitle, { color: colors.accent }]} numberOfLines={1}>
+                            {sourceShortName(s)}
+                          </Text>
+                          <Text style={[styles.sourceRowSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                            {s.title}
+                          </Text>
+                        </View>
+                        <Ionicons name="open-outline" size={14} color={colors.textTertiary} />
                       </Pressable>
-                    ) : null,
-                  )}
-                </View>
-              )}
-            </CollapsibleSection>
-          )}
+                    ))}
+                  </View>
+                )}
+              </CollapsibleSection>
+            )}
+          </View>
 
-          {/* 안전 · 참고 출처 */}
-          {guide && (
-            <CollapsibleSection title="안전 · 참고 출처" icon="document-text-outline" count={sources.length}>
-              {guide.safety.forUke.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>받는 쪽 안전</Text>
-                  {guide.safety.forUke.map((line, i) => (
-                    <GlossedText
-                      key={`u-${i}`}
-                      text={`• ${line}`}
-                      style={[styles.bulletText, { color: colors.text }]}
-                    />
-                  ))}
-                </View>
-              )}
-              {guide.safety.forTori.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>거는 쪽 안전</Text>
-                  {guide.safety.forTori.map((line, i) => (
-                    <GlossedText
-                      key={`t-${i}`}
-                      text={`• ${line}`}
-                      style={[styles.bulletText, { color: colors.text }]}
-                    />
-                  ))}
-                </View>
-              )}
-              {sources.length > 0 && (
-                <View style={styles.subGroup}>
-                  <Text style={[styles.subLabel, { color: colors.textSecondary }]}>참고 자료</Text>
-                  {sources.map((s) => (
-                    <Pressable
-                      key={s.id}
-                      accessibilityRole="link"
-                      accessibilityLabel={`${sourceShortName(s)}, ${s.title} 열기`}
-                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                      onPress={() => void Linking.openURL(s.url)}
-                      style={({ pressed }) => [
-                        styles.sourceRow,
-                        {
-                          backgroundColor: pressed ? colors.surfaceSecondary : colors.bg,
-                        },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.sourceRowTitle, { color: colors.accent }]} numberOfLines={1}>
-                          {sourceShortName(s)}
-                        </Text>
-                        <Text style={[styles.sourceRowSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                          {s.title}
-                        </Text>
-                      </View>
-                      <Ionicons name="open-outline" size={15} color={colors.accent} />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </CollapsibleSection>
-          )}
-
-          {/* 헷갈리는 기술 비교 카드 (혼동 묶음이 있을 때만 맥락 추천 노출) */}
+          {/* 헷갈리는 기술 비교 (오픈 헤어라인 블록) */}
           {confusable && (
-            <View
-              style={[
-                styles.compareCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.compareLabel, { color: colors.accent }]}>
+            <View style={[styles.compareBlock, { borderTopColor: colors.border }]}>
+              <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
                 헷갈리는 기술과 비교
               </Text>
               <Text style={[styles.compareNames, { color: colors.text }]}>
@@ -852,7 +858,6 @@ export default function TechniqueDetailScreen() {
                 }}
                 contentStyle={[styles.comparePrimaryBtn, { backgroundColor: colors.accent }]}
               >
-                <Ionicons name="git-compare-outline" size={17} color={colors.onAccent} />
                 <Text
                   style={[styles.comparePrimaryText, { color: colors.onAccent }]}
                   maxFontSizeMultiplier={1.25}
@@ -891,13 +896,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
   heroWrap: {
     zIndex: 2,
-  },
-  videoSwitchWrap: {
-    paddingBottom: SPACE.xs,
   },
   noVideoHeader: {
     height: 132,
@@ -919,57 +921,59 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     padding: SPACE.lg,
-    gap: SPACE.md,
+    gap: SPACE.xl,
   },
   titleBlock: {
     gap: 6,
-    paddingBottom: SPACE.xs,
   },
-  badgeLine: {
+  kickerRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
   },
-  catBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  kickerCat: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  kickerMeta: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  dangerBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: RADIUS.sm,
     borderCurve: 'continuous',
   },
-  catBadgeText: {
-    fontSize: 12,
+  dangerBadgeText: {
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.2,
   },
   title: {
     fontSize: 28,
     lineHeight: 34,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
   subtitle: {
     fontSize: 14,
     fontWeight: '500',
   },
-  noticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    padding: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 4,
+  noticeRule: {
+    borderLeftWidth: 2,
+    paddingLeft: SPACE.md,
+    marginTop: 6,
   },
   noticeText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   glanceText: {
     fontSize: 16,
     lineHeight: 24,
-    marginTop: 4,
+    marginTop: 6,
     fontWeight: '500',
   },
   highSafetyCard: {
@@ -993,98 +997,90 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.lg,
+  stepsSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.lg,
     gap: SPACE.md,
   },
-  cardHeader: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
+    gap: SPACE.sm,
   },
-  cardTitle: {
+  sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
+    letterSpacing: -0.3,
   },
-  cardHint: {
+  sectionHint: {
     fontSize: 12,
     fontWeight: '500',
   },
-  kuzushiBox: {
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    padding: SPACE.md,
+  kuzushiRule: {
+    borderLeftWidth: 2.5,
+    paddingLeft: SPACE.md,
+    paddingVertical: 2,
     gap: 3,
   },
   kuzushiLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.15,
   },
   kuzushiText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
     fontWeight: '500',
   },
   stepList: {
-    gap: SPACE.sm,
+    gap: 0,
   },
   stepItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: SPACE.md + 2,
     gap: SPACE.md,
   },
   stepNum: {
     width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepNumText: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    paddingTop: 2,
   },
   stepBody: {
     flex: 1,
-    gap: 3,
+    gap: 4,
   },
   stepHeadLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   stepHeadText: {
     fontSize: 15,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  jumpPill: {
+  jumpInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
   },
-  jumpPillText: {
-    fontSize: 11,
+  jumpInlineText: {
+    fontSize: 12,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   stepDesc: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
   },
   bodyText: {
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 23,
   },
   keyPointsBox: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1104,7 +1100,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   pairTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '600',
     lineHeight: 20,
   },
@@ -1119,86 +1115,65 @@ const styles = StyleSheet.create({
   relRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    paddingVertical: SPACE.sm + 2,
     gap: SPACE.sm,
   },
   relTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   relDesc: {
-    fontSize: 13,
+    fontSize: 13.5,
     lineHeight: 19,
   },
-  flowMapBtn: {
-    minHeight: 42,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  flowLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.sm,
+    gap: 4,
+    paddingTop: SPACE.xs,
   },
-  flowMapLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-  },
-  flowMapText: {
+  flowLinkText: {
     fontSize: 14,
     fontWeight: '700',
   },
   sourceWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: SPACE.md,
+    paddingTop: SPACE.xs,
   },
-  sourceChip: {
+  sourceInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
+    paddingVertical: 4,
   },
   sourceText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
-    padding: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    paddingVertical: SPACE.sm + 2,
   },
   sourceRowTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   sourceRowSub: {
-    fontSize: 12,
+    fontSize: 12.5,
   },
-  compareCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.lg,
+  compareBlock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.lg,
     gap: SPACE.sm,
-  },
-  compareLabel: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   compareNames: {
     fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.25,
   },
   comparePreview: {
     fontSize: 14,
@@ -1210,10 +1185,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     marginTop: 4,
   },
   comparePrimaryText: {
@@ -1225,7 +1198,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     textAlign: 'center',
     paddingHorizontal: SPACE.md,
-    paddingTop: SPACE.xs,
+    paddingTop: SPACE.sm,
   },
   missing: {
     flex: 1,

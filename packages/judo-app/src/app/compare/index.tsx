@@ -18,6 +18,7 @@ import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 export default function CompareDetailScreen() {
   const { ids } = useLocalSearchParams<{ ids?: string }>();
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
 
@@ -68,7 +69,7 @@ export default function CompareDetailScreen() {
 
   if (items.length < 2 || !activeTech || !partnerTech) {
     return (
-      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+      <View style={[styles.missing, { backgroundColor: canvas }]}>
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
           비교할 기술을 두 개 이상 골라 주세요.
         </Text>
@@ -99,7 +100,7 @@ export default function CompareDetailScreen() {
     <>
       <Stack.Screen options={{ title: `${activeTech.ko} vs ${partnerTech.ko}` }} />
       <ScrollView
-        style={[styles.container, { backgroundColor: colors.bg }]}
+        style={[styles.container, { backgroundColor: canvas }]}
         contentContainerStyle={styles.scrollContent}
         stickyHeaderIndices={isVideoPinned ? [0] : []}
         showsVerticalScrollIndicator={false}
@@ -108,7 +109,7 @@ export default function CompareDetailScreen() {
         <View
           style={[
             styles.heroWrap,
-            { backgroundColor: colors.bg, paddingTop: headerOffset },
+            { backgroundColor: canvas, paddingTop: headerOffset },
           ]}
         >
           <View style={styles.switchWrap}>
@@ -142,18 +143,10 @@ export default function CompareDetailScreen() {
         </View>
 
         <View style={styles.scrollBody}>
-          {/* 핵심 차이 카드 (출처 검증된 차이 문장 우선) */}
+          {/* 핵심 차이 (에디토리얼 좌측 액센트 바) */}
           {differences.length > 0 && (
-            <View
-              style={[
-                styles.diffCard,
-                { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-              ]}
-            >
-              <View style={styles.diffHeader}>
-                <Ionicons name="sparkles-outline" size={16} color={colors.accent} />
-                <Text style={[styles.diffTitle, { color: colors.accent }]}>핵심 차이</Text>
-              </View>
+            <View style={[styles.diffBlock, { borderLeftColor: colors.accent }]}>
+              <Text style={[styles.overline, { color: colors.textSecondary }]}>핵심 차이</Text>
               {differences.map((d, i) => (
                 <GlossedText
                   key={`${i}-${d.techniqueId}`}
@@ -167,17 +160,22 @@ export default function CompareDetailScreen() {
             </View>
           )}
 
-          {/* 한눈에 비교 */}
-          <View style={styles.sideRow}>
-            {[activeTech, partnerTech].map((tech) => {
+          {/* 한눈에 비교 (2열 오픈 타이포그래피) */}
+          <View style={[styles.sideRow, { borderTopColor: colors.border }]}>
+            {[activeTech, partnerTech].map((tech, colIdx) => {
               const g = guideFor(tech.id);
               const summary = g?.glance ?? glanceFromTechnique(tech);
               return (
                 <View
                   key={tech.id}
                   style={[
-                    styles.sideCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    styles.sideCol,
+                    colIdx === 1 && {
+                      borderLeftColor: colors.border,
+                      borderLeftWidth: StyleSheet.hairlineWidth,
+                      paddingLeft: SPACE.md,
+                    },
+                    colIdx === 0 && { paddingRight: SPACE.md },
                   ]}
                 >
                   <Text style={[styles.sideCat, { color: colors.textTertiary }]}>
@@ -196,7 +194,7 @@ export default function CompareDetailScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${tech.ko} 상세 보기`}
-                    hitSlop={4}
+                    hitSlop={6}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={() => {
                       void Haptics.selectionAsync();
@@ -204,10 +202,7 @@ export default function CompareDetailScreen() {
                     }}
                     style={({ pressed }) => [
                       styles.detailLink,
-                      {
-                        backgroundColor: colors.bg,
-                        opacity: pressed ? 0.72 : 1,
-                      },
+                      { opacity: pressed ? 0.6 : 1 },
                     ]}
                   >
                     <Text
@@ -223,16 +218,11 @@ export default function CompareDetailScreen() {
             })}
           </View>
 
-          {/* 3번째 이상 기술이 있을 때(예: 업어치기 3종) 즉시 상대 전환 */}
+          {/* 3번째 이상 기술 (예: 업어치기 3종) 즉시 상대 전환 */}
           {extraItems.length > 0 && (
-            <View
-              style={[
-                styles.extraCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.extraLabel, { color: colors.textSecondary }]}>
-                함께 묶인 기술 (누르면 대조 상대 전환)
+            <View style={[styles.extraSection, { borderTopColor: colors.border }]}>
+              <Text style={[styles.overline, { color: colors.textSecondary }]}>
+                함께 묶인 기술
               </Text>
               {extraItems.map((tech) => (
                 <Pressable
@@ -246,7 +236,7 @@ export default function CompareDetailScreen() {
                   }}
                   style={({ pressed }) => [
                     styles.extraRow,
-                    { opacity: pressed ? 0.72 : 1 },
+                    { opacity: pressed ? 0.65 : 1 },
                   ]}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
@@ -261,9 +251,8 @@ export default function CompareDetailScreen() {
                       {hideHanjaInParens(guideFor(tech.id)?.glance ?? glanceFromTechnique(tech) ?? '')}
                     </Text>
                   </View>
-                  <View style={[styles.extraActionPill, { backgroundColor: colors.accentSoft }]}>
-                    <Text style={[styles.extraActionText, { color: colors.accent }]}>대조</Text>
-                  </View>
+                  <Text style={[styles.extraActionText, { color: colors.accent }]}>대조</Text>
+                  <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
                 </Pressable>
               ))}
             </View>
@@ -271,12 +260,7 @@ export default function CompareDetailScreen() {
 
           {/* 단계 나란히 대조 */}
           {stepRows.length > 0 && (
-            <View
-              style={[
-                styles.stepTableCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
+            <View style={[styles.stepTableSection, { borderTopColor: colors.border }]}>
               <View style={styles.tableHeader}>
                 <Text style={[styles.tableTitle, { color: colors.text }]}>단계 나란히 보기</Text>
                 {items.length >= 3 && (
@@ -286,16 +270,10 @@ export default function CompareDetailScreen() {
                     hitSlop={8}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={handleCyclePartner}
-                    style={({ pressed }) => [
-                      styles.partnerChip,
-                      {
-                        backgroundColor: colors.accentSoft,
-                        opacity: pressed ? 0.75 : 1,
-                      },
-                    ]}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
                   >
                     <Text
-                      style={[styles.partnerChipText, { color: colors.accent }]}
+                      style={[styles.partnerSwitchText, { color: colors.accent }]}
                       maxFontSizeMultiplier={1.15}
                     >
                       상대: {partnerTech.ko} ↻
@@ -309,11 +287,11 @@ export default function CompareDetailScreen() {
               </View>
               {stepRows.map((row) => (
                 <View key={row.label} style={[styles.stepRow, { borderTopColor: colors.border }]}>
-                  <Text style={[styles.stepRowLabel, { color: colors.textSecondary }]}>
+                  <Text style={[styles.stepRowLabel, { color: colors.textTertiary }]}>
                     {row.label}
                   </Text>
-                  <View style={styles.sideRow}>
-                    <View style={[styles.stepCell, { backgroundColor: colors.bg }]}>
+                  <View style={styles.stepSideRow}>
+                    <View style={[styles.stepCell, { backgroundColor: colors.surfaceSecondary }]}>
                       <Text
                         style={[styles.stepCellText, { color: colors.text }]}
                         lineBreakStrategyIOS="hangul-word"
@@ -321,7 +299,7 @@ export default function CompareDetailScreen() {
                         {row.aText ? hideHanjaInParens(row.aText) : '—'}
                       </Text>
                     </View>
-                    <View style={[styles.stepCell, { backgroundColor: colors.bg }]}>
+                    <View style={[styles.stepCell, { backgroundColor: colors.surfaceSecondary }]}>
                       <Text
                         style={[styles.stepCellText, { color: colors.text }]}
                         lineBreakStrategyIOS="hangul-word"
@@ -352,7 +330,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
   heroWrap: {
     zIndex: 2,
@@ -381,83 +359,65 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     padding: SPACE.lg,
-    gap: SPACE.md,
+    gap: SPACE.xl,
   },
-  diffCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    padding: SPACE.lg,
-    gap: 8,
+  overline: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
-  diffHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  diffBlock: {
+    borderLeftWidth: 2.5,
+    paddingLeft: SPACE.md + 2,
+    paddingVertical: 2,
     gap: 6,
   },
-  diffTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
   diffText: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 14.5,
+    lineHeight: 22,
   },
   sideRow: {
     flexDirection: 'row',
-    gap: SPACE.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.lg,
   },
-  sideCard: {
+  sideCol: {
     flex: 1,
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.md,
     gap: 4,
   },
   sideCat: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
   },
   sideTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
+    letterSpacing: -0.3,
   },
   sideJp: {
-    fontSize: 12,
+    fontSize: 12.5,
   },
   sideSummary: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 4,
     flex: 1,
   },
   detailLink: {
-    marginTop: 8,
+    marginTop: SPACE.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 2,
-    minHeight: 36,
-    paddingVertical: 6,
-    paddingHorizontal: SPACE.sm,
-    borderRadius: RADIUS.sm,
-    borderCurve: 'continuous',
+    minHeight: 32,
   },
   detailLinkText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
-  extraCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.lg,
-    gap: SPACE.sm,
-  },
-  extraLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+  extraSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.lg,
+    gap: SPACE.md,
   },
   extraRow: {
     flexDirection: 'row',
@@ -470,41 +430,30 @@ const styles = StyleSheet.create({
   },
   extraSub: {
     fontSize: 13,
-    lineHeight: 18,
-  },
-  extraActionPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
+    lineHeight: 19,
   },
   extraActionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
-  stepTableCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.lg,
+  stepTableSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.lg,
     gap: SPACE.md,
   },
   tableHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: SPACE.sm,
   },
   tableTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.25,
   },
-  partnerChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-  },
-  partnerChipText: {
-    fontSize: 12,
+  partnerSwitchText: {
+    fontSize: 13,
     fontWeight: '700',
   },
   colHeads: {
@@ -524,16 +473,21 @@ const styles = StyleSheet.create({
   stepRowLabel: {
     fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  stepSideRow: {
+    flexDirection: 'row',
+    gap: SPACE.sm,
   },
   stepCell: {
     flex: 1,
     borderRadius: RADIUS.sm,
     borderCurve: 'continuous',
-    padding: SPACE.sm + 2,
+    padding: SPACE.md,
   },
   stepCellText: {
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   attributionNote: {
     fontSize: 11,

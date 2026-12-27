@@ -25,6 +25,7 @@ export default function PickTechniqueScreen() {
     excludeId?: string;
   }>();
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { recentIds, setCompareSlot } = usePreferences();
   const [query, setQuery] = useState('');
 
@@ -70,7 +71,7 @@ export default function PickTechniqueScreen() {
     <>
       <View
         collapsable={false}
-        style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
+        style={[styles.header, { backgroundColor: canvas, borderBottomColor: colors.border }]}
       >
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: colors.text }]}>
@@ -89,12 +90,7 @@ export default function PickTechniqueScreen() {
             <Ionicons name="close" size={18} color={colors.textSecondary} />
           </Pressable>
         </View>
-        <View
-          style={[
-            styles.searchBox,
-            { backgroundColor: colors.bg, borderColor: colors.border },
-          ]}
-        >
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
           <Ionicons name="search" size={16} color={colors.textTertiary} />
           <TextInput
             value={query}
@@ -123,7 +119,7 @@ export default function PickTechniqueScreen() {
       </View>
 
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.bg }}
+        style={{ flex: 1, backgroundColor: canvas }}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -131,7 +127,7 @@ export default function PickTechniqueScreen() {
         {!trimmed && recentList.length > 0 && (
           <View style={styles.section}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>최근 본 기술</Text>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
               {recentList.map((t, idx) => (
                 <TechniqueRow
                   key={t.id}
@@ -147,10 +143,10 @@ export default function PickTechniqueScreen() {
 
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            {trimmed ? `검색 결과 ${list.length}개` : `전체 기술 ${list.length}개`}
+            {trimmed ? `검색 결과 ${list.length}` : `전체 기술 ${list.length}`}
           </Text>
           {list.length > 0 ? (
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
               {list.map((t, idx) => (
                 <TechniqueRow
                   key={t.id}
@@ -163,8 +159,7 @@ export default function PickTechniqueScreen() {
             </View>
           ) : (
             <View style={styles.emptyWrap}>
-              <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Ionicons name="search-outline" size={26} color={colors.textTertiary} />
+              <View style={styles.emptyBlock}>
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
                   「{trimmed}」 검색 결과가 없어요
                 </Text>
@@ -180,7 +175,7 @@ export default function PickTechniqueScreen() {
                   <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                     비슷한 기술을 찾으셨나요?
                   </Text>
-                  <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
                     {similar.map((t, idx) => (
                       <TechniqueRow
                         key={t.id}
@@ -217,24 +212,24 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
+    letterSpacing: -0.35,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 40,
+    minHeight: 38,
     paddingVertical: 6,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     paddingHorizontal: SPACE.md,
     gap: SPACE.sm,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   searchInput: {
     flex: 1,
@@ -242,8 +237,8 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   scroll: {
-    padding: SPACE.lg,
-    gap: SPACE.lg,
+    paddingTop: SPACE.lg,
+    gap: SPACE.xl,
     paddingBottom: 36,
   },
   section: {
@@ -253,33 +248,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.15,
-    paddingHorizontal: 4,
+    paddingHorizontal: SPACE.lg,
     fontVariant: ['tabular-nums'],
   },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  hairlineTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   emptyWrap: {
-    gap: SPACE.lg,
+    gap: SPACE.xl,
   },
-  emptyCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.xl,
+  emptyBlock: {
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.xl,
     alignItems: 'center',
     gap: 6,
   },
   emptyTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   emptySub: {
-    fontSize: 13,
+    fontSize: 13.5,
     textAlign: 'center',
   },
 });
