@@ -206,11 +206,29 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       recentIds: ['seoi-nage', 'o-soto-gari'],
       bookmarkIds: ['uchi-mata'],
       videoPrefs: { muted: false, halfSpeed: true, introSkip: false },
-      personal: {},
     };
     await savePrefs(sample);
     expect(mockSetItem).toHaveBeenCalledWith(STORAGE_KEY, JSON.stringify(sample));
     expect(await loadPrefs()).toEqual(sample);
+  });
+
+  it('ignores the legacy v2 personal field while keeping recents, bookmarks and video prefs', async () => {
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({
+        recentIds: ['uchi-mata'],
+        bookmarkIds: ['seoi-nage'],
+        videoPrefs: { muted: false, halfSpeed: false, introSkip: true },
+        personal: { 'seoi-nage': { status: 'practicing', note: 'x', updatedAt: 1 } },
+      }),
+    );
+    const loaded = await loadPrefs();
+    expect(loaded).toEqual({
+      recentIds: ['uchi-mata'],
+      bookmarkIds: ['seoi-nage'],
+      videoPrefs: { muted: false, halfSpeed: false, introSkip: true },
+    });
+    expect(loaded).not.toHaveProperty('personal');
   });
 
   it('recovers cleanly with DEFAULT_PREFS on corrupt JSON', async () => {

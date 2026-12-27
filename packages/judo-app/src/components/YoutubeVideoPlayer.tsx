@@ -73,12 +73,8 @@ interface YoutubeVideoPlayerProps {
   horizontalInset?: number;
   /** rounded card 안인지 (true면 모서리 둥글게) */
   rounded?: boolean;
-  /** 상단 고정 상태(외부 컨트롤 독의 핀 토글 버튼용) */
-  pinned?: boolean;
-  /** 전달 시 컨트롤 줄 우측에 핀 토글 버튼을 렌더링한다 */
-  onTogglePin?: () => void;
-  /** 개인 참고 영상 등 지정 시각(초)에서 즉시 시작할 때 사용 */
-  startAtOverride?: number;
+  /** 재생 위치가 의미 있게(0.25초 이상) 바뀔 때 호출된다. 단계 카드 활성 표시에 쓴다. */
+  onTimeChange?: (seconds: number) => void;
 }
 
 interface PlayerEvent {
@@ -226,9 +222,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       badgeLabel,
       horizontalInset = 0,
       rounded = false,
-      pinned,
-      onTogglePin,
-      startAtOverride,
+      onTimeChange,
     },
     ref,
   ) {
@@ -257,18 +251,9 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const playerHeight = Math.max(200, Math.round((playerWidth * 9) / 16));
 
     const skipAt = useMemo(() => introSkipFor(videoId), [videoId]);
-    const normalizedOverride =
-      typeof startAtOverride === 'number' &&
-      Number.isFinite(startAtOverride) &&
-      startAtOverride >= 0
-        ? Math.floor(startAtOverride)
-        : undefined;
     const startAt = useMemo(
-      () =>
-        normalizedOverride !== undefined
-          ? normalizedOverride
-          : firstPlayStart(skipAt, videoPrefs.introSkip),
-      [normalizedOverride, skipAt, videoPrefs.introSkip],
+      () => firstPlayStart(skipAt, videoPrefs.introSkip),
+      [skipAt, videoPrefs.introSkip],
     );
     const startAtRef = useRef(startAt);
     startAtRef.current = startAt;
@@ -329,13 +314,12 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       setErrorCode(null);
       setRepeating(false);
       setThumbFailed(false);
-      const skipIntroDelay = normalizedOverride !== undefined;
-      setIntroPassed(skipIntroDelay);
-      introPassedRef.current = skipIntroDelay;
+      setIntroPassed(false);
+      introPassedRef.current = false;
       pendingJumpRef.current = null;
       deferredAutoplayRef.current = false;
       return clearTimers;
-    }, [videoId, normalizedOverride, retryNonce, clearTimers]);
+    }, [videoId, retryNonce, clearTimers]);
 
     const runCmd = useCallback((js: string) => {
       webViewRef.current?.injectJavaScript(`window.__judoCmd && ${js}; true;`);
@@ -482,11 +466,9 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             const loopStart =
               repeatingRef.current && repeatRange
                 ? repeatRange.start
-                : normalizedOverride !== undefined
-                  ? normalizedOverride
-                  : videoPrefs.introSkip
-                    ? skipAt
-                    : 0;
+                : videoPrefs.introSkip
+                  ? skipAt
+                  : 0;
             runCmd(`window.__judoCmd('seek', ${loopStart})`);
             runCmd(`window.__judoCmd('play')`);
             setCurrentTime(loopStart);
@@ -512,7 +494,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
           setPlaying(false);
         }
       },
-      [normalizedOverride, repeatRange, runCmd, skipAt, videoPrefs.introSkip],
+      [repeatRange, runCmd, skipAt, videoPrefs.introSkip],
     );
 
     const togglePlay = useCallback(() => {
@@ -700,8 +682,25 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       () => buildEmbedHtml(videoId, startAtRef.current, colors.mediaBg, POSITION_POLL_MS),
       // videoId 또는 재시도 시에만 WebView HTML 재생성 (음소거/속도/배경색은 injectJavaScript로 제어)
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      [videoId, normalizedOverride, retryNonce],
+      [videoId, retryNonce],
     );
+
+    // 부모(기술 상세)의 단계 카드 활성 표시용. 폴링 값이 0.25초 이상 바뀔 때만 알린다.
+    const onTimeChangeRef = useRef(onTimeChange);
+    onTimeChangeRef.current = onTimeChange;
+    const lastReportedTimeRef = useRef<number | null>(null);
+    useEffect(() => {
+      const cb = onTimeChangeRef.current;
+      if (!cb) return;
+      const last = lastReportedTimeRef.current;
+      if (last !== null && Math.abs(currentTime - last) < 0.25) return;
+      lastReportedTimeRef.current = currentTime;
+      cb(currentTime);
+    }, [currentTime]);
+
+    useEffect(() => {
+      lastReportedTimeRef.current = null;
+    }, [videoId]);
 
     useEffect(() => {
       const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(colors.mediaBg)
@@ -742,7 +741,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 </View>
               )}
               <TypedWebView
-                key={`${videoId}:${normalizedOverride ?? 'default'}:${retryNonce}`}
+                key={`${videoId}:${retryNonce}`}
                 ref={webViewRef}
                 source={{ html, baseUrl: YT_BASE_URL }}
                 style={styles.webview}
@@ -957,7 +956,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 { backgroundColor: colors.accent, opacity: ready ? 1 : 0.5 },
               ]}
             >
-              <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.onAccent} />
+              <Ionicons name={playing ? 'pause' : 'play'} size={20} color={colors.onAccent} />
             </ScalePressable>
 
             <Pressable
@@ -1073,53 +1072,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             >
               <Ionicons
                 name={videoPrefs.muted ? 'volume-mute-outline' : 'volume-high-outline'}
-                size={17}
+                size={19}
                 color={videoPrefs.muted ? colors.textSecondary : colors.accent}
               />
             </Pressable>
 
-            {onTogglePin && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={pinned ? '영상 상단 고정 해제' : '영상 상단 고정'}
-                accessibilityState={{ selected: Boolean(pinned) }}
-                hitSlop={4}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  onTogglePin();
-                }}
-                style={({ pressed }) => [
-                  styles.ctrlIconBtn,
-                  {
-                    backgroundColor: pinned ? colors.accentSoft : colors.surfaceSecondary,
-                    borderColor: pinned ? colors.accent : 'transparent',
-                    borderWidth: 1,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={pinned ? 'pin' : 'pin-outline'}
-                  size={16}
-                  color={pinned ? colors.accent : colors.textSecondary}
-                />
-              </Pressable>
-            )}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="YouTube에서 열기"
-              hitSlop={4}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
-              style={({ pressed }) => [
-                styles.ctrlIconBtn,
-                { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Ionicons name="open-outline" size={16} color={colors.textSecondary} />
-            </Pressable>
           </View>
         </View>
 
@@ -1325,47 +1282,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: SPACE.md,
-    paddingVertical: 4,
-    gap: 4,
+    paddingVertical: 6,
+    gap: 6,
   },
   controlsGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   ctrlBtnPrimary: {
-    width: 34,
-    height: 36,
+    width: 44,
+    minHeight: 40,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctrlBtn: {
-    minWidth: 34,
-    height: 36,
-    paddingHorizontal: 4,
+    minWidth: 46,
+    minHeight: 40,
+    paddingHorizontal: 6,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctrlBtnWide: {
-    height: 36,
-    paddingHorizontal: 6,
+    minHeight: 40,
+    paddingHorizontal: 10,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
   },
   ctrlIconBtn: {
-    width: 34,
-    height: 36,
+    width: 44,
+    minHeight: 40,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctrlBtnText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },

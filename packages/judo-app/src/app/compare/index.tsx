@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -21,7 +21,6 @@ export default function CompareDetailScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
-  const { height: windowHeight } = useWindowDimensions();
 
   const items = useMemo(() => {
     const raw = (ids ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -31,8 +30,6 @@ export default function CompareDetailScreen() {
 
   const [activeId, setActiveId] = useState(items[0]?.id ?? '');
   const [partnerId, setPartnerId] = useState(items[1]?.id ?? '');
-  // P1-5: 세로 700pt 미만(iPhone SE 등)은 고정 플레이어가 본문을 압박하므로 기본 해제.
-  const [isVideoPinned, setIsVideoPinned] = useState(() => windowHeight >= 700);
 
   useEffect(() => {
     if (items.length < 2) return;
@@ -104,10 +101,9 @@ export default function CompareDetailScreen() {
       <ScrollView
         style={[styles.container, { backgroundColor: canvas }]}
         contentContainerStyle={styles.scrollContent}
-        stickyHeaderIndices={isVideoPinned ? [0] : []}
         showsVerticalScrollIndicator={false}
       >
-        {/* 상단 전환 세그먼트 + 고정 영상 */}
+        {/* 상단 전환 세그먼트 + 영상 (자연 스크롤) */}
         <View
           style={[
             styles.heroWrap,
@@ -126,8 +122,6 @@ export default function CompareDetailScreen() {
               videoId={activeTech.videoId}
               marks={activeMarks}
               badgeLabel={activeTech.ko}
-              pinned={isVideoPinned}
-              onTogglePin={() => setIsVideoPinned((p) => !p)}
             />
           ) : (
             <View
@@ -361,7 +355,7 @@ const styles = StyleSheet.create({
     gap: SPACE.xl,
   },
   overline: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.15,
   },
@@ -372,8 +366,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   diffText: {
-    fontSize: 14.5,
-    lineHeight: 22,
+    fontSize: 16,
+    lineHeight: 24,
   },
   sideRow: {
     flexDirection: 'row',
@@ -389,16 +383,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sideTitle: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   sideJp: {
-    fontSize: 12.5,
+    fontSize: 13.5,
   },
   sideSummary: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 22,
     marginTop: 4,
     flex: 1,
   },
@@ -424,12 +418,12 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   extraTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   extraSub: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 22,
   },
   extraActionText: {
     fontSize: 13,
@@ -447,7 +441,7 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   tableTitle: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '700',
     letterSpacing: -0.25,
   },
@@ -461,7 +455,7 @@ const styles = StyleSheet.create({
   },
   colHeadText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   stepRow: {
@@ -470,7 +464,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   stepRowLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.1,
   },
@@ -485,8 +479,8 @@ const styles = StyleSheet.create({
     padding: SPACE.md,
   },
   stepCellText: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 15.5,
+    lineHeight: 23,
   },
   attributionNote: {
     fontSize: 11,

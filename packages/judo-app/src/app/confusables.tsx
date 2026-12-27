@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CONFUSABLES } from '@/data/confusables';
@@ -13,7 +12,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
-export default function CompareTabScreen() {
+export default function ConfusablesScreen() {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
@@ -66,18 +65,74 @@ export default function CompareTabScreen() {
   });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <Text style={[styles.largeTitle, { color: colors.text }]}>비교</Text>
-        </View>
+    <ScrollView
+      style={[styles.safe, { backgroundColor: canvas }]}
+      contentContainerStyle={styles.scroll}
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
+    >
+        {/* 자주 헷갈리는 기술 (canvas 위 헤어라인 리스트) */}
+        <View style={styles.listSection}>
+          <Text style={[styles.overline, { color: colors.textSecondary }]}>
+            자주 헷갈리는 기술
+          </Text>
+          <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
+            {CONFUSABLES.map((group, idx) => {
+              const title = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
+              const firstDiff = group.differences[0]?.text
+                ? hideHanjaInParens(group.differences[0].text)
+                : '';
 
-        {/* 미니멀 A ↔ B 대조 영역 (외곽 카드 박스 없이 직접 배치) */}
+              return (
+                <View key={group.ids.join('-')}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title} 나란히 비교하기`}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => openCompare(group.ids)}
+                    style={({ pressed }) => [
+                      styles.groupRow,
+                      { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
+                    ]}
+                  >
+                    <View style={styles.groupRowBody}>
+                      <Text
+                        style={[styles.groupTitle, { color: colors.text }]}
+                        numberOfLines={2}
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {title}
+                      </Text>
+                      {firstDiff.length > 0 && (
+                        <Text
+                          style={[styles.groupDiff, { color: colors.textSecondary }]}
+                          numberOfLines={2}
+                          lineBreakStrategyIOS="hangul-word"
+                        >
+                          {firstDiff}
+                        </Text>
+                      )}
+                    </View>
+                    <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+                  </Pressable>
+                  {idx < CONFUSABLES.length - 1 && (
+                    <View
+                      style={[
+                        styles.rule,
+                        { backgroundColor: colors.border, marginLeft: SPACE.lg },
+                      ]}
+                    />
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+        {/* 직접 두 기술 비교 (A ↔ B 슬롯) */}
         <View style={styles.pickerSection}>
+          <Text style={[styles.overlineInline, { color: colors.textSecondary }]}>
+            직접 두 기술 비교
+          </Text>
           <View style={styles.slotRow}>
             <View style={[styles.slotWrap, { backgroundColor: colors.surfaceSecondary }]}>
               <Pressable
@@ -179,65 +234,7 @@ export default function CompareTabScreen() {
           </ScalePressable>
         </View>
 
-        {/* 자주 헷갈리는 기술 (canvas 위 헤어라인 리스트) */}
-        <View style={styles.listSection}>
-          <Text style={[styles.overline, { color: colors.textSecondary }]}>
-            자주 헷갈리는 기술
-          </Text>
-          <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-            {CONFUSABLES.map((group, idx) => {
-              const title = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
-              const firstDiff = group.differences[0]?.text
-                ? hideHanjaInParens(group.differences[0].text)
-                : '';
-
-              return (
-                <View key={group.ids.join('-')}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title} 나란히 비교하기`}
-                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => openCompare(group.ids)}
-                    style={({ pressed }) => [
-                      styles.groupRow,
-                      { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-                    ]}
-                  >
-                    <View style={styles.groupRowBody}>
-                      <Text
-                        style={[styles.groupTitle, { color: colors.text }]}
-                        numberOfLines={2}
-                        lineBreakStrategyIOS="hangul-word"
-                      >
-                        {title}
-                      </Text>
-                      {firstDiff.length > 0 && (
-                        <Text
-                          style={[styles.groupDiff, { color: colors.textSecondary }]}
-                          numberOfLines={1}
-                          lineBreakStrategyIOS="hangul-word"
-                        >
-                          {firstDiff}
-                        </Text>
-                      )}
-                    </View>
-                    <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
-                  </Pressable>
-                  {idx < CONFUSABLES.length - 1 && (
-                    <View
-                      style={[
-                        styles.rule,
-                        { backgroundColor: colors.border, marginLeft: SPACE.lg },
-                      ]}
-                    />
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    </ScrollView>
   );
 }
 
@@ -246,19 +243,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: {
-    paddingTop: SPACE.xs,
-    paddingBottom: 110,
-    gap: SPACE.xxl,
-  },
-  header: {
-    paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
+    paddingBottom: 40,
+    gap: SPACE.xxl + 8,
   },
-  largeTitle: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+  overlineInline: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   pickerSection: {
     paddingHorizontal: SPACE.lg,
@@ -298,7 +290,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   slotTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -312,7 +304,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   listSection: {
@@ -331,7 +323,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md + 3,
+    paddingVertical: SPACE.lg,
     gap: SPACE.md,
   },
   groupRowBody: {
@@ -339,13 +331,13 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   groupTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.25,
   },
   groupDiff: {
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 21,
   },
   rule: {
     height: StyleSheet.hairlineWidth,

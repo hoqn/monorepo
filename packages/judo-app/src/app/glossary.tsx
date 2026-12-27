@@ -11,7 +11,6 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { TERMS } from '@/data/terms';
@@ -120,14 +119,12 @@ export default function GlossaryScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.largeTitle, { color: colors.text }]}>용어</Text>
-      </View>
-
+    <View style={[styles.safe, { backgroundColor: canvas }]}>
       <View style={styles.controls}>
         <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
-          <Ionicons name="search" size={16} color={colors.textTertiary} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="search" size={16} color={colors.textTertiary} />
+          </View>
           <TextInput
             value={termQuery}
             onChangeText={setTermQuery}
@@ -153,52 +150,49 @@ export default function GlossaryScreen() {
           )}
         </View>
 
-        {/* 보더리스 에디토리얼 카테고리 텍스트 필터 바 */}
-        <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
-          <ScrollView
-            horizontal
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabRow}
-          >
-            {TERM_CAT_FILTER.map((item) => {
-              const active = item.value === termCat;
-              return (
-                <Pressable
-                  key={item.value}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    if (active) return;
-                    void Haptics.selectionAsync();
-                    setTermCat(item.value);
-                  }}
-                  style={styles.tabItem}
+        {/* 홈과 같은 플랫 채움 필 */}
+        <ScrollView
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pillRow}
+        >
+          {TERM_CAT_FILTER.map((item) => {
+            const active = item.value === termCat;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() => {
+                  if (active) return;
+                  void Haptics.selectionAsync();
+                  setTermCat(item.value);
+                }}
+                style={({ pressed }) => [
+                  styles.pill,
+                  {
+                    backgroundColor: active ? colors.accent : colors.surfaceSecondary,
+                    opacity: pressed ? 0.76 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    { color: active ? colors.onAccent : colors.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
                 >
-                  <Text
-                    style={[
-                      styles.tabLabel,
-                      {
-                        color: active ? colors.text : colors.textTertiary,
-                        fontWeight: active ? '700' : '500',
-                      },
-                    ]}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    {item.label}
-                  </Text>
-                  <View
-                    style={[
-                      styles.tabIndicator,
-                      { backgroundColor: active ? colors.accent : 'transparent' },
-                    ]}
-                  />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       <FlatList
@@ -211,11 +205,12 @@ export default function GlossaryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         initialNumToRender={12}
         windowSize={5}
         showsVerticalScrollIndicator={false}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -223,25 +218,17 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  header: {
-    paddingHorizontal: SPACE.lg,
+  controls: {
+    gap: SPACE.md,
     paddingTop: SPACE.sm,
     paddingBottom: SPACE.sm,
-  },
-  largeTitle: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-  },
-  controls: {
-    gap: SPACE.sm,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: SPACE.lg,
-    height: 38,
+    minHeight: 40,
+    paddingVertical: SPACE.sm,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     paddingHorizontal: SPACE.md,
@@ -249,35 +236,27 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     paddingVertical: 0,
   },
-  tabBarWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tabRow: {
+  pillRow: {
     paddingHorizontal: SPACE.lg,
-    gap: SPACE.lg,
+    gap: 6,
   },
-  tabItem: {
-    paddingTop: SPACE.xs + 2,
-    paddingBottom: SPACE.sm + 2,
-    position: 'relative',
+  pill: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabLabel: {
+  pillText: {
     fontSize: 14,
-  },
-  tabIndicator: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    borderRadius: 1,
+    fontWeight: '600',
   },
   scroll: {
-    paddingBottom: 110,
+    paddingBottom: 40,
   },
   termRow: {
     flexDirection: 'row',
@@ -297,21 +276,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   termName: {
-    fontSize: 16,
+    fontSize: 16.5,
     fontWeight: '700',
     letterSpacing: -0.2,
     flexShrink: 1,
   },
   termMeta: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     flexShrink: 1,
   },
   termDef: {
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 21,
   },
   termCat: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '500',
     marginTop: 1,
   },

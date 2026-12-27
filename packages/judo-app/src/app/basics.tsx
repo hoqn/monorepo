@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { GlossedText } from '@/components/GlossedText';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -36,28 +35,22 @@ export default function BasicsScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.largeTitle, { color: colors.text }]}>기초</Text>
-        <SegmentedControl
-          options={FUNDAMENTAL_OPTIONS}
-          value={selectedFundamental.id as (typeof FUNDAMENTAL_OPTIONS)[number]['value']}
-          onChange={(next) => setSelectedId(next)}
-        />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.playerWrap}>
-          <YoutubeVideoPlayer
-            videoId={selectedFundamental.videoId}
-            horizontalInset={SPACE.lg}
-            rounded
+    <ScrollView
+      style={[styles.safe, { backgroundColor: canvas }]}
+      contentContainerStyle={styles.scroll}
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
+    >
+        <View style={styles.header}>
+          <SegmentedControl
+            options={FUNDAMENTAL_OPTIONS}
+            value={selectedFundamental.id as (typeof FUNDAMENTAL_OPTIONS)[number]['value']}
+            onChange={(next) => setSelectedId(next)}
           />
         </View>
+
+        {/* 기술 상세와 같은 풀블리드 플레이어 */}
+        <YoutubeVideoPlayer videoId={selectedFundamental.videoId} />
 
         <View style={styles.content}>
           <View style={styles.fTitleBlock}>
@@ -125,8 +118,7 @@ export default function BasicsScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
-    </SafeAreaView>
+    </ScrollView>
   );
 }
 
@@ -137,21 +129,10 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
-    paddingBottom: SPACE.md,
-    gap: SPACE.md,
-  },
-  largeTitle: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '800',
-    letterSpacing: -0.8,
   },
   scroll: {
-    paddingBottom: 110,
-    gap: SPACE.xl,
-  },
-  playerWrap: {
-    paddingHorizontal: SPACE.lg,
+    paddingBottom: 40,
+    gap: SPACE.lg,
   },
   content: {
     paddingHorizontal: SPACE.lg,
@@ -161,18 +142,19 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   fTitle: {
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 26,
+    lineHeight: 32,
     fontWeight: '800',
     letterSpacing: -0.4,
   },
   fSub: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '500',
   },
   fDesc: {
-    fontSize: 15,
-    lineHeight: 23,
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: '500',
     marginTop: 6,
   },
   segList: {
@@ -185,11 +167,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   segNum: {
-    width: 24,
-    fontSize: 13,
-    fontWeight: '700',
+    width: 32,
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
-    paddingTop: 2,
   },
   segBody: {
     flex: 1,
@@ -202,16 +184,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   segTitle: {
-    fontSize: 15.5,
+    fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   segRomaji: {
-    fontSize: 12.5,
+    fontSize: 13.5,
   },
   segNote: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
   },
   tipsBlock: {
     borderLeftWidth: 2.5,
@@ -220,12 +202,12 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   tipsTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     letterSpacing: 0.15,
   },
   tipItem: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
   },
 });

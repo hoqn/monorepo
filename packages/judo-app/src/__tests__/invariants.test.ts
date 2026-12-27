@@ -101,46 +101,83 @@ describe('YouTube RMF & player token hygiene invariants', () => {
   });
 });
 
-describe('UX v2.0 structural invariants', () => {
-  it('replaces /app-info with /settings and leaves zero stale /app-info references', () => {
-    expect(fs.existsSync(path.join(SRC_ROOT, 'app/app-info.tsx'))).toBe(false);
-    expect(fs.existsSync(path.join(SRC_ROOT, 'app/settings.tsx'))).toBe(true);
+describe('v3 tab-less single-stack invariants', () => {
+  const nonTestSrcFiles = () =>
+    listTsFiles(SRC_ROOT).filter((file) => !file.includes(`${path.sep}__tests__${path.sep}`));
 
-    const srcFiles = listTsFiles(SRC_ROOT).filter(
-      (file) => !file.includes(`${path.sep}__tests__${path.sep}`),
-    );
+  it('has no (tabs) group and no removed routes', () => {
+    expect(fs.existsSync(path.join(SRC_ROOT, 'app/(tabs)'))).toBe(false);
+    for (const removed of [
+      'app/clip-modal.tsx',
+      'app/category',
+      'app/flow',
+      'app/tracks',
+      'app/app-info.tsx',
+      'lib/youtube-url.ts',
+      'lib/flow-graph.ts',
+      'lib/kuzushi-direction.ts',
+      'data/tracks.ts',
+    ]) {
+      expect(fs.existsSync(path.join(SRC_ROOT, removed)), `${removed} must be removed`).toBe(false);
+    }
+  });
+
+  it('serves Home at src/app/index.tsx with a native header search bar', () => {
+    const homeSrc = readText('src/app/index.tsx');
+    expect(homeSrc).toContain('headerSearchBarOptions');
+    expect(homeSrc).not.toMatch(/paddingBottom:\s*110\b/);
+    for (const route of ['basics', 'confusables', 'glossary', 'settings', 'technique-info']) {
+      expect(fs.existsSync(path.join(SRC_ROOT, `app/${route}.tsx`)), `missing ${route}.tsx`).toBe(true);
+    }
+  });
+
+  it('registers every root stack screen and keeps grabber sheets headerless', () => {
+    const layoutSrc = readText('src/app/_layout.tsx');
+    for (const name of [
+      'index',
+      'technique/[id]',
+      'basics',
+      'confusables',
+      'compare/index',
+      'glossary',
+      'term/[id]',
+      'pick-technique',
+      'technique-info',
+      'settings',
+    ]) {
+      expect(layoutSrc, `Missing Stack.Screen name="${name}"`).toContain(`name="${name}"`);
+    }
+    expect(layoutSrc).not.toContain('NativeTabs');
+  });
+
+  it('leaves zero stale references to removed routes, personal APIs or @react-navigation', () => {
     const offenders: string[] = [];
-    for (const file of srcFiles) {
+    const banned = [
+      '/app-info',
+      '/(tabs)',
+      '/clip-modal',
+      '/category/',
+      "'/tracks",
+      "'/flow",
+      '`/flow',
+      'personalById',
+      'youtube-url',
+      '@react-navigation/',
+      'paddingBottom: 110',
+    ];
+    for (const file of nonTestSrcFiles()) {
       const content = fs.readFileSync(file, 'utf8');
-      if (content.includes('/app-info')) {
-        offenders.push(path.relative(APP_ROOT, file));
+      for (const needle of banned) {
+        if (content.includes(needle)) offenders.push(`${path.relative(APP_ROOT, file)}: ${needle}`);
       }
     }
-    expect(offenders, 'Stale /app-info references found').toEqual([]);
+    expect(offenders, 'Stale references found').toEqual([]);
   });
 
-  it('registers all 5 NativeTabs triggers with minimizeBehavior="onScrollDown"', () => {
-    const layoutSrc = readText('src/app/(tabs)/_layout.tsx');
-    expect(layoutSrc).toContain('minimizeBehavior="onScrollDown"');
-    for (const trigger of ['index', 'compare', 'basics', 'glossary', 'search']) {
-      expect(layoutSrc, `Missing NativeTabs.Trigger name="${trigger}"`).toContain(
-        `name="${trigger}"`,
-      );
-    }
-  });
-
-  it('keeps paddingBottom: 110 on all 5 floating-tab screens', () => {
-    const tabScreens = [
-      'src/app/(tabs)/index.tsx',
-      'src/app/(tabs)/compare.tsx',
-      'src/app/(tabs)/basics.tsx',
-      'src/app/(tabs)/glossary.tsx',
-      'src/app/(tabs)/search/index.tsx',
-    ];
-    for (const screen of tabScreens) {
-      const src = readText(screen);
-      expect(src, `${screen} must preserve paddingBottom: 110`).toMatch(/paddingBottom:\s*110\b/);
-    }
+  it('keeps the player free of pin/startAt overrides and exposes onTimeChange', () => {
+    const playerSrc = readText('src/components/YoutubeVideoPlayer.tsx');
+    expect(playerSrc).not.toMatch(/\bpinned\b|onTogglePin|startAtOverride/);
+    expect(playerSrc).toContain('onTimeChange');
   });
 });
 
