@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme, type ViewStyle } from 'react-native';
 import type { TechniqueCategory, TechniqueGroup } from '@/types';
 
 export interface ThemeColors {
@@ -124,3 +124,35 @@ export const RADIUS = {
   xl: 20,
   pill: 999,
 } as const;
+
+/**
+ * 한자 디스플레이 마크용 세리프 폰트 축 (iOS 기본 내장 히라기노 명조, 번들 용량 0KB).
+ * UI 크롬(SF Pro)과 의도적 타이포그래피 대비를 만든다.
+ */
+export const SERIF_FONT =
+  Platform?.select?.({ ios: 'Hiragino Mincho ProN', default: 'serif' }) ?? 'serif';
+
+/**
+ * 크로스플랫폼 카드 엘리베이션 토큰 (iOS shadow* + Android elevation 페어링).
+ * 라이트 모드에서는 #F2F2F7 캔버스 위 미세 부양감을 주고, 다크 모드에서는 헤어라인 보더로 분리한다.
+ */
+export const CARD_ELEVATION: { light: ViewStyle; dark: ViewStyle } = {
+  light: {
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  dark: {
+    shadowColor: '#000',
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 0,
+  },
+};
+
+export function cardElevation(isDark: boolean): ViewStyle {
+  return isDark ? CARD_ELEVATION.dark : CARD_ELEVATION.light;
+}

@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({
+  Platform: {
+    select: <T,>(spec: { ios?: T; default?: T }) => spec.ios ?? spec.default,
+  },
   useColorScheme: () => 'light',
 }));
 
 import {
+  CARD_ELEVATION,
   DARK_COLORS,
   LIGHT_COLORS,
   OVERLAY_PILL,
+  SERIF_FONT,
+  cardElevation,
   categoryTint,
   groupTint,
   type ThemeColors,
@@ -205,5 +211,15 @@ describe('WCAG 2.1 AA theme color contrast', () => {
     expect(
       contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.badgeBg, DARK_COLORS.mediaBg),
     ).toBeGreaterThanOrEqual(WCAG_AA);
+  });
+
+  it('exports SERIF_FONT and cross-platform paired CARD_ELEVATION tokens', () => {
+    expect(SERIF_FONT).toBe('Hiragino Mincho ProN');
+    expect(CARD_ELEVATION.light.shadowColor).toBe('#000');
+    expect(CARD_ELEVATION.light.elevation).toBeGreaterThan(0);
+    expect(CARD_ELEVATION.dark.shadowOpacity).toBe(0);
+    expect(CARD_ELEVATION.dark.elevation).toBe(0);
+    expect(cardElevation(false)).toBe(CARD_ELEVATION.light);
+    expect(cardElevation(true)).toBe(CARD_ELEVATION.dark);
   });
 });

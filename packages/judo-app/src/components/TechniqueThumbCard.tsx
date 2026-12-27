@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, type Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePressScale, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import {
+  RADIUS,
+  SERIF_FONT,
+  SPACE,
+  cardElevation,
+  groupTint,
+  useThemeColors,
+} from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
   technique: Technique;
@@ -52,9 +58,15 @@ export function TechniqueThumbCard({
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
-        onPress={() => void Haptics.selectionAsync()}
       >
-        <Animated.View style={[styles.root, { transform: [{ scale }] }]}>
+        <Animated.View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface },
+            cardElevation(colors.isDark),
+            { transform: [{ scale }] },
+          ]}
+        >
           <Link.AppleZoom>
             <View
               collapsable={false}
@@ -107,6 +119,11 @@ export function TechniqueThumbCard({
               {technique.jp} · {CATEGORY_LABEL[technique.category]}
             </Text>
           </View>
+
+          <View
+            pointerEvents="none"
+            style={[styles.cardOutline, { borderColor: colors.border }]}
+          />
         </Animated.View>
       </Pressable>
     </Link>
@@ -114,11 +131,13 @@ export function TechniqueThumbCard({
 }
 
 const styles = StyleSheet.create({
-  root: {
-    gap: 7,
+  card: {
+    borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
   },
   thumbFrame: {
-    borderRadius: RADIUS.md,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
@@ -126,22 +145,32 @@ const styles = StyleSheet.create({
   },
   cardBorder: {
     ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
+    borderCurve: 'continuous',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  cardOutline: {
+    ...StyleSheet.absoluteFill,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
+    fontFamily: SERIF_FONT,
     fontSize: 22,
     fontWeight: '700',
     opacity: 0.85,
   },
   meta: {
     gap: 2,
-    paddingHorizontal: 1,
+    paddingHorizontal: SPACE.sm + 2,
+    paddingVertical: SPACE.sm + 1,
   },
   metaCompact: {
     gap: 1,
-    paddingHorizontal: 1,
+    paddingHorizontal: SPACE.sm + 1,
+    paddingVertical: SPACE.sm,
   },
   titleRow: {
     flexDirection: 'row',
