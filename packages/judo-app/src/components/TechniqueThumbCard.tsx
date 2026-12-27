@@ -44,68 +44,75 @@ export function TechniqueThumbCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
-        style={({ pressed }) => [
-          { width },
-          reducedMotion && pressed ? { opacity: 0.76 } : null,
-        ]}
+        style={{ width }}
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
       >
-        <Animated.View style={[styles.root, { transform: [{ scale }] }]}>
-          <Link.AppleZoom>
-            <View
-              collapsable={false}
-              style={StyleSheet.flatten([
-                styles.thumbFrame,
-                {
-                  width,
-                  height: thumbHeight,
-                  backgroundColor: tint.bg,
-                },
-              ])}
-            >
-              {thumbUri ? (
-                <Image
-                  source={{ uri: thumbUri }}
-                  style={[StyleSheet.absoluteFill, styles.thumbCrop]}
-                  resizeMode="cover"
-                  onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
-                />
-              ) : (
-                <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
-              )}
+        {({ pressed }) => (
+          <Animated.View
+            style={[
+              styles.root,
+              {
+                opacity: reducedMotion && pressed ? 0.76 : 1,
+                transform: [{ scale }],
+              },
+            ]}
+          >
+            <Link.AppleZoom>
               <View
-                pointerEvents="none"
-                style={[styles.cardBorder, { borderColor: colors.border }]}
-              />
-            </View>
-          </Link.AppleZoom>
-
-          <View style={compact ? styles.metaCompact : styles.meta}>
-            <View style={styles.titleRow}>
-              <Text
-                style={[compact ? styles.titleCompact : styles.title, { color: colors.text }]}
-                numberOfLines={1}
+                collapsable={false}
+                style={StyleSheet.flatten([
+                  styles.thumbFrame,
+                  {
+                    width,
+                    height: thumbHeight,
+                    backgroundColor: tint.bg,
+                  },
+                ])}
               >
-                {technique.ko}
+                {thumbUri ? (
+                  <Image
+                    source={{ uri: thumbUri }}
+                    style={[StyleSheet.absoluteFill, styles.thumbCrop]}
+                    resizeMode="cover"
+                    onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
+                  />
+                ) : (
+                  <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
+                )}
+                <View
+                  pointerEvents="none"
+                  style={[styles.cardBorder, { borderColor: colors.border }]}
+                />
+              </View>
+            </Link.AppleZoom>
+
+            <View style={compact ? styles.metaCompact : styles.meta}>
+              <View style={styles.titleRow}>
+                <Text
+                  style={[compact ? styles.titleCompact : styles.title, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  {technique.ko}
+                </Text>
+                {technique.isForbidden && (
+                  <View style={[styles.dangerPill, { backgroundColor: colors.dangerSoft }]}>
+                    <Text
+                      style={[styles.dangerPillText, { color: colors.danger }]}
+                      maxFontSizeMultiplier={1.15}
+                    >
+                      금지
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+                {technique.jp} · {CATEGORY_LABEL[technique.category]}
               </Text>
-              {technique.isForbidden && (
-                <View style={[styles.dangerPill, { backgroundColor: colors.dangerSoft }]}>
-                  <Text
-                    style={[styles.dangerPillText, { color: colors.danger }]}
-                    maxFontSizeMultiplier={1.15}
-                  >
-                    금지
-                  </Text>
-                </View>
-              )}
             </View>
-            <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
-              {technique.jp} · {CATEGORY_LABEL[technique.category]}
-            </Text>
-          </View>
-        </Animated.View>
+          </Animated.View>
+        )}
       </Pressable>
     </Link>
   );

@@ -57,47 +57,53 @@ function RecentQuickTile({ technique, width }: { technique: Technique; width: nu
         accessibilityRole="button"
         accessibilityLabel={`최근 본 기술, ${technique.ko}`}
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
-        style={({ pressed }) => [
-          styles.recentTile,
-          {
-            width,
-            backgroundColor: colors.surfaceSecondary,
-            opacity: pressed ? 0.76 : 1,
-          },
-        ]}
+        style={{ width }}
       >
-        <Link.AppleZoom>
+        {({ pressed }) => (
           <View
-            collapsable={false}
             style={StyleSheet.flatten([
-              styles.recentThumb,
-              { backgroundColor: tint.bg },
+              styles.recentTile,
+              {
+                width,
+                backgroundColor: colors.surfaceSecondary,
+                opacity: pressed ? 0.76 : 1,
+              },
             ])}
           >
-            {technique.videoId && !imgErr ? (
-              <Image
-                source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
-                style={[StyleSheet.absoluteFill, styles.recentThumbCrop]}
-                resizeMode="cover"
-                onError={() => setImgErr(true)}
-              />
-            ) : (
-              <Text style={[styles.recentKanji, { color: tint.fg }]}>{technique.kanji}</Text>
-            )}
-            <View
-              pointerEvents="none"
-              style={[styles.recentThumbBorder, { borderColor: colors.border }]}
-            />
-          </View>
-        </Link.AppleZoom>
+            <Link.AppleZoom>
+              <View
+                collapsable={false}
+                style={StyleSheet.flatten([
+                  styles.recentThumb,
+                  { backgroundColor: tint.bg },
+                ])}
+              >
+                {technique.videoId && !imgErr ? (
+                  <Image
+                    source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
+                    style={[StyleSheet.absoluteFill, styles.recentThumbCrop]}
+                    resizeMode="cover"
+                    onError={() => setImgErr(true)}
+                  />
+                ) : (
+                  <Text style={[styles.recentKanji, { color: tint.fg }]}>{technique.kanji}</Text>
+                )}
+                <View
+                  pointerEvents="none"
+                  style={[styles.recentThumbBorder, { borderColor: colors.border }]}
+                />
+              </View>
+            </Link.AppleZoom>
 
-        <Text
-          style={[styles.recentTitle, { color: colors.text }]}
-          numberOfLines={2}
-          lineBreakStrategyIOS="hangul-word"
-        >
-          {technique.ko}
-        </Text>
+            <Text
+              style={[styles.recentTitle, { color: colors.text }]}
+              numberOfLines={2}
+              lineBreakStrategyIOS="hangul-word"
+            >
+              {technique.ko}
+            </Text>
+          </View>
+        )}
       </Pressable>
     </Link>
   );
