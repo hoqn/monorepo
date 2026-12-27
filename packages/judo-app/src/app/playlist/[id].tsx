@@ -18,6 +18,7 @@ import { TechniqueThumb } from '@/components/TechniqueThumb';
 import { ScalePressable } from '@/components/ScalePressable';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { suggestNextForPlaylist } from '@/lib/combo-suggestions';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
@@ -29,6 +30,7 @@ export default function PlaylistDetailScreen() {
     playlistById,
     renamePlaylist,
     deletePlaylist,
+    addTechniqueToPlaylist,
     removeTechniqueFromPlaylist,
     moveTechniqueInPlaylist,
     hasNowPlaying,
@@ -50,6 +52,10 @@ export default function PlaylistDetailScreen() {
         .filter((x): x is { technique: Technique; index: number } => x.technique !== undefined),
     [playlist],
   );
+
+  // 마지막 기술에서 이어지는 검증 연결 추천 (technique-guides 간선만)
+  const techniqueIds = playlist?.techniqueIds;
+  const suggestions = useMemo(() => suggestNextForPlaylist(techniqueIds ?? [], 4), [techniqueIds]);
 
   const commitName = () => {
     if (!playlist) return;
@@ -136,6 +142,21 @@ export default function PlaylistDetailScreen() {
   };
 
   const lastIndex = playlist.techniqueIds.length - 1;
+  const lastTech = byId(playlist.techniqueIds[lastIndex] ?? '');
+  const showSuggestions =
+    !editing &&
+    playlist.techniqueIds.length > 0 &&
+    playlist.techniqueIds.length < MAX_PLAYLIST_ITEMS &&
+    suggestions.length > 0;
+  const allFromLast =
+    lastTech !== undefined && suggestions.every((s) => s.fromTechniqueId === lastTech.id);
+  const suggestionMeta =
+    allFromLast && lastTech ? `${lastTech.ko}에서 이어지는 연결` : `${suggestions.length}개`;
+
+  const handleAddSuggestion = (techniqueId: string) => {
+    void Haptics.selectionAsync();
+    addTechniqueToPlaylist(playlist.id, techniqueId);
+  };
 
   return (
     <>
@@ -361,6 +382,82 @@ export default function PlaylistDetailScreen() {
           ))}
         </View>
 
+        {showSuggestions && (
+          <View style={styles.suggestSection}>
+            <View style={styles.suggestHeader} accessibilityRole="header">
+              <Text
+                style={[styles.suggestTitle, { color: colors.text }]}
+                maxFontSizeMultiplier={1.25}
+              >
+                이어서 걸기 좋은 기술
+              </Text>
+              <Text
+                style={[styles.suggestMeta, { color: colors.textTertiary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {suggestionMeta}
+              </Text>
+            </View>
+            {suggestions.map((s) => {
+              const tech = byId(s.techniqueId);
+              if (!tech) return null;
+              return (
+                <View
+                  key={s.techniqueId}
+                  style={[styles.suggestCard, { backgroundColor: colors.surfaceSecondary }]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tech.ko}, ${s.how}`}
+                    accessibilityHint="기술 화면에서 미리 봐요"
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() =>
+                      router.push({ pathname: '/technique/[id]', params: { id: tech.id } })
+                    }
+                    style={({ pressed }) => [styles.suggestMain, { opacity: pressed ? 0.76 : 1 }]}
+                  >
+                    <TechniqueThumb technique={tech} width={56} height={36} radius={6} />
+                    <View style={styles.suggestBody}>
+                      <Text
+                        style={[styles.suggestName, { color: colors.text }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.25}
+                      >
+                        {tech.ko}
+                      </Text>
+                      <Text
+                        style={[styles.suggestHow, { color: colors.textSecondary }]}
+                        numberOfLines={2}
+                        lineBreakStrategyIOS="hangul-word"
+                        maxFontSizeMultiplier={1.2}
+                      >
+                        {s.how}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  <ScalePressable
+                    scaleTo={0.93}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tech.ko} 세트에 담기`}
+                    onPress={() => handleAddSuggestion(tech.id)}
+                    contentStyle={[styles.suggestAddBtn, { backgroundColor: colors.accent }]}
+                  >
+                    <Text
+                      style={[styles.suggestAddText, { color: colors.onAccent }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      + 담기
+                    </Text>
+                  </ScalePressable>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
         {editing && (
           <Pressable
             accessibilityRole="button"
@@ -509,6 +606,66 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  suggestSection: {
+    gap: 8,
+  },
+  suggestHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+    marginBottom: 2,
+  },
+  suggestTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  suggestMeta: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  suggestCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACE.md,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    gap: SPACE.sm,
+  },
+  suggestMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  suggestBody: {
+    flex: 1,
+    gap: 2,
+  },
+  suggestName: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  suggestHow: {
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  suggestAddBtn: {
+    minHeight: 36,
+    minWidth: 64,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestAddText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   deleteBtn: {
     minHeight: 48,
