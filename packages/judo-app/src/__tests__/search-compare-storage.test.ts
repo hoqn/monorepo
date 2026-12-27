@@ -21,7 +21,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 import { byId, searchTechniques } from '@/data/techniques';
 import { TERMS } from '@/data/terms';
 import { guideFor } from '@/data/technique-guides';
-import { buildStepCompareRows } from '@/lib/step-compare';
+import { buildStepCompareRows, namedTechniqueIds, pairDifferencesFor } from '@/lib/step-compare';
 import { relatedTechniquesForTerm, searchTerms } from '@/lib/unified-search';
 import {
   DEFAULT_PREFS,
@@ -274,5 +274,43 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
 
     mockSetItem.mockRejectedValueOnce(new Error('quota exceeded'));
     await expect(savePrefs(DEFAULT_PREFS)).resolves.toBeUndefined();
+  });
+});
+
+describe('pairDifferencesFor keeps only pair-relevant confusable lines', () => {
+  it('drops the 업어떨어뜨리기-only line for 업어치기 vs 한팔업어치기', () => {
+    const { differences } = pairDifferencesFor('seoi-nage', 'ippon-seoi-nage');
+    const texts = differences.map((d) => d.text);
+    expect(texts.some((t) => t.includes('업어떨어뜨리기'))).toBe(false);
+    expect(texts.some((t) => t.includes('한팔업어치기는 깃을 놓고'))).toBe(true);
+    expect(texts.some((t) => t.includes('두손업어치기'))).toBe(true);
+    expect(differences.length).toBe(2);
+  });
+
+  it('is symmetric in argument order', () => {
+    const ab = pairDifferencesFor('seoi-nage', 'ippon-seoi-nage').differences.map((d) => d.text);
+    const ba = pairDifferencesFor('ippon-seoi-nage', 'seoi-nage').differences.map((d) => d.text);
+    expect(ba).toEqual(ab);
+  });
+
+  it('keeps the 업어치기 vs 업어떨어뜨리기 line and drops 한팔업어치기 lines for that pair', () => {
+    const texts = pairDifferencesFor('seoi-nage', 'seoi-otoshi').differences.map((d) => d.text);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain('업어떨어뜨리기');
+  });
+
+  it('falls back to all group lines when filtering would leave none', () => {
+    const { differences } = pairDifferencesFor('ippon-seoi-nage', 'seoi-otoshi');
+    expect(differences.length).toBe(3);
+  });
+
+  it('does not count 업어치기 inside 한팔업어치기 as a separate mention', () => {
+    const named = namedTechniqueIds('한팔업어치기만 말해요', ['seoi-nage', 'ippon-seoi-nage', 'seoi-otoshi']);
+    expect([...named]).toEqual(['ippon-seoi-nage']);
+  });
+
+  it('returns two-technique groups unchanged and nothing for unrelated pairs', () => {
+    expect(pairDifferencesFor('o-uchi-gari', 'ko-uchi-gari').differences).toHaveLength(1);
+    expect(pairDifferencesFor('seoi-nage', 'o-uchi-gari').differences).toHaveLength(0);
   });
 });

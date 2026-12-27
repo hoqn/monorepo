@@ -119,6 +119,7 @@ describe('practice-timer presets', () => {
       index: 0,
       remainingSec: 60,
       running: false,
+      elapsedSec: 0,
     });
   });
 
@@ -147,7 +148,7 @@ describe('tickPractice', () => {
 
     let t = tickPractice(r.state, 3, LIGHT);
     expect(t.event).toBe('phase-rest');
-    expect(t.next).toMatchObject({ phase: 'rest', index: 0, remainingSec: 10, running: true });
+    expect(t.next).toMatchObject({ phase: 'rest', index: 0, remainingSec: 10, running: true, elapsedSec: 30 });
 
     r = runSeconds(t.next, 9, 3, LIGHT);
     t = tickPractice(r.state, 3, LIGHT);
@@ -157,7 +158,7 @@ describe('tickPractice', () => {
     s = t.next;
     r = runSeconds(s, 30 + 10 + 30, 3, LIGHT);
     expect(r.events).toEqual(['phase-rest', 'phase-work', 'finished']);
-    expect(r.state).toEqual({ phase: 'done', index: 2, remainingSec: 0, running: false });
+    expect(r.state).toEqual({ phase: 'done', index: 2, remainingSec: 0, running: false, elapsedSec: 110 });
 
     // 끝난 뒤에는 더 흐르지 않는다
     expect(tickPractice(r.state, 3, LIGHT).next).toBe(r.state);
@@ -188,48 +189,49 @@ describe('skipPracticeNext / skipPracticePrev', () => {
       index: 1,
       remainingSec: 30,
       running: true,
+      elapsedSec: 0,
     });
 
-    const paused: PracticeState = { phase: 'work', index: 0, remainingSec: 12, running: false };
-    expect(skipPracticeNext(paused, 3, LIGHT)).toMatchObject({ index: 1, running: false });
+    const paused: PracticeState = { phase: 'work', index: 0, remainingSec: 12, running: false, elapsedSec: 0 };
+    expect(skipPracticeNext(paused, 3, LIGHT)).toMatchObject({ index: 1, running: false, elapsedSec: 0 });
 
-    const resting: PracticeState = { phase: 'rest', index: 1, remainingSec: 4, running: true };
+    const resting: PracticeState = { phase: 'rest', index: 1, remainingSec: 4, running: true, elapsedSec: 0 };
     expect(skipPracticeNext(resting, 3, LIGHT)).toMatchObject({ phase: 'work', index: 2, remainingSec: 30 });
 
-    const last: PracticeState = { phase: 'work', index: 2, remainingSec: 20, running: true };
-    expect(skipPracticeNext(last, 3, LIGHT)).toEqual({ phase: 'done', index: 2, remainingSec: 0, running: false });
+    const last: PracticeState = { phase: 'work', index: 2, remainingSec: 20, running: true, elapsedSec: 0 };
+    expect(skipPracticeNext(last, 3, LIGHT)).toEqual({ phase: 'done', index: 2, remainingSec: 0, running: false, elapsedSec: 0 });
 
     const done = skipPracticeNext(last, 3, LIGHT);
     expect(skipPracticeNext(done, 3, LIGHT)).toBe(done);
   });
 
   it('prev restarts the current technique once it is underway, else steps back', () => {
-    const underway: PracticeState = { phase: 'work', index: 2, remainingSec: 20, running: true };
+    const underway: PracticeState = { phase: 'work', index: 2, remainingSec: 20, running: true, elapsedSec: 0 };
     expect(skipPracticePrev(underway, LIGHT)).toMatchObject({ phase: 'work', index: 2, remainingSec: 30 });
 
-    const justStarted: PracticeState = { phase: 'work', index: 2, remainingSec: 29, running: true };
-    expect(skipPracticePrev(justStarted, LIGHT)).toMatchObject({ index: 1, remainingSec: 30, running: true });
+    const justStarted: PracticeState = { phase: 'work', index: 2, remainingSec: 29, running: true, elapsedSec: 0 };
+    expect(skipPracticePrev(justStarted, LIGHT)).toMatchObject({ index: 1, remainingSec: 30, running: true, elapsedSec: 0 });
 
-    const first: PracticeState = { phase: 'work', index: 0, remainingSec: 30, running: true };
+    const first: PracticeState = { phase: 'work', index: 0, remainingSec: 30, running: true, elapsedSec: 0 };
     expect(skipPracticePrev(first, LIGHT)).toMatchObject({ index: 0, remainingSec: 30 });
 
-    const resting: PracticeState = { phase: 'rest', index: 1, remainingSec: 5, running: true };
+    const resting: PracticeState = { phase: 'rest', index: 1, remainingSec: 5, running: true, elapsedSec: 0 };
     expect(skipPracticePrev(resting, LIGHT)).toMatchObject({ phase: 'work', index: 1, remainingSec: 30 });
 
     const ready = createPracticeState(LIGHT);
     expect(skipPracticePrev(ready, LIGHT)).toBe(ready);
 
-    const done: PracticeState = { phase: 'done', index: 2, remainingSec: 0, running: false };
-    expect(skipPracticePrev(done, LIGHT)).toEqual({ phase: 'work', index: 2, remainingSec: 30, running: false });
+    const done: PracticeState = { phase: 'done', index: 2, remainingSec: 0, running: false, elapsedSec: 0 };
+    expect(skipPracticePrev(done, LIGHT)).toEqual({ phase: 'work', index: 2, remainingSec: 30, running: false, elapsedSec: 0 });
   });
 });
 
 describe('phaseProgress & formatClock', () => {
   it('reports per-phase progress', () => {
     expect(phaseProgress(createPracticeState(LIGHT), LIGHT)).toBe(0);
-    expect(phaseProgress({ phase: 'work', index: 0, remainingSec: 15, running: true }, LIGHT)).toBe(0.5);
-    expect(phaseProgress({ phase: 'rest', index: 0, remainingSec: 5, running: true }, LIGHT)).toBe(0.5);
-    expect(phaseProgress({ phase: 'done', index: 0, remainingSec: 0, running: false }, LIGHT)).toBe(1);
+    expect(phaseProgress({ phase: 'work', index: 0, remainingSec: 15, running: true, elapsedSec: 0 }, LIGHT)).toBe(0.5);
+    expect(phaseProgress({ phase: 'rest', index: 0, remainingSec: 5, running: true, elapsedSec: 0 }, LIGHT)).toBe(0.5);
+    expect(phaseProgress({ phase: 'done', index: 0, remainingSec: 0, running: false, elapsedSec: 0 }, LIGHT)).toBe(1);
   });
 
   it('formats MM:SS', () => {
@@ -241,5 +243,49 @@ describe('phaseProgress & formatClock', () => {
     expect(formatClock(9.7)).toBe('00:09');
     expect(formatClock(Number.NaN)).toBe('00:00');
     expect(formatClock(3600)).toBe('60:00');
+  });
+});
+
+describe('elapsedSec tracks actual practiced time', () => {
+  it('counts every ticked work and rest second, and equals the plan on a full run', () => {
+    const s = startPractice(createPracticeState(LIGHT));
+    const r = runSeconds(s, totalDrillSeconds(4, LIGHT), 4, LIGHT);
+    expect(r.state.phase).toBe('done');
+    expect(r.state.elapsedSec).toBe(totalDrillSeconds(4, LIGHT));
+    // 끝난 뒤 tick은 더 세지 않는다
+    expect(tickPractice(r.state, 4, LIGHT).next.elapsedSec).toBe(r.state.elapsedSec);
+  });
+
+  it('does not count paused or ready time', () => {
+    const ready = createPracticeState(LIGHT);
+    expect(tickPractice(ready, 3, LIGHT).next.elapsedSec).toBe(0);
+    const running = runSeconds(startPractice(ready), 5, 3, LIGHT).state;
+    expect(running.elapsedSec).toBe(5);
+    const paused = pausePractice(running);
+    expect(tickPractice(paused, 3, LIGHT).next.elapsedSec).toBe(5);
+  });
+
+  it('keeps only actual seconds when techniques are skipped', () => {
+    let s = runSeconds(startPractice(createPracticeState(LIGHT)), 12, 4, LIGHT).state;
+    s = skipPracticeNext(s, 4, LIGHT);
+    s = skipPracticeNext(s, 4, LIGHT);
+    s = skipPracticeNext(s, 4, LIGHT);
+    expect(s.phase).toBe('work');
+    s = runSeconds(s, 60, 4, LIGHT).state;
+    expect(s.phase).toBe('done');
+    expect(s.elapsedSec).toBe(12 + 30);
+    expect(s.elapsedSec).toBeLessThan(totalDrillSeconds(4, LIGHT));
+  });
+
+  it('stays 0 when every technique is skipped right away', () => {
+    let s = createPracticeState(LIGHT);
+    for (let i = 0; i < 4; i += 1) s = skipPracticeNext(s, 4, LIGHT);
+    expect(s.phase).toBe('done');
+    expect(s.elapsedSec).toBe(0);
+  });
+
+  it('keeps elapsedSec when reopening the last technique from done', () => {
+    const done = runSeconds(startPractice(createPracticeState(LIGHT)), totalDrillSeconds(2, LIGHT), 2, LIGHT).state;
+    expect(skipPracticePrev(done, LIGHT).elapsedSec).toBe(done.elapsedSec);
   });
 });

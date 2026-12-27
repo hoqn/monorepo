@@ -21,7 +21,6 @@ import {
   skipPracticePrev,
   startPractice,
   tickPractice,
-  totalDrillSeconds,
   type DrillPreset,
   type PracticeEvent,
   type PracticePhase,
@@ -251,6 +250,10 @@ export default function PracticeTimerScreen() {
   }
 
   const done = state.phase === 'done';
+  /** 끝났을 때 보일 실제 연습 시간. 바로 넘겨 0초면 시간 대신 기술 수로 알린다(계획 시간을 보이지 않는다) */
+  const practicedSec = state.elapsedSec;
+  const doneClockText =
+    practicedSec > 0 ? formatClock(practicedSec) : `총 ${total}개 기술 완료`;
   const heroIndex = Math.min(total - 1, heroKey);
   const hero = techniques[heroIndex] as Technique;
   const stepLabel = `${String(heroIndex + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
@@ -416,17 +419,29 @@ export default function PracticeTimerScreen() {
       <View
         style={styles.clockBlock}
         accessible
-        accessibilityLabel={done ? `세트 완료, 총 ${formatClock(totalDrillSeconds(total, preset))}` : clockA11y}
+        accessibilityLabel={
+          done
+            ? practicedSec > 0
+              ? `세트 완료, 연습 시간 ${doneClockText}`
+              : `세트 완료, ${doneClockText}`
+            : clockA11y
+        }
       >
         <Text style={[styles.phaseLabel, { color: phaseColor }]} maxFontSizeMultiplier={1.15}>
-          {PHASE_LABEL[state.phase]}
+          {done && practicedSec > 0 ? '연습 시간' : PHASE_LABEL[state.phase]}
         </Text>
         <Text
-          style={[styles.clock, { color: done ? colors.green : colors.text }]}
+          style={[
+            styles.clock,
+            done && practicedSec === 0 ? styles.clockSummary : null,
+            { color: done ? colors.green : colors.text },
+          ]}
           maxFontSizeMultiplier={1.15}
           numberOfLines={1}
+          adjustsFontSizeToFit={done && practicedSec === 0}
+          minimumFontScale={0.8}
         >
-          {formatClock(done ? totalDrillSeconds(total, preset) : state.remainingSec)}
+          {done ? doneClockText : formatClock(state.remainingSec)}
         </Text>
       </View>
 
@@ -610,6 +625,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -2,
     fontVariant: ['tabular-nums'],
+  },
+  /** 바로 넘겨 끝났을 때의 「총 N개 기술 완료」. 시계 줄 높이를 비슷하게 지킨다 */
+  clockSummary: {
+    fontSize: 30,
+    letterSpacing: -0.5,
+    lineHeight: 76,
   },
   transport: {
     flexDirection: 'row',

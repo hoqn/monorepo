@@ -8,7 +8,7 @@ import { CATEGORY_LABEL, byId } from '@/data/techniques';
 import { guideFor } from '@/data/technique-guides';
 import { marksFor } from '@/data/video-scenes';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
-import { buildStepCompareRows, sharedDifferencesFor } from '@/lib/step-compare';
+import { buildStepCompareRows, pairDifferencesFor } from '@/lib/step-compare';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
@@ -47,8 +47,11 @@ export default function CompareDetailScreen() {
     items.find((t) => t.id !== activeTech?.id);
 
   const { differences } = useMemo(
-    () => sharedDifferencesFor(items.map((t) => t.id)),
-    [items],
+    () =>
+      activeTech && partnerTech
+        ? pairDifferencesFor(activeTech.id, partnerTech.id)
+        : { differences: [] },
+    [activeTech, partnerTech],
   );
 
   const stepRows = useMemo(

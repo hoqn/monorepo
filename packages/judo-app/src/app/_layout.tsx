@@ -122,7 +122,7 @@ export default function RootLayout() {
               name="add-to-playlist"
               options={{
                 presentation: 'formSheet',
-                sheetAllowedDetents: [0.55, 0.85],
+                sheetAllowedDetents: [0.65, 0.9],
                 sheetGrabberVisible: true,
                 headerShown: false,
               }}

@@ -809,40 +809,10 @@ export default function TechniqueDetailScreen() {
       >
         {/* 영상 히어로 (AppleZoom 전환 타깃, 플레이어 위 덮개 0개) */}
         <View style={{ paddingTop: headerOffset }}>
-          <Link.AppleZoomTarget>
-            <View collapsable={false}>
-              {activeVideoId ? (
-                <YoutubeVideoPlayer
-                  ref={playerRef}
-                  videoId={activeVideoId}
-                  marks={activeMarks}
-                  onTimeChange={handleTimeChange}
-                  resumeAt={videoSource === 'main' && resumeAt > 0 ? resumeAt : undefined}
-                />
-              ) : (
-                <View
-                  style={[
-                    styles.noVideoHeader,
-                    { backgroundColor: tint.bg, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.noVideoKanji, { color: tint.fg }]}>{technique.kanji}</Text>
-                  <Text style={[styles.noVideoNote, { color: colors.textSecondary }]}>
-                    등록된 시연 영상이 없는 기술이에요
-                  </Text>
-                </View>
-              )}
-            </View>
-          </Link.AppleZoomTarget>
-        </View>
-
-        <View style={styles.body}>
-          {/* 연결 세트 큐 (세트로 열었을 때만) */}
-          {renderQueueStrip()}
-
-          {/* 탈출법 영상이 있는 굳히기 기술만 2개 필 전환 */}
+          {/* 탈출법 영상이 있는 굳히기 기술만 2개 필 전환. 플레이어 위에 두어, 장면 칩 줄이 있는 시연 ↔ 없는 탈출법으로
+              바꿀 때 플레이어 높이가 달라져도 필이 손가락 밑에서 움직이지 않는다(WebView 위 덮개 아님) */}
           {technique.escapeVideoId && technique.videoId && (
-            <View style={styles.sourceRow}>
+            <View style={[styles.sourceRow, styles.sourceRowAboveHero]}>
               {(
                 [
                   { value: 'main', label: '강도관 시연' },
@@ -879,6 +849,37 @@ export default function TechniqueDetailScreen() {
               })}
             </View>
           )}
+
+          <Link.AppleZoomTarget>
+            <View collapsable={false}>
+              {activeVideoId ? (
+                <YoutubeVideoPlayer
+                  ref={playerRef}
+                  videoId={activeVideoId}
+                  marks={activeMarks}
+                  onTimeChange={handleTimeChange}
+                  resumeAt={videoSource === 'main' && resumeAt > 0 ? resumeAt : undefined}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.noVideoHeader,
+                    { backgroundColor: tint.bg, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.noVideoKanji, { color: tint.fg }]}>{technique.kanji}</Text>
+                  <Text style={[styles.noVideoNote, { color: colors.textSecondary }]}>
+                    등록된 시연 영상이 없는 기술이에요
+                  </Text>
+                </View>
+              )}
+            </View>
+          </Link.AppleZoomTarget>
+        </View>
+
+        <View style={styles.body}>
+          {/* 연결 세트 큐 (세트로 열었을 때만) */}
+          {renderQueueStrip()}
 
           {/* 히어로 타이틀 */}
           <View style={styles.titleBlock}>
@@ -1087,6 +1088,10 @@ const styles = StyleSheet.create({
   sourceRow: {
     flexDirection: 'row',
     gap: SPACE.sm,
+  },
+  sourceRowAboveHero: {
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
   },
   sourcePill: {
     minHeight: 36,

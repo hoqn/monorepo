@@ -74,12 +74,15 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
+      accessibilityRole="tablist"
       onLayout={handleLayout}
       style={[styles.track, { backgroundColor: colors.surfaceSecondary }]}
     >
       {segmentWidth > 0 && (
         <Animated.View
           pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={[
             styles.indicator,
             {

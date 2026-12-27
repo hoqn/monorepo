@@ -20,6 +20,8 @@ export interface PracticeState {
   index: number;
   remainingSec: number;
   running: boolean;
+  /** 실제로 흐른 연습·휴식 초(1초 흐름마다 1씩). 건너뛴 시간은 세지 않는다 */
+  elapsedSec: number;
 }
 
 export type PracticeEvent = 'phase-rest' | 'phase-work' | 'finished';
@@ -40,11 +42,17 @@ export function presetById(id: string | undefined): DrillPreset {
 }
 
 export function createPracticeState(preset: DrillPreset): PracticeState {
-  return { phase: 'ready', index: 0, remainingSec: preset.workSec, running: false };
+  return { phase: 'ready', index: 0, remainingSec: preset.workSec, running: false, elapsedSec: 0 };
 }
 
-function doneState(totalCount: number): PracticeState {
-  return { phase: 'done', index: Math.max(0, totalCount - 1), remainingSec: 0, running: false };
+function doneState(totalCount: number, elapsedSec: number): PracticeState {
+  return {
+    phase: 'done',
+    index: Math.max(0, totalCount - 1),
+    remainingSec: 0,
+    running: false,
+    elapsedSec,
+  };
 }
 
 /** 시작(ready)·재개(일시정지) */
@@ -66,23 +74,30 @@ export function tickPractice(
   if (!state.running || (state.phase !== 'work' && state.phase !== 'rest')) {
     return { next: state };
   }
-  if (totalCount <= 0) return { next: doneState(0), event: 'finished' };
+  if (totalCount <= 0) return { next: doneState(0, state.elapsedSec), event: 'finished' };
 
+  const elapsedSec = state.elapsedSec + 1;
   const remainingSec = state.remainingSec - 1;
-  if (remainingSec > 0) return { next: { ...state, remainingSec } };
+  if (remainingSec > 0) return { next: { ...state, remainingSec, elapsedSec } };
 
   if (state.phase === 'work') {
     if (state.index >= totalCount - 1) {
-      return { next: doneState(totalCount), event: 'finished' };
+      return { next: doneState(totalCount, elapsedSec), event: 'finished' };
     }
     return {
-      next: { ...state, phase: 'rest', remainingSec: preset.restSec },
+      next: { ...state, phase: 'rest', remainingSec: preset.restSec, elapsedSec },
       event: 'phase-rest',
     };
   }
 
   return {
-    next: { ...state, phase: 'work', index: state.index + 1, remainingSec: preset.workSec },
+    next: {
+      ...state,
+      phase: 'work',
+      index: state.index + 1,
+      remainingSec: preset.workSec,
+      elapsedSec,
+    },
     event: 'phase-work',
   };
 }
@@ -94,12 +109,13 @@ export function skipPracticeNext(
   preset: DrillPreset,
 ): PracticeState {
   if (state.phase === 'done') return state;
-  if (state.index >= totalCount - 1) return doneState(totalCount);
+  if (state.index >= totalCount - 1) return doneState(totalCount, state.elapsedSec);
   return {
     phase: 'work',
     index: state.index + 1,
     remainingSec: preset.workSec,
     running: state.phase === 'ready' ? true : state.running,
+    elapsedSec: state.elapsedSec,
   };
 }
 
@@ -110,7 +126,13 @@ export function skipPracticeNext(
 export function skipPracticePrev(state: PracticeState, preset: DrillPreset): PracticeState {
   if (state.phase === 'ready') return state;
   if (state.phase === 'done') {
-    return { phase: 'work', index: state.index, remainingSec: preset.workSec, running: false };
+    return {
+      phase: 'work',
+      index: state.index,
+      remainingSec: preset.workSec,
+      running: false,
+      elapsedSec: state.elapsedSec,
+    };
   }
   if (state.phase === 'rest') {
     return { ...state, phase: 'work', remainingSec: preset.workSec };

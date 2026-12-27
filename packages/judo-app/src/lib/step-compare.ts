@@ -113,3 +113,47 @@ export function sharedDifferencesFor(ids: string[]): {
   }
   return { differences: match.differences, ask: match.ask };
 }
+
+/**
+ * 문장이 묶음 기술 중 어느 이름을 말하는지 고른다.
+ * 긴 이름부터 지워 가며 찾아서 「한팔업어치기」 안의 「업어치기」를 따로 세지 않는다.
+ * 「두손업어치기」처럼 묶음에 없는 더 긴 이름은 그 안의 짧은 이름(업어치기)으로 센다.
+ */
+export function namedTechniqueIds(text: string, groupIds: string[]): Set<string> {
+  const named = new Set<string>();
+  const entries = groupIds
+    .map((id) => ({ id, ko: byId(id)?.ko }))
+    .filter((e): e is { id: string; ko: string } => Boolean(e.ko))
+    .sort((a, b) => b.ko.length - a.ko.length);
+  let rest = text;
+  for (const { id, ko } of entries) {
+    if (rest.includes(ko)) {
+      named.add(id);
+      rest = rest.split(ko).join('\u0000');
+    }
+  }
+  return named;
+}
+
+/**
+ * 세 기술 이상 묶음에서 두 기술만 맞댈 때 보일 차이 문장.
+ * 짝에 없는 묶음 기술을 말하는 문장은 빼되, 짝의 두 이름을 모두 말하면 남긴다.
+ * 다 빠지면 묶음 문장을 모두 보인다(빈 칸보다 낫다).
+ */
+export function pairDifferencesFor(
+  aId: string,
+  bId: string,
+): { differences: ConfusableDifference[]; ask?: string } {
+  if (aId === bId) return { differences: [] };
+  const match = CONFUSABLES.find((g) => g.ids.includes(aId) && g.ids.includes(bId));
+  if (!match) return { differences: [] };
+  const excluded = match.ids.filter((id) => id !== aId && id !== bId);
+  if (excluded.length === 0) return { differences: match.differences, ask: match.ask };
+  const kept = match.differences.filter((d) => {
+    const named = namedTechniqueIds(d.text, match.ids);
+    const namesExcluded = excluded.some((id) => named.has(id));
+    if (!namesExcluded) return true;
+    return named.has(aId) && named.has(bId);
+  });
+  return { differences: kept.length > 0 ? kept : match.differences, ask: match.ask };
+}
