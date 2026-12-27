@@ -206,6 +206,7 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       recentIds: ['seoi-nage', 'o-soto-gari'],
       bookmarkIds: ['uchi-mata'],
       videoPrefs: { muted: false, halfSpeed: true, introSkip: false },
+      personal: {},
     };
     await savePrefs(sample);
     expect(mockSetItem).toHaveBeenCalledWith(STORAGE_KEY, JSON.stringify(sample));
