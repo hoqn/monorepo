@@ -12,13 +12,6 @@
 /** 차이 문장이 있는 가이드 칸 */
 export type DifferenceField = 'summary' | 'entry.keyPoints' | 'entry.steps' | 'entry.kuzushi';
 
-export const DIFFERENCE_FIELD_LABEL: Record<DifferenceField, string> = {
-  summary: '요약',
-  'entry.keyPoints': '핵심 포인트',
-  'entry.steps': '단계',
-  'entry.kuzushi': '무너뜨리기 방향',
-};
-
 export interface ConfusableDifference {
   /** 가이드 원문 그대로(화면은 괄호 속 한자만 숨긴다) */
   text: string;

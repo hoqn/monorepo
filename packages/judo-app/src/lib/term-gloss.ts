@@ -1,6 +1,4 @@
-import { TERMS } from '../data/terms';
 import type { Term } from '../data/glossary-types';
-import type { TechniqueGuide } from '../data/guide-types';
 
 /**
  * 입문자용 용어 풀이(7라운드). 가이드 원본과 용어 데이터는 고치지 않고 **표시 단계에서만** 한 화면에 처음 나오는
@@ -168,10 +166,7 @@ export function glossesOf(term: Term): TermGloss[] {
   });
 }
 
-/** 용어 데이터 전체에서 만든 풀이 목록. 긴 표기부터(「우케미」가 「우케」보다 먼저 맞게) */
-export const TERM_GLOSSES: TermGloss[] = TERMS.flatMap(glossesOf).sort((a, b) => b.reading.length - a.reading.length);
-
-// ── 한 화면 안에서 처음 나올 때만 ──
+// ── 낱말 끝 판정 ──
 
 const HANGUL = /[가-힣]/;
 /** 용어 뒤에 붙어도 되는 조사(이 밖의 한글이 이어지면 다른 낱말의 일부로 본다) */
@@ -182,75 +177,4 @@ export function endsWord(text: string, at: number): boolean {
   const next = text[at];
   if (next === undefined || !HANGUL.test(next)) return true;
   return PARTICLES.some((p) => text.startsWith(p, at) && !HANGUL.test(text[at + p.length] ?? ''));
-}
-
-export interface Glosser {
-  (text: string): string;
-  /** 풀어 준 용어(검증용) */
-  readonly applied: TermGloss[];
-}
-
-/**
- * 한 화면용 풀이기. 화면에 나오는 순서대로 문장을 넣으면, 용어마다 처음 나온 곳에만 괄호 풀이를 붙인다.
- * 이미 원문이 괄호로 함께 적은 곳(「무너뜨리기(구즈시)」, 「쓰쿠리(짓기)」)은 풀린 것으로 보고 건너뛴다.
- */
-export function createGlosser(entries: TermGloss[] = TERM_GLOSSES): Glosser {
-  const seen = new Set<string>();
-  const applied: TermGloss[] = [];
-  const gloss = (text: string): string => {
-    let out = text;
-    for (const e of entries) {
-      if (seen.has(e.termId)) continue;
-      let from = 0;
-      while (from < out.length) {
-        const at = out.indexOf(e.reading, from);
-        if (at < 0) break;
-        const end = at + e.reading.length;
-        const prev = out[at - 1];
-        if ((prev !== undefined && HANGUL.test(prev)) || !endsWord(out, end)) {
-          from = end;
-          continue;
-        }
-        seen.add(e.termId);
-        if (prev === '(' || out[end] === '(') break; // 원문이 이미 풀어 적었다
-        out = `${out.slice(0, end)}(${e.gloss})${out.slice(end)}`;
-        applied.push(e);
-        break;
-      }
-    }
-    return out;
-  };
-  return Object.assign(gloss, { applied });
-}
-
-/**
- * 기술 상세 가이드의 표시용 사본. 상세 화면에 나오는 순서(안전 → 요약 → 힘 줄 곳 → 들어가는 법 → …)로 한 풀이기를 돌린다.
- * 질문(`askInstructor`)은 「사범님께 물을 것」에 담을 때 원문으로 비교하므로 손대지 않는다. 출처 id도 그대로.
- */
-export function glossGuide(guide: TechniqueGuide, glosser: Glosser = createGlosser()): TechniqueGuide {
-  const g = glosser;
-  const list = (items: string[]) => items.map(g);
-  const safety = { ...guide.safety, forUke: list(guide.safety.forUke), forTori: list(guide.safety.forTori) };
-  const summary = g(guide.summary);
-  const cue = guide.cue === null ? null : { ...guide.cue, phrase: g(guide.cue.phrase), detail: g(guide.cue.detail) };
-  const entry = {
-    ...guide.entry,
-    kuzushi: guide.entry.kuzushi === null ? null : g(guide.entry.kuzushi),
-    steps: list(guide.entry.steps),
-    keyPoints: list(guide.entry.keyPoints),
-  };
-  return {
-    ...guide,
-    safety,
-    summary,
-    cue,
-    entry,
-    triggers: guide.triggers.map((t) => ({ ...t, phrase: g(t.phrase), detail: g(t.detail) })),
-    situations: guide.situations.map((s) => ({ ...s, when: g(s.when), why: g(s.why) })),
-    combinations: guide.combinations.map((c) => ({ ...c, name: g(c.name), how: g(c.how) })),
-    counters: guide.counters.map((c) => ({ ...c, name: g(c.name), howToAvoid: g(c.howToAvoid) })),
-    mistakes: guide.mistakes.map((m) => ({ ...m, mistake: g(m.mistake), fix: g(m.fix) })),
-    soloDrills: guide.soloDrills.map((d) => ({ ...d, name: g(d.name), how: g(d.how), safety: g(d.safety) })),
-    gaps: list(guide.gaps),
-  };
 }

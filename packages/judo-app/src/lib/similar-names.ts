@@ -85,12 +85,3 @@ export function similarTechniques(query: string, techniques: readonly Technique[
     .slice(0, limit)
     .map(({ t }) => t);
 }
-
-/** 「사범님께 물을 것에 담기」로 담는 질문(앱이 쓰는 질문 틀). 「「모로떨어뜨리기」가 뭔지 여쭤보기」 */
-export function unknownNameQuestion(query: string): string {
-  const name = query.trim();
-  const last = [...name].at(-1) ?? '';
-  const i = syllableIndex(last);
-  const particle = i >= 0 && i % 28 !== 0 ? '이' : '가';
-  return `「${name}」${particle} 뭔지 여쭤보기`;
-}

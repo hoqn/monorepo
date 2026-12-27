@@ -845,17 +845,6 @@ export const TECHNIQUES: Technique[] = [
   },
 ];
 
-export const CATEGORY_ORDER: TechniqueCategory[] = [
-  'te-waza',
-  'koshi-waza',
-  'ashi-waza',
-  'ma-sutemi-waza',
-  'yoko-sutemi-waza',
-  'osaekomi-waza',
-  'shime-waza',
-  'kansetsu-waza',
-];
-
 /** 화면에 보이는 분류 이름. 한국어가 주(主)이고 일본어 분류명은 쓰지 않는다. */
 export const CATEGORY_LABEL: Record<TechniqueCategory, string> = {
   'te-waza': '손기술',
@@ -885,9 +874,12 @@ export function normalizeForSearch(text: string): string {
   return text.toLowerCase().replace(/[\s\-·・]/g, '');
 }
 
-function namesOf(t: Technique): string[] {
-  return [t.ko, t.jp, t.romaji, t.kanji, t.english ?? '', ...t.aliases];
-}
+const TECHNIQUE_SEARCH_INDEX: ReadonlyArray<{ t: Technique; names: string[] }> = TECHNIQUES.map((t) => ({
+  t,
+  names: [t.ko, t.jp, t.romaji, t.kanji, t.english ?? '', ...t.aliases]
+    .map(normalizeForSearch)
+    .filter((n) => n !== ''),
+}));
 
 /**
  * 한국어 정식명 · 별칭 · 일본어 · 로마자 · 한자(· 영어)를 전부 매칭한다.
@@ -918,13 +910,10 @@ export function dropSiotBatchim(text: string): string {
 
 function matchTechniques(needle: string): Technique[] {
   const scored: Array<{ t: Technique; score: number }> = [];
-  TECHNIQUES.forEach((t) => {
-    const names = namesOf(t)
-      .map(normalizeForSearch)
-      .filter((n) => n !== '');
+  for (const { t, names } of TECHNIQUE_SEARCH_INDEX) {
     if (names.some((n) => n.startsWith(needle))) scored.push({ t, score: 0 });
     else if (names.some((n) => n.includes(needle))) scored.push({ t, score: 1 });
-  });
+  }
   return scored.sort((a, b) => a.score - b.score).map((s) => s.t);
 }
 

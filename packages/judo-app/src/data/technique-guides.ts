@@ -1,6 +1,6 @@
 import raw from './technique-guides.json';
 import { shortNameOfSourceId } from './source-names';
-import type { GuideFile, GuideSectionKey, GuideSource, TechniqueGuide } from './guide-types';
+import type { GuideFile, GuideSource, TechniqueGuide } from './guide-types';
 
 export const GUIDE_FILE = raw as GuideFile;
 
@@ -32,25 +32,6 @@ export function splitUkeStages(forUke: string[]): { stages: string[]; notes: str
     stages: forUke.filter((s) => STAGE.test(s)).map((s) => s.replace(STAGE, '')),
     notes: forUke.filter((s) => !STAGE.test(s)),
   };
-}
-
-export function isSectionEmpty(guide: TechniqueGuide, key: GuideSectionKey): boolean {
-  switch (key) {
-    case 'safety':
-      return guide.safety.forUke.length + guide.safety.forTori.length === 0;
-    case 'entry':
-      return guide.entry.steps.length + guide.entry.keyPoints.length === 0 && guide.cue === null;
-    case 'situations':
-      return guide.situations.length + guide.triggers.length === 0;
-    case 'combinations':
-      return guide.combinations.length === 0;
-    case 'counters':
-      return guide.counters.length === 0;
-    case 'mistakes':
-      return guide.mistakes.length === 0;
-    case 'solo':
-      return guide.soloDrills.length === 0;
-  }
 }
 
 export function guideSourceIds(guide: TechniqueGuide): string[] {

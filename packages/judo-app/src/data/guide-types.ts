@@ -122,29 +122,3 @@ export interface GuideFile {
   sources: GuideSource[];
   guides: TechniqueGuide[];
 }
-
-/**
- * 상세 화면의 가이드 칸. 이 순서대로 보인다(안전 → 들어가는 법 → 실전 상황 → 연결 → 되치기 → 흔한 실수 → 혼자 하는 연습).
- * 사범님께 물을 질문도 이 칸 중 하나에 붙는다(`classifyQuestion`).
- */
-export type GuideSectionKey = 'safety' | 'entry' | 'situations' | 'combinations' | 'counters' | 'mistakes' | 'solo';
-
-export const GUIDE_SECTION_ORDER: GuideSectionKey[] = [
-  'safety',
-  'entry',
-  'situations',
-  'combinations',
-  'counters',
-  'mistakes',
-  'solo',
-];
-
-export const GUIDE_SECTION_LABEL: Record<GuideSectionKey, string> = {
-  safety: '안전',
-  entry: '들어가는 법',
-  situations: '실전 상황 · 신호',
-  combinations: '연결',
-  counters: '되치기',
-  mistakes: '흔한 실수',
-  solo: '혼자 하는 연습',
-};

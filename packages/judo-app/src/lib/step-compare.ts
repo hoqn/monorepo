@@ -9,24 +9,42 @@ export interface StepCompareRow {
   bText: string | null;
 }
 
-const STEP_LABELS = ['무너뜨리기', '짓기', '걸기'] as const;
+const STEP_LABELS = ['무너뜨리기', '짓기', '걸기', '마무리'] as const;
+type StepLabel = (typeof STEP_LABELS)[number];
 
-function stripPrefix(step: string, label: string): string {
-  return step.startsWith(`${label}:`) ? step.slice(label.length + 1).trim() : step;
+/** 앞머리말(`무너뜨리기(구즈시):`, `짓기(쓰쿠리) 1:`, `걸기(가케):`, `마무리:`)을 떼어낸다. 콜론이 없는 일반 문장은 건드리지 않는다. */
+const STAGE_PREFIX_RE = /^[^:]{1,16}:\s*/;
+
+function stageOf(step: string): StepLabel | null {
+  for (const label of STEP_LABELS) {
+    if (step.startsWith(label)) return label;
+  }
+  return null;
 }
 
-/** 두 기술의 단계를 무너뜨리기·짓기·걸기 또는 순서대로 나란히 맞춘다. */
+function stripStagePrefix(step: string): string {
+  return STAGE_PREFIX_RE.test(step) ? step.replace(STAGE_PREFIX_RE, '').trim() : step.trim();
+}
+
+/** 두 기술의 단계를 무너뜨리기·짓기·걸기·마무리 또는 순서대로 나란히 맞춘다. */
 export function buildStepCompareRows(a: Technique, b: Technique): StepCompareRow[] {
   const ga = guideFor(a.id);
   const gb = guideFor(b.id);
   const aSteps = ga?.entry.steps ?? a.steps;
   const bSteps = gb?.entry.steps ?? b.steps;
 
-  const hasLabeled =
-    Boolean(ga?.entry.kuzushi || gb?.entry.kuzushi) ||
-    STEP_LABELS.some((label) => [...aSteps, ...bSteps].some((s) => s.startsWith(label)));
+  const aHasStages = aSteps.some((s) => stageOf(s) !== null);
+  const bHasStages = bSteps.some((s) => stageOf(s) !== null);
 
-  if (hasLabeled) {
+  // 한쪽만 단계 머리말이 있고 다른 쪽에 비어 있지 않은 일반 단계(예: 메치기 vs 굳히기)가 있으면
+  // 순서대로 대조해 어느 쪽 단계도 누락하지 않는다.
+  const useStageAlignment =
+    (aHasStages && bHasStages) ||
+    (aHasStages && bSteps.length === 0) ||
+    (bHasStages && aSteps.length === 0) ||
+    (aSteps.length === 0 && bSteps.length === 0 && Boolean(ga?.entry.kuzushi || gb?.entry.kuzushi));
+
+  if (useStageAlignment) {
     const rows: StepCompareRow[] = [];
     if (ga?.entry.kuzushi || gb?.entry.kuzushi) {
       rows.push({
@@ -36,15 +54,35 @@ export function buildStepCompareRows(a: Technique, b: Technique): StepCompareRow
       });
     }
     for (const label of STEP_LABELS) {
-      const aMatch = aSteps.find((s) => s.startsWith(label));
-      const bMatch = bSteps.find((s) => s.startsWith(label));
-      if (aMatch || bMatch) {
+      const aMatches = aSteps.filter((s) => stageOf(s) === label).map(stripStagePrefix);
+      const bMatches = bSteps.filter((s) => stageOf(s) === label).map(stripStagePrefix);
+      const count = Math.max(aMatches.length, bMatches.length);
+      if (count === 0) continue;
+      if (count === 1) {
         rows.push({
           label,
-          aText: aMatch ? stripPrefix(aMatch, label) : null,
-          bText: bMatch ? stripPrefix(bMatch, label) : null,
+          aText: aMatches[0] ?? null,
+          bText: bMatches[0] ?? null,
         });
+      } else {
+        for (let i = 0; i < count; i += 1) {
+          rows.push({
+            label: `${label} ${i + 1}`,
+            aText: aMatches[i] ?? null,
+            bText: bMatches[i] ?? null,
+          });
+        }
       }
+    }
+    const aUnlabeled = aSteps.filter((s) => stageOf(s) === null);
+    const bUnlabeled = bSteps.filter((s) => stageOf(s) === null);
+    const otherCount = Math.max(aUnlabeled.length, bUnlabeled.length);
+    for (let i = 0; i < otherCount; i += 1) {
+      rows.push({
+        label: otherCount === 1 ? '기타' : `기타 ${i + 1}`,
+        aText: aUnlabeled[i] ?? null,
+        bText: bUnlabeled[i] ?? null,
+      });
     }
     if (rows.length > 0) return rows;
   }

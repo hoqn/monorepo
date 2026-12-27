@@ -144,17 +144,33 @@ function firstIndex(text: string, word: string, start = 0): number {
   return -1;
 }
 
+interface TermCandidate {
+  term: Term;
+  words: string[];
+}
+
+function buildCandidates(terms: readonly Term[]): TermCandidate[] {
+  return terms
+    .filter((t) => GLOSS_CATEGORIES.has(t.category))
+    .map((term) => ({ term, words: spellingsOf(term) }));
+}
+
+const DEFAULT_CANDIDATES: readonly TermCandidate[] = buildCandidates(TERMS);
+
+function candidatesFor(terms: readonly Term[]): readonly TermCandidate[] {
+  return terms === TERMS ? DEFAULT_CANDIDATES : buildCandidates(terms);
+}
+
 /**
  * 글(한 줄·핵심 감각·요약·단계 순)에 나오는 용어를 처음 나온 순서로 최대 4개.
  * 용어 데이터에 없는 말은 풀지 않는다(「두손업어치기」 등은 `docs/content/unglossed-words.md`).
  */
-export function termsIn(texts: string[], terms: Term[] = TERMS, max = TERM_CHIPS_MAX): TermHit[] {
+export function termsIn(texts: string[], terms: readonly Term[] = TERMS, max = TERM_CHIPS_MAX): TermHit[] {
   const joined = texts.join('\n');
   const hits: Array<TermHit & { at: number }> = [];
-  for (const term of terms) {
-    if (!GLOSS_CATEGORIES.has(term.category)) continue;
+  for (const { term, words } of candidatesFor(terms)) {
     let best: { at: number; shown: string } | null = null;
-    for (const word of spellingsOf(term)) {
+    for (const word of words) {
       const at = firstIndex(joined, word);
       if (at >= 0 && (best === null || at < best.at || (at === best.at && word.length > best.shown.length))) {
         best = { at, shown: word };
@@ -178,9 +194,9 @@ export type TermSegment = string | TermHit;
  * 찾는 말과 분류는 한눈에 칩(`termsIn`)과 같다: 용어 데이터에 있는 말만, 지어내지 않는다.
  * 같은 자리에서 겹치면 긴 꼴이 이긴다(「끌어당기는 손」이 「손」류보다 먼저).
  */
-export function createTermMarker(terms: Term[] = TERMS): (text: string) => TermSegment[] {
+export function createTermMarker(terms: readonly Term[] = TERMS): (text: string) => TermSegment[] {
   const seen = new Set<string>();
-  const candidates = terms.filter((t) => GLOSS_CATEGORIES.has(t.category)).map((term) => ({ term, words: spellingsOf(term) }));
+  const candidates = candidatesFor(terms);
   return (text: string) => {
     const out: TermSegment[] = [];
     let from = 0;
@@ -207,6 +223,6 @@ export function createTermMarker(terms: Term[] = TERMS): (text: string) => TermS
 }
 
 /** 괄호 속 한자를 숨긴 뒤 용어 구간을 분리한다 (단일 문장용 편의 함수). */
-export function splitGlossedSegments(text: string, terms: Term[] = TERMS): TermSegment[] {
+export function splitGlossedSegments(text: string, terms: readonly Term[] = TERMS): TermSegment[] {
   return createTermMarker(terms)(hideHanjaInParens(text));
 }
