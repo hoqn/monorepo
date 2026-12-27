@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -32,13 +32,16 @@ export function TechniqueRow({
   const tint = groupTint(colors, groupOf(technique.category));
   const [imgErr, setImgErr] = useState(false);
 
-  const summary = compact
-    ? undefined
-    : (() => {
-        const g = guideFor(technique.id);
-        const raw = g?.glance ?? glanceFromTechnique(technique);
-        return raw ? hideHanjaInParens(raw) : undefined;
-      })();
+  useEffect(() => {
+    setImgErr(false);
+  }, [technique.videoId]);
+
+  const summary = useMemo(() => {
+    if (compact) return undefined;
+    const g = guideFor(technique.id);
+    const raw = g?.glance ?? glanceFromTechnique(technique);
+    return raw ? hideHanjaInParens(raw) : undefined;
+  }, [compact, technique]);
 
   const thumbW = compact ? 64 : 84;
   const thumbH = Math.round((thumbW * 9) / 16);
@@ -74,12 +77,22 @@ export function TechniqueRow({
           </Text>
           {technique.isCore && (
             <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-              <Text style={[styles.badgeText, { color: colors.accent }]}>입문</Text>
+              <Text
+                style={[styles.badgeText, { color: colors.accent }]}
+                maxFontSizeMultiplier={1.15}
+              >
+                입문
+              </Text>
             </View>
           )}
           {technique.isForbidden && (
             <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
-              <Text style={[styles.badgeText, { color: colors.danger }]}>금지</Text>
+              <Text
+                style={[styles.badgeText, { color: colors.danger }]}
+                maxFontSizeMultiplier={1.15}
+              >
+                금지
+              </Text>
             </View>
           )}
         </View>
@@ -102,10 +115,14 @@ export function TechniqueRow({
     onPress?.();
   };
 
+  const a11yLabel = `${technique.ko}, ${technique.jp}, ${CATEGORY_LABEL[technique.category]}`;
+
   if (href) {
     return (
       <Link href={href} asChild>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={a11yLabel}
           style={styles.rowPressable}
           pressRetentionOffset={PRESS_RETENTION_OFFSET}
           onPress={handlePress}
@@ -118,6 +135,8 @@ export function TechniqueRow({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
       style={styles.rowPressable}
       pressRetentionOffset={PRESS_RETENTION_OFFSET}
       onPress={handlePress}

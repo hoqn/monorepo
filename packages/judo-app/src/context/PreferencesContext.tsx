@@ -32,14 +32,69 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [prefs, setPrefs] = useState<PersistedPrefs>(DEFAULT_PREFS);
   const [compareSlots, setCompareSlots] = useState<{ a?: string; b?: string }>({});
   const prefsRef = useRef<PersistedPrefs>(DEFAULT_PREFS);
+  const hydratedRef = useRef(false);
+  const pendingRef = useRef<{
+    dirty: boolean;
+    clearedRecent: boolean;
+    addedRecent: string[];
+    toggledBookmarks: Map<string, boolean>;
+    videoPrefsPatch: Partial<VideoPrefs>;
+  }>({
+    dirty: false,
+    clearedRecent: false,
+    addedRecent: [],
+    toggledBookmarks: new Map(),
+    videoPrefsPatch: {},
+  });
 
   useEffect(() => {
     let active = true;
     loadPrefs().then((stored) => {
       if (!active) return;
-      prefsRef.current = stored;
-      setPrefs(stored);
+      hydratedRef.current = true;
+      const pending = pendingRef.current;
+
+      if (!pending.dirty) {
+        prefsRef.current = stored;
+        setPrefs(stored);
+        setLoaded(true);
+        return;
+      }
+
+      const baseRecent = pending.clearedRecent ? [] : stored.recentIds;
+      const mergedRecent = [
+        ...pending.addedRecent,
+        ...baseRecent.filter((id) => !pending.addedRecent.includes(id)),
+      ].slice(0, MAX_RECENT_IDS);
+
+      let mergedBookmarks = [...stored.bookmarkIds];
+      for (const [id, shouldExist] of pending.toggledBookmarks) {
+        if (shouldExist) {
+          if (!mergedBookmarks.includes(id)) {
+            mergedBookmarks = [id, ...mergedBookmarks];
+          }
+        } else {
+          mergedBookmarks = mergedBookmarks.filter((x) => x !== id);
+        }
+      }
+
+      const merged: PersistedPrefs = {
+        recentIds: mergedRecent,
+        bookmarkIds: mergedBookmarks,
+        videoPrefs: { ...stored.videoPrefs, ...pending.videoPrefsPatch },
+      };
+
+      pendingRef.current = {
+        dirty: false,
+        clearedRecent: false,
+        addedRecent: [],
+        toggledBookmarks: new Map(),
+        videoPrefsPatch: {},
+      };
+      prefsRef.current = merged;
+      setPrefs(merged);
       setLoaded(true);
+      void savePrefs(merged);
     });
     return () => {
       active = false;
@@ -50,12 +105,21 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     const next = updater(prefsRef.current);
     prefsRef.current = next;
     setPrefs(next);
-    void savePrefs(next);
+    if (hydratedRef.current) {
+      void savePrefs(next);
+    }
     return next;
   }, []);
 
   const recordRecent = useCallback(
     (id: string) => {
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.addedRecent = [
+          id,
+          ...pendingRef.current.addedRecent.filter((x) => x !== id),
+        ].slice(0, MAX_RECENT_IDS);
+      }
       commit((prev) => {
         if (prev.recentIds[0] === id) return prev;
         return {
@@ -78,6 +142,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
           bookmarkIds: exists ? prev.bookmarkIds.filter((x) => x !== id) : [id, ...prev.bookmarkIds],
         };
       });
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.toggledBookmarks.set(id, added);
+      }
       return added;
     },
     [commit],
@@ -87,6 +155,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const updateVideoPrefs = useCallback(
     (patch: Partial<VideoPrefs>) => {
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.videoPrefsPatch = {
+          ...pendingRef.current.videoPrefsPatch,
+          ...patch,
+        };
+      }
       commit((prev) => ({
         ...prev,
         videoPrefs: { ...prev.videoPrefs, ...patch },
@@ -96,6 +171,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   );
 
   const clearRecent = useCallback(() => {
+    if (!hydratedRef.current) {
+      pendingRef.current.dirty = true;
+      pendingRef.current.clearedRecent = true;
+      pendingRef.current.addedRecent = [];
+    }
     commit((prev) => ({ ...prev, recentIds: [] }));
   }, [commit]);
 

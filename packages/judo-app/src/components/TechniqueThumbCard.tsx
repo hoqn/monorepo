@@ -23,7 +23,7 @@ export function TechniqueThumbCard({
   const colors = useThemeColors();
   const tint = groupTint(colors, groupOf(technique.category));
   const [thumbStage, setThumbStage] = useState<'hd' | 'mq' | 'failed'>('hd');
-  const { scale, onPressIn, onPressOut } = usePressScale(0.965);
+  const { scale, reducedMotion, onPressIn, onPressOut } = usePressScale(0.965);
   const thumbHeight = Math.round((width * 9) / 16);
 
   useEffect(() => {
@@ -40,7 +40,12 @@ export function TechniqueThumbCard({
   return (
     <Link href={`/technique/${technique.id}`} asChild>
       <Pressable
-        style={{ width }}
+        accessibilityRole="button"
+        accessibilityLabel={`${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
+        style={({ pressed }) => [
+          { width },
+          reducedMotion && pressed ? { opacity: 0.76 } : null,
+        ]}
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPressIn={onPressIn}
         onPressOut={onPressOut}

@@ -27,6 +27,8 @@ export function GlossedText({ text, style, numberOfLines, disableLinks = false }
         return (
           <Text
             key={`${seg.term.id}-${idx}`}
+            accessibilityRole="link"
+            accessibilityHint="용어 풀이 보기"
             style={{
               color: colors.accent,
               textDecorationLine: 'underline',

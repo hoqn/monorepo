@@ -106,7 +106,12 @@ export function CollapsibleSection({
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           {typeof count === 'number' && (
             <View style={[styles.countBadge, { backgroundColor: colors.surfaceSecondary }]}>
-              <Text style={[styles.countText, { color: colors.textSecondary }]}>{count}</Text>
+              <Text
+                style={[styles.countText, { color: colors.textSecondary }]}
+                maxFontSizeMultiplier={1.15}
+              >
+                {count}
+              </Text>
             </View>
           )}
         </View>
@@ -124,6 +129,7 @@ export function CollapsibleSection({
 const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.lg,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -133,13 +139,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACE.sm,
   },
   headerLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
   },
   title: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
   },

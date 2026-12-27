@@ -118,6 +118,8 @@ export function SegmentedControl<T extends string>({
                 },
               ]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               maxFontSizeMultiplier={1.25}
             >
               {opt.label}
@@ -149,6 +151,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
+    paddingHorizontal: 4,
     borderRadius: RADIUS.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',
