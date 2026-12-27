@@ -7,7 +7,7 @@ import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { featuredChains, flowHubs } from '@/lib/flow-graph';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { FlowFilmstripList } from '@/components/FlowFilmstrip';
-import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const HUB_THUMB_W = 72;
 const HUB_THUMB_H = Math.round((HUB_THUMB_W * 9) / 16);
@@ -48,7 +48,7 @@ function HubThumbRow({
           {tech.videoId && !imgErr ? (
             <Image
               source={{ uri: youtubeThumbnailUrl(tech.videoId) }}
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, styles.hubThumbCrop]}
               resizeMode="cover"
               onError={() => setImgErr(true)}
             />
@@ -169,6 +169,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  hubThumbCrop: {
+    transform: [{ scale: 1.28 }],
+  },
   hubThumbBorder: {
     ...StyleSheet.absoluteFill,
     borderRadius: RADIUS.sm,
@@ -176,7 +179,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   hubKanji: {
-    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
   },

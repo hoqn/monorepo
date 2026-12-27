@@ -13,7 +13,7 @@ import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function CompareDetailScreen() {
   const { ids } = useLocalSearchParams<{ ids?: string }>();
@@ -348,7 +348,6 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   noVideoTitle: {
-    fontFamily: SERIF_FONT,
     fontSize: 30,
     fontWeight: '800',
   },

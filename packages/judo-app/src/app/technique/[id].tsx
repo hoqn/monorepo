@@ -30,7 +30,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { ScalePressable } from '@/components/ScalePressable';
 import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const VIDEO_SWITCH_OPTIONS = [
   { value: 'main' as const, label: '기술 영상' },
@@ -313,7 +313,7 @@ export default function TechniqueDetailScreen() {
 
             <Text style={[styles.title, { color: colors.text }]}>{technique.ko}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {technique.jp} · <Text style={styles.kanjiInline}>{technique.kanji}</Text> · {technique.romaji}
+              {technique.jp} · {technique.kanji} · {technique.romaji}
             </Text>
 
             {technique.nameNote && (
@@ -920,7 +920,6 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   noVideoKanji: {
-    fontFamily: SERIF_FONT,
     fontSize: 34,
     fontWeight: '800',
   },
@@ -968,9 +967,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     fontWeight: '500',
-  },
-  kanjiInline: {
-    fontFamily: SERIF_FONT,
   },
   noticeRule: {
     borderLeftWidth: 2,

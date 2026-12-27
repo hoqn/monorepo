@@ -4,7 +4,7 @@ import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CURATED_TRACKS, GOKYO_GROUPS } from '@/data/tracks';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
+import { SPACE, useThemeColors } from '@/theme/colors';
 
 const THEME_TRACKS = CURATED_TRACKS.filter((t) => t.slug !== 'gokyo');
 const GOKYO_DIVIDER_INSET = SPACE.lg + 56 + SPACE.md;
@@ -186,7 +186,6 @@ const styles = StyleSheet.create({
   },
   kanjiCol: {
     width: 56,
-    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,

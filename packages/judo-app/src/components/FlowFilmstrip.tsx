@@ -5,7 +5,7 @@ import { byId, groupOf } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import type { FlowChain } from '@/lib/flow-graph';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const FRAME_W = 112;
 const FRAME_H = Math.round((FRAME_W * 9) / 16);
@@ -36,7 +36,7 @@ function FilmstripFrame({
         {tech.videoId && !imgErr ? (
           <Image
             source={{ uri: youtubeThumbnailUrl(tech.videoId) }}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, styles.thumbCrop]}
             resizeMode="cover"
             onError={() => setImgErr(true)}
           />
@@ -142,6 +142,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumbCrop: {
+    transform: [{ scale: 1.28 }],
+  },
   frameBorder: {
     ...StyleSheet.absoluteFill,
     borderRadius: RADIUS.sm,
@@ -149,7 +152,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
-    fontFamily: SERIF_FONT,
     fontSize: 16,
     fontWeight: '700',
     opacity: 0.85,

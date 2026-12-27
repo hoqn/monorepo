@@ -1,33 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
   type ListRenderItemInfo,
 } from 'react-native';
-import { router, useIsFocused } from 'expo-router';
+import { Link, router, useIsFocused } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
+import { CATEGORY_LABEL, CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { GRAPPLE_CATEGORIES, THROW_CATEGORIES } from '@/data/categories';
+import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { GOKYO_GROUPS } from '@/data/tracks';
 import { flowHubs } from '@/lib/flow-graph';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
-import { TechniqueThumbCard } from '@/components/TechniqueThumbCard';
-import {
-  RADIUS,
-  SERIF_FONT,
-  SPACE,
-  cardElevation,
-  useThemeColors,
-} from '@/theme/colors';
+import { TechniqueRow } from '@/components/TechniqueRow';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique, TechniqueCategory } from '@/types';
 
 type PrimaryScope = 'all' | 'core' | 'throw' | 'grapple';
@@ -37,15 +32,80 @@ const GRAPPLE_TECHNIQUES = TECHNIQUES.filter((t) => groupOf(t.category) === '굳
 const GOKYO_TOTAL = GOKYO_GROUPS.reduce((sum, g) => sum + g.techniqueIds.length, 0);
 const FLOW_HUB_COUNT = flowHubs().length;
 
-const PRIMARY_SCOPES: readonly { value: PrimaryScope; label: string; count: number }[] = [
-  { value: 'all', label: '전체', count: TECHNIQUES.length },
-  { value: 'core', label: '입문', count: CORE_TECHNIQUES.length },
-  { value: 'throw', label: '메치기', count: THROW_TECHNIQUES.length },
-  { value: 'grapple', label: '굳히기', count: GRAPPLE_TECHNIQUES.length },
+const PRIMARY_SCOPES: readonly { value: PrimaryScope; label: string }[] = [
+  { value: 'all', label: '전체' },
+  { value: 'core', label: '입문' },
+  { value: 'throw', label: '메치기' },
+  { value: 'grapple', label: '굳히기' },
 ];
+
+const RECENT_TILE_H = 54;
+const RECENT_GRID_GAP = 8;
+
+function RecentQuickTile({ technique, width }: { technique: Technique; width: number }) {
+  const colors = useThemeColors();
+  const tint = groupTint(colors, groupOf(technique.category));
+  const [imgErr, setImgErr] = useState(false);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [technique.videoId]);
+
+  return (
+    <Link href={`/technique/${technique.id}?from=recent`} asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`최근 본 기술, ${technique.ko}`}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+        style={({ pressed }) => [
+          styles.recentTile,
+          {
+            width,
+            backgroundColor: colors.surfaceSecondary,
+            opacity: pressed ? 0.76 : 1,
+          },
+        ]}
+      >
+        <Link.AppleZoom>
+          <View
+            collapsable={false}
+            style={StyleSheet.flatten([
+              styles.recentThumb,
+              { backgroundColor: tint.bg },
+            ])}
+          >
+            {technique.videoId && !imgErr ? (
+              <Image
+                source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
+                style={[StyleSheet.absoluteFill, styles.recentThumbCrop]}
+                resizeMode="cover"
+                onError={() => setImgErr(true)}
+              />
+            ) : (
+              <Text style={[styles.recentKanji, { color: tint.fg }]}>{technique.kanji}</Text>
+            )}
+            <View
+              pointerEvents="none"
+              style={[styles.recentThumbBorder, { borderColor: colors.border }]}
+            />
+          </View>
+        </Link.AppleZoom>
+
+        <Text
+          style={[styles.recentTitle, { color: colors.text }]}
+          numberOfLines={2}
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {technique.ko}
+        </Text>
+      </Pressable>
+    </Link>
+  );
+}
 
 export default function TechniquesHomeScreen() {
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
   const { recentIds, bookmarkIds, clearRecent } = usePreferences();
@@ -54,7 +114,7 @@ export default function TechniquesHomeScreen() {
   const [subCategory, setSubCategory] = useState<TechniqueCategory | null>(null);
 
   // 화면이 포커스를 잃은 동안에는 최근 본 목록을 동결해 AppleZoom 진입·복귀 시
-  // 카드 위치 점프나 레이아웃 시프트가 발생하지 않도록 보호한다.
+  // 타일 위치 점프나 레이아웃 시프트가 발생하지 않도록 보호한다.
   const [displayedRecentIds, setDisplayedRecentIds] = useState<string[]>(recentIds);
   const wasFocusedRef = useRef(isFocused);
 
@@ -76,11 +136,15 @@ export default function TechniquesHomeScreen() {
   }, [isFocused, recentIds]);
 
   const displayedRecentTechniques = useMemo(
-    () => displayedRecentIds.map(byId).filter((t): t is NonNullable<typeof t> => t !== undefined),
+    () =>
+      displayedRecentIds
+        .map(byId)
+        .filter((t): t is NonNullable<typeof t> => t !== undefined)
+        .slice(0, 4),
     [displayedRecentIds],
   );
 
-  const gridTechniques = useMemo(() => {
+  const filteredTechniques = useMemo(() => {
     if (scope === 'core') return CORE_TECHNIQUES;
     if (scope === 'throw') {
       return subCategory
@@ -101,7 +165,15 @@ export default function TechniquesHomeScreen() {
     return [];
   }, [scope]);
 
-  const cardW = Math.max(140, Math.floor((width - SPACE.lg * 2 - SPACE.md) / 2));
+  const sectionTitle = useMemo(() => {
+    if (subCategory) return CATEGORY_LABEL[subCategory];
+    if (scope === 'core') return '입문 핵심';
+    if (scope === 'throw') return '메치기';
+    if (scope === 'grapple') return '굳히기';
+    return '전체 기술';
+  }, [scope, subCategory]);
+
+  const recentTileW = Math.max(140, Math.floor((width - SPACE.lg * 2 - RECENT_GRID_GAP) / 2));
 
   const handleSelectScope = useCallback((next: PrimaryScope) => {
     void Haptics.selectionAsync();
@@ -126,11 +198,17 @@ export default function TechniquesHomeScreen() {
     setDisplayedRecentIds([]);
   }, [clearRecent]);
 
-  const renderCard = useCallback(
+  const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Technique>) => (
-      <TechniqueThumbCard technique={item} width={cardW} />
+      <TechniqueRow
+        technique={item}
+        href={`/technique/${item.id}`}
+        useAppleZoom
+        hideSummary
+        showDivider={false}
+      />
     ),
-    [cardW],
+    [],
   );
 
   const keyExtractor = useCallback((item: Technique) => item.id, []);
@@ -138,19 +216,9 @@ export default function TechniquesHomeScreen() {
   const listHeader = useMemo(
     () => (
       <View style={styles.headerStack}>
-        {/* 1. 시그니처 에디토리얼 헤더 (SF Pro 타이틀 + 세리프 柔道 마크) */}
+        {/* 1. 간결한 볼드 헤더 */}
         <View style={styles.topHeader}>
-          <View style={styles.titleLockup}>
-            <Text style={[styles.largeTitle, { color: colors.text }]}>유도 도감</Text>
-            <Text
-              style={[styles.kanjiMark, { color: colors.textTertiary }]}
-              maxFontSizeMultiplier={1.15}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            >
-              柔道
-            </Text>
-          </View>
+          <Text style={[styles.largeTitle, { color: colors.text }]}>유도 도감</Text>
           <View style={styles.headerActions}>
             <ScalePressable
               scaleTo={0.9}
@@ -189,118 +257,7 @@ export default function TechniquesHomeScreen() {
           </View>
         </View>
 
-        {/* 2. 최근 본 기술 레일 (이력이 있을 때만 노출, AppleZoom 복귀 시 위치 동결) */}
-        {displayedRecentTechniques.length > 0 && (
-          <View style={styles.recentSection}>
-            <View style={styles.recentHeader}>
-              <Text style={[styles.overline, { color: colors.textSecondary }]}>최근 본</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="최근 본 기술 지우기"
-                onPress={handleClearRecent}
-                hitSlop={8}
-              >
-                <Text style={[styles.clearAction, { color: colors.textTertiary }]}>지우기</Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hRail}
-            >
-              {displayedRecentTechniques.map((t) => (
-                <TechniqueThumbCard
-                  key={t.id}
-                  technique={t}
-                  width={150}
-                  compact
-                  href={`/technique/${t.id}?from=recent`}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* 3. 시그니처 2카드 도감 런처 (고쿄노와자 / 연결·되치기 흐름 원탭 진입) */}
-        <View style={styles.atlasRow}>
-          <ScalePressable
-            scaleTo={0.97}
-            accessibilityRole="button"
-            accessibilityLabel={`고쿄노와자, 메치기 5교 ${GOKYO_TOTAL}개 보기`}
-            onPress={() => router.push('/tracks/gokyo')}
-            style={styles.atlasCol}
-            contentStyle={[
-              styles.atlasCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-              cardElevation(colors.isDark),
-            ]}
-          >
-            <View style={styles.atlasTop}>
-              <Text
-                style={[styles.atlasKanji, { color: colors.throwTint }]}
-                maxFontSizeMultiplier={1.15}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                五教
-              </Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-            </View>
-            <Text style={[styles.atlasTitle, { color: colors.text }]} numberOfLines={1}>
-              고쿄노와자
-            </Text>
-            <Text
-              style={[styles.atlasSub, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
-            >
-              메치기 5교 · {GOKYO_TOTAL}
-            </Text>
-          </ScalePressable>
-
-          <ScalePressable
-            scaleTo={0.97}
-            accessibilityRole="button"
-            accessibilityLabel={`연결 · 되치기 흐름 지도 ${FLOW_HUB_COUNT}개 보기`}
-            onPress={() => router.push('/flow')}
-            style={styles.atlasCol}
-            contentStyle={[
-              styles.atlasCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-              cardElevation(colors.isDark),
-            ]}
-          >
-            <View style={styles.atlasTop}>
-              <Text
-                style={[styles.atlasKanji, { color: colors.amber }]}
-                maxFontSizeMultiplier={1.15}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                連絡
-              </Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-            </View>
-            <Text style={[styles.atlasTitle, { color: colors.text }]} numberOfLines={1}>
-              연결 · 되치기
-            </Text>
-            <Text
-              style={[styles.atlasSub, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
-            >
-              흐름 지도 · {FLOW_HUB_COUNT}
-            </Text>
-          </ScalePressable>
-        </View>
-
-        {/* 4. 가로 스크롤 없는 올-비저블 인라인 분류 필터 (중첩 탭 바 제거) */}
+        {/* 2. 보더리스 플랫 필터 필 (Spotify / Toss 톤) */}
         <View style={styles.filterSection}>
           <View style={styles.scopeRow}>
             {PRIMARY_SCOPES.map((item) => {
@@ -316,9 +273,8 @@ export default function TechniquesHomeScreen() {
                   style={({ pressed }) => [
                     styles.scopePill,
                     {
-                      backgroundColor: active ? colors.accent : colors.surface,
-                      borderColor: active ? colors.accent : colors.border,
-                      opacity: pressed ? 0.75 : 1,
+                      backgroundColor: active ? colors.accent : colors.surfaceSecondary,
+                      opacity: pressed ? 0.76 : 1,
                     },
                   ]}
                 >
@@ -330,7 +286,7 @@ export default function TechniquesHomeScreen() {
                     numberOfLines={1}
                     maxFontSizeMultiplier={1.2}
                   >
-                    {item.label} {item.count}
+                    {item.label}
                   </Text>
                 </Pressable>
               );
@@ -353,7 +309,7 @@ export default function TechniquesHomeScreen() {
                       styles.subPill,
                       {
                         backgroundColor: active ? colors.accent : colors.surfaceSecondary,
-                        opacity: pressed ? 0.72 : 1,
+                        opacity: pressed ? 0.74 : 1,
                       },
                     ]}
                   >
@@ -365,7 +321,7 @@ export default function TechniquesHomeScreen() {
                       numberOfLines={1}
                       maxFontSizeMultiplier={1.2}
                     >
-                      {cat.label} {cat.count}
+                      {cat.label}
                     </Text>
                   </Pressable>
                 );
@@ -373,45 +329,127 @@ export default function TechniquesHomeScreen() {
             </View>
           )}
         </View>
+
+        {/* 3. Spotify 스타일 2×2 최근 본 퀵 그리드 (전체 보기 + 이력 있을 때 최대 4개) */}
+        {scope === 'all' && displayedRecentTechniques.length > 0 && (
+          <View style={styles.recentSection}>
+            <View style={styles.recentHeader}>
+              <Text style={[styles.quietLabel, { color: colors.textSecondary }]}>최근 본</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="최근 본 기술 지우기"
+                onPress={handleClearRecent}
+                hitSlop={8}
+              >
+                <Text style={[styles.clearAction, { color: colors.textTertiary }]}>지우기</Text>
+              </Pressable>
+            </View>
+            <View style={styles.recentGrid}>
+              {displayedRecentTechniques.map((t) => (
+                <RecentQuickTile key={t.id} technique={t} width={recentTileW} />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* 4. Toss / NTC 플랫 2열 탐색 타일 (전체 보기 전용) */}
+        {scope === 'all' && (
+          <View style={styles.exploreRow}>
+            <ScalePressable
+              scaleTo={0.97}
+              accessibilityRole="button"
+              accessibilityLabel={`고쿄노와자, 메치기 5교 ${GOKYO_TOTAL}개 보기`}
+              onPress={() => router.push('/tracks/gokyo')}
+              style={styles.exploreCol}
+              contentStyle={[
+                styles.exploreTile,
+                { backgroundColor: colors.surfaceSecondary },
+              ]}
+            >
+              <View style={styles.exploreTop}>
+                <Text style={[styles.exploreTitle, { color: colors.text }]} numberOfLines={1}>
+                  고쿄노와자
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+              </View>
+              <Text
+                style={[styles.exploreSub, { color: colors.textSecondary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                메치기 5교 · {GOKYO_TOTAL}
+              </Text>
+            </ScalePressable>
+
+            <ScalePressable
+              scaleTo={0.97}
+              accessibilityRole="button"
+              accessibilityLabel={`연결 · 되치기 흐름 지도 ${FLOW_HUB_COUNT}개 보기`}
+              onPress={() => router.push('/flow')}
+              style={styles.exploreCol}
+              contentStyle={[
+                styles.exploreTile,
+                { backgroundColor: colors.surfaceSecondary },
+              ]}
+            >
+              <View style={styles.exploreTop}>
+                <Text style={[styles.exploreTitle, { color: colors.text }]} numberOfLines={1}>
+                  연결 · 되치기
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+              </View>
+              <Text
+                style={[styles.exploreSub, { color: colors.textSecondary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                흐름 지도 · {FLOW_HUB_COUNT}
+              </Text>
+            </ScalePressable>
+          </View>
+        )}
+
+        {/* 5. 섹션 타이틀 + 기술 수 */}
+        <View style={styles.listHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{sectionTitle}</Text>
+          <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>
+            {filteredTechniques.length}
+          </Text>
+        </View>
       </View>
     ),
     [
       colors,
       bookmarkIds.length,
-      displayedRecentTechniques,
-      handleClearRecent,
       scope,
       subCategories,
       subCategory,
+      displayedRecentTechniques,
+      recentTileW,
+      sectionTitle,
+      filteredTechniques.length,
       handleSelectScope,
       handleToggleSubCategory,
+      handleClearRecent,
     ],
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
       <FlatList
-        data={gridTechniques}
+        data={filteredTechniques}
         keyExtractor={keyExtractor}
-        renderItem={renderCard}
-        numColumns={2}
+        renderItem={renderItem}
         ListHeaderComponent={listHeader}
-        columnWrapperStyle={styles.gridRow}
-        ItemSeparatorComponent={RowSeparator}
         contentContainerStyle={styles.listContent}
         contentInsetAdjustmentBehavior="automatic"
-        initialNumToRender={8}
-        windowSize={5}
-        maxToRenderPerBatch={8}
+        initialNumToRender={12}
+        windowSize={7}
         removeClippedSubviews={false}
         showsVerticalScrollIndicator={false}
       />
     </SafeAreaView>
   );
-}
-
-function RowSeparator() {
-  return <View style={styles.rowGap} />;
 }
 
 const styles = StyleSheet.create({
@@ -424,7 +462,7 @@ const styles = StyleSheet.create({
   },
   headerStack: {
     gap: SPACE.lg,
-    paddingBottom: SPACE.md,
+    paddingBottom: SPACE.xs,
   },
   topHeader: {
     flexDirection: 'row',
@@ -433,22 +471,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
   },
-  titleLockup: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: SPACE.sm,
-  },
   largeTitle: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 32,
+    lineHeight: 38,
     fontWeight: '800',
     letterSpacing: -0.8,
-  },
-  kanjiMark: {
-    fontFamily: SERIF_FONT,
-    fontSize: 14,
-    fontWeight: '500',
-    letterSpacing: 1.5,
   },
   headerActions: {
     flexDirection: 'row',
@@ -469,68 +496,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  recentSection: {
-    gap: SPACE.sm + 2,
-  },
-  recentHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
-  },
-  overline: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.15,
-  },
-  clearAction: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  hRail: {
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: 4,
-    gap: SPACE.md,
-  },
-  atlasRow: {
-    flexDirection: 'row',
-    paddingHorizontal: SPACE.lg,
-    gap: SPACE.md,
-  },
-  atlasCol: {
-    flex: 1,
-  },
-  atlasCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: SPACE.md + 2,
-    paddingVertical: SPACE.md + 1,
-    gap: 3,
-  },
-  atlasTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  atlasKanji: {
-    fontFamily: SERIF_FONT,
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  atlasTitle: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: -0.25,
-  },
-  atlasSub: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-  },
   filterSection: {
     paddingHorizontal: SPACE.lg,
     gap: SPACE.sm,
@@ -538,45 +503,140 @@ const styles = StyleSheet.create({
   scopeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.xs + 2,
+    gap: 8,
   },
   scopePill: {
     minHeight: 34,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: RADIUS.pill,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scopeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
-    fontVariant: ['tabular-nums'],
   },
   subRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.xs + 2,
+    gap: 6,
   },
   subPill: {
     minHeight: 30,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   subText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '600',
+  },
+  recentSection: {
+    paddingHorizontal: SPACE.lg,
+    gap: SPACE.sm,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  quietLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+  },
+  clearAction: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  recentGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: RECENT_GRID_GAP,
+  },
+  recentTile: {
+    height: RECENT_TILE_H,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  recentThumb: {
+    width: RECENT_TILE_H,
+    height: RECENT_TILE_H,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentThumbCrop: {
+    transform: [{ scale: 1.45 }],
+  },
+  recentThumbBorder: {
+    ...StyleSheet.absoluteFill,
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  recentKanji: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  recentTitle: {
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    paddingHorizontal: 10,
+  },
+  exploreRow: {
+    flexDirection: 'row',
+    paddingHorizontal: SPACE.lg,
+    gap: 10,
+  },
+  exploreCol: {
+    flex: 1,
+  },
+  exploreTile: {
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    padding: 16,
+    gap: 4,
+  },
+  exploreTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  exploreTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.25,
+    flexShrink: 1,
+  },
+  exploreSub: {
+    fontSize: 12.5,
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
-  gridRow: {
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     paddingHorizontal: SPACE.lg,
-    gap: SPACE.md,
+    paddingTop: SPACE.xs,
   },
-  rowGap: {
-    height: SPACE.md,
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.35,
+  },
+  sectionCount: {
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });

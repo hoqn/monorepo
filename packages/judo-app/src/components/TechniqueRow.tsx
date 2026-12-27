@@ -8,7 +8,7 @@ import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { guideFor } from '@/data/technique-guides';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueRowProps {
   technique: Technique;
@@ -17,6 +17,8 @@ interface TechniqueRowProps {
   showDivider?: boolean;
   rightElement?: React.ReactNode;
   compact?: boolean;
+  hideSummary?: boolean;
+  useAppleZoom?: boolean;
 }
 
 export function TechniqueRow({
@@ -26,6 +28,8 @@ export function TechniqueRow({
   showDivider = true,
   rightElement,
   compact = false,
+  hideSummary = false,
+  useAppleZoom = false,
 }: TechniqueRowProps) {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
@@ -37,15 +41,58 @@ export function TechniqueRow({
   }, [technique.videoId]);
 
   const summary = useMemo(() => {
-    if (compact) return undefined;
+    if (compact || hideSummary) return undefined;
     const g = guideFor(technique.id);
     const raw = g?.glance ?? glanceFromTechnique(technique);
     return raw ? hideHanjaInParens(raw) : undefined;
-  }, [compact, technique]);
+  }, [compact, hideSummary, technique]);
 
-  const thumbW = compact ? 64 : 84;
-  const thumbH = Math.round((thumbW * 9) / 16);
+  const thumbW = compact ? 64 : 96;
+  const thumbH = compact ? 40 : 60;
+  const thumbRadius = compact ? 8 : 10;
   const dividerInset = SPACE.lg + thumbW + SPACE.md;
+
+  const renderThumbBox = () => {
+    const inner = (
+      <View
+        collapsable={false}
+        style={StyleSheet.flatten([
+          styles.thumb,
+          {
+            width: thumbW,
+            height: thumbH,
+            borderRadius: thumbRadius,
+            backgroundColor: tint.bg,
+          },
+        ])}
+      >
+        {technique.videoId && !imgErr ? (
+          <Image
+            source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
+            style={[StyleSheet.absoluteFill, styles.thumbCrop]}
+            resizeMode="cover"
+            onError={() => setImgErr(true)}
+          />
+        ) : (
+          <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
+        )}
+        {useAppleZoom && href && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.cardBorder,
+              { borderRadius: thumbRadius, borderColor: colors.border },
+            ]}
+          />
+        )}
+      </View>
+    );
+
+    if (useAppleZoom && href) {
+      return <Link.AppleZoom>{inner}</Link.AppleZoom>;
+    }
+    return inner;
+  };
 
   const renderContent = (pressed: boolean) => (
     <View style={{ backgroundColor: canvas }}>
@@ -57,18 +104,7 @@ export function TechniqueRow({
           },
         ])}
       >
-        <View style={[styles.thumb, { width: thumbW, height: thumbH, backgroundColor: tint.bg }]}>
-          {technique.videoId && !imgErr ? (
-            <Image
-              source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-              onError={() => setImgErr(true)}
-            />
-          ) : (
-            <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
-          )}
-        </View>
+        {renderThumbBox()}
 
         <View style={styles.content}>
           <View style={styles.titleRow}>
@@ -88,7 +124,7 @@ export function TechniqueRow({
           </View>
           <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
             {technique.jp} · {CATEGORY_LABEL[technique.category]}
-            {technique.isCore ? ' · 입문' : ''}
+            {!hideSummary && technique.isCore ? ' · 입문' : ''}
           </Text>
           {summary && (
             <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
@@ -153,21 +189,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
+    paddingVertical: 11,
     gap: SPACE.md,
   },
   thumb: {
-    borderRadius: RADIUS.sm,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumbCrop: {
+    transform: [{ scale: 1.28 }],
+  },
+  cardBorder: {
+    ...StyleSheet.absoluteFill,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   divider: {
     height: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
-    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -181,8 +223,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 16,
+    fontSize: 16.5,
     fontWeight: '700',
+    letterSpacing: -0.25,
     flexShrink: 1,
   },
   badge: {

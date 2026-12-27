@@ -8,7 +8,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SERIF_FONT, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 type CoreFilter = 'all' | 'throw' | 'grapple';
 
@@ -246,7 +246,6 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.md,
   },
   metaKanji: {
-    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,

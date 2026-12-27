@@ -5,14 +5,7 @@ import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePressScale, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import {
-  RADIUS,
-  SERIF_FONT,
-  SPACE,
-  cardElevation,
-  groupTint,
-  useThemeColors,
-} from '@/theme/colors';
+import { RADIUS, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
   technique: Technique;
@@ -59,14 +52,7 @@ export function TechniqueThumbCard({
         onPressIn={onPressIn}
         onPressOut={onPressOut}
       >
-        <Animated.View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface },
-            cardElevation(colors.isDark),
-            { transform: [{ scale }] },
-          ]}
-        >
+        <Animated.View style={[styles.root, { transform: [{ scale }] }]}>
           <Link.AppleZoom>
             <View
               collapsable={false}
@@ -82,7 +68,7 @@ export function TechniqueThumbCard({
               {thumbUri ? (
                 <Image
                   source={{ uri: thumbUri }}
-                  style={StyleSheet.absoluteFill}
+                  style={[StyleSheet.absoluteFill, styles.thumbCrop]}
                   resizeMode="cover"
                   onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
                 />
@@ -119,11 +105,6 @@ export function TechniqueThumbCard({
               {technique.jp} · {CATEGORY_LABEL[technique.category]}
             </Text>
           </View>
-
-          <View
-            pointerEvents="none"
-            style={[styles.cardOutline, { borderColor: colors.border }]}
-          />
         </Animated.View>
       </Pressable>
     </Link>
@@ -131,46 +112,37 @@ export function TechniqueThumbCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  root: {
+    gap: 7,
   },
   thumbFrame: {
-    borderTopLeftRadius: RADIUS.md,
-    borderTopRightRadius: RADIUS.md,
+    borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBorder: {
-    ...StyleSheet.absoluteFill,
-    borderTopLeftRadius: RADIUS.md,
-    borderTopRightRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  thumbCrop: {
+    transform: [{ scale: 1.28 }],
   },
-  cardOutline: {
+  cardBorder: {
     ...StyleSheet.absoluteFill,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
-    fontFamily: SERIF_FONT,
     fontSize: 22,
     fontWeight: '700',
     opacity: 0.85,
   },
   meta: {
     gap: 2,
-    paddingHorizontal: SPACE.sm + 2,
-    paddingVertical: SPACE.sm + 1,
+    paddingHorizontal: 1,
   },
   metaCompact: {
     gap: 1,
-    paddingHorizontal: SPACE.sm + 1,
-    paddingVertical: SPACE.sm,
+    paddingHorizontal: 1,
   },
   titleRow: {
     flexDirection: 'row',

@@ -20,7 +20,7 @@ import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { GlossedText } from '@/components/GlossedText';
 import { KuzushiCompass } from '@/components/KuzushiCompass';
-import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const INCOMING_W = 112;
@@ -71,7 +71,7 @@ function MiniThumb({
       {uri ? (
         <Image
           source={{ uri }}
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, styles.thumbCrop]}
           resizeMode="cover"
           onError={() => setStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
         />
@@ -223,7 +223,7 @@ export default function TechniqueFlowScreen() {
               </View>
               <Text style={[styles.focalTitle, { color: colors.text }]}>{technique.ko}</Text>
               <Text style={[styles.focalSub, { color: colors.textSecondary }]}>
-                {technique.jp} · <Text style={styles.kanjiInline}>{technique.kanji}</Text> · {technique.romaji}
+                {technique.jp} · {technique.kanji} · {technique.romaji}
               </Text>
             </View>
             {centerKuzushi && (
@@ -606,13 +606,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumbCrop: {
+    transform: [{ scale: 1.28 }],
+  },
   thumbBorder: {
     ...StyleSheet.absoluteFill,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   thumbKanji: {
-    fontFamily: SERIF_FONT,
     fontSize: 16,
     fontWeight: '700',
     opacity: 0.85,
@@ -691,9 +693,6 @@ const styles = StyleSheet.create({
   focalSub: {
     fontSize: 13.5,
     fontWeight: '500',
-  },
-  kanjiInline: {
-    fontFamily: SERIF_FONT,
   },
   compassSlot: {
     paddingTop: 4,

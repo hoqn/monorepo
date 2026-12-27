@@ -20,7 +20,7 @@ import { flowFor } from '@/lib/flow-graph';
 import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
+import { SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 type GokyoFilter = 'all' | GokyoGroupId;
@@ -82,7 +82,7 @@ export default function TrackDetailScreen() {
         <View style={styles.gokyoSectionHead}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.overline, { color: colors.textSecondary }]}>
-              {g.title} · <Text style={styles.gokyoKanji}>{g.kanji}</Text>
+              {g.title} · {g.kanji}
             </Text>
             <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>{countLabel}</Text>
           </View>
@@ -402,9 +402,6 @@ const styles = StyleSheet.create({
   gokyoSectionHead: {
     paddingTop: SPACE.xl,
     gap: SPACE.sm,
-  },
-  gokyoKanji: {
-    fontFamily: SERIF_FONT,
   },
   sections: {
     gap: SPACE.xxl,
