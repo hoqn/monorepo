@@ -75,6 +75,11 @@ interface YoutubeVideoPlayerProps {
   rounded?: boolean;
   /** 재생 위치가 의미 있게(0.25초 이상) 바뀔 때 호출된다. 단계 카드 활성 표시에 쓴다. */
   onTimeChange?: (seconds: number) => void;
+  /**
+   * 이어보기 시각(초). 0보다 크면 플레이어가 준비된 뒤 이 위치로 이동해 재생한다.
+   * WebView를 다시 만들지 않도록 HTML 시작값·준비 상태 초기화 의존성에는 넣지 않는다.
+   */
+  resumeAt?: number;
 }
 
 interface PlayerEvent {
@@ -89,6 +94,8 @@ const YT_BASE_URL = 'https://www.youtube-nocookie.com';
 // 오류 대체 카드(colors.scrim 어두운 배경) 위 고정 밝은 전경색 (YouTube RMF: 활성 WebView 위에는 사용하지 않음)
 const ERROR_SCRIM_FG = LIGHT_COLORS.onAccent;
 const A11Y_SCRUB_STEP_SECONDS = 5;
+/** 이어보기 seek 후 재생이 시작되지 않았는지 한 번 확인하는 시점 */
+const RESUME_RECOVERY_MS = 1500;
 
 function buildEmbedHtml(videoId: string, start: number, mediaBg: string, pollMs: number): string {
   const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -223,6 +230,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       horizontalInset = 0,
       rounded = false,
       onTimeChange,
+      resumeAt,
     },
     ref,
   ) {
@@ -257,6 +265,8 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     );
     const startAtRef = useRef(startAt);
     startAtRef.current = startAt;
+    const resumeAtRef = useRef(resumeAt);
+    resumeAtRef.current = resumeAt;
     const effectiveMarks = marks ?? { steps: [], scenes: [] };
     const shortcuts = useMemo(() => shortcutsFor(effectiveMarks), [effectiveMarks]);
     const repeatRange = useMemo(() => repeatRangeFor(effectiveMarks.steps), [effectiveMarks.steps]);
@@ -293,13 +303,30 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingJumpRef = useRef<{ seconds: number; pause: boolean } | null>(null);
     const deferredAutoplayRef = useRef(false);
+    /**
+     * 이어보기 seek 진행 중 목표 시각. 설정돼 있는 동안 YouTube가 seek 이전 위치(0:01 등)를 보고해도
+     * 표시·onTimeChange 값으로 쓰지 않는다. 목표 근처 시각이 보고되면 해제한다.
+     */
+    const resumeTargetRef = useRef<number | null>(null);
+    const resumeRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** 마지막 YT.PlayerState (-1 시작 전, 0 끝, 1 재생, 2 정지, 3 버퍼링, 5 대기) */
+    const lastPlayerStateRef = useRef<number | null>(null);
+
+    const cancelResumeRecovery = useCallback(() => {
+      if (resumeRecoveryTimerRef.current) {
+        clearTimeout(resumeRecoveryTimerRef.current);
+        resumeRecoveryTimerRef.current = null;
+      }
+      resumeTargetRef.current = null;
+    }, []);
 
     const clearTimers = useCallback(() => {
       if (revealTimerRef.current) {
         clearTimeout(revealTimerRef.current);
         revealTimerRef.current = null;
       }
-    }, []);
+      cancelResumeRecovery();
+    }, [cancelResumeRecovery]);
 
     // 영상·지정 시작 시각이 바뀌거나 재시도할 때만 WebView 준비 상태·타이머 초기화 (introSkip 설정 토글로는 ready를 잠그지 않음)
     useEffect(() => {
@@ -318,11 +345,56 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       introPassedRef.current = false;
       pendingJumpRef.current = null;
       deferredAutoplayRef.current = false;
+      lastPlayerStateRef.current = null;
+      // 미니 플레이어에서 돌아온 이어보기: 준비되면 seek (introSkip 시작값은 HTML에 그대로 둔다)
+      const resume = resumeAtRef.current;
+      if (typeof resume === 'number' && Number.isFinite(resume) && resume > 0) {
+        pendingJumpRef.current = { seconds: resume, pause: false };
+        setCurrentTime(resume);
+        setScrubTime(resume);
+      }
       return clearTimers;
     }, [videoId, retryNonce, clearTimers]);
 
     const runCmd = useCallback((js: string) => {
       webViewRef.current?.injectJavaScript(`window.__judoCmd && ${js}; true;`);
+    }, []);
+
+    /**
+     * 준비 직후 대기 중이던 이동을 재생과 함께 적용한다. 이어보기 seek가 YouTube 로딩 스피너에서
+     * 멈추는 경우(QA P2-3)를 위해, 약 1.5초 뒤에도 버퍼링·시작 전 상태로 목표를 넘기지 못했으면
+     * 같은 seek+play를 한 번만 다시 보낸다. WebView는 절대 다시 불러오지 않는다.
+     */
+    const seekAndPlayPending = useCallback(
+      (seconds: number) => {
+        cancelResumeRecovery();
+        resumeTargetRef.current = seconds;
+        runCmd(`window.__judoCmd('seek', ${seconds})`);
+        runCmd(`window.__judoCmd('play')`);
+        resumeRecoveryTimerRef.current = setTimeout(() => {
+          resumeRecoveryTimerRef.current = null;
+          if (!canPlayRef.current) return;
+          const state = lastPlayerStateRef.current;
+          // 사용자가 정지했거나 영상이 끝났으면 건드리지 않는다.
+          if (state === 2 || state === 0) return;
+          const advanced = state === 1 && currentTimeRef.current > seconds + 0.25;
+          if (advanced) return;
+          runCmd(`window.__judoCmd('seek', ${seconds})`);
+          runCmd(`window.__judoCmd('play')`);
+        }, RESUME_RECOVERY_MS);
+      },
+      [cancelResumeRecovery, runCmd],
+    );
+
+    /** 이어보기 seek 중 seek 이전 위치 보고는 버리고, 목표 근처에 닿으면 가드를 푼다. */
+    const acceptReportedTime = useCallback((seconds: number) => {
+      const target = resumeTargetRef.current;
+      if (target === null) return true;
+      if (seconds >= target - 1.5) {
+        resumeTargetRef.current = null;
+        return true;
+      }
+      return false;
     }, []);
 
     // 탭 전환·모달 표시·화면 푸시·앱 백그라운드 진입 시 재생과 폴링을 즉시 일시정지
@@ -344,17 +416,17 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             runCmd(`window.__judoCmd('stepSeek', ${seconds})`);
             setPlaying(false);
           } else {
-            runCmd(`window.__judoCmd('seek', ${seconds})`);
-            runCmd(`window.__judoCmd('play')`);
+            seekAndPlayPending(seconds);
           }
         } else {
           runCmd(`window.__judoCmd('play')`);
         }
       }
-    }, [canPlay, runCmd]);
+    }, [canPlay, runCmd, seekAndPlayPending]);
 
     const performJump = useCallback(
       (seconds: number, pause: boolean) => {
+        cancelResumeRecovery();
         const clamped =
           duration > 0 ? Math.min(Math.max(0, seconds), duration) : Math.max(0, seconds);
         setCurrentTime(clamped);
@@ -376,7 +448,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         runCmd(`window.__judoCmd('play')`);
         setPlaying(true);
       },
-      [duration, runCmd],
+      [cancelResumeRecovery, duration, runCmd],
     );
 
     useImperativeHandle(
@@ -415,6 +487,16 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         if (data.type === 'ready') {
           setReady(true);
           if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
+          // 끝 1초 안쪽으로 이어보기하면 곧바로 반복 재생으로 넘어가므로 기본 시작점에서 연다.
+          if (
+            pendingJumpRef.current &&
+            typeof data.duration === 'number' &&
+            data.duration > 0 &&
+            pendingJumpRef.current.seconds >= data.duration - 1
+          ) {
+            pendingJumpRef.current = null;
+            setCurrentTime(startAtRef.current);
+          }
           if (!canPlayRef.current) {
             deferredAutoplayRef.current = true;
             runCmd(`window.__judoCmd('pause')`);
@@ -427,8 +509,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               runCmd(`window.__judoCmd('stepSeek', ${seconds})`);
               setPlaying(false);
             } else {
-              runCmd(`window.__judoCmd('seek', ${seconds})`);
-              runCmd(`window.__judoCmd('play')`);
+              seekAndPlayPending(seconds);
             }
           } else {
             runCmd(`window.__judoCmd('play')`);
@@ -438,7 +519,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
 
         if (data.type === 'state') {
           if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
-          if (typeof data.currentTime === 'number') setCurrentTime(data.currentTime);
+          lastPlayerStateRef.current = data.state ?? null;
+          if (typeof data.currentTime === 'number' && acceptReportedTime(data.currentTime)) {
+            setCurrentTime(data.currentTime);
+          }
 
           // YT.PlayerState: 1 PLAYING, 2 PAUSED, 0 ENDED
           if (data.state === 1) {
@@ -479,7 +563,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
 
         if (data.type === 'time') {
           if (typeof data.duration === 'number' && data.duration > 0) setDuration(data.duration);
-          if (typeof data.currentTime === 'number' && !scrubbingRef.current) {
+          if (
+            typeof data.currentTime === 'number' &&
+            !scrubbingRef.current &&
+            acceptReportedTime(data.currentTime)
+          ) {
             setCurrentTime(data.currentTime);
             if (repeatingRef.current && repeatRange && data.currentTime >= repeatRange.end) {
               runCmd(`window.__judoCmd('seek', ${repeatRange.start})`);
@@ -494,12 +582,13 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
           setPlaying(false);
         }
       },
-      [repeatRange, runCmd, skipAt, videoPrefs.introSkip],
+      [acceptReportedTime, repeatRange, runCmd, seekAndPlayPending, skipAt, videoPrefs.introSkip],
     );
 
     const togglePlay = useCallback(() => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (playing) {
+        cancelResumeRecovery();
         setRepeating(false);
         runCmd(`window.__judoCmd('pause')`);
         setPlaying(false);
@@ -508,7 +597,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         runCmd(`window.__judoCmd('play')`);
         setPlaying(true);
       }
-    }, [playing, ready, runCmd]);
+    }, [cancelResumeRecovery, playing, ready, runCmd]);
 
     const handleStepFrame = useCallback(
       (delta: number) => {
@@ -530,6 +619,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       if (repeating) {
         setRepeating(false);
       } else {
+        cancelResumeRecovery();
         setRepeating(true);
         runCmd(`window.__judoCmd('rate', ${REPEAT_RATE})`);
         runCmd(`window.__judoCmd('seek', ${repeatRange.start})`);
@@ -537,7 +627,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         setCurrentTime(repeatRange.start);
         setPlaying(true);
       }
-    }, [repeatRange, repeating, runCmd]);
+    }, [cancelResumeRecovery, repeatRange, repeating, runCmd]);
 
     const toggleMute = useCallback(() => {
       void Haptics.selectionAsync();
@@ -621,6 +711,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       (e: GestureResponderEvent) => {
         if (duration <= 0 || barWidth <= 0) return;
         const target = scrubTargetFromEvent(e);
+        cancelResumeRecovery();
         scrubbingRef.current = true;
         scrubTimeRef.current = target;
         lastDetentRef.current = null;
@@ -633,7 +724,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         void Haptics.selectionAsync();
         commitScrubSeek(target);
       },
-      [animateThumb, barWidth, commitScrubSeek, duration, scrubTargetFromEvent],
+      [animateThumb, barWidth, cancelResumeRecovery, commitScrubSeek, duration, scrubTargetFromEvent],
     );
 
     const handleScrubMove = useCallback(
@@ -701,6 +792,27 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     useEffect(() => {
       lastReportedTimeRef.current = null;
     }, [videoId]);
+
+    // 정지·블러·언마운트 시에는 0.25초 임계와 관계없이 마지막 위치를 한 번 더 알린다.
+    // (미니 플레이어 positionSec가 0:01처럼 낡은 값에 머무르지 않도록, QA P2-7)
+    const flushTimeChange = useCallback(() => {
+      const cb = onTimeChangeRef.current;
+      if (!cb) return;
+      const latest = currentTimeRef.current;
+      if (!Number.isFinite(latest)) return;
+      lastReportedTimeRef.current = latest;
+      cb(latest);
+    }, []);
+
+    useEffect(() => {
+      if (!playing) flushTimeChange();
+    }, [playing, flushTimeChange]);
+
+    useEffect(() => {
+      if (!canPlay) flushTimeChange();
+    }, [canPlay, flushTimeChange]);
+
+    useEffect(() => flushTimeChange, [flushTimeChange]);
 
     useEffect(() => {
       const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(colors.mediaBg)

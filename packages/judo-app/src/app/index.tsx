@@ -26,6 +26,8 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
 import { TechniqueRow } from '@/components/TechniqueRow';
+import { TechniqueThumb } from '@/components/TechniqueThumb';
+import type { ComboPlaylist } from '@/lib/storage';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique, TechniqueCategory } from '@/types';
 
@@ -133,8 +135,66 @@ function RecentQuickTile({ technique, width }: { technique: Technique; width: nu
   );
 }
 
+const PLAYLIST_CARD_W = 172;
+
+function PlaylistCard({ playlist }: { playlist: ComboPlaylist }) {
+  const colors = useThemeColors();
+  const techniques = useMemo(
+    () =>
+      playlist.techniqueIds
+        .map(byId)
+        .filter((t): t is NonNullable<typeof t> => t !== undefined),
+    [playlist.techniqueIds],
+  );
+  const flow = techniques
+    .slice(0, 3)
+    .map((t) => t.ko)
+    .join(' → ');
+
+  return (
+    <ScalePressable
+      scaleTo={0.97}
+      accessibilityRole="button"
+      accessibilityLabel={`${playlist.name} 연결 세트, ${techniques.length}개 기술${flow ? `, ${flow}` : ''}`}
+      onPress={() => router.push(`/playlist/${playlist.id}`)}
+      style={{ width: PLAYLIST_CARD_W }}
+      contentStyle={[styles.playlistCard, { backgroundColor: colors.surfaceSecondary }]}
+    >
+      <View style={styles.playlistTop}>
+        <View style={styles.playlistThumbs}>
+          {techniques.slice(0, 3).map((t) => (
+            <TechniqueThumb key={t.id} technique={t} width={36} height={24} radius={5} />
+          ))}
+          {techniques.length === 0 && (
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Ionicons name="albums-outline" size={20} color={colors.textTertiary} />
+            </View>
+          )}
+        </View>
+        <Text style={[styles.playlistCount, { color: colors.textTertiary }]}>
+          {techniques.length}기술
+        </Text>
+      </View>
+      <Text
+        style={[styles.playlistName, { color: colors.text }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.25}
+      >
+        {playlist.name}
+      </Text>
+      <Text
+        style={[styles.playlistFlow, { color: colors.textSecondary }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
+      >
+        {flow || '아직 담긴 기술이 없어요'}
+      </Text>
+    </ScalePressable>
+  );
+}
+
 /** 검색어가 있을 때의 통합 결과 (기술 · 용어 · 기초 · 비슷한 기술) */
-function SearchResults({ query }: { query: string }) {
+function SearchResults({ query, bottomPadding }: { query: string; bottomPadding: number }) {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const results = useMemo(() => searchAll(query), [query]);
@@ -155,7 +215,7 @@ function SearchResults({ query }: { query: string }) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: canvas }}
-      contentContainerStyle={styles.searchScroll}
+      contentContainerStyle={[styles.searchScroll, { paddingBottom: bottomPadding }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -323,7 +383,9 @@ export default function HomeScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
-  const { recentIds, bookmarkIds, clearRecent } = usePreferences();
+  const { recentIds, bookmarkIds, clearRecent, playlists, hasNowPlaying } = usePreferences();
+  // iOS 26 하단 검색창과 미니 플레이어 둘 다 위로 마지막 항목이 올라오도록
+  const bottomPadding = hasNowPlaying ? 164 : 84;
   const searchBarRef = useRef<SearchBarCommands | null>(null);
 
   const [query, setQuery] = useState(typeof q === 'string' ? q : '');
@@ -421,6 +483,10 @@ export default function HomeScreen() {
   const handleToggleSubCategory = useCallback((slug: TechniqueCategory) => {
     void Haptics.selectionAsync();
     setSubCategory((prev) => (prev === slug ? null : slug));
+  }, []);
+
+  const openCreatePlaylist = useCallback(() => {
+    router.push({ pathname: '/add-to-playlist', params: { mode: 'create' } });
   }, []);
 
   const handleClearRecent = useCallback(() => {
@@ -594,7 +660,63 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* 4. 섹션 타이틀 + 기술 수 */}
+        {/* 4. 내 연결 세트 (가로 카드, 없으면 한 줄 초대) */}
+        {scope === 'all' && (
+          <View style={styles.playlistSection}>
+            <View style={[styles.recentHeader, styles.playlistHeader]}>
+              <Text style={[styles.quietLabel, { color: colors.textSecondary }]}>
+                내 연결 세트
+              </Text>
+              {playlists.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="새 연결 세트 만들기"
+                  onPress={openCreatePlaylist}
+                  hitSlop={12}
+                  style={styles.clearActionBtn}
+                >
+                  <Text style={[styles.clearAction, { color: colors.accent }]}>+ 새 세트</Text>
+                </Pressable>
+              )}
+            </View>
+            {playlists.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.playlistScroll}
+                style={styles.playlistScrollView}
+              >
+                {playlists.map((p) => (
+                  <PlaylistCard key={p.id} playlist={p} />
+                ))}
+              </ScrollView>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="내 주특기 연결기 묶어두기, 새 연결 세트 만들기"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={openCreatePlaylist}
+                style={({ pressed }) => [
+                  styles.playlistPrompt,
+                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
+                ]}
+              >
+                <Text
+                  style={[styles.playlistPromptText, { color: colors.text }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.25}
+                >
+                  내 주특기 연결기 묶어두기
+                </Text>
+                <Text style={[styles.playlistPromptAction, { color: colors.accent }]}>
+                  + 새 세트
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
+        {/* 5. 섹션 타이틀 + 기술 수 */}
         <View style={styles.listHeaderRow}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{sectionTitle}</Text>
           <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>
@@ -616,6 +738,8 @@ export default function HomeScreen() {
       handleSelectScope,
       handleToggleSubCategory,
       handleClearRecent,
+      playlists,
+      openCreatePlaylist,
     ],
   );
 
@@ -636,7 +760,7 @@ export default function HomeScreen() {
       />
 
       {trimmedQuery.length > 0 ? (
-        <SearchResults query={trimmedQuery} />
+        <SearchResults query={trimmedQuery} bottomPadding={bottomPadding} />
       ) : (
         <FlatList
           style={{ flex: 1, backgroundColor: canvas }}
@@ -645,7 +769,7 @@ export default function HomeScreen() {
           renderItem={renderItem}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={renderEmpty}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -662,7 +786,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   listContent: {
     paddingTop: SPACE.sm,
-    paddingBottom: 40,
   },
   headerStack: {
     gap: SPACE.lg,
@@ -796,6 +919,72 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
+  playlistSection: {
+    gap: SPACE.sm,
+  },
+  playlistHeader: {
+    paddingHorizontal: SPACE.lg,
+    minHeight: 32,
+    alignItems: 'center',
+  },
+  playlistScrollView: {
+    flexGrow: 0,
+  },
+  playlistScroll: {
+    paddingHorizontal: SPACE.lg,
+    gap: 8,
+  },
+  playlistCard: {
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    padding: SPACE.md,
+    gap: 6,
+  },
+  playlistTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    minHeight: 24,
+  },
+  playlistThumbs: {
+    flexDirection: 'row',
+    gap: 3,
+  },
+  playlistCount: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  playlistName: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  playlistFlow: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  playlistPrompt: {
+    minHeight: 48,
+    marginHorizontal: SPACE.lg,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.md,
+  },
+  playlistPromptText: {
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  playlistPromptAction: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
   listHeaderRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -826,7 +1015,6 @@ const styles = StyleSheet.create({
   // 검색 결과
   searchScroll: {
     paddingTop: SPACE.md,
-    paddingBottom: 40,
     gap: SPACE.xxl,
   },
   searchSection: {

@@ -16,7 +16,7 @@ export default function ConfusablesScreen() {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
-  const { compareSlots, swapCompareSlots, clearCompareSlot } = usePreferences();
+  const { compareSlots, swapCompareSlots, clearCompareSlot, hasNowPlaying } = usePreferences();
   const swapSpin = useRef(new Animated.Value(0)).current;
   const swapCountRef = useRef(0);
 
@@ -67,7 +67,7 @@ export default function ConfusablesScreen() {
   return (
     <ScrollView
       style={[styles.safe, { backgroundColor: canvas }]}
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >

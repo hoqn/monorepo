@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PreferencesProvider } from '@/context/PreferencesContext';
+import { MiniPlayerBar } from '@/components/MiniPlayerBar';
 import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
 
 /**
@@ -103,6 +104,19 @@ export default function RootLayout() {
               options={{ title: '용어', headerBackTitle: '도감', ...solidHeader }}
             />
             <Stack.Screen
+              name="playlist/[id]"
+              options={{ title: '연결 세트', headerBackTitle: '도감', ...solidHeader }}
+            />
+            <Stack.Screen
+              name="add-to-playlist"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.55, 0.85],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
               name="term/[id]"
               options={{
                 presentation: 'formSheet',
@@ -147,6 +161,8 @@ export default function RootLayout() {
               }}
             />
           </Stack>
+          {/* 둘러보기 화면에서만 뜨는 「지금 보던 기술」 미니 플레이어 (WebView 없음) */}
+          <MiniPlayerBar />
         </PreferencesProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

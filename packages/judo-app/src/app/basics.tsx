@@ -6,6 +6,7 @@ import { GlossedText } from '@/components/GlossedText';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SPACE, useThemeColors } from '@/theme/colors';
+import { usePreferences } from '@/context/PreferencesContext';
 
 const FUNDAMENTAL_OPTIONS = [
   { value: 'ukemi', label: '낙법' },
@@ -16,6 +17,7 @@ const FUNDAMENTAL_OPTIONS = [
 export default function BasicsScreen() {
   const { fundamentalId } = useLocalSearchParams<{ fundamentalId?: string }>();
   const colors = useThemeColors();
+  const { hasNowPlaying } = usePreferences();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const [selectedId, setSelectedId] = useState(
     fundamentalId && FUNDAMENTALS.some((f) => f.id === fundamentalId)
@@ -37,7 +39,7 @@ export default function BasicsScreen() {
   return (
     <ScrollView
       style={[styles.safe, { backgroundColor: canvas }]}
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >

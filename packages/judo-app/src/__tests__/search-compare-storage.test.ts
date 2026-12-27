@@ -206,6 +206,15 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       recentIds: ['seoi-nage', 'o-soto-gari'],
       bookmarkIds: ['uchi-mata'],
       videoPrefs: { muted: false, halfSpeed: true, introSkip: false },
+      playlists: [
+        {
+          id: 'pl-1',
+          name: '내 주특기 연결',
+          techniqueIds: ['o-uchi-gari', 'seoi-nage'],
+          createdAt: 1,
+          updatedAt: 2,
+        },
+      ],
     };
     await savePrefs(sample);
     expect(mockSetItem).toHaveBeenCalledWith(STORAGE_KEY, JSON.stringify(sample));
@@ -227,6 +236,7 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       recentIds: ['uchi-mata'],
       bookmarkIds: ['seoi-nage'],
       videoPrefs: { muted: false, halfSpeed: false, introSkip: true },
+      playlists: [],
     });
     expect(loaded).not.toHaveProperty('personal');
   });

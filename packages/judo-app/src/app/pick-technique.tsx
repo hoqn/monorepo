@@ -27,38 +27,49 @@ interface PickerSection {
 }
 
 export default function PickTechniqueScreen() {
-  const { mode, slot, baseId, excludeId } = useLocalSearchParams<{
-    mode?: 'slot' | 'compare';
+  const { mode, slot, baseId, excludeId, playlistId } = useLocalSearchParams<{
+    mode?: 'slot' | 'compare' | 'playlist';
     slot?: 'a' | 'b';
     baseId?: string;
     excludeId?: string;
+    playlistId?: string;
   }>();
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
-  const { recentIds, setCompareSlot } = usePreferences();
+  const { recentIds, setCompareSlot, playlistById, addTechniqueToPlaylist } = usePreferences();
   const [query, setQuery] = useState('');
 
-  const excluded = excludeId ?? baseId;
+  const targetPlaylist =
+    mode === 'playlist' && playlistId ? playlistById(playlistId) : undefined;
+  // 세트에 담을 때는 이미 담긴 기술을 목록에서 뺀다.
+  const excludedIds = useMemo(() => {
+    const out = new Set<string>(targetPlaylist?.techniqueIds ?? []);
+    const single = excludeId ?? baseId;
+    if (single) out.add(single);
+    return out;
+  }, [targetPlaylist, excludeId, baseId]);
+
   const trimmed = query.trim();
   const list = useMemo(() => {
     const base = trimmed ? searchTechniques(trimmed) : TECHNIQUES;
-    return excluded ? base.filter((t) => t.id !== excluded) : base;
-  }, [trimmed, excluded]);
+    return excludedIds.size > 0 ? base.filter((t) => !excludedIds.has(t.id)) : base;
+  }, [trimmed, excludedIds]);
 
   const similar = useMemo(() => {
     if (!trimmed || list.length > 0) return [];
-    const pool = excluded ? TECHNIQUES.filter((t) => t.id !== excluded) : TECHNIQUES;
+    const pool =
+      excludedIds.size > 0 ? TECHNIQUES.filter((t) => !excludedIds.has(t.id)) : TECHNIQUES;
     return similarTechniques(trimmed, pool, 4);
-  }, [trimmed, list.length, excluded]);
+  }, [trimmed, list.length, excludedIds]);
 
   const recentList = useMemo(
     () =>
       recentIds
-        .filter((id) => id !== excluded)
+        .filter((id) => !excludedIds.has(id))
         .map(byId)
         .filter((t): t is NonNullable<typeof t> => t !== undefined)
         .slice(0, 5),
-    [recentIds, excluded],
+    [recentIds, excludedIds],
   );
 
   const sections = useMemo<PickerSection[]>(() => {
@@ -79,6 +90,14 @@ export default function PickTechniqueScreen() {
   const handleSelect = useCallback(
     (id: string) => {
       Keyboard.dismiss();
+      if (mode === 'playlist') {
+        if (targetPlaylist) {
+          void Haptics.selectionAsync();
+          addTechniqueToPlaylist(targetPlaylist.id, id);
+        }
+        router.back();
+        return;
+      }
       if (mode === 'slot' && (slot === 'a' || slot === 'b')) {
         void Haptics.selectionAsync();
         setCompareSlot(slot, id);
@@ -91,7 +110,7 @@ export default function PickTechniqueScreen() {
       }
       router.back();
     },
-    [mode, slot, baseId, setCompareSlot],
+    [mode, slot, baseId, setCompareSlot, targetPlaylist, addTechniqueToPlaylist],
   );
 
   const renderItem = useCallback(
@@ -168,8 +187,12 @@ export default function PickTechniqueScreen() {
         style={[styles.header, { backgroundColor: canvas, borderBottomColor: colors.border }]}
       >
         <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {mode === 'slot' ? `기술 ${slot === 'b' ? 'B' : 'A'} 고르기` : '비교할 기술 고르기'}
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {mode === 'playlist'
+              ? `${targetPlaylist?.name ?? '연결 세트'}에 추가`
+              : mode === 'slot'
+                ? `기술 ${slot === 'b' ? 'B' : 'A'} 고르기`
+                : '비교할 기술 고르기'}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -240,8 +263,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACE.md,
   },
   title: {
+    flexShrink: 1,
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.35,

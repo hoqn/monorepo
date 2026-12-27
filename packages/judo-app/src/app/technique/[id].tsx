@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -10,7 +10,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +25,8 @@ import {
   youtubeThumbnailUrl,
 } from '@/data/video-scenes';
 import { glanceFromTechnique } from '@/lib/glance';
-import { usePreferences } from '@/context/PreferencesContext';
+import { useNowPlaying, usePreferences } from '@/context/PreferencesContext';
+import { playlistNeighbors } from '@/lib/playlists';
 import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/YoutubeVideoPlayer';
 import { GlossedText } from '@/components/GlossedText';
 import { ScalePressable } from '@/components/ScalePressable';
@@ -65,13 +66,21 @@ function LinkThumb({ technique }: { technique: Technique }) {
 }
 
 export default function TechniqueDetailScreen() {
-  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const { id, from, playlistId, resumeSec } = useLocalSearchParams<{
+    id: string;
+    from?: string;
+    playlistId?: string;
+    resumeSec?: string;
+  }>();
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
-  const { recentIds, isBookmarked, toggleBookmark, recordRecent } = usePreferences();
+  const { recentIds, isBookmarked, toggleBookmark, recordRecent, playlistById, playlists } =
+    usePreferences();
+  const { setNowPlaying, updateNowPlayingPosition } = useNowPlaying();
+  const isFocused = useIsFocused();
   const recentIdsRef = useRef(recentIds);
   recentIdsRef.current = recentIds;
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
@@ -83,8 +92,15 @@ export default function TechniqueDetailScreen() {
   const defense = id ? defenseFor(id) : undefined;
   const confusable = id ? confusableOf(id) : undefined;
 
+  // 미니 플레이어에서 돌아올 때의 이어보기 시각 (탈출법으로 바꾸면 버린다)
+  const initialResumeSec = useMemo(() => {
+    const parsed = typeof resumeSec === 'string' ? Number(resumeSec) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  }, [resumeSec]);
+
   const [videoSource, setVideoSource] = useState<VideoSource>('main');
-  const [currentPlaySec, setCurrentPlaySec] = useState(0);
+  const [currentPlaySec, setCurrentPlaySec] = useState(initialResumeSec);
+  const [resumeAt, setResumeAt] = useState(initialResumeSec);
   const [tab, setTab] = useState<DetailTab>('steps');
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
   const showHeaderRef = useRef(false);
@@ -99,11 +115,50 @@ export default function TechniqueDetailScreen() {
       }
     }
     setVideoSource('main');
-    setCurrentPlaySec(0);
     setTab('steps');
     showHeaderRef.current = false;
     setShowHeaderTitle(false);
   }, [technique, from, recordRecent]);
+
+  // 연결 세트로 열었을 때만 (세트 안에 이 기술이 있어야 큐 막대를 띄운다)
+  const activePlaylist = useMemo(() => {
+    if (!playlistId || !technique) return undefined;
+    const p = playlistById(playlistId);
+    return p && p.techniqueIds.includes(technique.id) ? p : undefined;
+  }, [playlistId, playlistById, technique]);
+  const queue = useMemo(
+    () => (technique ? playlistNeighbors(activePlaylist, technique.id) : { index: -1 }),
+    [activePlaylist, technique],
+  );
+  const prevTechnique = queue.prevId ? byId(queue.prevId) : undefined;
+  const nextTechnique = queue.nextId ? byId(queue.nextId) : undefined;
+  const inAnyPlaylist = Boolean(
+    technique && playlists.some((p) => p.techniqueIds.includes(technique.id)),
+  );
+
+  // 미니 플레이어용 세션: 화면이 포커스를 얻을 때마다 「지금 보던 기술」로 등록한다.
+  const positionRef = useRef(initialResumeSec);
+  const videoSourceRef = useRef<VideoSource>('main');
+  videoSourceRef.current = videoSource;
+  const activePlaylistId = activePlaylist?.id;
+  useEffect(() => {
+    if (!technique || !isFocused) return;
+    setNowPlaying({
+      techniqueId: technique.id,
+      positionSec: positionRef.current,
+      videoSource: videoSourceRef.current,
+      ...(activePlaylistId ? { playlistId: activePlaylistId } : {}),
+    });
+  }, [technique, isFocused, activePlaylistId, setNowPlaying]);
+
+  const handleTimeChange = useCallback(
+    (sec: number) => {
+      setCurrentPlaySec(sec);
+      positionRef.current = sec;
+      if (technique) updateNowPlayingPosition(technique.id, sec, videoSourceRef.current);
+    },
+    [technique, updateNowPlayingPosition],
+  );
 
   const activeVideoId =
     videoSource === 'escape' && technique?.escapeVideoId
@@ -266,8 +321,108 @@ export default function TechniqueDetailScreen() {
   const handleSelectVideoSource = (next: VideoSource) => {
     if (next === videoSource) return;
     void Haptics.selectionAsync();
+    videoSourceRef.current = next;
     setVideoSource(next);
+    setResumeAt(0);
     setCurrentPlaySec(0);
+    positionRef.current = 0;
+    updateNowPlayingPosition(technique.id, 0, next);
+  };
+
+  const goToQueueItem = (targetId: string | undefined) => {
+    if (!targetId || !activePlaylist) return;
+    void Haptics.selectionAsync();
+    router.replace({
+      pathname: '/technique/[id]',
+      params: { id: targetId, playlistId: activePlaylist.id },
+    });
+  };
+
+  const renderQueueStrip = () => {
+    if (!activePlaylist || queue.index < 0) return null;
+    const total = activePlaylist.techniqueIds.length;
+    const position = `${queue.index + 1}/${total}`;
+    return (
+      <View style={[styles.queueStrip, { backgroundColor: colors.surfaceSecondary }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${activePlaylist.name} 연결 세트, ${total}개 중 ${queue.index + 1}번째. 세트 보기`}
+          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+          onPress={() => router.push(`/playlist/${activePlaylist.id}`)}
+          style={({ pressed }) => [styles.queueInfo, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="albums-outline" size={16} color={colors.textSecondary} />
+          </View>
+          <Text
+            style={[styles.queueName, { color: colors.text }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+          >
+            {activePlaylist.name}
+          </Text>
+          <Text
+            style={[styles.queuePos, { color: colors.textSecondary }]}
+            maxFontSizeMultiplier={1.2}
+          >
+            {position}
+          </Text>
+        </Pressable>
+        <View style={styles.queueControls}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              prevTechnique ? `이전 연결 기술, ${prevTechnique.ko}` : '이전 연결 기술 없음'
+            }
+            accessibilityState={{ disabled: !prevTechnique }}
+            disabled={!prevTechnique}
+            hitSlop={6}
+            onPress={() => goToQueueItem(prevTechnique?.id)}
+            style={({ pressed }) => [
+              styles.queueIconBtn,
+              { opacity: !prevTechnique ? 0.32 : pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Ionicons name="play-skip-back" size={17} color={colors.accent} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              nextTechnique ? `다음 연결 기술, ${nextTechnique.ko}` : '마지막 연결 기술'
+            }
+            accessibilityState={{ disabled: !nextTechnique }}
+            disabled={!nextTechnique}
+            hitSlop={6}
+            onPress={() => goToQueueItem(nextTechnique?.id)}
+            style={({ pressed }) => [
+              styles.queueNextPill,
+              {
+                backgroundColor: nextTechnique ? colors.accent : 'transparent',
+                opacity: pressed ? 0.76 : 1,
+              },
+            ]}
+          >
+            {nextTechnique ? (
+              <Text
+                style={[styles.queueNextText, { color: colors.onAccent }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+              >
+                다음: {nextTechnique.ko} ›
+              </Text>
+            ) : (
+              <Text
+                style={[styles.queueNextText, { color: colors.textTertiary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+              >
+                마지막
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      </View>
+    );
   };
 
   const renderStepsTab = () => (
@@ -596,6 +751,25 @@ export default function TechniqueDetailScreen() {
               <ScalePressable
                 scaleTo={0.9}
                 accessibilityRole="button"
+                accessibilityLabel={inAnyPlaylist ? '연결 세트에 담김, 세트 고르기' : '연결 세트에 담기'}
+                hitSlop={10}
+                onPress={() =>
+                  router.push({
+                    pathname: '/add-to-playlist',
+                    params: { techniqueId: technique.id },
+                  })
+                }
+                contentStyle={styles.headerIconBtn}
+              >
+                <Ionicons
+                  name={inAnyPlaylist ? 'albums' : 'albums-outline'}
+                  size={21}
+                  color={colors.accent}
+                />
+              </ScalePressable>
+              <ScalePressable
+                scaleTo={0.9}
+                accessibilityRole="button"
                 accessibilityLabel="다른 기술과 비교"
                 hitSlop={10}
                 onPress={openCompare}
@@ -642,7 +816,8 @@ export default function TechniqueDetailScreen() {
                   ref={playerRef}
                   videoId={activeVideoId}
                   marks={activeMarks}
-                  onTimeChange={setCurrentPlaySec}
+                  onTimeChange={handleTimeChange}
+                  resumeAt={videoSource === 'main' && resumeAt > 0 ? resumeAt : undefined}
                 />
               ) : (
                 <View
@@ -662,6 +837,9 @@ export default function TechniqueDetailScreen() {
         </View>
 
         <View style={styles.body}>
+          {/* 연결 세트 큐 (세트로 열었을 때만) */}
+          {renderQueueStrip()}
+
           {/* 탈출법 영상이 있는 굳히기 기술만 2개 필 전환 */}
           {technique.escapeVideoId && technique.videoId && (
             <View style={styles.sourceRow}>
@@ -853,6 +1031,58 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.md,
     gap: SPACE.xl,
+  },
+  queueStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingLeft: SPACE.md,
+    paddingRight: 6,
+    borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
+    gap: SPACE.sm,
+  },
+  queueInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+  },
+  queueName: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.15,
+  },
+  queuePos: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  queueControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 1,
+  },
+  queueIconBtn: {
+    minWidth: 36,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  queueNextPill: {
+    minHeight: 34,
+    maxWidth: 168,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  queueNextText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   sourceRow: {
     flexDirection: 'row',

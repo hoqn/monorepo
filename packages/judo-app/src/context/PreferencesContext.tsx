@@ -1,12 +1,37 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_PREFS,
+  MAX_PLAYLISTS,
+  MAX_PLAYLIST_ITEMS,
   MAX_RECENT_IDS,
   loadPrefs,
   savePrefs,
+  type ComboPlaylist,
   type LoadedPrefs,
   type VideoPrefs,
 } from '@/lib/storage';
+import { applyPlaylistOp, buildPlaylist, type PlaylistOp } from '@/lib/playlists';
+
+export type NowPlayingVideoSource = 'main' | 'escape';
+
+/** 지금 보던 기술 (메모리에만 두고 저장하지 않는다). 미니 플레이어가 이 값을 그린다. */
+export interface NowPlayingSession {
+  techniqueId: string;
+  positionSec: number;
+  videoSource: NowPlayingVideoSource;
+  playlistId?: string;
+}
+
+interface NowPlayingContextValue {
+  nowPlaying: NowPlayingSession | null;
+  setNowPlaying: (session: NowPlayingSession | null) => void;
+  updateNowPlayingPosition: (
+    techniqueId: string,
+    positionSec: number,
+    videoSource: NowPlayingVideoSource,
+  ) => void;
+  dismissNowPlaying: () => void;
+}
 
 interface PreferencesContextValue {
   loaded: boolean;
@@ -23,9 +48,26 @@ interface PreferencesContextValue {
   setCompareSlot: (slot: 'a' | 'b', id: string) => void;
   swapCompareSlots: () => void;
   clearCompareSlot: (slot: 'a' | 'b') => void;
+  // 연결 세트
+  playlists: ComboPlaylist[];
+  /** 세트 수가 MAX_PLAYLISTS에 닿았으면 null */
+  createPlaylist: (name: string, initialTechniqueIds?: string[]) => ComboPlaylist | null;
+  renamePlaylist: (playlistId: string, name: string) => void;
+  deletePlaylist: (playlistId: string) => void;
+  /** 담았으면 true, 뺐으면 false. `insertAt`은 담을 때만 쓰는 위치(없으면 맨 뒤) */
+  toggleTechniqueInPlaylist: (playlistId: string, techniqueId: string, insertAt?: number) => boolean;
+  /** 새로 담았으면 true (이미 있거나 가득 찼으면 false). `insertAt`이 없으면 맨 뒤 */
+  addTechniqueToPlaylist: (playlistId: string, techniqueId: string, insertAt?: number) => boolean;
+  removeTechniqueFromPlaylist: (playlistId: string, techniqueId: string) => void;
+  moveTechniqueInPlaylist: (playlistId: string, fromIndex: number, toIndex: number) => void;
+  playlistById: (playlistId: string) => ComboPlaylist | undefined;
+  /** 미니 플레이어가 떠 있을 수 있는지 (하단 여백 계산용, 재생 위치 갱신으로는 바뀌지 않음) */
+  hasNowPlaying: boolean;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
+// 재생 위치는 초마다 바뀌므로 별도 컨텍스트로 분리해 화면 전체가 다시 그려지지 않게 한다.
+const NowPlayingContext = createContext<NowPlayingContextValue | null>(null);
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
@@ -39,13 +81,16 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     addedRecent: string[];
     toggledBookmarks: Map<string, boolean>;
     videoPrefsPatch: Partial<VideoPrefs>;
+    playlistOps: PlaylistOp[];
   }>({
     dirty: false,
     clearedRecent: false,
     addedRecent: [],
     toggledBookmarks: new Map(),
     videoPrefsPatch: {},
+    playlistOps: [],
   });
+  const [nowPlaying, setNowPlayingState] = useState<NowPlayingSession | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -78,10 +123,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         }
       }
 
+      const mergedPlaylists = pending.playlistOps.reduce(applyPlaylistOp, stored.playlists);
+
       const merged: LoadedPrefs = {
         recentIds: mergedRecent,
         bookmarkIds: mergedBookmarks,
         videoPrefs: { ...stored.videoPrefs, ...pending.videoPrefsPatch },
+        playlists: mergedPlaylists,
       };
 
       pendingRef.current = {
@@ -90,7 +138,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         addedRecent: [],
         toggledBookmarks: new Map(),
         videoPrefsPatch: {},
-          };
+        playlistOps: [],
+      };
       prefsRef.current = merged;
       setPrefs(merged);
       setLoaded(true);
@@ -179,6 +228,133 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     commit((prev) => ({ ...prev, recentIds: [] }));
   }, [commit]);
 
+  const commitPlaylistOp = useCallback(
+    (op: PlaylistOp) => {
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.playlistOps.push(op);
+      }
+      commit((prev) => {
+        const playlists = applyPlaylistOp(prev.playlists, op);
+        return playlists === prev.playlists ? prev : { ...prev, playlists };
+      });
+    },
+    [commit],
+  );
+
+  const createPlaylist = useCallback(
+    (name: string, initialTechniqueIds: string[] = []) => {
+      if (prefsRef.current.playlists.length >= MAX_PLAYLISTS) return null;
+      const playlist = buildPlaylist(name, initialTechniqueIds);
+      commitPlaylistOp({ type: 'create', playlist });
+      return playlist;
+    },
+    [commitPlaylistOp],
+  );
+
+  const renamePlaylist = useCallback(
+    (playlistId: string, name: string) => {
+      commitPlaylistOp({ type: 'rename', playlistId, name, at: Date.now() });
+    },
+    [commitPlaylistOp],
+  );
+
+  const deletePlaylist = useCallback(
+    (playlistId: string) => {
+      commitPlaylistOp({ type: 'delete', playlistId });
+      setNowPlayingState((prev) => {
+        if (!prev || prev.playlistId !== playlistId) return prev;
+        const { playlistId: _removed, ...rest } = prev;
+        return rest;
+      });
+    },
+    [commitPlaylistOp],
+  );
+
+  const addTechniqueToPlaylist = useCallback(
+    (playlistId: string, techniqueId: string, insertAt?: number) => {
+      const target = prefsRef.current.playlists.find((p) => p.id === playlistId);
+      if (
+        !target ||
+        target.techniqueIds.includes(techniqueId) ||
+        target.techniqueIds.length >= MAX_PLAYLIST_ITEMS
+      ) {
+        return false;
+      }
+      commitPlaylistOp({
+        type: 'add',
+        playlistId,
+        techniqueId,
+        at: Date.now(),
+        ...(insertAt !== undefined ? { insertAt } : {}),
+      });
+      return true;
+    },
+    [commitPlaylistOp],
+  );
+
+  const removeTechniqueFromPlaylist = useCallback(
+    (playlistId: string, techniqueId: string) => {
+      commitPlaylistOp({ type: 'remove', playlistId, techniqueId, at: Date.now() });
+    },
+    [commitPlaylistOp],
+  );
+
+  const toggleTechniqueInPlaylist = useCallback(
+    (playlistId: string, techniqueId: string, insertAt?: number) => {
+      const target = prefsRef.current.playlists.find((p) => p.id === playlistId);
+      if (!target) return false;
+      if (target.techniqueIds.includes(techniqueId)) {
+        removeTechniqueFromPlaylist(playlistId, techniqueId);
+        return false;
+      }
+      return addTechniqueToPlaylist(playlistId, techniqueId, insertAt);
+    },
+    [addTechniqueToPlaylist, removeTechniqueFromPlaylist],
+  );
+
+  const moveTechniqueInPlaylist = useCallback(
+    (playlistId: string, fromIndex: number, toIndex: number) => {
+      commitPlaylistOp({ type: 'move', playlistId, fromIndex, toIndex, at: Date.now() });
+    },
+    [commitPlaylistOp],
+  );
+
+  const playlistById = useCallback(
+    (playlistId: string) => prefs.playlists.find((p) => p.id === playlistId),
+    [prefs.playlists],
+  );
+
+  const setNowPlaying = useCallback((session: NowPlayingSession | null) => {
+    setNowPlayingState(session);
+  }, []);
+
+  const updateNowPlayingPosition = useCallback(
+    (techniqueId: string, positionSec: number, videoSource: NowPlayingVideoSource) => {
+      if (!Number.isFinite(positionSec)) return;
+      setNowPlayingState((prev) => {
+        if (!prev || prev.techniqueId !== techniqueId) return prev;
+        const next = Math.max(0, positionSec);
+        if (Math.floor(prev.positionSec) === Math.floor(next) && prev.videoSource === videoSource) {
+          return prev;
+        }
+        return { ...prev, positionSec: next, videoSource };
+      });
+    },
+    [],
+  );
+
+  const dismissNowPlaying = useCallback(() => {
+    setNowPlayingState(null);
+  }, []);
+
+  const hasNowPlaying = nowPlaying !== null;
+
+  const nowPlayingValue = useMemo<NowPlayingContextValue>(
+    () => ({ nowPlaying, setNowPlaying, updateNowPlayingPosition, dismissNowPlaying }),
+    [nowPlaying, setNowPlaying, updateNowPlayingPosition, dismissNowPlaying],
+  );
+
   const setCompareSlot = useCallback((slot: 'a' | 'b', id: string) => {
     setCompareSlots((prev) => ({ ...prev, [slot]: id }));
   }, []);
@@ -210,6 +386,16 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       setCompareSlot,
       swapCompareSlots,
       clearCompareSlot,
+      playlists: prefs.playlists,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      toggleTechniqueInPlaylist,
+      addTechniqueToPlaylist,
+      removeTechniqueFromPlaylist,
+      moveTechniqueInPlaylist,
+      playlistById,
+      hasNowPlaying,
     }),
     [
       loaded,
@@ -223,10 +409,30 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       setCompareSlot,
       swapCompareSlots,
       clearCompareSlot,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      toggleTechniqueInPlaylist,
+      addTechniqueToPlaylist,
+      removeTechniqueFromPlaylist,
+      moveTechniqueInPlaylist,
+      playlistById,
+      hasNowPlaying,
     ],
   );
 
-  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+  return (
+    <PreferencesContext.Provider value={value}>
+      <NowPlayingContext.Provider value={nowPlayingValue}>{children}</NowPlayingContext.Provider>
+    </PreferencesContext.Provider>
+  );
+}
+
+/** 지금 보던 기술 세션 (미니 플레이어 · 기술 상세 전용) */
+export function useNowPlaying(): NowPlayingContextValue {
+  const ctx = useContext(NowPlayingContext);
+  if (!ctx) throw new Error('useNowPlaying must be used within PreferencesProvider');
+  return ctx;
 }
 
 export function usePreferences(): PreferencesContextValue {

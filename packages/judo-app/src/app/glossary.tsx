@@ -18,6 +18,7 @@ import { TERM_CATEGORY_LABEL, type Term, type TermCategory } from '@/data/glossa
 import { searchTerms } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { usePreferences } from '@/context/PreferencesContext';
 
 const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
   { value: 'all', label: '전체' },
@@ -33,6 +34,7 @@ const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
 
 export default function GlossaryScreen() {
   const colors = useThemeColors();
+  const { hasNowPlaying } = usePreferences();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const [termQuery, setTermQuery] = useState('');
   const [termCat, setTermCat] = useState<'all' | TermCategory>('all');
@@ -201,7 +203,7 @@ export default function GlossaryScreen() {
         renderItem={renderTerm}
         ItemSeparatorComponent={renderSeparator}
         ListEmptyComponent={renderEmpty}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

@@ -14,6 +14,7 @@
 - 보더리스 필터 5개(`전체` · `입문` · `메치기` · `굳히기` · `저장`), 메치기/굳히기 선택 시 세부 분류 필
 - 2×2 `최근 본` 퀵 그리드(최대 4개, AppleZoom 공간 고정)
 - 보조 진입 3개(`기초` · `비교` · `용어`)
+- `내 연결 세트` 가로 카드(세트 썸네일 최대 3개 + 기술 수 + `A → B → C` 흐름), 세트가 없으면 한 줄 `+ 만들기` 초대
 - 96×60 센터 크롭 세로 미디어 리스트 (`FlatList` 가상화)
 
 ### 푸시 화면
@@ -22,7 +23,10 @@
   - 큰 제목 블록(분류 · 입문 핵심 · 시합 금지, 30pt 기술명, 원어, 한 줄 요약)
   - 3분할 세그먼트 `동작` | `실수·방어` | `연결` (내용이 있는 탭만 노출)
   - `동작`: 무너뜨리기 안내 + 단계 카드. 카드를 누르면 맨 위로 스크롤하며 해당 시각으로 영상 이동, 재생 위치에 맞는 카드 강조
-  - 헤더 `비교` · `저장(북마크)` 액션
+  - 헤더 `연결 세트에 담기` · `비교` · `저장(북마크)` 액션
+  - 연결 세트로 열면(`?playlistId=`) 영상 바로 아래 큐 막대: 세트 이름 · `2/3` + `이전` · `다음: 기술명 ›` (`router.replace`)
+  - `?resumeSec=`로 열면 플레이어가 준비된 뒤 그 위치로 이어서 재생 (`YoutubeVideoPlayer`의 `resumeAt`, WebView 재생성 없음)
+- **연결 세트** (`src/app/playlist/[id].tsx`) — 연결 흐름 미리보기, `순서대로 보기`, `+ 기술 추가`, `01 · 02 · 03` 순서 목록. `편집`에서 이름 바꾸기 · ↑↓ 순서 · 빼기 · 세트 삭제
   - 하단 `안전 · 참고 출처` 한 줄 → `technique-info` 모달
 - **기초** (`src/app/basics.tsx`) — `낙법` | `예법` | `움직임` 세그먼트 + 풀블리드 영상 + 세부 동작 (`fundamentalId` 파라미터 지원)
 - **헷갈리는 기술** (`src/app/confusables.tsx`) — 자주 헷갈리는 4묶음을 위에, `직접 두 기술 비교` A · B 슬롯을 아래에
@@ -31,9 +35,17 @@
 
 ### 시트 · 모달
 - `src/app/term/[id].tsx` (`formSheet`, 그래버) — 용어 풀이 + 관련 기술 + 홈 검색으로 찾기
-- `src/app/pick-technique.tsx` (`formSheet`, 그래버) — 비교용 기술 선택
+- `src/app/pick-technique.tsx` (`formSheet`, 그래버) — 비교용 기술 선택, `mode=playlist&playlistId=`이면 세트에 담을 기술 선택(이미 담긴 기술 제외)
+- `src/app/add-to-playlist.tsx` (`formSheet` `[0.55, 0.85]`, 그래버, 헤더 없음) — `?techniqueId=` 기술을 세트에 1탭으로 담고 빼기 + 이름 프리셋(`내 주특기 연결` · `시합 루틴` · `오늘 도장 복습`)으로 새 세트 만들고 담기. `?mode=create`면 세트만 만들고 세트 화면으로 이동
 - `src/app/technique-info.tsx` (`modal`) — 받는 쪽 · 거는 쪽 안전, 핵심 포인트, 참고 자료 링크
 - `src/app/settings.tsx` (`modal`) — 영상 기본 설정, 출처 고지, 기기 저장 관리, 버전 정보
+
+### 미니 플레이어 (`src/components/MiniPlayerBar.tsx`)
+- 기술 상세에서 보던 기술을 둘러보기 화면(`/` · `/basics` · `/confusables` · `/glossary` · `/playlist/...`) 하단에 60pt 막대로 띄움. 기술 상세 · 비교 · 시트 · 모달 · 키보드가 열린 동안에는 숨김
+- 정지 센터 크롭 썸네일 + 기술명 + `이어보기 · 0:34` (세트면 `세트 이름 · 2/3 · 0:34`), `재생` · `다음 연결 기술`(세트일 때) · `닫기`
+- YouTube RMF: 미니 플레이어 안에는 WebView가 없음. 누르면 `technique/[id]?resumeSec=`로 돌아가 그 위치부터 재생
+- 홈에서는 iOS 26 하단 검색창 위(`insets.bottom + 72`), 하위 화면에서는 `insets.bottom + 12`에 붙음
+- 세션(`NowPlayingSession`)은 메모리에만 두고 저장하지 않음 (`useNowPlaying()`)
 
 ## 로컬 실행 및 검증
 
@@ -60,9 +72,10 @@ npx expo run:ios
 
 ## 데이터 저장
 
-계정·서버 없이 `AsyncStorage`(`judo-app:prefs:v1`)에 아래 3가지만 기기 내부에 가볍게 저장합니다.
+계정·서버 없이 `AsyncStorage`(`judo-app:prefs:v1`)에 아래 4가지만 기기 내부에 가볍게 저장합니다.
 - 최근 본 기술 (`recentIds`, 최대 12개)
 - 저장한 기술 (`bookmarkIds`, 홈 `저장` 필터)
 - 영상 기본 설정 (`muted`, `halfSpeed`, `introSkip`)
+- 연결 세트 (`playlists`, 최대 12세트 × 12기술, 이름 30자). `playlists` 키가 없는 이전 저장 값은 빈 목록으로 읽음 (`sanitizePlaylists`)
 
 이전 버전이 남긴 `personal` 필드는 읽지 않고 무시하며, 다음 저장 때 사라집니다.
