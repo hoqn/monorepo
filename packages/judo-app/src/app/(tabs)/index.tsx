@@ -435,7 +435,8 @@ export default function TechniquesHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="최근 본 기술 지우기"
                 onPress={handleClearRecent}
-                hitSlop={8}
+                hitSlop={12}
+                style={styles.clearActionBtn}
               >
                 <Text style={[styles.clearAction, { color: colors.textTertiary }]}>지우기</Text>
               </Pressable>
@@ -649,6 +650,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  clearActionBtn: {
+    minHeight: 32,
+    justifyContent: 'center',
+  },
   recentGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -690,6 +695,7 @@ const styles = StyleSheet.create({
   },
   exploreRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     paddingHorizontal: SPACE.lg,
     gap: 10,
   },
@@ -697,6 +703,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   exploreTile: {
+    flex: 1,
     borderRadius: 14,
     borderCurve: 'continuous',
     padding: 16,
@@ -710,12 +717,14 @@ const styles = StyleSheet.create({
   },
   exploreTitle: {
     fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '700',
     letterSpacing: -0.25,
     flexShrink: 1,
   },
   exploreSub: {
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },

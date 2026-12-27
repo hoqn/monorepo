@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Alert,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -52,9 +53,23 @@ function SettingRow({
           void Haptics.selectionAsync();
           onValueChange(next);
         }}
-        trackColor={{ false: colors.surfaceSecondary, true: colors.accent }}
+        // P1-2: 다크 모드의 accent는 거의 흰색이라 iOS 26 흰색 글래스 썸과 대비가 사라진다.
+        // 다크에서는 트랙 ON 색을 지정하지 않아 시스템 기본(초록)을 쓰고,
+        // iOS에서는 썸 색을 덮어쓰지 않아 네이티브 썸을 그대로 둔다.
+        trackColor={{
+          false: colors.surfaceSecondary,
+          true: colors.isDark ? undefined : colors.accent,
+        }}
         ios_backgroundColor={colors.surfaceSecondary}
-        thumbColor={value ? colors.onAccent : colors.isDark ? colors.text : colors.surface}
+        thumbColor={
+          Platform.OS === 'ios'
+            ? undefined
+            : value
+              ? colors.onAccent
+              : colors.isDark
+                ? colors.text
+                : colors.surface
+        }
       />
     </View>
   );
@@ -150,12 +165,16 @@ export default function SettingsScreen() {
             ]}
           >
             <View style={styles.linkLeft}>
-              <Ionicons name="logo-youtube" size={18} color={colors.accent} />
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="logo-youtube" size={18} color={colors.accent} />
+              </View>
               <Text style={[styles.linkText, { color: colors.accent }]}>
                 강도관 공식 YouTube 채널 열기
               </Text>
             </View>
-            <Ionicons name="open-outline" size={15} color={colors.textTertiary} />
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Ionicons name="open-outline" size={15} color={colors.textTertiary} />
+            </View>
           </Pressable>
         </GroupedCard>
       </GroupedSection>

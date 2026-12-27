@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { byId } from '@/data/techniques';
@@ -42,6 +40,9 @@ export default function ClipModalScreen() {
   const [noteInput, setNoteInput] = useState('');
   const [thumbErr, setThumbErr] = useState(false);
   const lastAutoFilledRef = useRef<string | null>(null);
+  const titleInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const startInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const noteInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const parsed = useMemo(() => parseYoutubeUrl(urlInput), [urlInput]);
 
@@ -93,68 +94,77 @@ export default function ClipModalScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: canvas }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View
-        collapsable={false}
-        style={[styles.header, { borderBottomColor: colors.border }]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="취소"
-          hitSlop={10}
-          pressRetentionOffset={PRESS_RETENTION_OFFSET}
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.headerBtn, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.cancelText, { color: colors.textSecondary }]}>취소</Text>
-        </Pressable>
-
-        <View style={styles.headerCenter}>
-          <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-            참고 영상 추가
-          </Text>
-          {technique && (
-            <Text style={[styles.headerSub, { color: colors.textTertiary }]} numberOfLines={1}>
-              {technique.ko}
-            </Text>
-          )}
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="저장"
-          accessibilityState={{ disabled: !canSave }}
-          disabled={!canSave}
-          hitSlop={10}
-          pressRetentionOffset={PRESS_RETENTION_OFFSET}
-          onPress={handleSave}
-          style={({ pressed }) => [
-            styles.headerBtn,
-            styles.headerBtnRight,
-            { opacity: pressed && canSave ? 0.6 : 1 },
-          ]}
-        >
-          <Text
-            style={[
-              styles.saveText,
-              { color: canSave ? colors.accent : colors.textTertiary },
-            ]}
-          >
-            저장
-          </Text>
-        </Pressable>
-      </View>
+    <View style={[styles.root, { backgroundColor: canvas }]}>
+      <Stack.Screen
+        options={{
+          headerLeft: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="취소"
+              hitSlop={10}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
+              onPress={() => router.back()}
+              style={styles.headerBtn}
+            >
+              {({ pressed }) => (
+                <Text
+                  style={[
+                    styles.cancelText,
+                    { color: colors.textSecondary, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  취소
+                </Text>
+              )}
+            </Pressable>
+          ),
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="저장"
+              accessibilityState={{ disabled: !canSave }}
+              disabled={!canSave}
+              hitSlop={10}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
+              onPress={handleSave}
+              style={[styles.headerBtn, styles.headerBtnRight]}
+            >
+              {({ pressed }) => (
+                <Text
+                  style={[
+                    styles.saveText,
+                    {
+                      color: canSave ? colors.accent : colors.textTertiary,
+                      opacity: pressed && canSave ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  저장
+                </Text>
+              )}
+            </Pressable>
+          ),
+        }}
+      />
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.body}
+        automaticallyAdjustKeyboardInsets
+        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
+        {technique && (
+          <Text
+            style={[styles.techniqueSub, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {technique.ko}
+          </Text>
+        )}
+
         {isAtLimit && (
           <View style={[styles.limitBox, { backgroundColor: colors.dangerSoft }]}>
             <Text
@@ -180,13 +190,16 @@ export default function ClipModalScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => titleInputRef.current?.focus()}
               autoFocus
             />
             {urlInput.length > 0 && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="링크 지우기"
-                hitSlop={8}
+                hitSlop={12}
+                style={styles.clearBtn}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   setUrlInput('');
@@ -235,6 +248,7 @@ export default function ClipModalScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>제목 (선택)</Text>
           <View style={[styles.inputRow, { backgroundColor: colors.surfaceSecondary }]}>
             <TextInput
+              ref={titleInputRef}
               value={titleInput}
               onChangeText={setTitleInput}
               placeholder="예: 그랜드슬램 한판, 사범님 시범"
@@ -242,6 +256,8 @@ export default function ClipModalScreen() {
               style={[styles.input, { color: colors.text }]}
               maxLength={MAX_CLIP_TITLE_LENGTH}
               returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => startInputRef.current?.focus()}
             />
           </View>
         </View>
@@ -251,6 +267,7 @@ export default function ClipModalScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>시작 시각 (선택)</Text>
           <View style={[styles.inputRow, { backgroundColor: colors.surfaceSecondary }]}>
             <TextInput
+              ref={startInputRef}
               value={startInput}
               onChangeText={setStartInput}
               placeholder="0:00 또는 초 (예: 1:23, 83)"
@@ -258,7 +275,10 @@ export default function ClipModalScreen() {
               style={[styles.input, styles.tabularInput, { color: colors.text }]}
               autoCapitalize="none"
               autoCorrect={false}
+              keyboardType="numbers-and-punctuation"
               returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => noteInputRef.current?.focus()}
             />
           </View>
           {startError && (
@@ -273,6 +293,7 @@ export default function ClipModalScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>짧은 메모 (선택)</Text>
           <View style={[styles.inputRow, { backgroundColor: colors.surfaceSecondary }]}>
             <TextInput
+              ref={noteInputRef}
               value={noteInput}
               onChangeText={setNoteInput}
               placeholder="예: 왼발 딛는 타이밍"
@@ -292,7 +313,7 @@ export default function ClipModalScreen() {
           추가한 영상은 이 기기에만 저장되며, 기술 상세 플레이어에서 0.5배속·±0.2초 이동으로 바로 분석할 수 있어요.
         </Text>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -300,36 +321,24 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.xl,
-    paddingBottom: SPACE.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   headerBtn: {
-    minWidth: 48,
+    minWidth: 44,
     minHeight: 36,
     justifyContent: 'center',
   },
   headerBtnRight: {
     alignItems: 'flex-end',
   },
-  headerCenter: {
-    flex: 1,
+  techniqueSub: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: -SPACE.xs,
+  },
+  clearBtn: {
+    minWidth: 36,
+    minHeight: 36,
     alignItems: 'center',
-    gap: 1,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.25,
-  },
-  headerSub: {
-    fontSize: 12,
-    fontWeight: '500',
+    justifyContent: 'center',
   },
   cancelText: {
     fontSize: 16,

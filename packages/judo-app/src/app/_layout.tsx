@@ -102,10 +102,17 @@ export default function RootLayout() {
             <Stack.Screen
               name="clip-modal"
               options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.72, 0.92],
-                sheetGrabberVisible: true,
-                headerShown: false,
+                presentation: 'modal',
+                // P0: formSheet + detents + 네이티브 헤더 조합은 react-native-screens ~4.31에서
+                // 본문이 그려지지 않는다. settings와 같은 modal + 네이티브 헤더로 띄운다.
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                title: '참고 영상 추가',
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                headerTintColor: colors.accent,
+                headerTitleStyle: { color: colors.text, fontWeight: '700' },
               }}
             />
             <Stack.Screen

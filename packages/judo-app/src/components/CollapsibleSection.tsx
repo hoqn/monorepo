@@ -104,7 +104,11 @@ export function CollapsibleSection({
             </Text>
           )}
         </View>
-        <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+        <Animated.View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ transform: [{ rotate: chevronRotate }] }}
+        >
           <Ionicons name="chevron-down" size={17} color={colors.textTertiary} />
         </Animated.View>
       </Pressable>

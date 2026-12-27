@@ -11,6 +11,8 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -83,6 +85,7 @@ export default function TechniqueDetailScreen() {
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
+  const { height: windowHeight } = useWindowDimensions();
   const {
     recentIds,
     isBookmarked,
@@ -109,11 +112,40 @@ export default function TechniqueDetailScreen() {
   const personalClips = useMemo(() => personal?.clips ?? [], [personal?.clips]);
 
   const [videoSource, setVideoSource] = useState<VideoSource>({ kind: 'main' });
-  const [isVideoPinned, setIsVideoPinned] = useState(true);
+  // P1-5: iPhone SE 등 세로 700pt 미만 화면은 고정 플레이어가 본문을 ~200pt로 압박하므로
+  // 기본을 '고정 해제'로 시작한다. 사용자는 언제든 고정 버튼으로 다시 고정할 수 있다.
+  const [isVideoPinned, setIsVideoPinned] = useState(() => windowHeight >= 700);
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
   const showHeaderRef = useRef(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+  // P0-2: 인라인 메모 편집 시 패널을 키보드 위로 끌어올리기 위한 레이아웃 측정값
+  const scrollBodyYRef = useRef(0);
+  const personalPanelYRef = useRef(0);
+  const noteScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 편집 진입 직전 스크롤 위치. 편집 종료 시 복원해 고정 플레이어가 즉시 다시 붙도록 한다.
+  const scrollYRef = useRef(0);
+  const preEditScrollYRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      if (noteScrollTimerRef.current) clearTimeout(noteScrollTimerRef.current);
+    },
+    [],
+  );
+
+  const scrollNotePanelIntoView = () => {
+    if (noteScrollTimerRef.current) clearTimeout(noteScrollTimerRef.current);
+    // 고정 플레이어 해제(stickyHeaderIndices 변경) 후 레이아웃이 안정된 뒤 스크롤한다.
+    noteScrollTimerRef.current = setTimeout(() => {
+      noteScrollTimerRef.current = null;
+      const panelY = scrollBodyYRef.current + personalPanelYRef.current;
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, panelY - headerOffset - SPACE.sm),
+        animated: !reducedMotion,
+      });
+    }, 80);
+  };
 
   useEffect(() => {
     // '최근 본' 레일에서 이미 목록에 있는 항목을 열 때는 순서를 0번으로 끌어올리지 않아
@@ -231,6 +263,7 @@ export default function TechniqueDetailScreen() {
   };
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollYRef.current = e.nativeEvent.contentOffset.y;
     const next = e.nativeEvent.contentOffset.y > 96;
     if (next !== showHeaderRef.current) {
       showHeaderRef.current = next;
@@ -273,14 +306,35 @@ export default function TechniqueDetailScreen() {
 
   const handleStartEditNote = () => {
     setNoteDraft(personal?.note ?? '');
+    preEditScrollYRef.current = scrollYRef.current;
     setEditingNote(true);
+    scrollNotePanelIntoView();
+  };
+
+  // 편집 종료 시 stickyHeaderIndices가 [0]으로 돌아와도 iOS는 다음 스크롤 전까지 플레이어를
+  // 다시 붙이지 않는다. 레이아웃이 안정된 뒤 편집 전 위치로 스크롤해 즉시 재고정한다.
+  const closeNoteEditor = () => {
+    Keyboard.dismiss();
+    setEditingNote(false);
+    if (!isVideoPinned) return;
+    if (noteScrollTimerRef.current) clearTimeout(noteScrollTimerRef.current);
+    noteScrollTimerRef.current = setTimeout(() => {
+      noteScrollTimerRef.current = null;
+      const target = preEditScrollYRef.current;
+      const scroller = scrollViewRef.current;
+      if (!scroller) return;
+      if (Math.abs(scrollYRef.current - target) < 1) {
+        // 같은 위치면 스크롤 이벤트가 생기지 않으므로 1pt 이동 후 되돌려 재고정을 유도한다.
+        scroller.scrollTo({ y: target + 1, animated: false });
+      }
+      scroller.scrollTo({ y: target, animated: !reducedMotion });
+    }, 80);
   };
 
   const handleSaveNote = () => {
-    Keyboard.dismiss();
     void Haptics.selectionAsync();
     setTechniqueNote(technique.id, noteDraft);
-    setEditingNote(false);
+    closeNoteEditor();
   };
 
   const handleSelectVideoSource = (next: VideoSource) => {
@@ -322,7 +376,7 @@ export default function TechniqueDetailScreen() {
                 scaleTo={0.9}
                 accessibilityRole="button"
                 accessibilityLabel="다른 기술과 비교"
-                hitSlop={8}
+                hitSlop={10}
                 onPress={handleComparePress}
                 contentStyle={styles.headerIconBtn}
               >
@@ -333,7 +387,7 @@ export default function TechniqueDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={bookmarked ? '즐겨찾기 해제' : '즐겨찾기 추가'}
                 accessibilityState={{ selected: bookmarked }}
-                hitSlop={8}
+                hitSlop={10}
                 onPress={handleToggleBookmark}
                 contentStyle={styles.headerIconBtn}
               >
@@ -354,9 +408,10 @@ export default function TechniqueDetailScreen() {
         ref={scrollViewRef}
         style={[styles.container, { backgroundColor: canvas }]}
         contentContainerStyle={styles.scrollContent}
-        stickyHeaderIndices={isVideoPinned ? [0] : []}
+        stickyHeaderIndices={isVideoPinned && !editingNote ? [0] : []}
         scrollEventThrottle={64}
         onScroll={handleScroll}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -398,7 +453,12 @@ export default function TechniqueDetailScreen() {
         </View>
 
         {/* 오픈 에디토리얼 본문 */}
-        <View style={styles.scrollBody}>
+        <View
+          style={styles.scrollBody}
+          onLayout={(e: LayoutChangeEvent) => {
+            scrollBodyYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
           {/* 통합 영상 소스 스위처 (강도관 시연 · 탈출법 · 내 참고 영상 · + 영상) */}
           {showSourceSwitcher && (
             <ScrollView
@@ -581,7 +641,9 @@ export default function TechniqueDetailScreen() {
               ]}
             >
               <View style={styles.highSafetyHeader}>
-                <Ionicons name="shield-checkmark-outline" size={17} color={colors.danger} />
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="shield-checkmark-outline" size={17} color={colors.danger} />
+                </View>
                 <Text style={[styles.highSafetyTitle, { color: colors.danger }]}>
                   안전에 주의해야 하는 기술이에요
                 </Text>
@@ -599,7 +661,12 @@ export default function TechniqueDetailScreen() {
           )}
 
           {/* 내 노트 · 연습 상태 · 참고 영상 (플랫 surfaceSecondary 패널) */}
-          <View style={[styles.personalPanel, { backgroundColor: colors.surfaceSecondary }]}>
+          <View
+            style={[styles.personalPanel, { backgroundColor: colors.surfaceSecondary }]}
+            onLayout={(e: LayoutChangeEvent) => {
+              personalPanelYRef.current = e.nativeEvent.layout.y;
+            }}
+          >
             <View style={styles.personalHeader}>
               <Text style={[styles.personalLabel, { color: colors.textSecondary }]}>내 노트</Text>
               {personal?.status && (
@@ -659,6 +726,7 @@ export default function TechniqueDetailScreen() {
                   multiline
                   textAlignVertical="top"
                   autoFocus
+                  onFocus={scrollNotePanelIntoView}
                 />
                 <View style={styles.noteEditFooter}>
                   <Text style={[styles.noteCounter, { color: colors.textTertiary }]}>
@@ -669,10 +737,7 @@ export default function TechniqueDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="메모 편집 취소"
                       hitSlop={6}
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        setEditingNote(false);
-                      }}
+                      onPress={closeNoteEditor}
                       style={({ pressed }) => [styles.noteActionBtn, { opacity: pressed ? 0.6 : 1 }]}
                     >
                       <Text style={[styles.noteCancelText, { color: colors.textSecondary }]}>
@@ -717,6 +782,7 @@ export default function TechniqueDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="내 포인트 메모 추가"
+                hitSlop={8}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={handleStartEditNote}
                 style={({ pressed }) => [
@@ -740,7 +806,7 @@ export default function TechniqueDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="참고 영상 추가"
-                  hitSlop={8}
+                  hitSlop={12}
                   pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() =>
                     router.push({ pathname: '/clip-modal', params: { techniqueId: technique.id } })
@@ -1456,6 +1522,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 36,
     paddingVertical: 4,
   },
   noteAddText: {
@@ -1488,6 +1555,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     padding: SPACE.md,
     minHeight: 76,
+    maxHeight: 120,
     fontSize: 14,
     lineHeight: 20,
   },

@@ -831,6 +831,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               <View style={[styles.statusPill, { backgroundColor: colors.surfaceSecondary }]}>
                 <Text
                   style={[styles.statusPillText, { color: colors.textSecondary }]}
+                  numberOfLines={1}
                   maxFontSizeMultiplier={1.15}
                 >
                   {badgeLabel}
@@ -1258,6 +1259,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statusPill: {
+    flexShrink: 1,
+    maxWidth: '60%',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: RADIUS.pill,

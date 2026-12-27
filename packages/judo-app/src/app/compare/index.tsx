@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -21,6 +21,7 @@ export default function CompareDetailScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
+  const { height: windowHeight } = useWindowDimensions();
 
   const items = useMemo(() => {
     const raw = (ids ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -30,7 +31,8 @@ export default function CompareDetailScreen() {
 
   const [activeId, setActiveId] = useState(items[0]?.id ?? '');
   const [partnerId, setPartnerId] = useState(items[1]?.id ?? '');
-  const [isVideoPinned, setIsVideoPinned] = useState(true);
+  // P1-5: 세로 700pt 미만(iPhone SE 등)은 고정 플레이어가 본문을 압박하므로 기본 해제.
+  const [isVideoPinned, setIsVideoPinned] = useState(() => windowHeight >= 700);
 
   useEffect(() => {
     if (items.length < 2) return;
