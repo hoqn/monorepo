@@ -10,6 +10,8 @@ import {
   trackBySlug,
 } from '@/data/tracks';
 import { featuredChains, flowFor, flowHubs } from '@/lib/flow-graph';
+import { kuzushiDirectionFor, parseKuzushiDirection } from '@/lib/kuzushi-direction';
+import { GUIDE_FILE } from '@/data/technique-guides';
 
 describe('Gokyo-no-Waza & curated learning tracks integrity', () => {
   it('maps all 29 throws across GOKYO_GROUPS with 0 missing, 0 duplicates, and 0 non-throws', () => {
@@ -201,5 +203,78 @@ describe('flow-graph deduplication, hubs, and verified multi-hop chains', () => 
         ).toContain(toId);
       }
     }
+  });
+});
+
+describe('kuzushi-direction verified 8-direction parsing', () => {
+  it('maps verified guide entry.kuzushi texts to exact compass angles without fabrication', () => {
+    const expected: ReadonlyArray<[string, number, string]> = [
+      ['seoi-nage', 0, '앞'],
+      ['ippon-seoi-nage', 0, '앞'],
+      ['seoi-otoshi', 0, '앞'],
+      ['o-goshi', 0, '앞'],
+      ['uki-goshi', 0, '앞'],
+      ['tsurikomi-goshi', 0, '앞'],
+      ['harai-goshi', 0, '앞'],
+      ['uchi-mata', 0, '앞'],
+      ['tomoe-nage', 0, '앞'],
+      ['hane-goshi', 0, '앞'],
+      ['koshi-guruma', 0, '앞'],
+      ['kata-guruma', 0, '앞'],
+      ['sumi-gaeshi', 0, '앞'],
+      ['hiza-guruma', 45, '오른앞'],
+      ['sasae-tsurikomi-ashi', 45, '오른앞'],
+      ['tai-otoshi', 45, '오른앞'],
+      ['okuri-ashi-harai', 90, '오른쪽'],
+      ['yoko-otoshi', 90, '오른쪽'],
+      ['o-soto-gari', 135, '오른뒤'],
+      ['ko-uchi-gari', 135, '오른뒤'],
+      ['o-soto-otoshi', 180, '뒤'],
+      ['ko-soto-gari', 180, '뒤'],
+      ['tani-otoshi', 180, '뒤'],
+      ['o-uchi-gari', 225, '왼뒤'],
+    ];
+
+    for (const [id, angleDeg, shortLabel] of expected) {
+      const dir = kuzushiDirectionFor(id);
+      expect(dir, `${id} should have a verified kuzushi direction`).not.toBeNull();
+      expect(dir!.angleDeg, `${id} angleDeg`).toBe(angleDeg);
+      expect(dir!.shortLabel, `${id} shortLabel`).toBe(shortLabel);
+      expect(dir!.sourceText.length).toBeGreaterThan(0);
+    }
+
+    // Timing-based throw ("방향보다 순간이에요"), grappling guides, and unguided techniques return null
+    expect(kuzushiDirectionFor('de-ashi-harai')).toBeNull();
+    expect(kuzushiDirectionFor('kesa-gatame')).toBeNull();
+    expect(kuzushiDirectionFor('yoko-shiho-gatame')).toBeNull();
+    expect(kuzushiDirectionFor('kami-shiho-gatame')).toBeNull();
+    expect(kuzushiDirectionFor('uki-otoshi')).toBeNull();
+    expect(kuzushiDirectionFor('unknown-id')).toBeNull();
+  });
+
+  it('produces only valid 8-direction compass angles (0..315 step 45) across all 49 techniques', () => {
+    const validAngles = new Set([0, 45, 90, 135, 180, 225, 270, 315]);
+    let resolvedCount = 0;
+
+    for (const tech of TECHNIQUES) {
+      const dir = kuzushiDirectionFor(tech.id);
+      if (dir === null) continue;
+      resolvedCount += 1;
+      expect(validAngles.has(dir.angleDeg), `${tech.id} angle ${dir.angleDeg}`).toBe(true);
+      const guide = GUIDE_FILE.guides.find((g) => g.techniqueId === tech.id);
+      expect(guide?.entry.kuzushi).toBe(dir.sourceText);
+    }
+
+    // Exactly 24 directional guides (25 throwing guides minus timing-only de-ashi-harai)
+    expect(resolvedCount).toBe(24);
+  });
+
+  it('parses all 8 compass directions including 왼쪽 (270) and 왼앞 (315) cleanly', () => {
+    expect(parseKuzushiDirection('왼쪽 옆.')?.angleDeg).toBe(270);
+    expect(parseKuzushiDirection('왼쪽 옆.')?.shortLabel).toBe('왼쪽');
+    expect(parseKuzushiDirection('왼쪽 앞 모서리.')?.angleDeg).toBe(315);
+    expect(parseKuzushiDirection('왼쪽 앞 모서리.')?.shortLabel).toBe('왼앞');
+    expect(parseKuzushiDirection('방향보다 순간이에요.')).toBeNull();
+    expect(parseKuzushiDirection(null)).toBeNull();
   });
 });

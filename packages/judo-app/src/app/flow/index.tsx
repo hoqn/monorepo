@@ -1,12 +1,91 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { CATEGORY_LABEL, byId } from '@/data/techniques';
+import { CATEGORY_LABEL, byId, groupOf } from '@/data/techniques';
+import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { featuredChains, flowHubs } from '@/lib/flow-graph';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { FlowFilmstripList } from '@/components/FlowFilmstrip';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+
+const HUB_THUMB_W = 72;
+const HUB_THUMB_H = Math.round((HUB_THUMB_W * 9) / 16);
+const HUB_DIVIDER_INSET = SPACE.lg + HUB_THUMB_W + SPACE.md;
+
+function HubThumbRow({
+  techniqueId,
+  totalEdges,
+  showDivider,
+  onPress,
+}: {
+  techniqueId: string;
+  totalEdges: number;
+  showDivider: boolean;
+  onPress: () => void;
+}) {
+  const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
+  const [imgErr, setImgErr] = useState(false);
+  const tech = byId(techniqueId);
+  if (!tech) return null;
+
+  const tint = groupTint(colors, groupOf(tech.category));
+
+  return (
+    <View style={{ backgroundColor: canvas }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${tech.ko}, 연결 및 되치기 ${totalEdges}개`}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+        onPress={() => {
+          void Haptics.selectionAsync();
+          onPress();
+        }}
+        style={({ pressed }) => [
+          styles.hubRow,
+          { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
+        ]}
+      >
+        <View style={[styles.hubThumb, { backgroundColor: tint.bg }]}>
+          {tech.videoId && !imgErr ? (
+            <Image
+              source={{ uri: youtubeThumbnailUrl(tech.videoId) }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              onError={() => setImgErr(true)}
+            />
+          ) : (
+            <Text style={[styles.hubKanji, { color: tint.fg }]}>{tech.kanji}</Text>
+          )}
+          <View
+            pointerEvents="none"
+            style={[styles.hubThumbBorder, { borderColor: colors.border }]}
+          />
+        </View>
+        <View style={styles.hubBody}>
+          <Text style={[styles.hubTitle, { color: colors.text }]} numberOfLines={1}>
+            {tech.ko}
+          </Text>
+          <Text style={[styles.hubSub, { color: colors.textSecondary }]} numberOfLines={1}>
+            {tech.jp} · {CATEGORY_LABEL[tech.category]}
+          </Text>
+        </View>
+        <Text style={[styles.hubCount, { color: colors.textTertiary }]}>{totalEdges}</Text>
+        <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+      </Pressable>
+      {showDivider && (
+        <View
+          style={[
+            styles.rule,
+            { backgroundColor: colors.border, marginLeft: HUB_DIVIDER_INSET },
+          ]}
+        />
+      )}
+    </View>
+  );
+}
 
 export default function FlowOverviewScreen() {
   const colors = useThemeColors();
@@ -15,7 +94,6 @@ export default function FlowOverviewScreen() {
   const hubs = useMemo(() => flowHubs(), []);
 
   const openFlow = (techniqueId: string) => {
-    void Haptics.selectionAsync();
     router.push(`/flow/${techniqueId}`);
   };
 
@@ -28,108 +106,31 @@ export default function FlowOverviewScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* 대표 연속 흐름 */}
+        {/* 대표 연속 흐름 (16:9 썸네일 필름스트립) */}
         {chains.length > 0 && (
           <View style={styles.section}>
             <Text style={[styles.overline, { color: colors.textSecondary }]}>
               대표 연속 흐름
             </Text>
-            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-              {chains.map((chain, idx) => (
-                <View key={chain.id}>
-                  <View style={styles.chainRow}>
-                    <Text
-                      style={[styles.chainTitle, { color: colors.text }]}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {chain.title}
-                    </Text>
-                    <View style={styles.chainFlowLine}>
-                      {chain.techniqueIds.map((techId, hopIdx) => {
-                        const tech = byId(techId);
-                        if (!tech) return null;
-                        return (
-                          <React.Fragment key={`${chain.id}-${techId}-${hopIdx}`}>
-                            {hopIdx > 0 && (
-                              <Text style={[styles.chainArrow, { color: colors.textTertiary }]}>
-                                →
-                              </Text>
-                            )}
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={`${tech.ko} 연결 흐름 보기`}
-                              hitSlop={6}
-                              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                              onPress={() => openFlow(tech.id)}
-                              style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}
-                            >
-                              <Text style={[styles.chainStepText, { color: colors.accent }]}>
-                                {tech.ko}
-                              </Text>
-                            </Pressable>
-                          </React.Fragment>
-                        );
-                      })}
-                    </View>
-                  </View>
-                  {idx < chains.length - 1 && (
-                    <View
-                      style={[
-                        styles.rule,
-                        { backgroundColor: colors.border, marginLeft: SPACE.lg },
-                      ]}
-                    />
-                  )}
-                </View>
-              ))}
-            </View>
+            <FlowFilmstripList chains={chains} onSelectTechnique={openFlow} />
           </View>
         )}
 
-        {/* 연결 허브 색인 */}
+        {/* 연결 허브 (72pt 16:9 썸네일 리스트) */}
         <View style={styles.section}>
           <Text style={[styles.overline, { color: colors.textSecondary }]}>
             연결 허브 ({hubs.length})
           </Text>
           <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-            {hubs.map((hub, idx) => {
-              const tech = byId(hub.techniqueId);
-              if (!tech) return null;
-
-              return (
-                <View key={hub.techniqueId}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${tech.ko}, 연결 및 되치기 ${hub.totalEdges}개`}
-                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => openFlow(tech.id)}
-                    style={({ pressed }) => [
-                      styles.hubRow,
-                      { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-                    ]}
-                  >
-                    <Text style={[styles.hubTitle, { color: colors.text }]} numberOfLines={1}>
-                      {tech.ko}
-                    </Text>
-                    <Text style={[styles.hubCat, { color: colors.textTertiary }]} numberOfLines={1}>
-                      {CATEGORY_LABEL[tech.category]}
-                    </Text>
-                    <Text style={[styles.hubCount, { color: colors.textTertiary }]}>
-                      {hub.totalEdges}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
-                  </Pressable>
-                  {idx < hubs.length - 1 && (
-                    <View
-                      style={[
-                        styles.rule,
-                        { backgroundColor: colors.border, marginLeft: SPACE.lg },
-                      ]}
-                    />
-                  )}
-                </View>
-              );
-            })}
+            {hubs.map((hub, idx) => (
+              <HubThumbRow
+                key={hub.techniqueId}
+                techniqueId={hub.techniqueId}
+                totalEdges={hub.totalEdges}
+                showDivider={idx < hubs.length - 1}
+                onPress={() => openFlow(hub.techniqueId)}
+              />
+            ))}
           </View>
         </View>
       </ScrollView>
@@ -156,47 +157,43 @@ const styles = StyleSheet.create({
   hairlineTop: {
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  chainRow: {
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md + 2,
-    gap: 6,
-  },
-  chainTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  chainFlowLine: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chainStepText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  chainArrow: {
-    fontSize: 12,
-  },
   hubRow: {
-    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
     paddingVertical: SPACE.md,
-    gap: SPACE.sm,
+    gap: SPACE.md,
+  },
+  hubThumb: {
+    width: HUB_THUMB_W,
+    height: HUB_THUMB_H,
+    borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hubThumbBorder: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  hubKanji: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  hubBody: {
+    flex: 1,
+    gap: 2,
   },
   hubTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: -0.2,
-    flexShrink: 1,
   },
-  hubCat: {
-    flex: 1,
-    fontSize: 13,
+  hubSub: {
+    fontSize: 12.5,
   },
   hubCount: {
     fontSize: 14,
