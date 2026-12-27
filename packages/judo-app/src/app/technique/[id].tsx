@@ -383,7 +383,13 @@ export default function TechniqueDetailScreen() {
               { opacity: !prevTechnique ? 0.32 : pressed ? 0.6 : 1 },
             ]}
           >
-            <Ionicons name="play-skip-back" size={17} color={colors.accent} />
+            <Ionicons
+              name="play-skip-back"
+              size={17}
+              color={colors.accent}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -446,28 +452,15 @@ export default function TechniqueDetailScreen() {
             const body = head ? stepText.slice(colonIdx + 1).trim() : stepText;
             const markTime = mark ? formatVideoTime(mark.at).replace(/\.0$/, '') : null;
             const isActive = idx === activeStepIdx;
-            return (
-              <Pressable
-                key={`${idx}-${stepText}`}
-                disabled={!mark}
-                accessibilityRole={mark ? 'button' : undefined}
-                accessibilityState={mark ? { selected: isActive } : undefined}
-                accessibilityLabel={
-                  mark && markTime
-                    ? `${idx + 1}단계${head ? ` ${head}` : ''}, 영상 ${markTime}로 이동`
-                    : undefined
-                }
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => mark && handleStepJump(mark.at)}
-                style={({ pressed }) => [
-                  styles.stepCard,
-                  {
-                    backgroundColor: colors.surfaceSecondary,
-                    borderColor: isActive ? colors.accent : 'transparent',
-                    opacity: pressed && mark ? 0.78 : 1,
-                  },
-                ]}
-              >
+            const cardStyle = [
+              styles.stepCard,
+              {
+                backgroundColor: colors.surfaceSecondary,
+                borderColor: isActive ? colors.accent : 'transparent',
+              },
+            ];
+            const cardContent = (
+              <>
                 <View style={styles.stepTop}>
                   <Text
                     style={[
@@ -488,9 +481,17 @@ export default function TechniqueDetailScreen() {
                     )}
                   </View>
                   {markTime && (
-                    <View style={[styles.timePill, { backgroundColor: colors.amberSoft }]}>
+                    <View
+                      style={[
+                        styles.timePill,
+                        { backgroundColor: isActive ? colors.accent : colors.amberSoft },
+                      ]}
+                    >
                       <Text
-                        style={[styles.timePillText, { color: colors.amber }]}
+                        style={[
+                          styles.timePillText,
+                          { color: isActive ? colors.onAccent : colors.amber },
+                        ]}
                         maxFontSizeMultiplier={1.2}
                       >
                         ▶ {markTime}
@@ -502,7 +503,27 @@ export default function TechniqueDetailScreen() {
                   text={body}
                   style={[styles.stepBody, { color: colors.textSecondary }]}
                 />
-              </Pressable>
+              </>
+            );
+            if (!mark || !markTime) {
+              return (
+                <View key={`${idx}-${stepText}`} style={cardStyle}>
+                  {cardContent}
+                </View>
+              );
+            }
+            return (
+              <ScalePressable
+                key={`${idx}-${stepText}`}
+                scaleTo={0.985}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={`${idx + 1}단계${head ? ` ${head}` : ''}, 영상 ${markTime}로 이동${isActive ? ', 재생 중' : ''}`}
+                onPress={() => handleStepJump(mark.at)}
+                contentStyle={cardStyle}
+              >
+                {cardContent}
+              </ScalePressable>
             );
           })}
         </View>
@@ -649,7 +670,15 @@ export default function TechniqueDetailScreen() {
         </Text>
         {opts.desc}
       </View>
-      {opts.target && <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />}
+      {opts.target && (
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={colors.textTertiary}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      )}
     </Pressable>
   );
 
@@ -714,15 +743,12 @@ export default function TechniqueDetailScreen() {
           <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>
             헷갈리는 기술 비교
           </Text>
-          <Pressable
+          <ScalePressable
+            scaleTo={0.98}
             accessibilityRole="button"
             accessibilityLabel="헷갈리는 기술과 나란히 비교하기"
-            pressRetentionOffset={PRESS_RETENTION_OFFSET}
             onPress={openCompare}
-            style={({ pressed }) => [
-              styles.compareCard,
-              { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-            ]}
+            contentStyle={[styles.compareCard, { backgroundColor: colors.surfaceSecondary }]}
           >
             <View style={styles.linkBody}>
               <Text style={[styles.cardTitle, { color: colors.text }]}>나란히 비교하기 ›</Text>
@@ -735,7 +761,7 @@ export default function TechniqueDetailScreen() {
                   .join(' · ')}
               </Text>
             </View>
-          </Pressable>
+          </ScalePressable>
         </View>
       )}
     </View>
@@ -765,6 +791,8 @@ export default function TechniqueDetailScreen() {
                   name={inAnyPlaylist ? 'albums' : 'albums-outline'}
                   size={21}
                   color={colors.accent}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
                 />
               </ScalePressable>
               <ScalePressable
@@ -775,7 +803,13 @@ export default function TechniqueDetailScreen() {
                 onPress={openCompare}
                 contentStyle={styles.headerIconBtn}
               >
-                <Ionicons name="git-compare-outline" size={21} color={colors.accent} />
+                <Ionicons
+                  name="git-compare-outline"
+                  size={21}
+                  color={colors.accent}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
               </ScalePressable>
               <ScalePressable
                 scaleTo={0.9}
@@ -791,6 +825,8 @@ export default function TechniqueDetailScreen() {
                     name={bookmarked ? 'bookmark' : 'bookmark-outline'}
                     size={22}
                     color={bookmarked ? colors.amber : colors.accent}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
                   />
                 </Animated.View>
               </ScalePressable>
@@ -976,7 +1012,13 @@ export default function TechniqueDetailScreen() {
               ]}
             >
               <Text style={[styles.infoRowText, { color: colors.text }]}>안전 · 참고 출처</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={colors.textTertiary}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
             </Pressable>
           )}
 

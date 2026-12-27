@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -12,12 +12,15 @@ import { buildStepCompareRows, pairDifferencesFor } from '@/lib/step-compare';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
+import { ScalePressable } from '@/components/ScalePressable';
+import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function CompareDetailScreen() {
   const { ids } = useLocalSearchParams<{ ids?: string }>();
   const colors = useThemeColors();
+  const { playlists, createPlaylist } = usePreferences();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
@@ -94,6 +97,32 @@ export default function CompareDetailScreen() {
     const currentIdx = candidates.findIndex((t) => t.id === partnerTech.id);
     const next = candidates[(currentIdx + 1) % candidates.length];
     if (next) setPartnerId(next.id);
+  };
+
+  const handleMakePlaylist = () => {
+    const pairIds = [activeTech.id, partnerTech.id];
+    const pairName = `${activeTech.ko} · ${partnerTech.ko}`;
+    const existing = playlists.find(
+      (p) =>
+        p.name === pairName ||
+        (p.techniqueIds.length === pairIds.length &&
+          p.techniqueIds.every((tid, i) => tid === pairIds[i])),
+    );
+    if (existing) {
+      router.push(`/playlist/${existing.id}`);
+      return;
+    }
+    const created = createPlaylist(pairName, pairIds);
+    if (!created) {
+      Alert.alert(
+        '연결 세트가 가득 찼어요',
+        '안 쓰는 세트를 정리한 뒤 다시 만들어 주세요.',
+        [{ text: '확인', style: 'cancel' }],
+      );
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    router.push(`/playlist/${created.id}`);
   };
 
   const extraItems = items.filter((t) => t.id !== activeTech.id && t.id !== partnerTech.id);
@@ -207,7 +236,13 @@ export default function CompareDetailScreen() {
                     >
                       상세 보기
                     </Text>
-                    <Ionicons name="chevron-forward" size={13} color={colors.accent} />
+                    <Ionicons
+                      name="chevron-forward"
+                      size={13}
+                      color={colors.accent}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
                   </Pressable>
                 </View>
               );
@@ -248,7 +283,13 @@ export default function CompareDetailScreen() {
                     </Text>
                   </View>
                   <Text style={[styles.extraActionText, { color: colors.accent }]}>대조</Text>
-                  <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color={colors.textTertiary}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
                 </Pressable>
               ))}
             </View>
@@ -308,6 +349,28 @@ export default function CompareDetailScreen() {
               ))}
             </View>
           )}
+
+          <ScalePressable
+            scaleTo={0.97}
+            accessibilityRole="button"
+            accessibilityLabel={`${activeTech.ko}, ${partnerTech.ko}로 연결 세트 만들기`}
+            onPress={handleMakePlaylist}
+            contentStyle={[styles.makeSetBtn, { backgroundColor: colors.surfaceSecondary }]}
+          >
+            <Ionicons
+              name="albums-outline"
+              size={18}
+              color={colors.accent}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+            <Text
+              style={[styles.makeSetText, { color: colors.text }]}
+              maxFontSizeMultiplier={1.3}
+            >
+              이 기술들로 연결 세트 만들기
+            </Text>
+          </ScalePressable>
 
           <Text
             style={[styles.attributionNote, { color: colors.textTertiary }]}
@@ -369,8 +432,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   diffText: {
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 15.5,
+    lineHeight: 23,
   },
   sideRow: {
     flexDirection: 'row',
@@ -484,6 +547,22 @@ const styles = StyleSheet.create({
   stepCellText: {
     fontSize: 15.5,
     lineHeight: 23,
+  },
+  makeSetBtn: {
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+  },
+  makeSetText: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   attributionNote: {
     fontSize: 11,

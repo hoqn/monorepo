@@ -153,7 +153,13 @@ export default function AddToPlaylistScreen() {
           hitSlop={10}
           style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
         >
-          <Ionicons name="close" size={18} color={colors.textSecondary} />
+          <Ionicons
+            name="close"
+            size={18}
+            color={colors.textSecondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </Pressable>
       </View>
 
@@ -195,6 +201,8 @@ export default function AddToPlaylistScreen() {
                     name={included ? 'checkmark-circle' : 'ellipse-outline'}
                     size={24}
                     color={included ? colors.accent : colors.textTertiary}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
                   />
                 </Pressable>
               );
@@ -264,23 +272,19 @@ export default function AddToPlaylistScreen() {
                 accessibilityLabel="세트 이름"
               />
             </View>
-            <Pressable
+            <ScalePressable
+              scaleTo={0.97}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canCreate }}
               disabled={!canCreate}
               onPress={handleCreate}
-              style={({ pressed }) => [
-                styles.createBtn,
-                {
-                  backgroundColor: colors.accent,
-                  opacity: !canCreate ? 0.4 : pressed ? 0.8 : 1,
-                },
-              ]}
+              style={{ opacity: !canCreate ? 0.4 : 1 }}
+              contentStyle={[styles.createBtn, { backgroundColor: colors.accent }]}
             >
               <Text style={[styles.createText, { color: colors.onAccent }]}>
                 {createOnly ? '만들기' : '만들고 담기'}
               </Text>
-            </Pressable>
+            </ScalePressable>
           </>
         )}
       </View>
@@ -294,6 +298,7 @@ export default function AddToPlaylistScreen() {
             {availableStarters.map(({ set, flow }) => (
               <ScalePressable
                 key={set.id}
+                scaleTo={0.985}
                 accessibilityRole="button"
                 accessibilityLabel={`${set.name}, ${set.techniqueIds.length}개 기술, ${set.subtitle}`}
                 accessibilityHint="이 기술들로 세트를 바로 만들어요"

@@ -225,6 +225,7 @@ export default function PlaylistDetailScreen() {
 
           <View style={styles.actionRow}>
             <ScalePressable
+              scaleTo={0.97}
               accessibilityRole="button"
               accessibilityState={{ disabled: !first }}
               disabled={!first}
@@ -244,6 +245,7 @@ export default function PlaylistDetailScreen() {
               </Text>
             </ScalePressable>
             <ScalePressable
+              scaleTo={0.97}
               accessibilityRole="button"
               accessibilityState={{ disabled: !first }}
               accessibilityHint="기술마다 연습과 휴식 시간을 재 줘요"
@@ -265,24 +267,20 @@ export default function PlaylistDetailScreen() {
             </ScalePressable>
           </View>
 
-          <Pressable
+          <ScalePressable
+            scaleTo={0.97}
             accessibilityRole="button"
             accessibilityState={{ disabled: !canAdd }}
             accessibilityLabel={canAdd ? '기술 추가' : `기술 추가, 최대 ${MAX_PLAYLIST_ITEMS}개까지`}
             disabled={!canAdd}
             onPress={handleAdd}
-            style={({ pressed }) => [
-              styles.secondaryBtn,
-              {
-                backgroundColor: colors.surfaceSecondary,
-                opacity: !canAdd ? 0.45 : pressed ? 0.76 : 1,
-              },
-            ]}
+            style={{ opacity: !canAdd ? 0.45 : 1 }}
+            contentStyle={[styles.secondaryBtn, { backgroundColor: colors.surfaceSecondary }]}
           >
             <Text style={[styles.secondaryText, { color: colors.text }]}>
               {canAdd ? '+ 기술 추가' : `최대 ${MAX_PLAYLIST_ITEMS}개까지 담을 수 있어요`}
             </Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {/* 순서 트랙 목록 */}
@@ -351,7 +349,13 @@ export default function PlaylistDetailScreen() {
                       { opacity: index === 0 ? 0.3 : pressed ? 0.6 : 1 },
                     ]}
                   >
-                    <Ionicons name="arrow-up" size={18} color={colors.accent} />
+                    <Ionicons
+                      name="arrow-up"
+                      size={18}
+                      color={colors.accent}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -365,7 +369,13 @@ export default function PlaylistDetailScreen() {
                       { opacity: index === lastIndex ? 0.3 : pressed ? 0.6 : 1 },
                     ]}
                   >
-                    <Ionicons name="arrow-down" size={18} color={colors.accent} />
+                    <Ionicons
+                      name="arrow-down"
+                      size={18}
+                      color={colors.accent}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -374,7 +384,13 @@ export default function PlaylistDetailScreen() {
                     onPress={() => handleRemove(technique.id)}
                     style={({ pressed }) => [styles.editBtn, { opacity: pressed ? 0.6 : 1 }]}
                   >
-                    <Ionicons name="close-circle" size={20} color={colors.danger} />
+                    <Ionicons
+                      name="close-circle"
+                      size={20}
+                      color={colors.danger}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
                   </Pressable>
                 </View>
               )}
