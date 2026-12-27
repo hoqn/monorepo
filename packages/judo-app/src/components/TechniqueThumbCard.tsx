@@ -1,24 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
 import { youtubeHqThumbnailUrl, youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePressScale, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { OVERLAY_PILL, RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueThumbCardProps {
   technique: Technique;
   width?: number;
-  showCoreBadge?: boolean;
+  href?: Href;
+  compact?: boolean;
 }
 
 export function TechniqueThumbCard({
   technique,
   width = 168,
-  showCoreBadge = true,
+  href,
+  compact = false,
 }: TechniqueThumbCardProps) {
   const colors = useThemeColors();
   const tint = groupTint(colors, groupOf(technique.category));
@@ -37,8 +38,10 @@ export function TechniqueThumbCard({
         : youtubeThumbnailUrl(technique.videoId)
       : null;
 
+  const targetHref: Href = href ?? `/technique/${technique.id}`;
+
   return (
-    <Link href={`/technique/${technique.id}`} asChild>
+    <Link href={targetHref} asChild>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
@@ -51,61 +54,59 @@ export function TechniqueThumbCard({
         onPressOut={onPressOut}
         onPress={() => void Haptics.selectionAsync()}
       >
-        <Animated.View style={{ transform: [{ scale }] }}>
+        <Animated.View style={[styles.root, { transform: [{ scale }] }]}>
           <Link.AppleZoom>
             <View
               collapsable={false}
               style={StyleSheet.flatten([
-                styles.card,
+                styles.thumbFrame,
                 {
                   width,
-                  backgroundColor: colors.surface,
+                  height: thumbHeight,
+                  backgroundColor: tint.bg,
                 },
               ])}
             >
-              <View
-                style={[styles.thumbBox, { width, height: thumbHeight, backgroundColor: tint.bg }]}
-              >
-                {thumbUri ? (
-                  <Image
-                    source={{ uri: thumbUri }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
-                    onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
-                  />
-                ) : (
-                  <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
-                )}
-                {showCoreBadge && technique.isCore && (
-                  <View style={styles.corePill}>
-                    <Text style={styles.corePillText} maxFontSizeMultiplier={1.15}>
-                      입문
-                    </Text>
-                  </View>
-                )}
-                {technique.videoId && (
-                  <View style={styles.playBadge}>
-                    <Ionicons name="play" size={12} color={OVERLAY_PILL.fg} />
-                  </View>
-                )}
-              </View>
-              <View style={styles.body}>
-                <Text style={[styles.catLabel, { color: tint.fg }]} numberOfLines={1}>
-                  {CATEGORY_LABEL[technique.category]}
-                </Text>
-                <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                  {technique.ko}
-                </Text>
-                <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {technique.jp} · {technique.kanji}
-                </Text>
-              </View>
+              {thumbUri ? (
+                <Image
+                  source={{ uri: thumbUri }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  onError={() => setThumbStage((prev) => (prev === 'hd' ? 'mq' : 'failed'))}
+                />
+              ) : (
+                <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
+              )}
               <View
                 pointerEvents="none"
                 style={[styles.cardBorder, { borderColor: colors.border }]}
               />
             </View>
           </Link.AppleZoom>
+
+          <View style={compact ? styles.metaCompact : styles.meta}>
+            <View style={styles.titleRow}>
+              <Text
+                style={[compact ? styles.titleCompact : styles.title, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {technique.ko}
+              </Text>
+              {technique.isForbidden && (
+                <View style={[styles.dangerPill, { backgroundColor: colors.dangerSoft }]}>
+                  <Text
+                    style={[styles.dangerPillText, { color: colors.danger }]}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    금지
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+              {technique.jp} · {CATEGORY_LABEL[technique.category]}
+            </Text>
+          </View>
         </Animated.View>
       </Pressable>
     </Link>
@@ -113,70 +114,65 @@ export function TechniqueThumbCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.lg,
+  root: {
+    gap: 7,
+  },
+  thumbFrame: {
+    borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardBorder: {
     ...StyleSheet.absoluteFill,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  thumbBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
   },
   kanjiFallback: {
     fontSize: 22,
     fontWeight: '700',
     opacity: 0.85,
   },
-  corePill: {
-    position: 'absolute',
-    left: 8,
-    top: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    backgroundColor: OVERLAY_PILL.badgeBg,
+  meta: {
+    gap: 2,
+    paddingHorizontal: 1,
   },
-  corePillText: {
-    color: OVERLAY_PILL.fg,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+  metaCompact: {
+    gap: 1,
+    paddingHorizontal: 1,
   },
-  playBadge: {
-    position: 'absolute',
-    right: 8,
-    bottom: 8,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: OVERLAY_PILL.playBg,
+  titleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 1.5,
-  },
-  body: {
-    paddingHorizontal: SPACE.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    gap: 3,
-  },
-  catLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    gap: 5,
   },
   title: {
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: -0.25,
+    flexShrink: 1,
+  },
+  titleCompact: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  dangerPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 5,
+    borderCurve: 'continuous',
+  },
+  dangerPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   sub: {
     fontSize: 12,
+    lineHeight: 16,
   },
 });

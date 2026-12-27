@@ -38,13 +38,15 @@ const VIDEO_SWITCH_OPTIONS = [
 ];
 
 export default function TechniqueDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
-  const { isBookmarked, toggleBookmark, recordRecent } = usePreferences();
+  const { recentIds, isBookmarked, toggleBookmark, recordRecent } = usePreferences();
+  const recentIdsRef = useRef(recentIds);
+  recentIdsRef.current = recentIds;
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
@@ -61,10 +63,17 @@ export default function TechniqueDetailScreen() {
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
 
   useEffect(() => {
-    if (technique) recordRecent(technique.id);
+    // '최근 본' 레일에서 이미 목록에 있는 항목을 열 때는 순서를 0번으로 끌어올리지 않아
+    // AppleZoom 진입·복귀 시 카드의 공간 일관성(원래 위치)을 유지한다.
+    if (technique) {
+      const keepRecentPosition = from === 'recent' && recentIdsRef.current.includes(technique.id);
+      if (!keepRecentPosition) {
+        recordRecent(technique.id);
+      }
+    }
     setVideoMode('main');
     setShowHeaderTitle(false);
-  }, [technique, recordRecent]);
+  }, [technique, from, recordRecent]);
 
   const activeVideoId =
     videoMode === 'escape' && technique?.escapeVideoId
