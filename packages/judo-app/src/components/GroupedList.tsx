@@ -1,17 +1,11 @@
 import React from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
-  type AccessibilityRole,
-  type AccessibilityState,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
-import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 interface GroupedSectionProps {
@@ -112,108 +106,6 @@ export function GroupedDivider({ insetLeft = SPACE.lg }: GroupedDividerProps) {
   );
 }
 
-interface GroupedRowProps {
-  leading?: React.ReactNode;
-  title: string;
-  subtitle?: string;
-  trailing?: React.ReactNode;
-  count?: number | string;
-  chevron?: boolean;
-  onPress?: () => void;
-  haptic?: boolean;
-  disabled?: boolean;
-  accessibilityRole?: AccessibilityRole;
-  accessibilityLabel?: string;
-  accessibilityState?: AccessibilityState;
-  titleNumberOfLines?: number;
-  subtitleNumberOfLines?: number;
-  style?: StyleProp<ViewStyle>;
-}
-
-/**
- * 즉각 포인터 다운 하이라이트와 일관된 광학 리듬을 제공하는 Grouped Inset 행.
- */
-export function GroupedRow({
-  leading,
-  title,
-  subtitle,
-  trailing,
-  count,
-  chevron,
-  onPress,
-  haptic = true,
-  disabled = false,
-  accessibilityRole,
-  accessibilityLabel,
-  accessibilityState,
-  titleNumberOfLines = 1,
-  subtitleNumberOfLines = 1,
-  style,
-}: GroupedRowProps) {
-  const colors = useThemeColors();
-  const showChevron = chevron ?? Boolean(onPress);
-
-  const content = (
-    <>
-      {leading}
-      <View style={styles.rowBody}>
-        <Text
-          style={[styles.rowTitle, { color: colors.text }]}
-          numberOfLines={titleNumberOfLines}
-          lineBreakStrategyIOS="hangul-word"
-        >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text
-            style={[styles.rowSub, { color: colors.textSecondary }]}
-            numberOfLines={subtitleNumberOfLines}
-            lineBreakStrategyIOS="hangul-word"
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {trailing}
-      {(typeof count === 'number' || typeof count === 'string') && (
-        <Text style={[styles.rowCount, { color: colors.textTertiary }]}>{count}</Text>
-      )}
-      {showChevron && (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-      )}
-    </>
-  );
-
-  if (!onPress) {
-    return (
-      <View style={[styles.row, { backgroundColor: colors.surface }, style]}>
-        {content}
-      </View>
-    );
-  }
-
-  return (
-    <Pressable
-      disabled={disabled}
-      accessibilityRole={accessibilityRole ?? 'button'}
-      accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={accessibilityState ?? (disabled ? { disabled: true } : undefined)}
-      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-      onPress={() => {
-        if (haptic) void Haptics.selectionAsync();
-        onPress();
-      }}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: pressed && !disabled ? colors.surfaceSecondary : colors.surface },
-        style,
-      ]}
-    >
-      {content}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   section: {
     gap: 0,
@@ -250,32 +142,5 @@ const styles = StyleSheet.create({
   },
   dividerLine: {
     height: StyleSheet.hairlineWidth,
-  },
-  row: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
-    gap: SPACE.md,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-  },
-  rowSub: {
-    fontSize: 12.5,
-    lineHeight: 17,
-  },
-  rowCount: {
-    fontSize: 14,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 0.1,
   },
 });

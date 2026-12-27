@@ -29,6 +29,7 @@ export function TechniqueRow({
   compact = false,
 }: TechniqueRowProps) {
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const tint = groupTint(colors, groupOf(technique.category));
   const [imgErr, setImgErr] = useState(false);
 
@@ -48,12 +49,12 @@ export function TechniqueRow({
   const dividerInset = SPACE.lg + thumbW + SPACE.md;
 
   const renderContent = (pressed: boolean) => (
-    <View style={{ backgroundColor: colors.surface }}>
+    <View style={{ backgroundColor: canvas }}>
       <View
         style={StyleSheet.flatten([
           styles.row,
           {
-            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+            backgroundColor: pressed ? colors.surfaceSecondary : canvas,
           },
         ])}
       >
@@ -75,16 +76,6 @@ export function TechniqueRow({
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
               {technique.ko}
             </Text>
-            {technique.isCore && (
-              <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-                <Text
-                  style={[styles.badgeText, { color: colors.accent }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  입문
-                </Text>
-              </View>
-            )}
             {technique.isForbidden && (
               <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
                 <Text
@@ -98,6 +89,7 @@ export function TechniqueRow({
           </View>
           <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
             {technique.jp} · {CATEGORY_LABEL[technique.category]}
+            {technique.isCore ? ' · 입문' : ''}
           </Text>
           {summary && (
             <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
@@ -106,7 +98,7 @@ export function TechniqueRow({
           )}
         </View>
 
-        {rightElement ?? <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />}
+        {rightElement ?? <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />}
       </View>
       {showDivider && (
         <View

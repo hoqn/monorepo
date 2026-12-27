@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { SPACE, useThemeColors } from '@/theme/colors';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -37,7 +37,6 @@ const COLLAPSE_LAYOUT_CONFIG = {
 interface CollapsibleSectionProps {
   title: string;
   count?: number;
-  icon?: keyof typeof Ionicons.glyphMap;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }
@@ -45,7 +44,6 @@ interface CollapsibleSectionProps {
 export function CollapsibleSection({
   title,
   count,
-  icon,
   defaultOpen = false,
   children,
 }: CollapsibleSectionProps) {
@@ -84,15 +82,7 @@ export function CollapsibleSection({
   });
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-        },
-      ]}
-    >
+    <View style={[styles.section, { borderTopColor: colors.border }]}>
       <Pressable
         onPress={toggle}
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
@@ -104,40 +94,32 @@ export function CollapsibleSection({
         ]}
       >
         <View style={styles.headerLeft}>
-          {icon && <Ionicons name={icon} size={18} color={colors.accent} />}
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           {typeof count === 'number' && (
-            <View style={[styles.countBadge, { backgroundColor: colors.surfaceSecondary }]}>
-              <Text
-                style={[styles.countText, { color: colors.textSecondary }]}
-                maxFontSizeMultiplier={1.15}
-              >
-                {count}
-              </Text>
-            </View>
+            <Text
+              style={[styles.countText, { color: colors.textTertiary }]}
+              maxFontSizeMultiplier={1.15}
+            >
+              {count}
+            </Text>
           )}
         </View>
         <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-          <Ionicons name="chevron-down" size={18} color={colors.textTertiary} />
+          <Ionicons name="chevron-down" size={17} color={colors.textTertiary} />
         </Animated.View>
       </Pressable>
-      {open && (
-        <View style={[styles.body, { borderTopColor: colors.border }]}>{children}</View>
-      )}
+      {open && <View style={styles.body}>{children}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  section: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   header: {
     minHeight: 52,
-    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -146,27 +128,23 @@ const styles = StyleSheet.create({
   headerLeft: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: SPACE.sm,
   },
   title: {
     flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
-  },
-  countBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
+    letterSpacing: -0.2,
   },
   countText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   body: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    padding: SPACE.lg,
+    paddingTop: SPACE.xs,
+    paddingBottom: SPACE.lg,
     gap: SPACE.md,
   },
 });

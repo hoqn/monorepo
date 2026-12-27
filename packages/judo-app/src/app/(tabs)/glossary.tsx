@@ -16,7 +16,6 @@ import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL, type TermCategory } from '@/data/glossary-types';
 import { searchTerms } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { GroupedCard, GroupedDivider } from '@/components/GroupedList';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
@@ -33,6 +32,7 @@ const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
 
 export default function GlossaryScreen() {
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const [termQuery, setTermQuery] = useState('');
   const [termCat, setTermCat] = useState<'all' | TermCategory>('all');
 
@@ -43,28 +43,21 @@ export default function GlossaryScreen() {
   }, [termQuery, termCat]);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.largeTitle, { color: colors.text }]}>용어</Text>
-        <Text style={[styles.countMeta, { color: colors.textSecondary }]}>
-          {TERMS.length}개 용어
-        </Text>
       </View>
 
       <View style={styles.controls}>
-        <View
-          style={[
-            styles.searchBox,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
+        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
           <Ionicons name="search" size={16} color={colors.textTertiary} />
           <TextInput
             value={termQuery}
             onChangeText={setTermQuery}
-            placeholder="용어 검색 (예: 구즈시, 누르기, 한판)"
+            placeholder={`${TERMS.length}개 용어 검색`}
             placeholderTextColor={colors.textTertiary}
             style={[styles.searchInput, { color: colors.text }]}
+            returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
           />
@@ -83,43 +76,51 @@ export default function GlossaryScreen() {
           )}
         </View>
 
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
-          {TERM_CAT_FILTER.map((item) => {
-            const active = item.value === termCat;
-            return (
-              <Pressable
-                key={item.value}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setTermCat(item.value);
-                }}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? colors.accent : colors.surface,
-                    borderColor: active ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    { color: active ? colors.onAccent : colors.textSecondary },
-                  ]}
-                  maxFontSizeMultiplier={1.2}
+        {/* 보더리스 에디토리얼 카테고리 텍스트 탭 바 */}
+        <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabRow}
+          >
+            {TERM_CAT_FILTER.map((item) => {
+              const active = item.value === termCat;
+              return (
+                <Pressable
+                  key={item.value}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setTermCat(item.value);
+                  }}
+                  style={styles.tabItem}
                 >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      {
+                        color: active ? colors.text : colors.textTertiary,
+                        fontWeight: active ? '700' : '500',
+                      },
+                    ]}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {item.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.tabIndicator,
+                      { backgroundColor: active ? colors.accent : 'transparent' },
+                    ]}
+                  />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       <ScrollView
@@ -129,68 +130,71 @@ export default function GlossaryScreen() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <GroupedCard>
-          {filteredTerms.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                조건에 맞는 용어가 없어요
-              </Text>
-            </View>
-          ) : (
-            filteredTerms.map((term, idx) => (
-              <React.Fragment key={term.id}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    void Haptics.selectionAsync();
-                    router.push(`/term/${term.id}`);
-                  }}
-                  style={({ pressed }) => [
-                    styles.termRow,
-                    {
-                      backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                    },
-                  ]}
-                >
-                  <View style={styles.termMain}>
-                    <View style={styles.termTop}>
-                      <Text
-                        style={[styles.termName, { color: colors.text }]}
-                        numberOfLines={2}
-                        lineBreakStrategyIOS="hangul-word"
-                      >
-                        {term.term}
-                      </Text>
-                      {(term.japanese || term.romaji) && (
-                        <Text
-                          style={[styles.termMeta, { color: colors.textTertiary }]}
-                          numberOfLines={1}
-                        >
-                          {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
-                        </Text>
-                      )}
-                    </View>
+        {filteredTerms.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              조건에 맞는 용어가 없어요
+            </Text>
+          </View>
+        ) : (
+          filteredTerms.map((term, idx) => (
+            <View key={term.id}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  void Haptics.selectionAsync();
+                  router.push(`/term/${term.id}`);
+                }}
+                style={({ pressed }) => [
+                  styles.termRow,
+                  { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
+                ]}
+              >
+                <View style={styles.termMain}>
+                  <View style={styles.termTop}>
                     <Text
-                      style={[styles.termDef, { color: colors.textSecondary }]}
-                      numberOfLines={1}
+                      style={[styles.termName, { color: colors.text }]}
+                      numberOfLines={2}
                       lineBreakStrategyIOS="hangul-word"
                     >
-                      {term.shortDefinition}
+                      {term.term}
                     </Text>
-                    <Text style={[styles.termCat, { color: colors.textTertiary }]}>
-                      {TERM_CATEGORY_LABEL[term.category]}
-                    </Text>
+                    {(term.japanese || term.romaji) && (
+                      <Text
+                        style={[styles.termMeta, { color: colors.textTertiary }]}
+                        numberOfLines={1}
+                      >
+                        {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
+                      </Text>
+                    )}
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                </Pressable>
-                {idx < filteredTerms.length - 1 && <GroupedDivider insetLeft={SPACE.lg} />}
-              </React.Fragment>
-            ))
-          )}
-        </GroupedCard>
+                  <Text
+                    style={[styles.termDef, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                    lineBreakStrategyIOS="hangul-word"
+                  >
+                    {term.shortDefinition}
+                  </Text>
+                  <Text style={[styles.termCat, { color: colors.textTertiary }]}>
+                    {TERM_CATEGORY_LABEL[term.category]}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+              </Pressable>
+              {idx < filteredTerms.length - 1 && (
+                <View
+                  style={[
+                    styles.rule,
+                    { backgroundColor: colors.border, marginLeft: SPACE.lg },
+                  ]}
+                />
+              )}
+            </View>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,70 +208,68 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
     paddingBottom: SPACE.sm,
-    gap: 2,
   },
   largeTitle: {
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '800',
-    letterSpacing: -0.6,
-  },
-  countMeta: {
-    fontSize: 13,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.8,
   },
   controls: {
     gap: SPACE.sm,
-    paddingBottom: SPACE.sm,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: SPACE.lg,
-    height: 40,
+    height: 38,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
     paddingHorizontal: SPACE.md,
     gap: SPACE.sm,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     paddingVertical: 0,
   },
-  chipRow: {
+  tabBarWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabRow: {
     paddingHorizontal: SPACE.lg,
-    gap: SPACE.sm,
+    gap: SPACE.lg,
   },
-  filterChip: {
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+  tabItem: {
+    paddingTop: SPACE.xs + 2,
+    paddingBottom: SPACE.sm + 2,
+    position: 'relative',
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '600',
+  tabLabel: {
+    fontSize: 14,
+  },
+  tabIndicator: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    borderRadius: 1,
   },
   scroll: {
-    paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.xs,
     paddingBottom: 110,
   },
   termRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
+    paddingVertical: SPACE.md + 2,
     gap: SPACE.sm,
   },
   termMain: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   termTop: {
     flexDirection: 'row',
@@ -278,20 +280,24 @@ const styles = StyleSheet.create({
   termName: {
     fontSize: 16,
     fontWeight: '700',
+    letterSpacing: -0.2,
     flexShrink: 1,
   },
   termMeta: {
-    fontSize: 12,
+    fontSize: 12.5,
     flexShrink: 1,
   },
   termDef: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   termCat: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '500',
     marginTop: 1,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
   },
   emptyBox: {
     padding: SPACE.xxl,

@@ -2,15 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { GlossedText } from '@/components/GlossedText';
-import { GroupedCard, GroupedDivider } from '@/components/GroupedList';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
-
-const SEG_DIVIDER_INSET = SPACE.lg + 24 + SPACE.md;
+import { SPACE, useThemeColors } from '@/theme/colors';
 
 const FUNDAMENTAL_OPTIONS = [
   { value: 'ukemi', label: '낙법' },
@@ -21,6 +17,7 @@ const FUNDAMENTAL_OPTIONS = [
 export default function BasicsScreen() {
   const { fundamentalId } = useLocalSearchParams<{ fundamentalId?: string }>();
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const [selectedId, setSelectedId] = useState(
     fundamentalId && FUNDAMENTALS.some((f) => f.id === fundamentalId)
       ? fundamentalId
@@ -39,7 +36,7 @@ export default function BasicsScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.largeTitle, { color: colors.text }]}>기초</Text>
         <SegmentedControl
@@ -78,51 +75,51 @@ export default function BasicsScreen() {
             />
           </View>
 
-          <GroupedCard>
+          {/* 동작 단계 (순수 타이포그래피 01/02/03 + 헤어라인 구분선) */}
+          <View style={[styles.segList, { borderTopColor: colors.border }]}>
             {selectedFundamental.segments.map((seg, idx) => (
-              <React.Fragment key={seg.koreanName}>
-                <View style={styles.segRow}>
-                  <View style={[styles.segNum, { backgroundColor: colors.accentSoft }]}>
-                    <Text style={[styles.segNumText, { color: colors.accent }]}>{idx + 1}</Text>
+              <View
+                key={seg.koreanName}
+                style={[
+                  styles.segRow,
+                  idx < selectedFundamental.segments.length - 1 && {
+                    borderBottomColor: colors.border,
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                  },
+                ]}
+              >
+                <Text style={[styles.segNum, { color: colors.textTertiary }]}>
+                  {String(idx + 1).padStart(2, '0')}
+                </Text>
+                <View style={styles.segBody}>
+                  <View style={styles.segHead}>
+                    <Text style={[styles.segTitle, { color: colors.text }]}>
+                      {seg.koreanName}
+                    </Text>
+                    <Text style={[styles.segRomaji, { color: colors.textTertiary }]}>
+                      {seg.romaji}
+                    </Text>
                   </View>
-                  <View style={styles.segBody}>
-                    <View style={styles.segHead}>
-                      <Text style={[styles.segTitle, { color: colors.text }]}>{seg.koreanName}</Text>
-                      <Text style={[styles.segRomaji, { color: colors.textTertiary }]}>
-                        {seg.romaji}
-                      </Text>
-                    </View>
-                    <GlossedText
-                      text={seg.note}
-                      style={[styles.segNote, { color: colors.textSecondary }]}
-                    />
-                  </View>
+                  <GlossedText
+                    text={seg.note}
+                    style={[styles.segNote, { color: colors.textSecondary }]}
+                  />
                 </View>
-                {idx < selectedFundamental.segments.length - 1 && (
-                  <GroupedDivider insetLeft={SEG_DIVIDER_INSET} />
-                )}
-              </React.Fragment>
-            ))}
-          </GroupedCard>
-
-          {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
-            <View
-              style={[
-                styles.tipsCard,
-                { backgroundColor: colors.amberSoft, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.tipsHeader}>
-                <Ionicons name="bulb-outline" size={16} color={colors.amber} />
-                <Text style={[styles.tipsTitle, { color: colors.amber }]}>기억할 점</Text>
               </View>
+            ))}
+          </View>
+
+          {/* 기억할 점 (에디토리얼 좌측 앰버 액센트 바) */}
+          {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
+            <View style={[styles.tipsBlock, { borderLeftColor: colors.amber }]}>
+              <Text style={[styles.tipsTitle, { color: colors.amber }]}>기억할 점</Text>
               {selectedFundamental.tips.map((tip) => (
                 <Text
                   key={tip}
                   style={[styles.tipItem, { color: colors.text }]}
                   lineBreakStrategyIOS="hangul-word"
                 >
-                  • {tip}
+                  {tip}
                 </Text>
               ))}
             </View>
@@ -144,61 +141,59 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
   },
   largeTitle: {
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '800',
-    letterSpacing: -0.6,
+    letterSpacing: -0.8,
   },
   scroll: {
     paddingBottom: 110,
-    gap: SPACE.lg,
+    gap: SPACE.xl,
   },
   playerWrap: {
     paddingHorizontal: SPACE.lg,
   },
   content: {
     paddingHorizontal: SPACE.lg,
-    gap: SPACE.lg,
+    gap: SPACE.xl,
   },
   fTitleBlock: {
     gap: 4,
   },
   fTitle: {
     fontSize: 22,
+    lineHeight: 28,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   fSub: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '500',
   },
   fDesc: {
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 4,
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 6,
+  },
+  segList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   segRow: {
     flexDirection: 'row',
-    padding: SPACE.lg,
+    paddingVertical: SPACE.md + 2,
     gap: SPACE.md,
     alignItems: 'flex-start',
   },
   segNum: {
     width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  segNumText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    paddingTop: 2,
   },
   segBody: {
     flex: 1,
-    gap: 3,
+    gap: 4,
   },
   segHead: {
     flexDirection: 'row',
@@ -207,35 +202,30 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   segTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   segRomaji: {
-    fontSize: 12,
+    fontSize: 12.5,
   },
   segNote: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 21,
   },
-  tipsCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    padding: SPACE.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: SPACE.xs,
-  },
-  tipsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
+  tipsBlock: {
+    borderLeftWidth: 2.5,
+    paddingLeft: SPACE.md + 2,
+    paddingVertical: 2,
+    gap: SPACE.sm,
   },
   tipsTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
+    letterSpacing: 0.15,
   },
   tipItem: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
   },
 });

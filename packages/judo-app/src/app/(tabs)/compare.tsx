@@ -10,12 +10,12 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function CompareTabScreen() {
   const colors = useThemeColors();
+  const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
   const { compareSlots, swapCompareSlots, clearCompareSlot } = usePreferences();
   const swapSpin = useRef(new Animated.Value(0)).current;
@@ -68,51 +68,33 @@ export default function CompareTabScreen() {
   });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={[styles.largeTitle, { color: colors.text }]}>비교</Text>
-        <Text
-          style={[styles.subtitle, { color: colors.textSecondary }]}
-          lineBreakStrategyIOS="hangul-word"
-        >
-          비슷한 두 기술의 차이를 영상과 단계로 나란히 봐요
-        </Text>
-      </View>
-
+    <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
       >
-        {/* 직접 비교하기 카드 */}
-        <View
-          style={[
-            styles.pickerCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.cardLabel, { color: colors.textSecondary }]}>직접 비교하기</Text>
+        <View style={styles.header}>
+          <Text style={[styles.largeTitle, { color: colors.text }]}>비교</Text>
+        </View>
+
+        {/* 미니멀 A ↔ B 대조 영역 (외곽 카드 박스 없이 직접 배치) */}
+        <View style={styles.pickerSection}>
           <View style={styles.slotRow}>
-            <View
-              style={[
-                styles.slotWrap,
-                {
-                  backgroundColor: colors.bg,
-                  borderColor: techA ? colors.accent : colors.border,
-                },
-              ]}
-            >
+            <View style={[styles.slotWrap, { backgroundColor: colors.surfaceSecondary }]}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={techA ? `기술 A: ${techA.ko}, 변경` : '기술 A 고르기'}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openPicker('a')}
-                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
+                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.72 : 1 }]}
               >
-                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 A</Text>
+                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>A</Text>
                 <Text
                   style={[styles.slotTitle, { color: techA ? colors.text : colors.textSecondary }]}
                   numberOfLines={1}
                 >
-                  {techA ? techA.ko : '고르기'}
+                  {techA ? techA.ko : '기술 고르기'}
                 </Text>
               </Pressable>
               {techA && (
@@ -135,43 +117,31 @@ export default function CompareTabScreen() {
               disabled={!canSwap}
               onPress={handleSwap}
               hitSlop={6}
-              contentStyle={[
-                styles.swapBtn,
-                {
-                  backgroundColor: colors.surfaceSecondary,
-                  opacity: canSwap ? 1 : 0.4,
-                },
-              ]}
+              contentStyle={[styles.swapBtn, { opacity: canSwap ? 1 : 0.35 }]}
             >
               <Animated.View style={{ transform: [{ rotate: swapRotate }] }}>
                 <Ionicons
                   name="swap-horizontal"
-                  size={18}
+                  size={19}
                   color={canSwap ? colors.text : colors.textTertiary}
                 />
               </Animated.View>
             </ScalePressable>
 
-            <View
-              style={[
-                styles.slotWrap,
-                {
-                  backgroundColor: colors.bg,
-                  borderColor: techB ? colors.accent : colors.border,
-                },
-              ]}
-            >
+            <View style={[styles.slotWrap, { backgroundColor: colors.surfaceSecondary }]}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={techB ? `기술 B: ${techB.ko}, 변경` : '기술 B 고르기'}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openPicker('b')}
-                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.78 : 1 }]}
+                style={({ pressed }) => [styles.slotBtn, { opacity: pressed ? 0.72 : 1 }]}
               >
-                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>기술 B</Text>
+                <Text style={[styles.slotHint, { color: colors.textTertiary }]}>B</Text>
                 <Text
                   style={[styles.slotTitle, { color: techB ? colors.text : colors.textSecondary }]}
                   numberOfLines={1}
                 >
-                  {techB ? techB.ko : '고르기'}
+                  {techB ? techB.ko : '기술 고르기'}
                 </Text>
               </Pressable>
               {techB && (
@@ -190,6 +160,8 @@ export default function CompareTabScreen() {
 
           <ScalePressable
             scaleTo={0.97}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canCompare }}
             disabled={!canCompare}
             onPress={() => techA && techB && openCompare([techA.id, techB.id])}
             contentStyle={[
@@ -209,9 +181,12 @@ export default function CompareTabScreen() {
           </ScalePressable>
         </View>
 
-        {/* 자주 헷갈리는 기술 (단일 Grouped Inset 카드 4행) */}
-        <GroupedSection title="자주 헷갈리는 기술">
-          <GroupedCard>
+        {/* 자주 헷갈리는 기술 (canvas 위 헤어라인 리스트) */}
+        <View style={styles.listSection}>
+          <Text style={[styles.overline, { color: colors.textSecondary }]}>
+            자주 헷갈리는 기술
+          </Text>
+          <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
             {CONFUSABLES.map((group, idx) => {
               const title = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
               const firstDiff = group.differences[0]?.text
@@ -219,7 +194,7 @@ export default function CompareTabScreen() {
                 : '';
 
               return (
-                <React.Fragment key={group.ids.join('-')}>
+                <View key={group.ids.join('-')}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${title} 나란히 비교하기`}
@@ -227,9 +202,7 @@ export default function CompareTabScreen() {
                     onPress={() => openCompare(group.ids)}
                     style={({ pressed }) => [
                       styles.groupRow,
-                      {
-                        backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                      },
+                      { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
                     ]}
                   >
                     <View style={styles.groupRowBody}>
@@ -250,14 +223,21 @@ export default function CompareTabScreen() {
                         </Text>
                       )}
                     </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                    <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
                   </Pressable>
-                  {idx < CONFUSABLES.length - 1 && <GroupedDivider insetLeft={SPACE.lg} />}
-                </React.Fragment>
+                  {idx < CONFUSABLES.length - 1 && (
+                    <View
+                      style={[
+                        styles.rule,
+                        { backgroundColor: colors.border, marginLeft: SPACE.lg },
+                      ]}
+                    />
+                  )}
+                </View>
               );
             })}
-          </GroupedCard>
-        </GroupedSection>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -267,48 +247,34 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
+  scroll: {
+    paddingTop: SPACE.xs,
+    paddingBottom: 110,
+    gap: SPACE.xxl,
+  },
   header: {
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.sm,
-    paddingBottom: SPACE.md,
-    gap: 4,
   },
   largeTitle: {
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '800',
-    letterSpacing: -0.6,
+    letterSpacing: -0.8,
   },
-  subtitle: {
-    fontSize: 14,
-  },
-  scroll: {
+  pickerSection: {
     paddingHorizontal: SPACE.lg,
-    paddingBottom: 110,
-    gap: SPACE.xl,
-  },
-  pickerCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    padding: SPACE.lg,
-    borderWidth: StyleSheet.hairlineWidth,
     gap: SPACE.md,
-  },
-  cardLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.15,
   },
   slotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.sm,
+    gap: SPACE.xs + 2,
   },
   slotWrap: {
     flex: 1,
     borderRadius: RADIUS.md,
     borderCurve: 'continuous',
-    borderWidth: 1,
     position: 'relative',
   },
   slotBtn: {
@@ -323,19 +289,20 @@ const styles = StyleSheet.create({
     right: 8,
   },
   swapBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
   slotHint: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   slotTitle: {
     fontSize: 15,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   ctaBtn: {
     minHeight: 46,
@@ -350,11 +317,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
+  listSection: {
+    gap: SPACE.sm,
+  },
+  overline: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.15,
+    paddingHorizontal: SPACE.lg,
+  },
+  hairlineTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md + 2,
+    paddingVertical: SPACE.md + 3,
     gap: SPACE.md,
   },
   groupRowBody: {
@@ -362,12 +341,15 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   groupTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   },
   groupDiff: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
   },
 });
