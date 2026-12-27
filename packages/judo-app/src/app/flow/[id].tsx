@@ -9,6 +9,7 @@ import { flowFor } from '@/lib/flow-graph';
 import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { GlossedText } from '@/components/GlossedText';
+import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
@@ -31,6 +32,19 @@ export default function TechniqueFlowScreen() {
   }
 
   const tint = groupTint(colors, groupOf(technique.category));
+  const statParts: string[] = [];
+  if (flow.outgoingCombinations.length > 0) {
+    statParts.push(`이어지는 연결 ${flow.outgoingCombinations.length}`);
+  }
+  if (flow.incomingCombinations.length > 0) {
+    statParts.push(`들어오는 연결 ${flow.incomingCombinations.length}`);
+  }
+  if (flow.counteredBy.length > 0) {
+    statParts.push(`되치기 ${flow.counteredBy.length}`);
+  }
+  if (flow.countersOthers.length > 0) {
+    statParts.push(`되받아치기 ${flow.countersOthers.length}`);
+  }
 
   const openTechnique = (targetId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -94,12 +108,11 @@ export default function TechniqueFlowScreen() {
             {technique.jp} · {technique.kanji} · {technique.romaji}
           </Text>
 
-          <View style={[styles.statsBar, { backgroundColor: colors.bg }]}>
-            <Text style={[styles.statsText, { color: colors.textSecondary }]}>
-              진입 {flow.incomingCombinations.length} · 연결 {flow.outgoingCombinations.length} ·
-              되치기 {flow.counteredBy.length} · 반격 {flow.countersOthers.length}
+          {statParts.length > 0 && (
+            <Text style={[styles.inlineStats, { color: colors.textTertiary }]}>
+              {statParts.join(' · ')}
             </Text>
-          </View>
+          )}
 
           <ScalePressable
             scaleTo={0.97}
@@ -143,118 +156,92 @@ export default function TechniqueFlowScreen() {
           <>
             {/* 1. 이 기술로 들어오는 연결 */}
             {flow.incomingCombinations.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  이 기술로 들어오는 연결 ({flow.incomingCombinations.length})
-                </Text>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <GroupedSection title={`이 기술로 들어오는 연결 (${flow.incomingCombinations.length})`}>
+                <GroupedCard>
                   {flow.incomingCombinations.map((edge, idx) => {
                     const source = byId(edge.techniqueId);
                     if (!source) return null;
                     return (
-                      <Pressable
-                        key={`in-${edge.techniqueId}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${source.ko}에서 ${technique.ko}로 이어지는 흐름 보기`}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => openFlowNode(source.id)}
-                        style={({ pressed }) => [
-                          styles.edgeRow,
-                          {
-                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                            borderBottomColor: colors.border,
-                            borderBottomWidth:
-                              idx < flow.incomingCombinations.length - 1
-                                ? StyleSheet.hairlineWidth
-                                : 0,
-                          },
-                        ]}
-                      >
-                        <View style={styles.edgeBody}>
-                          <Text style={[styles.edgeTitle, { color: colors.accent }]}>
-                            {source.ko} → {technique.ko}
-                          </Text>
-                          <GlossedText
-                            text={edge.note}
-                            style={[styles.edgeNote, { color: colors.textSecondary }]}
-                          />
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                      </Pressable>
+                      <React.Fragment key={`in-${edge.techniqueId}`}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${source.ko}에서 ${technique.ko}로 이어지는 흐름 보기`}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() => openFlowNode(source.id)}
+                          style={({ pressed }) => [
+                            styles.edgeRow,
+                            {
+                              backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                            },
+                          ]}
+                        >
+                          <View style={styles.edgeBody}>
+                            <Text style={[styles.edgeTitle, { color: colors.accent }]}>
+                              {source.ko} → {technique.ko}
+                            </Text>
+                            <GlossedText
+                              text={edge.note}
+                              style={[styles.edgeNote, { color: colors.textSecondary }]}
+                            />
+                          </View>
+                          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                        </Pressable>
+                        {idx < flow.incomingCombinations.length - 1 && (
+                          <GroupedDivider insetLeft={SPACE.lg} />
+                        )}
+                      </React.Fragment>
                     );
                   })}
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
 
             {/* 2. 이 기술에서 이어지는 연결 */}
             {flow.outgoingCombinations.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  이 기술에서 이어지는 연결 ({flow.outgoingCombinations.length})
-                </Text>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <GroupedSection title={`이 기술에서 이어지는 연결 (${flow.outgoingCombinations.length})`}>
+                <GroupedCard>
                   {flow.outgoingCombinations.map((edge, idx) => {
                     const target = byId(edge.techniqueId);
                     if (!target) return null;
                     return (
-                      <Pressable
-                        key={`out-${edge.techniqueId}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${technique.ko}에서 ${target.ko}로 이어지는 흐름 보기`}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => openFlowNode(target.id)}
-                        style={({ pressed }) => [
-                          styles.edgeRow,
-                          {
-                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                            borderBottomColor: colors.border,
-                            borderBottomWidth:
-                              idx < flow.outgoingCombinations.length - 1
-                                ? StyleSheet.hairlineWidth
-                                : 0,
-                          },
-                        ]}
-                      >
-                        <View style={styles.edgeBody}>
-                          <Text style={[styles.edgeTitle, { color: colors.accent }]}>
-                            {technique.ko} → {target.ko}
-                          </Text>
-                          <GlossedText
-                            text={edge.note}
-                            style={[styles.edgeNote, { color: colors.textSecondary }]}
-                          />
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                      </Pressable>
+                      <React.Fragment key={`out-${edge.techniqueId}`}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${technique.ko}에서 ${target.ko}로 이어지는 흐름 보기`}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() => openFlowNode(target.id)}
+                          style={({ pressed }) => [
+                            styles.edgeRow,
+                            {
+                              backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                            },
+                          ]}
+                        >
+                          <View style={styles.edgeBody}>
+                            <Text style={[styles.edgeTitle, { color: colors.accent }]}>
+                              {technique.ko} → {target.ko}
+                            </Text>
+                            <GlossedText
+                              text={edge.note}
+                              style={[styles.edgeNote, { color: colors.textSecondary }]}
+                            />
+                          </View>
+                          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                        </Pressable>
+                        {idx < flow.outgoingCombinations.length - 1 && (
+                          <GroupedDivider insetLeft={SPACE.lg} />
+                        )}
+                      </React.Fragment>
                     );
                   })}
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
 
             {/* 3. 조심해야 할 되치기 */}
             {flow.counteredBy.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  조심해야 할 되치기 ({flow.counteredBy.length})
-                </Text>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <GroupedSection title={`조심해야 할 되치기 (${flow.counteredBy.length})`}>
+                <GroupedCard>
                   {flow.counteredBy.map((edge, idx) => {
                     const target = edge.byTechniqueId ? byId(edge.byTechniqueId) : undefined;
                     const showDivider = idx < flow.counteredBy.length - 1;
@@ -323,113 +310,84 @@ export default function TechniqueFlowScreen() {
                       </>
                     );
 
-                    if (target) {
-                      return (
-                        <Pressable
-                          key={`cb-${edge.byTechniqueId ?? edge.name}-${idx}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${displayName} 연결 흐름 보기`}
-                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                          onPress={() => openFlowNode(target.id)}
-                          style={({ pressed }) => [
-                            styles.edgeRow,
-                            {
-                              backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                              borderBottomColor: colors.border,
-                              borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
-                            },
-                          ]}
-                        >
-                          {bodyContent}
-                        </Pressable>
-                      );
-                    }
-
                     return (
-                      <View
-                        key={`cb-${edge.name}-${idx}`}
-                        style={[
-                          styles.edgeRow,
-                          {
-                            backgroundColor: colors.surface,
-                            borderBottomColor: colors.border,
-                            borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
-                          },
-                        ]}
-                      >
-                        {bodyContent}
-                      </View>
+                      <React.Fragment key={`cb-${edge.byTechniqueId ?? edge.name}-${idx}`}>
+                        {target ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${displayName} 연결 흐름 보기`}
+                            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                            onPress={() => openFlowNode(target.id)}
+                            style={({ pressed }) => [
+                              styles.edgeRow,
+                              {
+                                backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                              },
+                            ]}
+                          >
+                            {bodyContent}
+                          </Pressable>
+                        ) : (
+                          <View style={[styles.edgeRow, { backgroundColor: colors.surface }]}>
+                            {bodyContent}
+                          </View>
+                        )}
+                        {showDivider && <GroupedDivider insetLeft={SPACE.lg} />}
+                      </React.Fragment>
                     );
                   })}
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
 
             {/* 4. 이 기술로 되받아치는 기술 (역방향 되치기) */}
             {flow.countersOthers.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  이 기술로 되치기할 수 있는 공격 ({flow.countersOthers.length})
-                </Text>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <GroupedSection title={`이 기술로 되치기할 수 있는 공격 (${flow.countersOthers.length})`}>
+                <GroupedCard>
                   {flow.countersOthers.map((edge, idx) => {
                     const attacker = byId(edge.againstTechniqueId);
                     if (!attacker) return null;
                     return (
-                      <Pressable
-                        key={`co-${edge.againstTechniqueId}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${attacker.ko} 공격에 대한 되치기 흐름 보기`}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => openFlowNode(attacker.id)}
-                        style={({ pressed }) => [
-                          styles.edgeRow,
-                          {
-                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                            borderBottomColor: colors.border,
-                            borderBottomWidth:
-                              idx < flow.countersOthers.length - 1
-                                ? StyleSheet.hairlineWidth
-                                : 0,
-                          },
-                        ]}
-                      >
-                        <View style={styles.edgeBody}>
-                          <Text style={[styles.edgeTitle, { color: colors.accent }]}>
-                            상대 {attacker.ko} → {technique.ko}
-                          </Text>
-                          {edge.counterHow && (
-                            <GlossedText
-                              text={edge.counterHow}
-                              style={[styles.edgeNote, { color: colors.textSecondary }]}
-                            />
-                          )}
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                      </Pressable>
+                      <React.Fragment key={`co-${edge.againstTechniqueId}`}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${attacker.ko} 공격에 대한 되치기 흐름 보기`}
+                          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                          onPress={() => openFlowNode(attacker.id)}
+                          style={({ pressed }) => [
+                            styles.edgeRow,
+                            {
+                              backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                            },
+                          ]}
+                        >
+                          <View style={styles.edgeBody}>
+                            <Text style={[styles.edgeTitle, { color: colors.accent }]}>
+                              상대 {attacker.ko} → {technique.ko}
+                            </Text>
+                            {edge.counterHow && (
+                              <GlossedText
+                                text={edge.counterHow}
+                                style={[styles.edgeNote, { color: colors.textSecondary }]}
+                              />
+                            )}
+                          </View>
+                          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                        </Pressable>
+                        {idx < flow.countersOthers.length - 1 && (
+                          <GroupedDivider insetLeft={SPACE.lg} />
+                        )}
+                      </React.Fragment>
                     );
                   })}
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
 
             {/* 5. 방어 가이드 바로가기 */}
             {flow.hasDefenseGuide && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  방어 가이드
-                </Text>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <GroupedSection title="방어 가이드">
+                <GroupedCard>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`상대가 ${technique.ko} 걸 때 방어 가이드 보기`}
@@ -458,8 +416,8 @@ export default function TechniqueFlowScreen() {
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                   </Pressable>
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
           </>
         )}
@@ -490,39 +448,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
   },
   badgeText: {
     fontSize: 11.5,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
   focusTitle: {
     fontSize: 24,
     lineHeight: 30,
     fontWeight: '800',
-    letterSpacing: -0.4,
+    letterSpacing: -0.45,
     marginTop: 2,
   },
   focusSub: {
     fontSize: 13.5,
     fontWeight: '500',
   },
-  statsBar: {
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.sm,
-    marginTop: 2,
-  },
-  statsText: {
+  inlineStats: {
     fontSize: 12.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0.1,
+    marginTop: 2,
   },
   primaryBtn: {
-    marginTop: 4,
+    marginTop: 6,
     minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -531,21 +488,6 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontSize: 15,
     fontWeight: '700',
-  },
-  section: {
-    gap: SPACE.sm + 2,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    paddingHorizontal: 4,
-    fontVariant: ['tabular-nums'],
-  },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   edgeRow: {
     flexDirection: 'row',
@@ -597,6 +539,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },

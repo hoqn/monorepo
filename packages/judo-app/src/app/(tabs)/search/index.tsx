@@ -9,8 +9,11 @@ import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { searchAll } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { usePreferences } from '@/context/PreferencesContext';
+import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+
+const ITEM_DIVIDER_INSET = SPACE.lg + 36 + SPACE.md;
 
 const SUGGESTED_KEYWORDS = [
   'ㅇㄷㄹ',
@@ -97,11 +100,9 @@ export default function UnifiedSearchScreen() {
           <View style={styles.idleWrap}>
             {/* 최근 본 기술 (단일 Grouped Inset 리스트, 최대 5개) */}
             {recentTechniques.length > 0 && (
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                    최근 본 기술
-                  </Text>
+              <GroupedSection
+                title="최근 본 기술"
+                trailing={
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="최근 본 기술 지우기"
@@ -115,13 +116,9 @@ export default function UnifiedSearchScreen() {
                       지우기
                     </Text>
                   </Pressable>
-                </View>
-                <View
-                  style={[
-                    styles.listCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+                }
+              >
+                <GroupedCard>
                   {recentTechniques.map((t, idx) => (
                     <TechniqueRow
                       key={t.id}
@@ -132,19 +129,18 @@ export default function UnifiedSearchScreen() {
                       showDivider={idx < recentTechniques.length - 1}
                     />
                   ))}
-                </View>
-              </View>
+                </GroupedCard>
+              </GroupedSection>
             )}
 
             {/* 추천 검색어 5개 */}
-            <View style={styles.section}>
-              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                추천 검색어
-              </Text>
+            <GroupedSection title="추천 검색어">
               <View style={styles.chipWrap}>
                 {SUGGESTED_KEYWORDS.map((word) => (
                   <Pressable
                     key={word}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${word} 검색`}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={() => applyKeyword(word)}
                     style={({ pressed }) => [
@@ -166,7 +162,7 @@ export default function UnifiedSearchScreen() {
                   </Pressable>
                 ))}
               </View>
-            </View>
+            </GroupedSection>
           </View>
         ) : (
           <View style={styles.resultsWrap}>
@@ -207,56 +203,54 @@ export default function UnifiedSearchScreen() {
                     {results.terms.length}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.listCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+                <GroupedCard>
                   {results.terms.map((term, idx) => (
-                    <Pressable
-                      key={term.id}
-                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                      onPress={() => openTerm(term.id)}
-                      style={({ pressed }) => [
-                        styles.itemRow,
-                        {
-                          backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                          borderBottomColor: colors.border,
-                          borderBottomWidth:
-                            idx < results.terms.length - 1 ? StyleSheet.hairlineWidth : 0,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
-                        <Ionicons name="book-outline" size={16} color={colors.accent} />
-                      </View>
-                      <View style={styles.itemBody}>
-                        <View style={styles.itemTitleLine}>
-                          <Text style={[styles.itemTitle, { color: colors.text }]}>
-                            {term.term}
-                          </Text>
-                          {term.japanese && (
-                            <Text style={[styles.itemSubInline, { color: colors.textTertiary }]}>
-                              {term.japanese}
-                            </Text>
-                          )}
+                    <React.Fragment key={term.id}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
+                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                        onPress={() => openTerm(term.id)}
+                        style={({ pressed }) => [
+                          styles.itemRow,
+                          {
+                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+                          <Ionicons name="book-outline" size={16} color={colors.accent} />
                         </View>
-                        <Text
-                          style={[styles.itemDesc, { color: colors.textSecondary }]}
-                          numberOfLines={2}
-                          lineBreakStrategyIOS="hangul-word"
-                        >
-                          {term.shortDefinition}
-                        </Text>
-                        <Text style={[styles.itemTag, { color: colors.textTertiary }]}>
-                          {TERM_CATEGORY_LABEL[term.category]}
-                        </Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                    </Pressable>
+                        <View style={styles.itemBody}>
+                          <View style={styles.itemTitleLine}>
+                            <Text style={[styles.itemTitle, { color: colors.text }]}>
+                              {term.term}
+                            </Text>
+                            {term.japanese && (
+                              <Text style={[styles.itemSubInline, { color: colors.textTertiary }]}>
+                                {term.japanese}
+                              </Text>
+                            )}
+                          </View>
+                          <Text
+                            style={[styles.itemDesc, { color: colors.textSecondary }]}
+                            numberOfLines={2}
+                            lineBreakStrategyIOS="hangul-word"
+                          >
+                            {term.shortDefinition}
+                          </Text>
+                          <Text style={[styles.itemTag, { color: colors.textTertiary }]}>
+                            {TERM_CATEGORY_LABEL[term.category]}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                      </Pressable>
+                      {idx < results.terms.length - 1 && (
+                        <GroupedDivider insetLeft={ITEM_DIVIDER_INSET} />
+                      )}
+                    </React.Fragment>
                   ))}
-                </View>
+                </GroupedCard>
               </View>
             )}
 
@@ -269,55 +263,53 @@ export default function UnifiedSearchScreen() {
                     {results.fundamentals.length}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.listCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+                <GroupedCard>
                   {results.fundamentals.map(({ fundamental, matchedSegment }, idx) => (
-                    <Pressable
-                      key={fundamental.id}
-                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                      onPress={() => openFundamental(fundamental.id)}
-                      style={({ pressed }) => [
-                        styles.itemRow,
-                        {
-                          backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                          borderBottomColor: colors.border,
-                          borderBottomWidth:
-                            idx < results.fundamentals.length - 1 ? StyleSheet.hairlineWidth : 0,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.iconBox, { backgroundColor: colors.amberSoft }]}>
-                        <Ionicons name="body-outline" size={16} color={colors.amber} />
-                      </View>
-                      <View style={styles.itemBody}>
-                        <View style={styles.itemTitleLine}>
-                          <Text style={[styles.itemTitle, { color: colors.text }]}>
-                            {fundamental.koreanName}
-                          </Text>
-                          {matchedSegment && (
-                            <View style={[styles.matchPill, { backgroundColor: colors.amberSoft }]}>
-                              <Text style={[styles.matchPillText, { color: colors.amber }]}>
-                                {matchedSegment}
-                              </Text>
-                            </View>
-                          )}
+                    <React.Fragment key={fundamental.id}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${fundamental.koreanName} 기초 영상 보기`}
+                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                        onPress={() => openFundamental(fundamental.id)}
+                        style={({ pressed }) => [
+                          styles.itemRow,
+                          {
+                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.iconBox, { backgroundColor: colors.amberSoft }]}>
+                          <Ionicons name="body-outline" size={16} color={colors.amber} />
                         </View>
-                        <Text
-                          style={[styles.itemDesc, { color: colors.textSecondary }]}
-                          numberOfLines={2}
-                          lineBreakStrategyIOS="hangul-word"
-                        >
-                          {fundamental.description}
-                        </Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                    </Pressable>
+                        <View style={styles.itemBody}>
+                          <View style={styles.itemTitleLine}>
+                            <Text style={[styles.itemTitle, { color: colors.text }]}>
+                              {fundamental.koreanName}
+                            </Text>
+                            {matchedSegment && (
+                              <View style={[styles.matchPill, { backgroundColor: colors.amberSoft }]}>
+                                <Text style={[styles.matchPillText, { color: colors.amber }]}>
+                                  {matchedSegment}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text
+                            style={[styles.itemDesc, { color: colors.textSecondary }]}
+                            numberOfLines={2}
+                            lineBreakStrategyIOS="hangul-word"
+                          >
+                            {fundamental.description}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                      </Pressable>
+                      {idx < results.fundamentals.length - 1 && (
+                        <GroupedDivider insetLeft={ITEM_DIVIDER_INSET} />
+                      )}
+                    </React.Fragment>
                   ))}
-                </View>
+                </GroupedCard>
               </View>
             )}
 
@@ -446,6 +438,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -479,6 +472,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
+    borderCurve: 'continuous',
   },
   matchPillText: {
     fontSize: 11,

@@ -5,9 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { GlossedText } from '@/components/GlossedText';
+import { GroupedCard, GroupedDivider } from '@/components/GroupedList';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+
+const SEG_DIVIDER_INSET = SPACE.lg + 24 + SPACE.md;
 
 const FUNDAMENTAL_OPTIONS = [
   { value: 'ukemi', label: '낙법' },
@@ -75,44 +78,32 @@ export default function BasicsScreen() {
             />
           </View>
 
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
+          <GroupedCard>
             {selectedFundamental.segments.map((seg, idx) => (
-              <View
-                key={seg.koreanName}
-                style={[
-                  styles.segRow,
-                  {
-                    borderBottomColor: colors.border,
-                    borderBottomWidth:
-                      idx < selectedFundamental.segments.length - 1
-                        ? StyleSheet.hairlineWidth
-                        : 0,
-                  },
-                ]}
-              >
-                <View style={[styles.segNum, { backgroundColor: colors.accentSoft }]}>
-                  <Text style={[styles.segNumText, { color: colors.accent }]}>{idx + 1}</Text>
-                </View>
-                <View style={styles.segBody}>
-                  <View style={styles.segHead}>
-                    <Text style={[styles.segTitle, { color: colors.text }]}>{seg.koreanName}</Text>
-                    <Text style={[styles.segRomaji, { color: colors.textTertiary }]}>
-                      {seg.romaji}
-                    </Text>
+              <React.Fragment key={seg.koreanName}>
+                <View style={styles.segRow}>
+                  <View style={[styles.segNum, { backgroundColor: colors.accentSoft }]}>
+                    <Text style={[styles.segNumText, { color: colors.accent }]}>{idx + 1}</Text>
                   </View>
-                  <GlossedText
-                    text={seg.note}
-                    style={[styles.segNote, { color: colors.textSecondary }]}
-                  />
+                  <View style={styles.segBody}>
+                    <View style={styles.segHead}>
+                      <Text style={[styles.segTitle, { color: colors.text }]}>{seg.koreanName}</Text>
+                      <Text style={[styles.segRomaji, { color: colors.textTertiary }]}>
+                        {seg.romaji}
+                      </Text>
+                    </View>
+                    <GlossedText
+                      text={seg.note}
+                      style={[styles.segNote, { color: colors.textSecondary }]}
+                    />
+                  </View>
                 </View>
-              </View>
+                {idx < selectedFundamental.segments.length - 1 && (
+                  <GroupedDivider insetLeft={SEG_DIVIDER_INSET} />
+                )}
+              </React.Fragment>
             ))}
-          </View>
+          </GroupedCard>
 
           {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
             <View
@@ -185,12 +176,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     marginTop: 4,
-  },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   segRow: {
     flexDirection: 'row',

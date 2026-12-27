@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingVertical: 6,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     paddingHorizontal: SPACE.md,
     gap: SPACE.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -250,7 +251,8 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.15,
     paddingHorizontal: 4,
     fontVariant: ['tabular-nums'],
   },

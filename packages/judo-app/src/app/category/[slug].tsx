@@ -7,6 +7,7 @@ import { CORE_TECHNIQUES, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { categoryMetaOf } from '@/data/categories';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
+import { GroupedCard } from '@/components/GroupedList';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
@@ -84,44 +85,49 @@ export default function CategoryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.scroll}
       >
-        <View
-          style={[
-            styles.banner,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          {isCoreView ? (
-            <View style={[styles.kanjiChip, { backgroundColor: colors.accentSoft }]}>
-              <Text style={[styles.kanjiText, { color: colors.accent }]}>핵심</Text>
-            </View>
-          ) : isBookmarksView ? (
-            <View style={[styles.kanjiChip, { backgroundColor: colors.amberSoft }]}>
-              <Ionicons name="bookmark" size={16} color={colors.amber} />
-            </View>
-          ) : (
-            <View style={[styles.kanjiChip, { backgroundColor: tint!.bg }]}>
-              <Text style={[styles.kanjiText, { color: tint!.fg }]}>{meta!.kanji}</Text>
-            </View>
-          )}
-          <View style={styles.bannerBody}>
-            <Text style={[styles.bannerTitle, { color: colors.text }]}>
+        <View style={styles.pageHeader}>
+          <View style={styles.pageHeaderTop}>
+            {isCoreView ? (
+              <View style={[styles.kanjiChip, { backgroundColor: colors.accentSoft }]}>
+                <Text
+                  style={[styles.kanjiText, { color: colors.accent }]}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  핵심
+                </Text>
+              </View>
+            ) : isBookmarksView ? (
+              <View style={[styles.kanjiChip, { backgroundColor: colors.amberSoft }]}>
+                <Ionicons name="bookmark" size={14} color={colors.amber} />
+              </View>
+            ) : (
+              <View style={[styles.kanjiChip, { backgroundColor: tint!.bg }]}>
+                <Text
+                  style={[styles.kanjiText, { color: tint!.fg }]}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  {meta!.kanji}
+                </Text>
+              </View>
+            )}
+            <Text style={[styles.pageTitle, { color: colors.text }]} numberOfLines={1}>
               {isCoreView
                 ? `입문 핵심 · ${items.length}개`
                 : isBookmarksView
                   ? `즐겨찾기 · ${items.length}개`
                   : `${meta!.group} · ${meta!.count}개`}
             </Text>
-            <Text
-              style={[styles.bannerSub, { color: colors.textSecondary }]}
-              lineBreakStrategyIOS="hangul-word"
-            >
-              {isCoreView
-                ? '유도를 시작할 때 가장 먼저 익히면 좋은 기술'
-                : isBookmarksView
-                  ? '저장해 둔 기술을 한 번에 꺼내 봐요'
-                  : meta!.subtitle}
-            </Text>
           </View>
+          <Text
+            style={[styles.pageSub, { color: colors.textSecondary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {isCoreView
+              ? '유도를 시작할 때 가장 먼저 익히면 좋은 기술'
+              : isBookmarksView
+                ? '저장해 둔 기술을 한 번에 꺼내 봐요'
+                : meta!.subtitle}
+          </Text>
         </View>
 
         {isCoreView && (
@@ -243,12 +249,7 @@ export default function CategoryScreen() {
             </ScalePressable>
           </View>
         ) : (
-          <View
-            style={[
-              styles.listCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
+          <GroupedCard>
             {visible.map((tech, idx) => (
               <TechniqueRow
                 key={tech.id}
@@ -257,7 +258,7 @@ export default function CategoryScreen() {
                 showDivider={idx < visible.length - 1}
               />
             ))}
-          </View>
+          </GroupedCard>
         )}
       </ScrollView>
     </>
@@ -270,36 +271,40 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     paddingBottom: 32,
   },
-  banner: {
+  pageHeader: {
+    paddingHorizontal: 4,
+    paddingTop: SPACE.xs,
+    gap: 5,
+  },
+  pageHeaderTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
-    padding: SPACE.lg,
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: SPACE.sm,
   },
   kanjiChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   kanjiText: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  bannerBody: {
-    flex: 1,
-    gap: 2,
-  },
-  bannerTitle: {
-    fontSize: 16,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
-  bannerSub: {
-    fontSize: 13,
+  pageTitle: {
+    flex: 1,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    letterSpacing: -0.45,
+    fontVariant: ['tabular-nums'],
+  },
+  pageSub: {
+    fontSize: 14,
+    lineHeight: 20,
   },
   filterRow: {
     flexDirection: 'row',
@@ -319,12 +324,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-  },
-  listCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   emptyCard: {
     borderRadius: RADIUS.lg,

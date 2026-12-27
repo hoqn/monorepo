@@ -16,6 +16,7 @@ import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL, type TermCategory } from '@/data/glossary-types';
 import { searchTerms } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { GroupedCard, GroupedDivider } from '@/components/GroupedList';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
@@ -128,12 +129,7 @@ export default function GlossaryScreen() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
+        <GroupedCard>
           {filteredTerms.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
@@ -142,55 +138,59 @@ export default function GlossaryScreen() {
             </View>
           ) : (
             filteredTerms.map((term, idx) => (
-              <Pressable
-                key={term.id}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  void Haptics.selectionAsync();
-                  router.push(`/term/${term.id}`);
-                }}
-                style={({ pressed }) => [
-                  styles.termRow,
-                  {
-                    backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                    borderBottomColor: colors.border,
-                    borderBottomWidth:
-                      idx < filteredTerms.length - 1 ? StyleSheet.hairlineWidth : 0,
-                  },
-                ]}
-              >
-                <View style={styles.termMain}>
-                  <View style={styles.termTop}>
+              <React.Fragment key={term.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    void Haptics.selectionAsync();
+                    router.push(`/term/${term.id}`);
+                  }}
+                  style={({ pressed }) => [
+                    styles.termRow,
+                    {
+                      backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                    },
+                  ]}
+                >
+                  <View style={styles.termMain}>
+                    <View style={styles.termTop}>
+                      <Text
+                        style={[styles.termName, { color: colors.text }]}
+                        numberOfLines={2}
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {term.term}
+                      </Text>
+                      {(term.japanese || term.romaji) && (
+                        <Text
+                          style={[styles.termMeta, { color: colors.textTertiary }]}
+                          numberOfLines={1}
+                        >
+                          {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
+                        </Text>
+                      )}
+                    </View>
                     <Text
-                      style={[styles.termName, { color: colors.text }]}
-                      numberOfLines={2}
+                      style={[styles.termDef, { color: colors.textSecondary }]}
+                      numberOfLines={1}
                       lineBreakStrategyIOS="hangul-word"
                     >
-                      {term.term}
+                      {term.shortDefinition}
                     </Text>
-                    {(term.japanese || term.romaji) && (
-                      <Text style={[styles.termMeta, { color: colors.textTertiary }]} numberOfLines={1}>
-                        {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
-                      </Text>
-                    )}
+                    <Text style={[styles.termCat, { color: colors.textTertiary }]}>
+                      {TERM_CATEGORY_LABEL[term.category]}
+                    </Text>
                   </View>
-                  <Text
-                    style={[styles.termDef, { color: colors.textSecondary }]}
-                    numberOfLines={1}
-                    lineBreakStrategyIOS="hangul-word"
-                  >
-                    {term.shortDefinition}
-                  </Text>
-                  <Text style={[styles.termCat, { color: colors.textTertiary }]}>
-                    {TERM_CATEGORY_LABEL[term.category]}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-              </Pressable>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                </Pressable>
+                {idx < filteredTerms.length - 1 && <GroupedDivider insetLeft={SPACE.lg} />}
+              </React.Fragment>
             ))
           )}
-        </View>
+        </GroupedCard>
       </ScrollView>
     </SafeAreaView>
   );
@@ -227,6 +227,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACE.lg,
     height: 40,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     paddingHorizontal: SPACE.md,
     gap: SPACE.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -256,12 +257,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.xs,
     paddingBottom: 110,
-  },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   termRow: {
     flexDirection: 'row',

@@ -8,8 +8,9 @@ import { CONFUSABLES } from '@/data/confusables';
 import { byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { hideHanjaInParens } from '@/lib/glance';
-import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { ScalePressable } from '@/components/ScalePressable';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
@@ -40,10 +41,12 @@ export default function CompareTabScreen() {
     swapCompareSlots();
     if (!reducedMotion) {
       swapCountRef.current += 1;
-      Animated.timing(swapSpin, {
+      // Apple 회전 스프링(ζ ≈ 0.81): 연속 탭 시 현재 각도에서 매끄럽게 이어서 회전한다.
+      Animated.spring(swapSpin, {
         toValue: swapCountRef.current,
-        duration: 200,
-        easing: EASE_OUT,
+        stiffness: 300,
+        damping: 28,
+        mass: 1,
         useNativeDriver: true,
       }).start();
     }
@@ -207,16 +210,8 @@ export default function CompareTabScreen() {
         </View>
 
         {/* 자주 헷갈리는 기술 (단일 Grouped Inset 카드 4행) */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            자주 헷갈리는 기술
-          </Text>
-          <View
-            style={[
-              styles.groupCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
+        <GroupedSection title="자주 헷갈리는 기술">
+          <GroupedCard>
             {CONFUSABLES.map((group, idx) => {
               const title = group.ids.map((id) => byId(id)?.ko ?? id).join(' · ');
               const firstDiff = group.differences[0]?.text
@@ -224,44 +219,45 @@ export default function CompareTabScreen() {
                 : '';
 
               return (
-                <Pressable
-                  key={group.ids.join('-')}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => openCompare(group.ids)}
-                  style={({ pressed }) => [
-                    styles.groupRow,
-                    {
-                      backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                      borderBottomColor: colors.border,
-                      borderBottomWidth:
-                        idx < CONFUSABLES.length - 1 ? StyleSheet.hairlineWidth : 0,
-                    },
-                  ]}
-                >
-                  <View style={styles.groupRowBody}>
-                    <Text
-                      style={[styles.groupTitle, { color: colors.text }]}
-                      numberOfLines={2}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {title}
-                    </Text>
-                    {firstDiff.length > 0 && (
+                <React.Fragment key={group.ids.join('-')}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title} 나란히 비교하기`}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => openCompare(group.ids)}
+                    style={({ pressed }) => [
+                      styles.groupRow,
+                      {
+                        backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                      },
+                    ]}
+                  >
+                    <View style={styles.groupRowBody}>
                       <Text
-                        style={[styles.groupDiff, { color: colors.textSecondary }]}
-                        numberOfLines={1}
+                        style={[styles.groupTitle, { color: colors.text }]}
+                        numberOfLines={2}
                         lineBreakStrategyIOS="hangul-word"
                       >
-                        {firstDiff}
+                        {title}
                       </Text>
-                    )}
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                </Pressable>
+                      {firstDiff.length > 0 && (
+                        <Text
+                          style={[styles.groupDiff, { color: colors.textSecondary }]}
+                          numberOfLines={1}
+                          lineBreakStrategyIOS="hangul-word"
+                        >
+                          {firstDiff}
+                        </Text>
+                      )}
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                  </Pressable>
+                  {idx < CONFUSABLES.length - 1 && <GroupedDivider insetLeft={SPACE.lg} />}
+                </React.Fragment>
               );
             })}
-          </View>
-        </View>
+          </GroupedCard>
+        </GroupedSection>
       </ScrollView>
     </SafeAreaView>
   );
@@ -300,7 +296,8 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   slotRow: {
     flexDirection: 'row',
@@ -310,6 +307,7 @@ const styles = StyleSheet.create({
   slotWrap: {
     flex: 1,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
     position: 'relative',
   },
@@ -344,26 +342,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctaText: {
     fontSize: 15,
     fontWeight: '700',
-  },
-  section: {
-    gap: SPACE.sm + 2,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    paddingHorizontal: 4,
-  },
-  groupCard: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   groupRow: {
     flexDirection: 'row',

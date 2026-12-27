@@ -217,6 +217,7 @@ const styles = StyleSheet.create({
   },
   shortBox: {
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     padding: SPACE.lg,
     marginTop: 4,
   },
@@ -241,7 +242,8 @@ const styles = StyleSheet.create({
   },
   relatedLabel: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   relatedChips: {
     flexDirection: 'row',
@@ -272,6 +274,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',

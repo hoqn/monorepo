@@ -442,6 +442,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: SPACE.sm,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
   },
   detailLinkText: {
     fontSize: 12,
@@ -527,6 +528,7 @@ const styles = StyleSheet.create({
   stepCell: {
     flex: 1,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
     padding: SPACE.sm + 2,
   },
   stepCellText: {

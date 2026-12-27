@@ -934,6 +934,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
   },
   catBadgeText: {
     fontSize: 12,
@@ -956,6 +957,7 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: 4,
   },
@@ -1013,6 +1015,7 @@ const styles = StyleSheet.create({
   },
   kuzushiBox: {
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     padding: SPACE.md,
     gap: 3,
   },
@@ -1033,6 +1036,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     gap: SPACE.md,
   },
@@ -1088,8 +1092,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   subLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   bulletText: {
     fontSize: 14,
@@ -1116,6 +1121,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     gap: SPACE.sm,
   },
   relTitle: {
@@ -1131,6 +1137,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.md,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1169,6 +1176,7 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
     padding: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
   },
   sourceRowTitle: {
     fontSize: 13,
@@ -1201,6 +1209,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

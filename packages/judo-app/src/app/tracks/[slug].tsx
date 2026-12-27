@@ -11,9 +11,11 @@ import { flowFor } from '@/lib/flow-graph';
 import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { TechniqueRow } from '@/components/TechniqueRow';
+import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
 type GokyoFilter = 'all' | GokyoGroupId;
+const FUNDAMENTAL_DIVIDER_INSET = SPACE.lg + 34 + SPACE.md;
 
 export default function TrackDetailScreen() {
   const { slug, group } = useLocalSearchParams<{ slug: string; group?: string }>();
@@ -57,35 +59,25 @@ export default function TrackDetailScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* 트랙 배너 */}
-        <View
-          style={[
-            styles.banner,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.bannerIcon, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name={track.icon} size={20} color={colors.accent} />
-          </View>
-          <View style={styles.bannerBody}>
-            <View style={styles.bannerTitleRow}>
-              <Text style={[styles.bannerTitle, { color: colors.text }]}>{track.title}</Text>
-              <View style={[styles.badgePill, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text
-                  style={[styles.badgeText, { color: colors.textSecondary }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  {track.badge}
-                </Text>
-              </View>
+        {/* 타이포그래피 헤더 (colors.bg 위 직접 배치) */}
+        <View style={styles.pageHeader}>
+          <View style={styles.pageTitleRow}>
+            <Text style={[styles.pageTitle, { color: colors.text }]}>{track.title}</Text>
+            <View style={[styles.badgePill, { backgroundColor: colors.surfaceSecondary }]}>
+              <Text
+                style={[styles.badgeText, { color: colors.textSecondary }]}
+                maxFontSizeMultiplier={1.15}
+              >
+                {track.badge}
+              </Text>
             </View>
-            <Text
-              style={[styles.bannerSub, { color: colors.textSecondary }]}
-              lineBreakStrategyIOS="hangul-word"
-            >
-              {track.subtitle}
-            </Text>
           </View>
+          <Text
+            style={[styles.pageSub, { color: colors.textSecondary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {track.subtitle}
+          </Text>
         </View>
 
         {isGokyo ? (
@@ -141,7 +133,7 @@ export default function TrackDetailScreen() {
               })}
             </ScrollView>
 
-            {/* 고쿄 그룹별 섹션 */}
+            {/* 고쿄 그룹별 섹션 (안내 문구는 iOS Settings 스타일 하단 푸터) */}
             {visibleGokyoGroups.map((g) => {
               const techs = g.techniqueIds
                 .map(byId)
@@ -152,27 +144,17 @@ export default function TrackDetailScreen() {
                   : `${g.techniqueIds.length}기술`;
 
               return (
-                <View key={g.id} style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                      {g.title} · {g.kanji}
-                    </Text>
+                <GroupedSection
+                  key={g.id}
+                  title={`${g.title} · ${g.kanji}`}
+                  trailing={
                     <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>
                       {countLabel}
                     </Text>
-                  </View>
-                  <Text
-                    style={[styles.sectionNote, { color: colors.textSecondary }]}
-                    lineBreakStrategyIOS="hangul-word"
-                  >
-                    {g.note}
-                  </Text>
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
+                  }
+                  footer={g.note}
+                >
+                  <GroupedCard>
                     {techs.map((tech, idx) => (
                       <TechniqueRow
                         key={tech.id}
@@ -181,8 +163,8 @@ export default function TrackDetailScreen() {
                         showDivider={idx < techs.length - 1}
                       />
                     ))}
-                  </View>
-                </View>
+                  </GroupedCard>
+                </GroupedSection>
               );
             })}
           </>
@@ -199,136 +181,119 @@ export default function TrackDetailScreen() {
               .filter((t): t is NonNullable<typeof t> => t !== undefined);
 
             return (
-              <View key={section.id} style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
-                <Text
-                  style={[styles.sectionNote, { color: colors.textSecondary }]}
-                  lineBreakStrategyIOS="hangul-word"
-                >
-                  {section.subtitle}
-                </Text>
-
+              <GroupedSection
+                key={section.id}
+                title={section.title}
+                footer={section.subtitle}
+              >
                 {/* 기본기 행 */}
                 {fundamentals.length > 0 && (
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
+                  <GroupedCard>
                     {fundamentals.map((f, idx) => (
-                      <Pressable
-                        key={f.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${f.koreanName} 기초 영상 보기`}
-                        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                        onPress={() => {
-                          void Haptics.selectionAsync();
-                          router.push({
-                            pathname: '/(tabs)/basics',
-                            params: { fundamentalId: f.id },
-                          });
-                        }}
-                        style={({ pressed }) => [
-                          styles.simpleRow,
-                          {
-                            backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                            borderBottomColor: colors.border,
-                            borderBottomWidth:
-                              idx < fundamentals.length - 1 ? StyleSheet.hairlineWidth : 0,
-                          },
-                        ]}
-                      >
-                        <View style={[styles.rowIcon, { backgroundColor: colors.amberSoft }]}>
-                          <Ionicons name="body-outline" size={17} color={colors.amber} />
-                        </View>
-                        <View style={styles.rowBody}>
-                          <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-                            {f.koreanName}
-                          </Text>
-                          <Text
-                            style={[styles.rowSub, { color: colors.textSecondary }]}
-                            numberOfLines={1}
-                            lineBreakStrategyIOS="hangul-word"
-                          >
-                            {f.japaneseName} · {f.romaji}
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
-
-                {/* 혼동 기술 4묶음 */}
-                {confusables.length > 0 && (
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    {confusables.map((c, idx) => {
-                      const title = c.ids.map((cid) => byId(cid)?.ko ?? cid).join(' · ');
-                      const firstDiff = c.differences[0]?.text
-                        ? hideHanjaInParens(c.differences[0].text)
-                        : '';
-                      return (
+                      <React.Fragment key={f.id}>
                         <Pressable
-                          key={c.ids.join('-')}
                           accessibilityRole="button"
-                          accessibilityLabel={`${title} 나란히 비교하기`}
+                          accessibilityLabel={`${f.koreanName} 기초 영상 보기`}
                           pressRetentionOffset={PRESS_RETENTION_OFFSET}
                           onPress={() => {
-                            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            void Haptics.selectionAsync();
                             router.push({
-                              pathname: '/compare',
-                              params: { ids: c.ids.join(',') },
+                              pathname: '/(tabs)/basics',
+                              params: { fundamentalId: f.id },
                             });
                           }}
                           style={({ pressed }) => [
                             styles.simpleRow,
                             {
                               backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
-                              borderBottomColor: colors.border,
-                              borderBottomWidth:
-                                idx < confusables.length - 1 ? StyleSheet.hairlineWidth : 0,
                             },
                           ]}
                         >
+                          <View style={[styles.rowIcon, { backgroundColor: colors.amberSoft }]}>
+                            <Ionicons name="body-outline" size={17} color={colors.amber} />
+                          </View>
                           <View style={styles.rowBody}>
+                            <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                              {f.koreanName}
+                            </Text>
                             <Text
-                              style={[styles.rowTitle, { color: colors.text }]}
-                              numberOfLines={2}
+                              style={[styles.rowSub, { color: colors.textSecondary }]}
+                              numberOfLines={1}
                               lineBreakStrategyIOS="hangul-word"
                             >
-                              {title}
+                              {f.japaneseName} · {f.romaji}
                             </Text>
-                            {firstDiff.length > 0 && (
-                              <Text
-                                style={[styles.rowSub, { color: colors.textSecondary }]}
-                                numberOfLines={1}
-                                lineBreakStrategyIOS="hangul-word"
-                              >
-                                {firstDiff}
-                              </Text>
-                            )}
                           </View>
                           <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                         </Pressable>
+                        {idx < fundamentals.length - 1 && (
+                          <GroupedDivider insetLeft={FUNDAMENTAL_DIVIDER_INSET} />
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </GroupedCard>
+                )}
+
+                {/* 혼동 기술 4묶음 */}
+                {confusables.length > 0 && (
+                  <GroupedCard>
+                    {confusables.map((c, idx) => {
+                      const title = c.ids.map((cid) => byId(cid)?.ko ?? cid).join(' · ');
+                      const firstDiff = c.differences[0]?.text
+                        ? hideHanjaInParens(c.differences[0].text)
+                        : '';
+                      return (
+                        <React.Fragment key={c.ids.join('-')}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${title} 나란히 비교하기`}
+                            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                            onPress={() => {
+                              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                              router.push({
+                                pathname: '/compare',
+                                params: { ids: c.ids.join(',') },
+                              });
+                            }}
+                            style={({ pressed }) => [
+                              styles.simpleRow,
+                              {
+                                backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
+                              },
+                            ]}
+                          >
+                            <View style={styles.rowBody}>
+                              <Text
+                                style={[styles.rowTitle, { color: colors.text }]}
+                                numberOfLines={2}
+                                lineBreakStrategyIOS="hangul-word"
+                              >
+                                {title}
+                              </Text>
+                              {firstDiff.length > 0 && (
+                                <Text
+                                  style={[styles.rowSub, { color: colors.textSecondary }]}
+                                  numberOfLines={1}
+                                  lineBreakStrategyIOS="hangul-word"
+                                >
+                                  {firstDiff}
+                                </Text>
+                              )}
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                          </Pressable>
+                          {idx < confusables.length - 1 && (
+                            <GroupedDivider insetLeft={SPACE.lg} />
+                          )}
+                        </React.Fragment>
                       );
                     })}
-                  </View>
+                  </GroupedCard>
                 )}
 
                 {/* 기술 목록 (flowLink면 흐름 지도로 연결) */}
                 {techs.length > 0 && (
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
+                  <GroupedCard>
                     {techs.map((tech, idx) => {
                       const edgeCount = section.flowLink ? flowFor(tech.id).totalEdges : 0;
                       return (
@@ -369,9 +334,9 @@ export default function TrackDetailScreen() {
                         />
                       );
                     })}
-                  </View>
+                  </GroupedCard>
                 )}
-              </View>
+              </GroupedSection>
             );
           })
         )}
@@ -386,49 +351,37 @@ const styles = StyleSheet.create({
     gap: SPACE.xl,
     paddingBottom: 40,
   },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
-    padding: SPACE.lg,
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+  pageHeader: {
+    paddingHorizontal: 4,
+    paddingTop: SPACE.xs,
+    gap: 4,
   },
-  bannerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerBody: {
-    flex: 1,
-    gap: 3,
-  },
-  bannerTitleRow: {
+  pageTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: SPACE.sm,
   },
-  bannerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+  pageTitle: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    letterSpacing: -0.45,
   },
   badgePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: RADIUS.pill,
   },
   badgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0.1,
   },
-  bannerSub: {
-    fontSize: 13,
-    lineHeight: 18,
+  pageSub: {
+    fontSize: 14,
+    lineHeight: 20,
   },
   chipScroll: {
     marginHorizontal: -SPACE.lg,
@@ -451,37 +404,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  section: {
-    gap: SPACE.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    gap: SPACE.sm,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    paddingHorizontal: 4,
-  },
   sectionCount: {
     fontSize: 12.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-  },
-  sectionNote: {
-    fontSize: 13,
-    lineHeight: 18,
-    paddingHorizontal: 4,
-  },
-  card: {
-    borderRadius: RADIUS.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+    letterSpacing: 0.1,
   },
   simpleRow: {
     minHeight: 56,
@@ -495,6 +422,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: RADIUS.sm,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
