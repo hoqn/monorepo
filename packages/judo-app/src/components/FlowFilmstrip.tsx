@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { byId, groupOf } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import type { FlowChain } from '@/lib/flow-graph';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const FRAME_W = 112;
 const FRAME_H = Math.round((FRAME_W * 9) / 16);
@@ -30,10 +29,7 @@ function FilmstripFrame({
       accessibilityRole="button"
       accessibilityLabel={`${tech.ko} 연결 흐름 보기`}
       pressRetentionOffset={PRESS_RETENTION_OFFSET}
-      onPress={() => {
-        void Haptics.selectionAsync();
-        onPress();
-      }}
+      onPress={onPress}
       style={({ pressed }) => [styles.frameWrap, { opacity: pressed ? 0.72 : 1 }]}
     >
       <View style={[styles.thumbBox, { backgroundColor: tint.bg }]}>
@@ -153,6 +149,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
+    fontFamily: SERIF_FONT,
     fontSize: 16,
     fontWeight: '700',
     opacity: 0.85,

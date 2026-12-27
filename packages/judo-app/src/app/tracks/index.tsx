@@ -1,11 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CURATED_TRACKS, GOKYO_GROUPS } from '@/data/tracks';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
 
 const THEME_TRACKS = CURATED_TRACKS.filter((t) => t.slug !== 'gokyo');
 const GOKYO_DIVIDER_INSET = SPACE.lg + 56 + SPACE.md;
@@ -31,10 +30,7 @@ export default function TracksIndexScreen() {
               accessibilityRole="button"
               accessibilityLabel="고쿄노와자 전체 보기"
               hitSlop={8}
-              onPress={() => {
-                void Haptics.selectionAsync();
-                router.push('/tracks/gokyo');
-              }}
+              onPress={() => router.push('/tracks/gokyo')}
             >
               <Text style={[styles.sectionAction, { color: colors.accent }]}>전체 29</Text>
             </Pressable>
@@ -52,13 +48,12 @@ export default function TracksIndexScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`${group.title} ${group.kanji}, ${countLabel} 보기`}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
+                    onPress={() =>
                       router.push({
                         pathname: '/tracks/[slug]',
                         params: { slug: 'gokyo', group: group.id },
-                      });
-                    }}
+                      })
+                    }
                     style={({ pressed }) => [
                       styles.gokyoRow,
                       { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
@@ -107,10 +102,7 @@ export default function TracksIndexScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${track.title}, ${track.badge} 보기`}
                   pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    router.push(`/tracks/${track.slug}`);
-                  }}
+                  onPress={() => router.push(`/tracks/${track.slug}`)}
                   style={({ pressed }) => [
                     styles.trackRow,
                     { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
@@ -194,6 +186,7 @@ const styles = StyleSheet.create({
   },
   kanjiCol: {
     width: 56,
+    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,

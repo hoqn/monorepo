@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { Pressable, Text, useColorScheme } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as Haptics from 'expo-haptics';
 import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -117,10 +116,7 @@ export default function RootLayout() {
                     accessibilityRole="button"
                     accessibilityLabel="완료"
                     hitSlop={10}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      router.back();
-                    }}
+                    onPress={() => router.back()}
                   >
                     <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>
                       완료

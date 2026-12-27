@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_LABEL, byId, groupOf } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { featuredChains, flowHubs } from '@/lib/flow-graph';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { FlowFilmstripList } from '@/components/FlowFilmstrip';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const HUB_THUMB_W = 72;
 const HUB_THUMB_H = Math.round((HUB_THUMB_W * 9) / 16);
@@ -39,10 +38,7 @@ function HubThumbRow({
         accessibilityRole="button"
         accessibilityLabel={`${tech.ko}, 연결 및 되치기 ${totalEdges}개`}
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
-        onPress={() => {
-          void Haptics.selectionAsync();
-          onPress();
-        }}
+        onPress={onPress}
         style={({ pressed }) => [
           styles.hubRow,
           { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
@@ -180,6 +176,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   hubKanji: {
+    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
   },

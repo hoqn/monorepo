@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, type Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import type { Technique } from '@/types';
 import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
@@ -9,7 +8,7 @@ import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { guideFor } from '@/data/technique-guides';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 interface TechniqueRowProps {
   technique: Technique;
@@ -112,7 +111,6 @@ export function TechniqueRow({
   );
 
   const handlePress = () => {
-    void Haptics.selectionAsync();
     onPress?.();
   };
 
@@ -169,6 +167,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
   kanjiFallback: {
+    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
   },

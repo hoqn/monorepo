@@ -1,19 +1,34 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+  type SectionListData,
+  type SectionListRenderItemInfo,
+} from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { byId } from '@/data/techniques';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { CONFUSABLES } from '@/data/confusables';
-import { GOKYO_GROUPS, trackBySlug, type GokyoGroupId } from '@/data/tracks';
+import { GOKYO_GROUPS, trackBySlug, type GokyoGroup, type GokyoGroupId } from '@/data/tracks';
 import { flowFor } from '@/lib/flow-graph';
 import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
+import type { Technique } from '@/types';
 
 type GokyoFilter = 'all' | GokyoGroupId;
+
+interface GokyoSection {
+  group: GokyoGroup;
+  data: Technique[];
+}
 
 export default function TrackDetailScreen() {
   const { slug, group } = useLocalSearchParams<{ slug: string; group?: string }>();
@@ -34,10 +49,120 @@ export default function TrackDetailScreen() {
     }
   }, [slug, group]);
 
-  const visibleGokyoGroups = useMemo(() => {
-    if (gokyoFilter === 'all') return GOKYO_GROUPS;
-    return GOKYO_GROUPS.filter((g) => g.id === gokyoFilter);
+  const gokyoSections = useMemo<GokyoSection[]>(() => {
+    const groups =
+      gokyoFilter === 'all' ? GOKYO_GROUPS : GOKYO_GROUPS.filter((g) => g.id === gokyoFilter);
+    return groups.map((g) => ({
+      group: g,
+      data: g.techniqueIds
+        .map(byId)
+        .filter((t): t is NonNullable<typeof t> => t !== undefined),
+    }));
   }, [gokyoFilter]);
+
+  const renderGokyoItem = useCallback(
+    ({ item, index, section }: SectionListRenderItemInfo<Technique, GokyoSection>) => (
+      <TechniqueRow
+        technique={item}
+        href={`/technique/${item.id}`}
+        showDivider={index < section.data.length - 1}
+      />
+    ),
+    [],
+  );
+
+  const renderGokyoHeader = useCallback(
+    ({ section }: { section: SectionListData<Technique, GokyoSection> }) => {
+      const g = section.group;
+      const countLabel =
+        g.canonicalTotal !== null
+          ? `${g.techniqueIds.length} / ${g.canonicalTotal}`
+          : `${g.techniqueIds.length}`;
+      return (
+        <View style={styles.gokyoSectionHead}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.overline, { color: colors.textSecondary }]}>
+              {g.title} · <Text style={styles.gokyoKanji}>{g.kanji}</Text>
+            </Text>
+            <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>{countLabel}</Text>
+          </View>
+          <View style={[styles.hairlineTop, { borderTopColor: colors.border }]} />
+        </View>
+      );
+    },
+    [colors.textSecondary, colors.textTertiary, colors.border],
+  );
+
+  const renderGokyoFooter = useCallback(
+    ({ section }: { section: SectionListData<Technique, GokyoSection> }) => (
+      <Text
+        style={[styles.sectionFooter, { color: colors.textTertiary }]}
+        lineBreakStrategyIOS="hangul-word"
+      >
+        {section.group.note}
+      </Text>
+    ),
+    [colors.textTertiary],
+  );
+
+  const gokyoFilterHeader = useMemo(
+    () => (
+      <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabRow}
+        >
+          {[
+            { value: 'all' as const, label: '전체 29' },
+            ...GOKYO_GROUPS.map((g) => ({
+              value: g.id,
+              label:
+                g.canonicalTotal !== null
+                  ? `${g.title} ${g.techniqueIds.length}/${g.canonicalTotal}`
+                  : `${g.title} ${g.techniqueIds.length}`,
+            })),
+          ].map((tab) => {
+            const active = tab.value === gokyoFilter;
+            return (
+              <Pressable
+                key={tab.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() => {
+                  if (active) return;
+                  void Haptics.selectionAsync();
+                  setGokyoFilter(tab.value);
+                }}
+                style={styles.tabItem}
+              >
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: active ? colors.text : colors.textTertiary,
+                      fontWeight: active ? '700' : '500',
+                    },
+                  ]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {tab.label}
+                </Text>
+                <View
+                  style={[
+                    styles.tabIndicator,
+                    { backgroundColor: active ? colors.accent : 'transparent' },
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    ),
+    [colors, gokyoFilter],
+  );
 
   if (!track) {
     return (
@@ -52,111 +177,29 @@ export default function TrackDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: track.title }} />
-      <ScrollView
-        style={{ flex: 1, backgroundColor: canvas }}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {isGokyo ? (
-          <>
-            {/* 보더리스 수평 텍스트 탭 바 */}
-            <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.tabRow}
-              >
-                {[
-                  { value: 'all' as const, label: '전체 29' },
-                  ...GOKYO_GROUPS.map((g) => ({
-                    value: g.id,
-                    label:
-                      g.canonicalTotal !== null
-                        ? `${g.title} ${g.techniqueIds.length}/${g.canonicalTotal}`
-                        : `${g.title} ${g.techniqueIds.length}`,
-                  })),
-                ].map((tab) => {
-                  const active = tab.value === gokyoFilter;
-                  return (
-                    <Pressable
-                      key={tab.value}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        setGokyoFilter(tab.value);
-                      }}
-                      style={styles.tabItem}
-                    >
-                      <Text
-                        style={[
-                          styles.tabLabel,
-                          {
-                            color: active ? colors.text : colors.textTertiary,
-                            fontWeight: active ? '700' : '500',
-                          },
-                        ]}
-                        maxFontSizeMultiplier={1.2}
-                      >
-                        {tab.label}
-                      </Text>
-                      <View
-                        style={[
-                          styles.tabIndicator,
-                          { backgroundColor: active ? colors.accent : 'transparent' },
-                        ]}
-                      />
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* 고쿄 그룹별 섹션 */}
-            <View style={styles.sections}>
-              {visibleGokyoGroups.map((g) => {
-                const techs = g.techniqueIds
-                  .map(byId)
-                  .filter((t): t is NonNullable<typeof t> => t !== undefined);
-                const countLabel =
-                  g.canonicalTotal !== null
-                    ? `${g.techniqueIds.length} / ${g.canonicalTotal}`
-                    : `${g.techniqueIds.length}`;
-
-                return (
-                  <View key={g.id} style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                      <Text style={[styles.overline, { color: colors.textSecondary }]}>
-                        {g.title} · {g.kanji}
-                      </Text>
-                      <Text style={[styles.sectionCount, { color: colors.textTertiary }]}>
-                        {countLabel}
-                      </Text>
-                    </View>
-                    <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-                      {techs.map((tech, idx) => (
-                        <TechniqueRow
-                          key={tech.id}
-                          technique={tech}
-                          href={`/technique/${tech.id}`}
-                          showDivider={idx < techs.length - 1}
-                        />
-                      ))}
-                    </View>
-                    <Text
-                      style={[styles.sectionFooter, { color: colors.textTertiary }]}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {g.note}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </>
-        ) : (
+      {isGokyo ? (
+        <SectionList
+          style={{ flex: 1, backgroundColor: canvas }}
+          sections={gokyoSections}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={gokyoFilterHeader}
+          renderItem={renderGokyoItem}
+          renderSectionHeader={renderGokyoHeader}
+          renderSectionFooter={renderGokyoFooter}
+          stickySectionHeadersEnabled={false}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.gokyoScroll}
+          initialNumToRender={10}
+          windowSize={5}
+          showsVerticalScrollIndicator={false}
+        />
+      ) : (
+        <ScrollView
+          style={{ flex: 1, backgroundColor: canvas }}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.sections}>
             {track.sections.map((section) => {
               const fundamentals = (section.fundamentalIds ?? [])
@@ -184,13 +227,12 @@ export default function TrackDetailScreen() {
                             accessibilityRole="button"
                             accessibilityLabel={`${f.koreanName} 기초 영상 보기`}
                             pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                            onPress={() => {
-                              void Haptics.selectionAsync();
+                            onPress={() =>
                               router.push({
                                 pathname: '/(tabs)/basics',
                                 params: { fundamentalId: f.id },
-                              });
-                            }}
+                              })
+                            }
                             style={({ pressed }) => [
                               styles.simpleRow,
                               { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
@@ -237,13 +279,12 @@ export default function TrackDetailScreen() {
                               accessibilityRole="button"
                               accessibilityLabel={`${title} 나란히 비교하기`}
                               pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                              onPress={() => {
-                                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                              onPress={() =>
                                 router.push({
                                   pathname: '/compare',
                                   params: { ids: c.ids.join(',') },
-                                });
-                              }}
+                                })
+                              }
                               style={({ pressed }) => [
                                 styles.simpleRow,
                                 { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
@@ -317,8 +358,8 @@ export default function TrackDetailScreen() {
               );
             })}
           </View>
-        )}
-      </ScrollView>
+        </ScrollView>
+      )}
     </>
   );
 }
@@ -328,6 +369,10 @@ const styles = StyleSheet.create({
     paddingTop: SPACE.xs,
     paddingBottom: 48,
     gap: SPACE.xl,
+  },
+  gokyoScroll: {
+    paddingTop: SPACE.xs,
+    paddingBottom: 48,
   },
   tabBarWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -353,6 +398,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 2,
     borderRadius: 1,
+  },
+  gokyoSectionHead: {
+    paddingTop: SPACE.xl,
+    gap: SPACE.sm,
+  },
+  gokyoKanji: {
+    fontFamily: SERIF_FONT,
   },
   sections: {
     gap: SPACE.xxl,
@@ -388,6 +440,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.sm,
   },
   hairlineTop: {
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -59,13 +59,11 @@ export default function UnifiedSearchScreen() {
 
   const openTerm = (id: string) => {
     Keyboard.dismiss();
-    void Haptics.selectionAsync();
     router.push(`/term/${id}`);
   };
 
   const openFundamental = (id: string) => {
     Keyboard.dismiss();
-    void Haptics.selectionAsync();
     router.push({ pathname: '/(tabs)/basics', params: { fundamentalId: id } });
   };
 

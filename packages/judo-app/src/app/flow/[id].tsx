@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_LABEL, byId, groupOf } from '@/data/techniques';
 import { confusableOf, orderedFor } from '@/data/confusables';
@@ -21,7 +20,7 @@ import { hideHanjaInParens } from '@/lib/glance';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { GlossedText } from '@/components/GlossedText';
 import { KuzushiCompass } from '@/components/KuzushiCompass';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const INCOMING_W = 112;
@@ -117,12 +116,10 @@ export default function TechniqueFlowScreen() {
   const focalH = Math.round((focalW * 9) / 16);
 
   const openTechnique = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push(`/technique/${technique.id}`);
   };
 
   const openComparePair = (targetId?: string) => {
-    void Haptics.selectionAsync();
     if (targetId) {
       router.push({ pathname: '/compare', params: { ids: `${technique.id},${targetId}` } });
       return;
@@ -141,7 +138,6 @@ export default function TechniqueFlowScreen() {
   };
 
   const openFlowNode = (targetId: string) => {
-    void Haptics.selectionAsync();
     router.push(`/flow/${targetId}`);
   };
 
@@ -227,7 +223,7 @@ export default function TechniqueFlowScreen() {
               </View>
               <Text style={[styles.focalTitle, { color: colors.text }]}>{technique.ko}</Text>
               <Text style={[styles.focalSub, { color: colors.textSecondary }]}>
-                {technique.jp} · {technique.kanji} · {technique.romaji}
+                {technique.jp} · <Text style={styles.kanjiInline}>{technique.kanji}</Text> · {technique.romaji}
               </Text>
             </View>
             {centerKuzushi && (
@@ -616,6 +612,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   thumbKanji: {
+    fontFamily: SERIF_FONT,
     fontSize: 16,
     fontWeight: '700',
     opacity: 0.85,
@@ -694,6 +691,9 @@ const styles = StyleSheet.create({
   focalSub: {
     fontSize: 13.5,
     fontWeight: '500',
+  },
+  kanjiInline: {
+    fontFamily: SERIF_FONT,
   },
   compassSlot: {
     paddingTop: 4,

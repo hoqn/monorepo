@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  FlatList,
   Keyboard,
   Pressable,
   ScrollView,
@@ -7,13 +8,14 @@ import {
   Text,
   TextInput,
   View,
+  type ListRenderItemInfo,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { TERMS } from '@/data/terms';
-import { TERM_CATEGORY_LABEL, type TermCategory } from '@/data/glossary-types';
+import { TERM_CATEGORY_LABEL, type Term, type TermCategory } from '@/data/glossary-types';
 import { searchTerms } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
@@ -41,6 +43,81 @@ export default function GlossaryScreen() {
     const q = termQuery.trim();
     return q ? searchTerms(q, categoryTerms) : categoryTerms;
   }, [termQuery, termCat]);
+
+  const keyExtractor = useCallback((item: Term) => item.id, []);
+
+  const renderTerm = useCallback(
+    ({ item: term }: ListRenderItemInfo<Term>) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
+        pressRetentionOffset={PRESS_RETENTION_OFFSET}
+        onPress={() => {
+          Keyboard.dismiss();
+          router.push(`/term/${term.id}`);
+        }}
+        style={({ pressed }) => [
+          styles.termRow,
+          { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
+        ]}
+      >
+        <View style={styles.termMain}>
+          <View style={styles.termTop}>
+            <Text
+              style={[styles.termName, { color: colors.text }]}
+              numberOfLines={2}
+              lineBreakStrategyIOS="hangul-word"
+            >
+              {term.term}
+            </Text>
+            {(term.japanese || term.romaji) && (
+              <Text
+                style={[styles.termMeta, { color: colors.textTertiary }]}
+                numberOfLines={1}
+              >
+                {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
+              </Text>
+            )}
+          </View>
+          <Text
+            style={[styles.termDef, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {term.shortDefinition}
+          </Text>
+          <Text style={[styles.termCat, { color: colors.textTertiary }]}>
+            {TERM_CATEGORY_LABEL[term.category]}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+      </Pressable>
+    ),
+    [colors, canvas],
+  );
+
+  const renderSeparator = useCallback(
+    () => (
+      <View
+        style={[
+          styles.rule,
+          { backgroundColor: colors.border, marginLeft: SPACE.lg },
+        ]}
+      />
+    ),
+    [colors.border],
+  );
+
+  const renderEmpty = useCallback(
+    () => (
+      <View style={styles.emptyBox}>
+        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+          조건에 맞는 용어가 없어요
+        </Text>
+      </View>
+    ),
+    [colors.textSecondary],
+  );
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: canvas }]} edges={['top']}>
@@ -76,7 +153,7 @@ export default function GlossaryScreen() {
           )}
         </View>
 
-        {/* 보더리스 에디토리얼 카테고리 텍스트 탭 바 */}
+        {/* 보더리스 에디토리얼 카테고리 텍스트 필터 바 */}
         <View style={[styles.tabBarWrap, { borderBottomColor: colors.border }]}>
           <ScrollView
             horizontal
@@ -89,10 +166,11 @@ export default function GlossaryScreen() {
               return (
                 <Pressable
                   key={item.value}
-                  accessibilityRole="tab"
+                  accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => {
+                    if (active) return;
                     void Haptics.selectionAsync();
                     setTermCat(item.value);
                   }}
@@ -123,79 +201,20 @@ export default function GlossaryScreen() {
         </View>
       </View>
 
-      <ScrollView
+      <FlatList
+        data={filteredTerms}
+        keyExtractor={keyExtractor}
+        renderItem={renderTerm}
+        ItemSeparatorComponent={renderSeparator}
+        ListEmptyComponent={renderEmpty}
         contentContainerStyle={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        initialNumToRender={12}
+        windowSize={5}
         showsVerticalScrollIndicator={false}
-      >
-        {filteredTerms.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              조건에 맞는 용어가 없어요
-            </Text>
-          </View>
-        ) : (
-          filteredTerms.map((term, idx) => (
-            <View key={term.id}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  void Haptics.selectionAsync();
-                  router.push(`/term/${term.id}`);
-                }}
-                style={({ pressed }) => [
-                  styles.termRow,
-                  { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-                ]}
-              >
-                <View style={styles.termMain}>
-                  <View style={styles.termTop}>
-                    <Text
-                      style={[styles.termName, { color: colors.text }]}
-                      numberOfLines={2}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {term.term}
-                    </Text>
-                    {(term.japanese || term.romaji) && (
-                      <Text
-                        style={[styles.termMeta, { color: colors.textTertiary }]}
-                        numberOfLines={1}
-                      >
-                        {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.termDef, { color: colors.textSecondary }]}
-                    numberOfLines={1}
-                    lineBreakStrategyIOS="hangul-word"
-                  >
-                    {term.shortDefinition}
-                  </Text>
-                  <Text style={[styles.termCat, { color: colors.textTertiary }]}>
-                    {TERM_CATEGORY_LABEL[term.category]}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
-              </Pressable>
-              {idx < filteredTerms.length - 1 && (
-                <View
-                  style={[
-                    styles.rule,
-                    { backgroundColor: colors.border, marginLeft: SPACE.lg },
-                  ]}
-                />
-              )}
-            </View>
-          ))
-        )}
-      </ScrollView>
+      />
     </SafeAreaView>
   );
 }

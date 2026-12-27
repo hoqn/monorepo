@@ -8,7 +8,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, categoryTint, useThemeColors } from '@/theme/colors';
 
 type CoreFilter = 'all' | 'throw' | 'grapple';
 
@@ -199,10 +199,7 @@ export default function CategoryScreen() {
               scaleTo={0.97}
               accessibilityRole="button"
               accessibilityLabel="입문 핵심 보러 가기"
-              onPress={() => {
-                void Haptics.selectionAsync();
-                router.push('/category/core');
-              }}
+              onPress={() => router.push('/category/core')}
               contentStyle={[styles.emptyCta, { backgroundColor: colors.accent }]}
             >
               <Text
@@ -249,6 +246,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.md,
   },
   metaKanji: {
+    fontFamily: SERIF_FONT,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,

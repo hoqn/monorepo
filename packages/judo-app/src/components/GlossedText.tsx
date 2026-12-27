@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Text, type StyleProp, type TextStyle } from 'react-native';
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { splitGlossedSegments } from '@/lib/glance';
 import { useThemeColors } from '@/theme/colors';
 
@@ -35,10 +34,7 @@ export function GlossedText({ text, style, numberOfLines, disableLinks = false }
               textDecorationColor: colors.amber,
               fontWeight: '600',
             }}
-            onPress={() => {
-              void Haptics.selectionAsync();
-              router.push(`/term/${seg.term.id}`);
-            }}
+            onPress={() => router.push(`/term/${seg.term.id}`)}
           >
             {seg.shown}
           </Text>

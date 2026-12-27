@@ -13,7 +13,7 @@ import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, useThemeColors } from '@/theme/colors';
 
 export default function CompareDetailScreen() {
   const { ids } = useLocalSearchParams<{ ids?: string }>();
@@ -196,10 +196,7 @@ export default function CompareDetailScreen() {
                     accessibilityLabel={`${tech.ko} 상세 보기`}
                     hitSlop={6}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      router.push(`/technique/${tech.id}`);
-                    }}
+                    onPress={() => router.push(`/technique/${tech.id}`)}
                     style={({ pressed }) => [
                       styles.detailLink,
                       { opacity: pressed ? 0.6 : 1 },
@@ -296,7 +293,7 @@ export default function CompareDetailScreen() {
                         style={[styles.stepCellText, { color: colors.text }]}
                         lineBreakStrategyIOS="hangul-word"
                       >
-                        {row.aText ? hideHanjaInParens(row.aText) : '—'}
+                        {row.aText ? hideHanjaInParens(row.aText) : '-'}
                       </Text>
                     </View>
                     <View style={[styles.stepCell, { backgroundColor: colors.surfaceSecondary }]}>
@@ -304,7 +301,7 @@ export default function CompareDetailScreen() {
                         style={[styles.stepCellText, { color: colors.text }]}
                         lineBreakStrategyIOS="hangul-word"
                       >
-                        {row.bText ? hideHanjaInParens(row.bText) : '—'}
+                        {row.bText ? hideHanjaInParens(row.bText) : '-'}
                       </Text>
                     </View>
                   </View>
@@ -351,6 +348,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   noVideoTitle: {
+    fontFamily: SERIF_FONT,
     fontSize: 30,
     fontWeight: '800',
   },

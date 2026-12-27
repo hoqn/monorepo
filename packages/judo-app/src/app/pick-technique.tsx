@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Keyboard,
   Pressable,
-  ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type SectionListData,
+  type SectionListRenderItemInfo,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -16,6 +18,13 @@ import { similarTechniques } from '@/lib/similar-names';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import type { Technique } from '@/types';
+
+interface PickerSection {
+  key: string;
+  title: string;
+  data: Technique[];
+}
 
 export default function PickTechniqueScreen() {
   const { mode, slot, baseId, excludeId } = useLocalSearchParams<{
@@ -52,20 +61,105 @@ export default function PickTechniqueScreen() {
     [recentIds, excluded],
   );
 
-  const handleSelect = (id: string) => {
-    Keyboard.dismiss();
-    void Haptics.selectionAsync();
-    if (mode === 'slot' && (slot === 'a' || slot === 'b')) {
-      setCompareSlot(slot, id);
+  const sections = useMemo<PickerSection[]>(() => {
+    const out: PickerSection[] = [];
+    if (!trimmed && recentList.length > 0) {
+      out.push({ key: 'recent', title: '최근 본 기술', data: recentList });
+    }
+    if (list.length > 0) {
+      out.push({
+        key: 'all',
+        title: trimmed ? `검색 결과 ${list.length}` : `전체 기술 ${list.length}`,
+        data: list,
+      });
+    }
+    return out;
+  }, [trimmed, recentList, list]);
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      Keyboard.dismiss();
+      if (mode === 'slot' && (slot === 'a' || slot === 'b')) {
+        void Haptics.selectionAsync();
+        setCompareSlot(slot, id);
+        router.back();
+        return;
+      }
+      if (baseId) {
+        router.replace({ pathname: '/compare', params: { ids: `${baseId},${id}` } });
+        return;
+      }
       router.back();
-      return;
-    }
-    if (baseId) {
-      router.replace({ pathname: '/compare', params: { ids: `${baseId},${id}` } });
-      return;
-    }
-    router.back();
-  };
+    },
+    [mode, slot, baseId, setCompareSlot],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index, section }: SectionListRenderItemInfo<Technique, PickerSection>) => (
+      <TechniqueRow
+        technique={item}
+        compact
+        onPress={() => handleSelect(item.id)}
+        showDivider={index < section.data.length - 1}
+      />
+    ),
+    [handleSelect],
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: SectionListData<Technique, PickerSection> }) => (
+      <View
+        style={[
+          styles.sectionHeaderWrap,
+          { backgroundColor: canvas },
+          section.key === 'all' && !trimmed && recentList.length > 0 && styles.sectionSpacer,
+        ]}
+      >
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{section.title}</Text>
+        <View style={[styles.hairlineTop, { borderTopColor: colors.border }]} />
+      </View>
+    ),
+    [canvas, colors.textSecondary, colors.border, trimmed, recentList.length],
+  );
+
+  const keyExtractor = useCallback((item: Technique, index: number) => `${item.id}-${index}`, []);
+
+  const renderEmpty = useCallback(
+    () => (
+      <View style={styles.emptyWrap}>
+        <View style={styles.emptyBlock}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            「{trimmed}」 검색 결과가 없어요
+          </Text>
+          <Text
+            style={[styles.emptySub, { color: colors.textSecondary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            다른 이름, 일본어 발음, 초성(ㅇㄷㄹ)으로 찾아보세요.
+          </Text>
+        </View>
+        {similar.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+              비슷한 기술을 찾으셨나요?
+            </Text>
+            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
+              {similar.map((t, idx) => (
+                <TechniqueRow
+                  key={t.id}
+                  technique={t}
+                  compact
+                  onPress={() => handleSelect(t.id)}
+                  showDivider={idx < similar.length - 1}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+    ),
+    [colors.text, colors.textSecondary, colors.border, trimmed, similar, handleSelect],
+  );
 
   return (
     <>
@@ -80,10 +174,7 @@ export default function PickTechniqueScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="닫기"
-            onPress={() => {
-              void Haptics.selectionAsync();
-              router.back();
-            }}
+            onPress={() => router.back()}
             hitSlop={10}
             style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
           >
@@ -118,80 +209,21 @@ export default function PickTechniqueScreen() {
         </View>
       </View>
 
-      <ScrollView
+      <SectionList
         style={{ flex: 1, backgroundColor: canvas }}
+        sections={sections}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        ListEmptyComponent={renderEmpty}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-      >
-        {!trimmed && recentList.length > 0 && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>최근 본 기술</Text>
-            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-              {recentList.map((t, idx) => (
-                <TechniqueRow
-                  key={t.id}
-                  technique={t}
-                  compact
-                  onPress={() => handleSelect(t.id)}
-                  showDivider={idx < recentList.length - 1}
-                />
-              ))}
-            </View>
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            {trimmed ? `검색 결과 ${list.length}` : `전체 기술 ${list.length}`}
-          </Text>
-          {list.length > 0 ? (
-            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-              {list.map((t, idx) => (
-                <TechniqueRow
-                  key={t.id}
-                  technique={t}
-                  compact
-                  onPress={() => handleSelect(t.id)}
-                  showDivider={idx < list.length - 1}
-                />
-              ))}
-            </View>
-          ) : (
-            <View style={styles.emptyWrap}>
-              <View style={styles.emptyBlock}>
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                  「{trimmed}」 검색 결과가 없어요
-                </Text>
-                <Text
-                  style={[styles.emptySub, { color: colors.textSecondary }]}
-                  lineBreakStrategyIOS="hangul-word"
-                >
-                  다른 이름, 일본어 발음, 초성(ㅇㄷㄹ)으로 찾아보세요.
-                </Text>
-              </View>
-              {similar.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                    비슷한 기술을 찾으셨나요?
-                  </Text>
-                  <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
-                    {similar.map((t, idx) => (
-                      <TechniqueRow
-                        key={t.id}
-                        technique={t}
-                        compact
-                        onPress={() => handleSelect(t.id)}
-                        showDivider={idx < similar.length - 1}
-                      />
-                    ))}
-                  </View>
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+        initialNumToRender={12}
+        windowSize={5}
+        showsVerticalScrollIndicator={false}
+      />
     </>
   );
 }
@@ -238,8 +270,13 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingTop: SPACE.lg,
-    gap: SPACE.xl,
     paddingBottom: 36,
+  },
+  sectionHeaderWrap: {
+    gap: SPACE.sm,
+  },
+  sectionSpacer: {
+    paddingTop: SPACE.xl,
   },
   section: {
     gap: SPACE.sm,

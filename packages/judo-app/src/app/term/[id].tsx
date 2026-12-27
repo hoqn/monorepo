@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
@@ -36,7 +35,6 @@ export default function TermSheetScreen() {
   const dismissAndNavigate = (go: () => void) => {
     if (dismissingRef.current) return;
     dismissingRef.current = true;
-    void Haptics.selectionAsync();
     if (navTimerRef.current) {
       clearTimeout(navTimerRef.current);
       navTimerRef.current = null;
@@ -75,10 +73,7 @@ export default function TermSheetScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="닫기"
-          onPress={() => {
-            void Haptics.selectionAsync();
-            router.back();
-          }}
+          onPress={() => router.back()}
           hitSlop={10}
           style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
         >

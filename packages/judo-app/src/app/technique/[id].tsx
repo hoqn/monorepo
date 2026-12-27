@@ -30,7 +30,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { ScalePressable } from '@/components/ScalePressable';
 import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { RADIUS, SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { RADIUS, SERIF_FONT, SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 const VIDEO_SWITCH_OPTIONS = [
   { value: 'main' as const, label: '기술 영상' },
@@ -61,6 +61,7 @@ export default function TechniqueDetailScreen() {
   const [videoMode, setVideoMode] = useState<'main' | 'escape'>('main');
   const [isVideoPinned, setIsVideoPinned] = useState(true);
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
+  const showHeaderRef = useRef(false);
 
   useEffect(() => {
     // '최근 본' 레일에서 이미 목록에 있는 항목을 열 때는 순서를 0번으로 끌어올리지 않아
@@ -72,6 +73,7 @@ export default function TechniqueDetailScreen() {
       }
     }
     setVideoMode('main');
+    showHeaderRef.current = false;
     setShowHeaderTitle(false);
   }, [technique, from, recordRecent]);
 
@@ -139,7 +141,6 @@ export default function TechniqueDetailScreen() {
     .join(' · ');
 
   const handleComparePress = () => {
-    void Haptics.selectionAsync();
     if (confusable) {
       router.push({
         pathname: '/compare',
@@ -155,7 +156,10 @@ export default function TechniqueDetailScreen() {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = e.nativeEvent.contentOffset.y > 96;
-    if (next !== showHeaderTitle) setShowHeaderTitle(next);
+    if (next !== showHeaderRef.current) {
+      showHeaderRef.current = next;
+      setShowHeaderTitle(next);
+    }
   };
 
   const handleStepJump = (at: number) => {
@@ -235,7 +239,7 @@ export default function TechniqueDetailScreen() {
         style={[styles.container, { backgroundColor: canvas }]}
         contentContainerStyle={styles.scrollContent}
         stickyHeaderIndices={isVideoPinned ? [0] : []}
-        scrollEventThrottle={16}
+        scrollEventThrottle={64}
         onScroll={handleScroll}
         showsVerticalScrollIndicator={false}
       >
@@ -309,7 +313,7 @@ export default function TechniqueDetailScreen() {
 
             <Text style={[styles.title, { color: colors.text }]}>{technique.ko}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {technique.jp} · {technique.kanji} · {technique.romaji}
+              {technique.jp} · <Text style={styles.kanjiInline}>{technique.kanji}</Text> · {technique.romaji}
             </Text>
 
             {technique.nameNote && (
@@ -537,7 +541,6 @@ export default function TechniqueDetailScreen() {
                           pressRetentionOffset={PRESS_RETENTION_OFFSET}
                           onPress={() => {
                             if (!target) return;
-                            void Haptics.selectionAsync();
                             router.push(`/technique/${target.id}`);
                           }}
                           style={({ pressed }) => [
@@ -595,7 +598,6 @@ export default function TechniqueDetailScreen() {
                           pressRetentionOffset={PRESS_RETENTION_OFFSET}
                           onPress={() => {
                             if (!target) return;
-                            void Haptics.selectionAsync();
                             router.push(`/technique/${target.id}`);
                           }}
                           style={({ pressed }) => [
@@ -651,10 +653,7 @@ export default function TechniqueDetailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`${technique.ko} 연결·되치기 흐름 지도로 보기`}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      router.push(`/flow/${technique.id}`);
-                    }}
+                    onPress={() => router.push(`/flow/${technique.id}`)}
                     style={({ pressed }) => [
                       styles.flowLinkRow,
                       { opacity: pressed ? 0.6 : 1 },
@@ -858,13 +857,12 @@ export default function TechniqueDetailScreen() {
                 scaleTo={0.97}
                 accessibilityRole="button"
                 accessibilityLabel="헷갈리는 기술과 나란히 비교하기"
-                onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onPress={() =>
                   router.push({
                     pathname: '/compare',
                     params: { ids: orderedFor(confusable, technique.id).join(',') },
-                  });
-                }}
+                  })
+                }
                 contentStyle={[styles.comparePrimaryBtn, { backgroundColor: colors.accent }]}
               >
                 <Text
@@ -922,6 +920,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   noVideoKanji: {
+    fontFamily: SERIF_FONT,
     fontSize: 34,
     fontWeight: '800',
   },
@@ -969,6 +968,9 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  kanjiInline: {
+    fontFamily: SERIF_FONT,
   },
   noticeRule: {
     borderLeftWidth: 2,

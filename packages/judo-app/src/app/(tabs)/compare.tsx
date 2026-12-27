@@ -27,7 +27,6 @@ export default function CompareTabScreen() {
   const canSwap = Boolean(techA || techB);
 
   const openPicker = (slot: 'a' | 'b') => {
-    void Haptics.selectionAsync();
     const excludeId = slot === 'a' ? compareSlots.b : compareSlots.a;
     router.push({
       pathname: '/pick-technique',
@@ -58,7 +57,6 @@ export default function CompareTabScreen() {
   };
 
   const openCompare = (ids: string[]) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({ pathname: '/compare', params: { ids: ids.join(',') } });
   };
 
