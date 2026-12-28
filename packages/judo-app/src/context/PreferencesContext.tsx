@@ -68,6 +68,8 @@ interface PreferencesContextValue {
   /** 태그 0개로 저장하면 출석만 남긴다 */
   saveTrainingLog: (dateKey: string, techniqueIds: string[], fundamentalIds?: string[]) => void;
   deleteTrainingLog: (dateKey: string) => void;
+  /** 저장된 수련 기록을 모두 지운다 (복원 전에 불려도 복원 뒤 그대로 반영) */
+  clearTrainingLogs: () => void;
   /** 미니 플레이어가 떠 있을 수 있는지 (하단 여백 계산용, 재생 위치 갱신으로는 바뀌지 않음) */
   hasNowPlaying: boolean;
 }
@@ -85,6 +87,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const pendingRef = useRef<{
     dirty: boolean;
     clearedRecent: boolean;
+    clearedLogs: boolean;
     addedRecent: string[];
     toggledBookmarks: Map<string, boolean>;
     videoPrefsPatch: Partial<VideoPrefs>;
@@ -93,6 +96,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   }>({
     dirty: false,
     clearedRecent: false,
+    clearedLogs: false,
     addedRecent: [],
     toggledBookmarks: new Map(),
     videoPrefsPatch: {},
@@ -133,7 +137,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       }
 
       const mergedPlaylists = pending.playlistOps.reduce(applyPlaylistOp, stored.playlists);
-      const mergedLogs = pending.logOps.reduce(applyTrainingLogOp, stored.trainingLogs);
+      const baseLogs = pending.clearedLogs ? {} : stored.trainingLogs;
+      const mergedLogs = pending.logOps.reduce(applyTrainingLogOp, baseLogs);
 
       const merged: LoadedPrefs = {
         recentIds: mergedRecent,
@@ -146,6 +151,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       pendingRef.current = {
         dirty: false,
         clearedRecent: false,
+        clearedLogs: false,
         addedRecent: [],
         toggledBookmarks: new Map(),
         videoPrefsPatch: {},
@@ -365,6 +371,18 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     [commitLogOp],
   );
 
+  const clearTrainingLogs = useCallback(() => {
+    if (!hydratedRef.current) {
+      pendingRef.current.dirty = true;
+      pendingRef.current.clearedLogs = true;
+      // 지우기 전에 쌓인 기록 변경은 의미가 없으므로 버린다.
+      pendingRef.current.logOps = [];
+    }
+    commit((prev) =>
+      Object.keys(prev.trainingLogs).length === 0 ? prev : { ...prev, trainingLogs: {} },
+    );
+  }, [commit]);
+
   const logByDate = useCallback(
     (dateKey: string) =>
       Object.prototype.hasOwnProperty.call(prefs.trainingLogs, dateKey)
@@ -447,6 +465,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       logByDate,
       saveTrainingLog,
       deleteTrainingLog,
+      clearTrainingLogs,
       hasNowPlaying,
     }),
     [
@@ -472,6 +491,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       logByDate,
       saveTrainingLog,
       deleteTrainingLog,
+      clearTrainingLogs,
       hasNowPlaying,
     ],
   );

@@ -201,11 +201,11 @@ export default function PickTechniqueScreen() {
             hitSlop={10}
             style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
           >
-            <Ionicons name="close" size={18} color={colors.textSecondary} />
+            <Ionicons name="close" size={18} color={colors.textSecondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
         </View>
         <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
-          <Ionicons name="search" size={16} color={colors.textTertiary} />
+          <Ionicons name="search" size={16} color={colors.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -226,7 +226,7 @@ export default function PickTechniqueScreen() {
               }}
               hitSlop={8}
             >
-              <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
+              <Ionicons name="close-circle" size={16} color={colors.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           )}
         </View>
@@ -238,6 +238,7 @@ export default function PickTechniqueScreen() {
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         renderSectionHeader={renderSectionHeader}
+        automaticallyAdjustKeyboardInsets
         ListEmptyComponent={renderEmpty}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.scroll}

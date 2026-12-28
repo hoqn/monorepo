@@ -278,64 +278,6 @@ export default function LogDayScreen() {
         }}
       />
 
-      {/* 고른 태그 */}
-      {selectedCount > 0 && (
-        <View style={styles.selectedBar}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.selectedScroll}
-            style={styles.selectedScrollView}
-            keyboardShouldPersistTaps="handled"
-          >
-            {selectedTechniques.map((t) => (
-              <Pressable
-                key={t.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.ko} 빼기`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => toggleTech(t.id)}
-                style={({ pressed }) => [
-                  styles.selChip,
-                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: techniqueDot(colors, t) }]} />
-                <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
-                  {t.ko}
-                </Text>
-                <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
-              </Pressable>
-            ))}
-            {fundIds.map((fid) => (
-              <Pressable
-                key={fid}
-                accessibilityRole="button"
-                accessibilityLabel={`${FUNDAMENTAL_SHORT_LABEL[fid] ?? fid} 빼기`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() => toggleFund(fid)}
-                style={({ pressed }) => [
-                  styles.selChip,
-                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: colors.accent }]} />
-                <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
-                  {FUNDAMENTAL_SHORT_LABEL[fid] ?? fid}
-                </Text>
-                <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
-              </Pressable>
-            ))}
-          </ScrollView>
-          <Text
-            style={[styles.countText, { color: colors.textTertiary }]}
-            accessibilityLabel={`기술 ${selectedTechniques.length}개, 최대 ${MAX_LOG_TECHNIQUES}개`}
-          >
-            {`${selectedTechniques.length}/${MAX_LOG_TECHNIQUES}`}
-          </Text>
-        </View>
-      )}
-
       {/* 거르기 (선택 사항) */}
       <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
         <Ionicons name="search" size={16} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
@@ -362,6 +304,76 @@ export default function LogDayScreen() {
           </Pressable>
         )}
       </View>
+
+      {/* 고른 태그: 높이 44 고정 슬롯. 첫 태그를 골라도 아래 칩이 밀리지 않는다. */}
+      <View style={styles.selectedBar}>
+        {selectedCount === 0 ? (
+          <Text
+            style={[styles.selectedHint, { color: colors.textTertiary }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+          >
+            출석만 저장하거나 배운 기술을 골라 주세요
+          </Text>
+        ) : (
+          <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.selectedScroll}
+              style={styles.selectedScrollView}
+              keyboardShouldPersistTaps="handled"
+            >
+              {selectedTechniques.map((t) => (
+                <Pressable
+                  key={t.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.ko} 빼기`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => toggleTech(t.id)}
+                  style={({ pressed }) => [
+                    styles.selChip,
+                    { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
+                  ]}
+                >
+                  <View style={[styles.dot, { backgroundColor: techniqueDot(colors, t) }]} />
+                  <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
+                    {t.ko}
+                  </Text>
+                  <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+                </Pressable>
+              ))}
+              {fundIds.map((fid) => (
+                <Pressable
+                  key={fid}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${FUNDAMENTAL_SHORT_LABEL[fid] ?? fid} 빼기`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => toggleFund(fid)}
+                  style={({ pressed }) => [
+                    styles.selChip,
+                    { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
+                  ]}
+                >
+                  <View style={[styles.dot, { backgroundColor: colors.accent }]} />
+                  <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
+                    {FUNDAMENTAL_SHORT_LABEL[fid] ?? fid}
+                  </Text>
+                  <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text
+              style={[styles.countText, { color: colors.textTertiary }]}
+              accessibilityLabel={`기술 ${techIds.length}개, 최대 ${MAX_LOG_TECHNIQUES}개`}
+              maxFontSizeMultiplier={1.2}
+            >
+              {`${techIds.length}/${MAX_LOG_TECHNIQUES}`}
+            </Text>
+          </>
+        )}
+      </View>
+
 
       <FlatList
         style={{ flex: 1 }}
@@ -396,11 +408,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   selectedBar: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: SPACE.md,
     paddingRight: SPACE.lg,
     gap: SPACE.sm,
+  },
+  selectedHint: {
+    flex: 1,
+    paddingLeft: SPACE.lg,
+    fontSize: 13,
+    fontWeight: '500',
   },
   selectedScrollView: {
     flex: 1,
@@ -431,7 +449,6 @@ const styles = StyleSheet.create({
     minHeight: 40,
     marginHorizontal: SPACE.lg,
     marginTop: SPACE.md,
-    marginBottom: SPACE.sm,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderCurve: 'continuous',

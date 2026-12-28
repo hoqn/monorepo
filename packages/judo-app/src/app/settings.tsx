@@ -77,7 +77,9 @@ function SettingRow({
 
 export default function SettingsScreen() {
   const colors = useThemeColors();
-  const { videoPrefs, updateVideoPrefs, recentIds, clearRecent } = usePreferences();
+  const { videoPrefs, updateVideoPrefs, recentIds, clearRecent, trainingLogs, clearTrainingLogs } =
+    usePreferences();
+  const logCount = Object.keys(trainingLogs).length;
 
   const appName = Constants.expoConfig?.name ?? '유도 도감';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
@@ -100,6 +102,22 @@ export default function SettingsScreen() {
         },
       ],
     );
+  };
+
+  const handleClearLogs = () => {
+    if (logCount === 0) return;
+    void Haptics.selectionAsync();
+    Alert.alert('수련 기록 지우기', `저장된 수련 기록 ${logCount}일을 모두 지울까요?`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '지우기',
+        style: 'destructive',
+        onPress: () => {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          clearTrainingLogs();
+        },
+      },
+    ]);
   };
 
   return (
@@ -187,7 +205,7 @@ export default function SettingsScreen() {
               style={[styles.infoSubText, { color: colors.textSecondary }]}
               lineBreakStrategyIOS="hangul-word"
             >
-              계정, 회원가입, 서버 전송 없이 개인정보를 수집하지 않습니다. 최근 본 기술과 즐겨찾기, 영상 설정은 기기 내부에만 저장됩니다.
+              계정, 회원가입, 서버 전송 없이 개인정보를 수집하지 않습니다. 최근 본 기술, 즐겨찾기, 연결 세트, 수련 기록, 영상 설정은 기기 내부에만 저장됩니다.
             </Text>
           </View>
           <GroupedDivider insetLeft={SPACE.lg} />
@@ -217,6 +235,32 @@ export default function SettingsScreen() {
             <Text style={[styles.countText, { color: colors.textTertiary }]}>
               {recentIds.length}개
             </Text>
+          </Pressable>
+          <GroupedDivider insetLeft={SPACE.lg} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`수련 기록 지우기, ${logCount}일`}
+            accessibilityState={{ disabled: logCount === 0 }}
+            disabled={logCount === 0}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+            onPress={handleClearLogs}
+            style={({ pressed }) => [
+              styles.linkRow,
+              {
+                backgroundColor: pressed && logCount > 0 ? colors.surfaceSecondary : colors.surface,
+                opacity: logCount === 0 ? 0.5 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.linkText,
+                { color: logCount > 0 ? colors.danger : colors.textTertiary },
+              ]}
+            >
+              수련 기록 지우기
+            </Text>
+            <Text style={[styles.countText, { color: colors.textTertiary }]}>{logCount}일</Text>
           </Pressable>
         </GroupedCard>
       </GroupedSection>

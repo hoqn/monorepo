@@ -242,6 +242,12 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     const webViewRef = useRef<{ injectJavaScript: (js: string) => void }>(null);
     const [appActive, setAppActive] = useState(AppState.currentState === 'active');
     const [retryNonce, setRetryNonce] = useState(0);
+    // 오프라인 지하 도장: 실패한 영상 칸을 얇은 줄로 접어 아래 단계를 바로 보이게 한다.
+    const [collapsedError, setCollapsedError] = useState(false);
+
+    useEffect(() => {
+      setCollapsedError(false);
+    }, [videoId, retryNonce]);
 
     useEffect(() => {
       const sub = AppState.addEventListener('change', (nextState) => {
@@ -837,104 +843,151 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
           },
         ]}
       >
-        {/* 16:9 비디오 프레임 — YouTube RMF 준수: 플레이어 앞에 어떠한 덮개도 두지 않음 */}
-        <View style={{ width: playerWidth, height: playerHeight, backgroundColor: colors.mediaBg }}>
-          {errorCode === null ? (
-            <>
-              {/* 포스터 썸네일은 플레이어 뒤(아래 층)에만 두어 로딩 전 배경으로만 사용 */}
-              {!hasPlayed && !thumbFailed && (
-                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {errorCode !== null && collapsedError ? (
+          // 접힌 오프라인 줄: WebView가 없는 상태이므로 RMF 플레이어 크기 규칙과 무관하다.
+          <View style={[styles.offlineBar, { backgroundColor: colors.surfaceSecondary }]}>
+            <Ionicons
+              name="cloud-offline-outline"
+              size={18}
+              color={colors.textSecondary}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+            <Text
+              style={[styles.offlineBarText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.2}
+            >
+              오프라인 · 단계로 먼저 살펴보세요
+            </Text>
+            <ScalePressable
+              scaleTo={0.96}
+              accessibilityRole="button"
+              accessibilityLabel="영상 다시 시도"
+              hitSlop={6}
+              onPress={handleRetry}
+              contentStyle={[styles.offlineRetryPill, { backgroundColor: colors.accent }]}
+            >
+              <Text
+                style={[styles.openYtBtnText, { color: colors.onAccent }]}
+                maxFontSizeMultiplier={1.2}
+              >
+                다시 시도
+              </Text>
+            </ScalePressable>
+          </View>
+        ) : (
+          // 16:9 비디오 프레임. YouTube RMF 준수: 플레이어 앞에 어떠한 덮개도 두지 않음
+          <View style={{ width: playerWidth, height: playerHeight, backgroundColor: colors.mediaBg }}>
+            {errorCode === null ? (
+              <>
+                {/* 포스터 썸네일은 플레이어 뒤(아래 층)에만 두어 로딩 전 배경으로만 사용 */}
+                {!hasPlayed && !thumbFailed && (
+                  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                    <Image
+                      source={{ uri: youtubeThumbnailUrl(videoId) }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                      onError={() => setThumbFailed(true)}
+                    />
+                  </View>
+                )}
+                <TypedWebView
+                  key={`${videoId}:${retryNonce}`}
+                  ref={webViewRef}
+                  source={{ html, baseUrl: YT_BASE_URL }}
+                  style={styles.webview}
+                  originWhitelist={['*']}
+                  allowsInlineMediaPlayback
+                  mediaPlaybackRequiresUserAction={false}
+                  javaScriptEnabled
+                  domStorageEnabled
+                  scrollEnabled={false}
+                  bounces={false}
+                  allowsFullscreenVideo={false}
+                  onMessage={handleMessage}
+                  onError={() => setErrorCode(-2)}
+                />
+              </>
+            ) : (
+              <View style={styles.errorBox}>
+                {!thumbFailed && (
                   <Image
                     source={{ uri: youtubeThumbnailUrl(videoId) }}
                     style={StyleSheet.absoluteFill}
                     resizeMode="cover"
                     onError={() => setThumbFailed(true)}
                   />
-                </View>
-              )}
-              <TypedWebView
-                key={`${videoId}:${retryNonce}`}
-                ref={webViewRef}
-                source={{ html, baseUrl: YT_BASE_URL }}
-                style={styles.webview}
-                originWhitelist={['*']}
-                allowsInlineMediaPlayback
-                mediaPlaybackRequiresUserAction={false}
-                javaScriptEnabled
-                domStorageEnabled
-                scrollEnabled={false}
-                bounces={false}
-                allowsFullscreenVideo={false}
-                onMessage={handleMessage}
-                onError={() => setErrorCode(-2)}
-              />
-            </>
-          ) : (
-            <View style={styles.errorBox}>
-              {!thumbFailed && (
-                <Image
-                  source={{ uri: youtubeThumbnailUrl(videoId) }}
-                  style={StyleSheet.absoluteFill}
-                  resizeMode="cover"
-                  onError={() => setThumbFailed(true)}
+                )}
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={28}
+                  color={ERROR_SCRIM_FG}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
                 />
-              )}
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-              <Ionicons
-                name="cloud-offline-outline"
-                size={28}
-                color={ERROR_SCRIM_FG}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-              <Text style={styles.errorTitle} accessibilityRole="header">
-                영상을 불러올 수 없어요
-              </Text>
-              <Text
-                style={styles.errorSub}
-                lineBreakStrategyIOS="hangul-word"
-                accessibilityHint={errorCode > 0 ? `오류 코드 ${errorCode}` : undefined}
-              >
-                오프라인이거나 연결이 불안정해요. 아래 동작 단계를 먼저 살펴보세요.
-              </Text>
-              <View style={styles.errorActions}>
+                <Text style={styles.errorTitle} accessibilityRole="header">
+                  영상을 불러올 수 없어요
+                </Text>
+                <Text
+                  style={styles.errorSub}
+                  lineBreakStrategyIOS="hangul-word"
+                  accessibilityHint={errorCode > 0 ? `오류 코드 ${errorCode}` : undefined}
+                >
+                  오프라인이거나 연결이 불안정해요. 아래 동작 단계를 먼저 살펴보세요.
+                </Text>
+                <View style={styles.errorActions}>
+                  <ScalePressable
+                    scaleTo={0.96}
+                    accessibilityRole="button"
+                    accessibilityLabel="영상 다시 시도"
+                    onPress={handleRetry}
+                    contentStyle={[styles.openYtBtn, { backgroundColor: colors.accent }]}
+                  >
+                    <Ionicons name="refresh" size={15} color={colors.onAccent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <Text
+                      style={[styles.openYtBtnText, { color: colors.onAccent }]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      다시 시도
+                    </Text>
+                  </ScalePressable>
+                  <ScalePressable
+                    scaleTo={0.96}
+                    accessibilityRole="link"
+                    accessibilityLabel="YouTube에서 열기"
+                    onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
+                    contentStyle={[
+                      styles.openYtBtn,
+                      { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+                    ]}
+                  >
+                    <Ionicons name="logo-youtube" size={16} color={colors.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <Text
+                      style={[styles.openYtBtnText, { color: colors.text }]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      YouTube에서 열기
+                    </Text>
+                  </ScalePressable>
+                </View>
                 <ScalePressable
                   scaleTo={0.96}
                   accessibilityRole="button"
-                  accessibilityLabel="영상 다시 시도"
-                  onPress={handleRetry}
-                  contentStyle={[styles.openYtBtn, { backgroundColor: colors.accent }]}
+                  accessibilityLabel="오프라인 영상 영역 접기"
+                  hitSlop={8}
+                  onPress={() => setCollapsedError(true)}
+                  contentStyle={styles.collapseLink}
                 >
-                  <Ionicons name="refresh" size={15} color={colors.onAccent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-                  <Text
-                    style={[styles.openYtBtnText, { color: colors.onAccent }]}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    다시 시도
-                  </Text>
-                </ScalePressable>
-                <ScalePressable
-                  scaleTo={0.96}
-                  accessibilityRole="link"
-                  accessibilityLabel="YouTube에서 열기"
-                  onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
-                  contentStyle={[
-                    styles.openYtBtn,
-                    { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
-                  ]}
-                >
-                  <Ionicons name="logo-youtube" size={16} color={colors.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-                  <Text
-                    style={[styles.openYtBtnText, { color: colors.text }]}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    YouTube에서 열기
+                  <Text style={styles.collapseLinkText} maxFontSizeMultiplier={1.2}>
+                    영상 접기
                   </Text>
                 </ScalePressable>
               </View>
-            </View>
           )}
         </View>
+        )}
 
         {/* 영상 밖 상태 줄 (장면 이름 · 라벨) */}
         {(activeScene || badgeLabel) && (
@@ -1327,6 +1380,43 @@ const styles = StyleSheet.create({
   openYtBtnText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  collapseLink: {
+    minHeight: 32,
+    paddingHorizontal: SPACE.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  collapseLinkText: {
+    color: ERROR_SCRIM_FG,
+    opacity: 0.88,
+    fontSize: 13,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  offlineBar: {
+    minHeight: 52,
+    marginHorizontal: SPACE.lg,
+    marginVertical: SPACE.sm,
+    paddingLeft: SPACE.md,
+    paddingRight: SPACE.sm,
+    borderRadius: RADIUS.md,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  offlineBarText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  offlineRetryPill: {
+    minHeight: 34,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusRow: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { FUNDAMENTALS } from '@/data/fundamentals';
 import { GlossedText } from '@/components/GlossedText';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -15,7 +15,7 @@ const FUNDAMENTAL_OPTIONS = [
 ] as const;
 
 export default function BasicsScreen() {
-  const { fundamentalId } = useLocalSearchParams<{ fundamentalId?: string }>();
+  const { fundamentalId, from } = useLocalSearchParams<{ fundamentalId?: string; from?: string }>();
   const colors = useThemeColors();
   const { hasNowPlaying } = usePreferences();
   const canvas = colors.isDark ? colors.bg : colors.surface;
@@ -43,6 +43,7 @@ export default function BasicsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
+        <Stack.Screen options={{ headerBackTitle: from === 'log' ? '기록' : '도감' }} />
         <View style={styles.header}>
           <SegmentedControl
             options={FUNDAMENTAL_OPTIONS}

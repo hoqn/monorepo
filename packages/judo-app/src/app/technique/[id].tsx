@@ -945,7 +945,7 @@ export function TechniqueDetailView({
                   </ScalePressable>
                 ),
               }
-            : {}),
+            : { headerBackTitle: from === 'log' ? '기록' : '도감' }),
           headerRight: () => (
             <View style={styles.headerActions}>
               <ScalePressable

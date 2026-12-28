@@ -26,7 +26,8 @@ import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 export default function PlaylistDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const headerBackTitle = from === 'log' ? '기록' : '도감';
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const {
@@ -85,7 +86,7 @@ export default function PlaylistDetailScreen() {
   if (!playlist) {
     return (
       <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Stack.Screen options={{ title: '연결 세트', headerRight: () => null }} />
+        <Stack.Screen options={{ title: '연결 세트', headerBackTitle, headerRight: () => null }} />
         <Text style={[styles.missingText, { color: colors.textSecondary }]}>
           세트를 찾을 수 없어요.
         </Text>
@@ -173,6 +174,7 @@ export default function PlaylistDetailScreen() {
       <Stack.Screen
         options={{
           title: playlist.name,
+          headerBackTitle,
           headerRight: () => (
             <View style={styles.headerActions}>
               {!editing && items.length > 0 && (

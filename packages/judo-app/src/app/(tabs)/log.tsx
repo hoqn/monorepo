@@ -1,5 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { router, useIsFocused } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -8,6 +17,7 @@ import { byId, groupOf } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
   buildMonthGrid,
   dayDotKind,
@@ -22,6 +32,12 @@ import type { Technique } from '@/types';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const SET_MAX_TECHNIQUES = 6;
+/** 가로 스와이프로 인정하기 시작하는 이동량(pt). 세로 스크롤과 겹치지 않게 기울기도 함께 본다. */
+const SWIPE_CAPTURE_DX = 16;
+const SWIPE_DOMINANCE = 1.4;
+/** 손을 뗄 때 이 이상 움직였으면 달을 넘긴다. */
+const SWIPE_COMMIT_DX = 44;
+const MONTH_FADE_MS = 140;
 
 const HIDDEN_FROM_A11Y = {
   accessibilityElementsHidden: true,
@@ -40,6 +56,10 @@ function openDay(dateKey: string) {
   router.push({ pathname: '/log-day', params: { date: dateKey } });
 }
 
+function openTechnique(id: string) {
+  router.push({ pathname: '/technique/[id]', params: { id, from: 'log' } });
+}
+
 /**
  * 「기록」 탭: 한 달 달력 + 고른 날의 태그 + 이번 달 배운 기술.
  * 메모·연속 기록·알림 없이, 날짜를 누르고 태그를 누르면 끝.
@@ -49,6 +69,7 @@ export default function LogScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
   const { trainingLogs, hasNowPlaying, createPlaylist } = usePreferences();
+  const reducedMotion = useReducedMotion();
 
   // 자정을 넘겨 다시 돌아와도 오늘이 맞도록 포커스마다 다시 계산한다.
   const today = useMemo(() => new Date(), [isFocused]);
@@ -69,12 +90,56 @@ export default function LogScreen() {
     ? trainingLogs[selectedKey]
     : undefined;
 
+  const gridOpacity = useRef(new Animated.Value(1)).current;
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
+
+  const fadeInGrid = () => {
+    if (reducedMotionRef.current) return;
+    gridOpacity.stopAnimation();
+    gridOpacity.setValue(0.65);
+    Animated.timing(gridOpacity, {
+      toValue: 1,
+      duration: MONTH_FADE_MS,
+      useNativeDriver: true,
+    }).start();
+  };
+
   const shiftMonth = (delta: number) => {
+    fadeInGrid();
     setView((prev) => {
       const d = new Date(prev.year, prev.month - 1 + delta, 1);
       return { year: d.getFullYear(), month: d.getMonth() + 1 };
     });
   };
+
+  // PanResponder는 한 번만 만들므로 최신 값은 ref로 읽는다.
+  const isCurrentMonthRef = useRef(isCurrentMonth);
+  isCurrentMonthRef.current = isCurrentMonth;
+  const shiftMonthRef = useRef(shiftMonth);
+  shiftMonthRef.current = shiftMonth;
+
+  const swipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_e, g) =>
+          Math.abs(g.dx) > SWIPE_CAPTURE_DX && Math.abs(g.dx) > Math.abs(g.dy) * SWIPE_DOMINANCE,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx <= -SWIPE_COMMIT_DX) {
+            if (isCurrentMonthRef.current) return;
+            void Haptics.selectionAsync();
+            shiftMonthRef.current(1);
+          } else if (g.dx >= SWIPE_COMMIT_DX) {
+            void Haptics.selectionAsync();
+            shiftMonthRef.current(-1);
+          }
+        },
+      }),
+    [],
+  );
+
+  useEffect(() => () => gridOpacity.stopAnimation(), [gridOpacity]);
 
   const goToday = () => {
     setView({ year: todayYear, month: todayMonth });
@@ -106,7 +171,7 @@ export default function LogScreen() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    router.push(`/playlist/${created.id}`);
+    router.push({ pathname: '/playlist/[id]', params: { id: created.id, from: 'log' } });
   };
 
   const selectedTechniques = (selectedLog?.techniqueIds ?? [])
@@ -210,7 +275,10 @@ export default function LogScreen() {
             ))}
           </View>
 
-          <View style={styles.grid}>
+          <Animated.View
+            style={[styles.grid, { opacity: gridOpacity }]}
+            {...swipeResponder.panHandlers}
+          >
             {grid.map((cell, idx) => {
               if (!cell) return <View key={`pad-${idx}`} style={styles.cell} />;
               const log = Object.prototype.hasOwnProperty.call(trainingLogs, cell.dateKey)
@@ -260,18 +328,20 @@ export default function LogScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </Animated.View>
 
-          <View style={styles.legend} {...HIDDEN_FROM_A11Y}>
-            <Dot color={colors.throwTint} />
-            <Text style={[styles.legendText, { color: colors.textTertiary }]}>메치기</Text>
-            <Text style={[styles.legendText, { color: colors.textTertiary }]}>·</Text>
-            <Dot color={colors.grappleTint} />
-            <Text style={[styles.legendText, { color: colors.textTertiary }]}>굳히기</Text>
-            <Text style={[styles.legendText, { color: colors.textTertiary }]}>·</Text>
-            <Dot color={colors.accent} />
-            <Text style={[styles.legendText, { color: colors.textTertiary }]}>출석</Text>
-          </View>
+          {summary.visitCount > 0 && (
+            <View style={styles.legend} {...HIDDEN_FROM_A11Y}>
+              <Dot color={colors.throwTint} />
+              <Text style={[styles.legendText, { color: colors.textTertiary }]}>메치기</Text>
+              <Text style={[styles.legendText, { color: colors.textTertiary }]}>·</Text>
+              <Dot color={colors.grappleTint} />
+              <Text style={[styles.legendText, { color: colors.textTertiary }]}>굳히기</Text>
+              <Text style={[styles.legendText, { color: colors.textTertiary }]}>·</Text>
+              <Dot color={colors.accent} />
+              <Text style={[styles.legendText, { color: colors.textTertiary }]}>출석</Text>
+            </View>
+          )}
         </View>
 
         {/* 2. 고른 날 */}
@@ -304,7 +374,7 @@ export default function LogScreen() {
                   scaleTo={0.98}
                   accessibilityRole="button"
                   accessibilityLabel={`${t.ko} 기술 보기`}
-                  onPress={() => router.push(`/technique/${t.id}`)}
+                  onPress={() => openTechnique(t.id)}
                   contentStyle={[styles.tagRow, { backgroundColor: canvas }]}
                 >
                   <Dot color={techniqueDot(colors, t)} />
@@ -329,7 +399,7 @@ export default function LogScreen() {
                   scaleTo={0.98}
                   accessibilityRole="button"
                   accessibilityLabel={`기초 ${FUNDAMENTAL_SHORT_LABEL[fid] ?? fid} 보기`}
-                  onPress={() => router.push({ pathname: '/basics', params: { fundamentalId: fid } })}
+                  onPress={() => router.push({ pathname: '/basics', params: { fundamentalId: fid, from: 'log' } })}
                   contentStyle={[styles.tagRow, { backgroundColor: canvas }]}
                 >
                   <Dot color={colors.accent} />
@@ -427,7 +497,7 @@ export default function LogScreen() {
                   scaleTo={0.96}
                   accessibilityRole="button"
                   accessibilityLabel={`${technique.ko}, ${count}회`}
-                  onPress={() => router.push(`/technique/${technique.id}`)}
+                  onPress={() => openTechnique(technique.id)}
                   contentStyle={[styles.pill, { backgroundColor: colors.surfaceSecondary }]}
                 >
                   <Dot color={techniqueDot(colors, technique)} />
