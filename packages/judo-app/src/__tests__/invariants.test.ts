@@ -168,6 +168,17 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(glassSrc).toContain('DynamicColorIOS');
   });
 
+  it('lets reselect-to-top reach a negative large-title rest offset', () => {
+    // iOS scrollTo는 contentInset으로 y를 자른다 (자동 헤더 여백 제외): 없으면 검색 탭 쉬는 위치(-225)가 0으로 잘려
+    // 최근 본 첫 줄이 헤더 밑에 숨는다.
+    const hookSrc = readText('src/lib/tab-bar.ts');
+    expect(hookSrc).toContain('scrollToOverflowEnabled: true');
+    const searchSrc = readText('src/app/(tabs)/search/index.tsx');
+    expect(searchSrc.match(/useScrollToTopOnReselect\('search', scrollRef\)/g)?.length).toBe(2);
+    expect(searchSrc.match(/\{\.\.\.scrollToTop\}/g)?.length).toBe(2);
+    expect(searchSrc).toContain('contentInsetAdjustmentBehavior="automatic"');
+  });
+
   it('sizes the bottom bar, mini-player and tab content padding from one geometry', () => {
     expect(TAB_BAR_HEIGHT).toBe(62);
     expect(MINI_PLAYER_HEIGHT).toBe(58);

@@ -60,6 +60,7 @@ interface ScrollableToTop {
  * 탭을 다시 누르면 목록을 맨 위로 올린다. 반환한 핸들러를 ScrollView/FlatList에 붙인다.
  * 큰 제목 헤더 + contentInsetAdjustmentBehavior="automatic"에서는 맨 위가 0이 아니라
  * -(헤더 높이)이므로, 사용자가 처음 끌기 전의 쉬는 위치를 기억해 두었다가 그리로 돌아간다.
+ * (검색 탭: iPhone 16 -225, SE -186 실측)
  */
 export function useScrollToTopOnReselect(tab: TabName, ref: RefObject<ScrollableToTop | null>) {
   const reducedMotion = useReducedMotion();
@@ -84,5 +85,7 @@ export function useScrollToTopOnReselect(tab: TabName, ref: RefObject<Scrollable
     draggedRef.current = true;
   }, []);
 
-  return { onScroll, onScrollBeginDrag, scrollEventThrottle: 16 } as const;
+  // iOS ScrollView.scrollTo는 contentInset(자동으로 더해지는 헤더 · 큰 제목 여백은 빠진 값)으로 y를 자른다.
+  // 그대로 두면 음수 쉬는 위치가 0으로 잘려 첫 줄이 헤더 밑에 숨고, 그 스크롤이 쉬는 위치 기억까지 0 근처로 덮어쓴다.
+  return { onScroll, onScrollBeginDrag, scrollEventThrottle: 16, scrollToOverflowEnabled: true } as const;
 }
