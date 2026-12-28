@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sanitizeTrainingLogs, type TrainingLog } from '@/lib/training-logs';
 
 export interface VideoPrefs {
   muted: boolean;
@@ -20,6 +21,8 @@ export interface PersistedPrefs {
   bookmarkIds: string[];
   videoPrefs: VideoPrefs;
   playlists: ComboPlaylist[];
+  /** 도장 기록 (날짜 키 'YYYY-MM-DD'). 이전 JSON에 없으면 {} */
+  trainingLogs: Record<string, TrainingLog>;
 }
 
 export type UserPrefs = PersistedPrefs;
@@ -43,6 +46,7 @@ export const DEFAULT_PREFS: LoadedPrefs = {
   bookmarkIds: [],
   videoPrefs: DEFAULT_VIDEO_PREFS,
   playlists: [],
+  trainingLogs: {},
 };
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -128,6 +132,7 @@ export async function loadPrefs(): Promise<LoadedPrefs> {
           typeof parsed.videoPrefs?.introSkip === 'boolean' ? parsed.videoPrefs.introSkip : DEFAULT_VIDEO_PREFS.introSkip,
       },
       playlists: sanitizePlaylists(parsed.playlists),
+      trainingLogs: sanitizeTrainingLogs(parsed.trainingLogs),
     };
   } catch {
     return DEFAULT_PREFS;

@@ -101,12 +101,24 @@ describe('YouTube RMF & player token hygiene invariants', () => {
   });
 });
 
-describe('v3 tab-less single-stack invariants', () => {
+describe('v5 2+1 NativeTabs invariants', () => {
   const nonTestSrcFiles = () =>
     listTsFiles(SRC_ROOT).filter((file) => !file.includes(`${path.sep}__tests__${path.sep}`));
 
-  it('has no (tabs) group and no removed routes', () => {
-    expect(fs.existsSync(path.join(SRC_ROOT, 'app/(tabs)'))).toBe(false);
+  it('declares exactly index · log · search(role="search") NativeTabs that minimize on scroll', () => {
+    const tabsSrc = readText('src/app/(tabs)/_layout.tsx');
+    expect(tabsSrc).toContain("from 'expo-router/native-tabs'");
+    expect(tabsSrc).toContain('minimizeBehavior="onScrollDown"');
+    const triggers = [...tabsSrc.matchAll(/<NativeTabs\.Trigger name="([^"]+)"/g)].map((m) => m[1]);
+    expect(triggers).toEqual(['index', 'log', 'search']);
+    expect(tabsSrc).toContain('<NativeTabs.Trigger name="search" role="search">');
+    for (const label of ['도감', '기록', '검색']) {
+      expect(tabsSrc).toContain(`<NativeTabs.Trigger.Label>${label}</NativeTabs.Trigger.Label>`);
+    }
+  });
+
+  it('has no removed routes and no stale root Home', () => {
+    expect(fs.existsSync(path.join(SRC_ROOT, 'app/index.tsx'))).toBe(false);
     for (const removed of [
       'app/clip-modal.tsx',
       'app/category',
@@ -119,24 +131,42 @@ describe('v3 tab-less single-stack invariants', () => {
       'data/tracks.ts',
       'app/practice',
       'lib/practice-timer.ts',
+      'app/(tabs)/compare.tsx',
+      'app/(tabs)/basics.tsx',
+      'app/(tabs)/glossary.tsx',
     ]) {
       expect(fs.existsSync(path.join(SRC_ROOT, removed)), `${removed} must be removed`).toBe(false);
     }
-  });
-
-  it('serves Home at src/app/index.tsx with a native header search bar', () => {
-    const homeSrc = readText('src/app/index.tsx');
-    expect(homeSrc).toContain('headerSearchBarOptions');
-    expect(homeSrc).not.toMatch(/paddingBottom:\s*110\b/);
-    for (const route of ['basics', 'confusables', 'glossary', 'settings', 'technique-info']) {
+    for (const route of ['basics', 'confusables', 'glossary', 'settings', 'technique-info', 'log-day']) {
       expect(fs.existsSync(path.join(SRC_ROOT, `app/${route}.tsx`)), `missing ${route}.tsx`).toBe(true);
     }
+  });
+
+  it('clears the floating tab bar on all three tab screens and keeps search in its own tab', () => {
+    for (const rel of [
+      'src/app/(tabs)/index.tsx',
+      'src/app/(tabs)/log.tsx',
+      'src/app/(tabs)/search/index.tsx',
+    ]) {
+      expect(readText(rel), `${rel} bottom padding`).toMatch(/(?:paddingBottom:|bottomPadding =)\s*hasNowPlaying \? 172 : 110/);
+    }
+    const homeSrc = readText('src/app/(tabs)/index.tsx');
+    expect(homeSrc).not.toContain('headerSearchBarOptions');
+    const searchSrc = readText('src/app/(tabs)/search/index.tsx');
+    expect(searchSrc).toContain('headerSearchBarOptions');
+    expect(searchSrc).toContain('automaticallyAdjustKeyboardInsets');
+  });
+
+  it('keeps the tag sheet typing-free apart from the optional filter', () => {
+    const sheetSrc = readText('src/app/log-day.tsx');
+    expect(sheetSrc.match(/<TextInput\b/g) ?? []).toHaveLength(1);
+    expect(sheetSrc).not.toMatch(/\bmemo\b|\bstreak\b|Notifications/i);
   });
 
   it('registers every root stack screen and keeps grabber sheets headerless', () => {
     const layoutSrc = readText('src/app/_layout.tsx');
     for (const name of [
-      'index',
+      '(tabs)',
       'technique/[id]',
       'basics',
       'confusables',
@@ -144,23 +174,47 @@ describe('v3 tab-less single-stack invariants', () => {
       'glossary',
       'term/[id]',
       'pick-technique',
+      'add-to-playlist',
       'technique-info',
       'settings',
       'playlist/[id]',
       'import-set',
       'player/[id]',
+      'log-day',
     ]) {
       expect(layoutSrc, `Missing Stack.Screen name="${name}"`).toContain(`name="${name}"`);
     }
+    expect(layoutSrc).not.toContain('name="index"');
     expect(layoutSrc).not.toContain('NativeTabs');
     expect(layoutSrc).not.toContain('practice/');
+
+    // iOS 26: formSheet + detents + headerShown: true leaves a blank body
+    const screens = layoutSrc.split('<Stack.Screen').slice(1);
+    for (const block of screens) {
+      if (block.includes("presentation: 'formSheet'")) {
+        expect(block, block.slice(0, 60)).toContain('headerShown: false');
+        expect(block).not.toContain('headerShown: true');
+      }
+    }
+    const logDay = screens.find((b) => b.includes('name="log-day"')) ?? '';
+    // formSheet + headerShown: false 에서는 iOS 26 Fabric에서 목록이 커스텀 헤더를 덮는다
+    expect(logDay).toContain("presentation: 'modal'");
+    expect(logDay).toContain('headerShown: true');
+    expect(logDay).not.toContain('sheetAllowedDetents');
+    const logDaySrc = readText('src/app/log-day.tsx');
+    expect(logDaySrc).toContain('headerLeft');
+    expect(logDaySrc).toContain('headerRight');
+    expect(logDaySrc).toContain('contentInsetAdjustmentBehavior="automatic"');
+
+    const miniSrc = readText('src/components/MiniPlayerBar.tsx');
+    expect(miniSrc).toContain('const HOME_GLASS_OFFSET = 61;');
+    expect(miniSrc).toContain('const HOME_MIN_BOTTOM = 95;');
   });
 
   it('leaves zero stale references to removed routes, personal APIs or @react-navigation', () => {
     const offenders: string[] = [];
     const banned = [
       '/app-info',
-      '/(tabs)',
       '/clip-modal',
       '/category/',
       "'/tracks",
@@ -169,9 +223,13 @@ describe('v3 tab-less single-stack invariants', () => {
       'personalById',
       'youtube-url',
       '@react-navigation/',
+      'react-native-reanimated',
       'paddingBottom: 110',
       'practice-timer',
       '/practice/',
+      "'/(tabs)/basics",
+      "'/(tabs)/compare",
+      "'/(tabs)/glossary",
     ];
     for (const file of nonTestSrcFiles()) {
       const content = fs.readFileSync(file, 'utf8');
@@ -180,6 +238,22 @@ describe('v3 tab-less single-stack invariants', () => {
       }
     }
     expect(offenders, 'Stale references found').toEqual([]);
+  });
+
+  it('contains zero visible em or en dashes in UI source', () => {
+    const offenders: string[] = [];
+    for (const file of [
+      ...listTsFiles(path.join(SRC_ROOT, 'app')),
+      ...listTsFiles(path.join(SRC_ROOT, 'components')),
+    ]) {
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*') || trimmed.startsWith('{/*')) return;
+        if (/[\u2013\u2014]/.test(line)) offenders.push(`${path.relative(APP_ROOT, file)}:${idx + 1}`);
+      });
+    }
+    expect(offenders).toEqual([]);
   });
 
   it('keeps the player free of pin/startAt overrides and exposes onTimeChange', () => {

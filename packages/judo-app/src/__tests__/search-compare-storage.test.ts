@@ -215,6 +215,14 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
           updatedAt: 2,
         },
       ],
+      trainingLogs: {
+        '2026-12-28': {
+          date: '2026-12-28',
+          techniqueIds: ['seoi-nage'],
+          fundamentalIds: ['ukemi'],
+          updatedAt: 3,
+        },
+      },
     };
     await savePrefs(sample);
     expect(mockSetItem).toHaveBeenCalledWith(STORAGE_KEY, JSON.stringify(sample));
@@ -237,6 +245,7 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       bookmarkIds: ['seoi-nage'],
       videoPrefs: { muted: false, halfSpeed: false, introSkip: true },
       playlists: [],
+      trainingLogs: {},
     });
     expect(loaded).not.toHaveProperty('personal');
   });

@@ -24,12 +24,12 @@ import { SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
 export const MINI_PLAYER_HEIGHT = 60;
 /**
- * iOS 26 홈 하단 Liquid Glass 검색창은 iPhone SE(insets.bottom 0)와 iPhone 16(34) 모두에서
- * 화면 아래 약 76pt에 걸린다. 60pt 바를 그 위 12~13pt에 띄우려면 홈에서는
- * `max(insets.bottom + 54, 88)`을 쓴다.
+ * iOS 26 떠 있는 Liquid Glass 탭 막대는 iPhone SE(insets.bottom 0)와 iPhone 16(34) 모두에서
+ * 화면 아래 83pt에 위쪽 끝이 걸린다 (시뮬레이터 실측). 60pt 바를 그 위 정확히 12pt에 띄우려면
+ * 세 탭 화면에서는 `max(insets.bottom + 61, 95)`를 쓴다.
  */
-const HOME_GLASS_OFFSET = 54;
-const HOME_MIN_BOTTOM = 88;
+const HOME_GLASS_OFFSET = 61;
+const HOME_MIN_BOTTOM = 95;
 const SUB_SCREEN_BOTTOM_CLEARANCE = 12;
 
 /** 아래로 이만큼 끌거나 이 속도(pt/ms) 이상으로 튕기면 닫는다 */
@@ -40,10 +40,17 @@ const EXIT_EASING = Easing.out(Easing.cubic);
 /** 임계 감쇠(ζ ≈ 0.97): 오버슈트 없이 붙고 중간에 다시 잡아도 끊기지 않는다 */
 const SPRING = { stiffness: 380, damping: 38, mass: 1, useNativeDriver: true } as const;
 
-const BROWSE_PATHS = new Set(['/', '/basics', '/confusables', '/glossary']);
+/** 떠 있는 iOS 26 네이티브 탭 막대가 보이는 세 탭 (도감 · 기록 · 검색) */
+const TAB_PATHS = new Set(['/', '/log', '/search']);
 
 function isBrowsePath(pathname: string): boolean {
-  return BROWSE_PATHS.has(pathname) || pathname.startsWith('/playlist/');
+  return (
+    TAB_PATHS.has(pathname) ||
+    pathname === '/basics' ||
+    pathname === '/confusables' ||
+    pathname === '/glossary' ||
+    pathname.startsWith('/playlist/')
+  );
 }
 
 /** iOS 스크롤 끝 고무줄 저항: 끌수록 점점 덜 따라오지만 멈추지는 않는다. */
@@ -221,7 +228,7 @@ export function MiniPlayerBar() {
       : '이어보기';
 
   const bottom =
-    pathname === '/'
+    TAB_PATHS.has(pathname)
       ? Math.max(insets.bottom + HOME_GLASS_OFFSET, HOME_MIN_BOTTOM)
       : insets.bottom + SUB_SCREEN_BOTTOM_CLEARANCE;
 

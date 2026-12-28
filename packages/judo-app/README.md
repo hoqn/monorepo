@@ -4,18 +4,31 @@
 
 기존 웹 패키지(`packages/judo`, `packages/judo-log`, `packages/judo-push`)는 건드리지 않고, 검증된 순수 도메인 데이터(기술 49개, 출처 검증 가이드 36개, 방어 가이드, 헷갈리는 기술 4묶음, 용어 사전, 기본기 3종, 영상 타임스탬프)만 독립 이식했습니다.
 
-## 화면 구성 (v3 탭 없는 단일 스택)
+## 화면 구성 (v5 2+1 네이티브 탭)
 
-하단 탭 막대 없이 홈 하나에서 모든 화면으로 들어가는 단일 `Stack`입니다 (`src/app/_layout.tsx`).
+루트 `Stack`(`src/app/_layout.tsx`) 맨 아래에 `NativeTabs`(`src/app/(tabs)/_layout.tsx`, `minimizeBehavior="onScrollDown"`)가 있고, 상세 · 모달 · 시트는 모두 그 위로 올라옵니다.
+- `도감` (`index`) · `기록` (`log`) + iOS 26에서 따로 떠 있는 `검색` (`search`, `role="search"`)
+- 세 탭 화면 모두 떠 있는 탭 막대 위로 마지막 항목이 올라오도록 `paddingBottom: hasNowPlaying ? 172 : 110`
 
-### 홈 (`src/app/index.tsx`)
-- 네이티브 큰 제목 `유도 도감` + 헤더 우측 `설정` 버튼 하나
-- 네이티브 검색창(`headerSearchBarOptions`): 한국어 정식명, 도장 별칭, 일본어, 로마자, 사이시옷, 초성(`ㅇㄷㄹ`), 오타 유사어로 기술 · 용어 · 기초를 한 번에 찾음. `/?q=...` 딥링크 지원(용어 시트의 검색 버튼)
+### 도감 (`src/app/(tabs)/index.tsx`)
+- `SafeAreaView` 위 큰 제목 `유도 도감`(34pt) + 우측 `설정` 버튼 하나
 - 보더리스 필터 5개(`전체` · `입문` · `메치기` · `굳히기` · `저장`), 메치기/굳히기 선택 시 세부 분류 필
 - 2×2 `최근 본` 퀵 그리드(최대 4개, AppleZoom 공간 고정)
 - 보조 진입 3개(`기초` · `비교` · `용어`)
 - `내 연결 세트` 가로 카드(세트 썸네일 최대 3개 + 기술 수 + `A → B → C` 흐름), 세트가 없으면 한 줄 `+ 만들기` 초대
 - 96×60 센터 크롭 세로 미디어 리스트 (`FlatList` 가상화)
+
+### 검색 (`src/app/(tabs)/search/index.tsx`)
+- 네이티브 큰 제목 `검색` + 검색창(`headerSearchBarOptions`): 한국어 정식명, 도장 별칭, 일본어, 로마자, 사이시옷, 초성(`ㅇㄷㄹ`), 오타 유사어로 기술 · 용어 · 기초를 한 번에 찾음. `?q=...` 지원(용어 시트의 검색 버튼이 `/(tabs)/search?q=`로 보냄)
+- 검색어가 없으면 `최근 본`(최대 4개) + 추천 검색어 5개(`ㅇㄷㄹ` · `업어치기` · `구즈시` · `낙법` · `안뒤축`)
+
+### 기록 (`src/app/(tabs)/log.tsx`)
+- 메모 · 연속 기록 · 알림 없는 도장 기록. 날짜를 누르고 배운 기술 · 기초 태그만 누르면 끝
+- 상단 `오늘 기록` 버튼, 한 달 달력(`‹ 2026년 12월 · 8회 ›`, 미래 날짜 비활성, 이번 달이면 `›` 비활성)
+- 날짜 아래 점: 메치기 `throwTint` · 굳히기 `grappleTint` · 둘 다면 점 2개 · 출석/기초만이면 `accent` 점 하나
+- 고른 날 카드: 태그한 기술 · 기초를 누르면 기술 상세 · 기초 화면으로. 기록이 없으면 `+ 이날 도장 기록`
+- `이번 달 배운 기술`: 자주 배운 순 필 + `세트로 묶기 ›`(상위 6개로 `12월 배운 기술` 연결 세트를 만들고 이동)
+- `src/app/log-day.tsx` (`modal`, 네이티브 헤더 `취소` · 날짜 · `저장`): 글자 입력 없이 `빠른 선택`(최근 본 + 내 세트 기술, 최대 8개) · `기초`(낙법 · 예법 · 움직임) · 전체 기술 체크 목록. 기술은 하루 최대 12개, 태그 0개로 `저장`하면 출석만 남음. 기존 기록이면 `이날 기록 지우기`
 
 ### 푸시 화면
 - **기술 상세** (`src/app/technique/[id].tsx`)
@@ -47,10 +60,10 @@
 - `입문 핵심 4기술` · `입문 허리·발 메치기`(`basis: 'core'`, 모두 `isCore`), `안다리후리기 연결`(`hub`, 안다리후리기에서 각 기술로 가는 연결), `누르기 이어가기`(`chain`, 이웃한 두 기술마다 연결). 근거는 `technique-guides.json` combinations에서 `starter-sets.test.ts`가 확인
 
 ### 미니 플레이어 (`src/components/MiniPlayerBar.tsx`)
-- 기술 상세에서 보던 기술을 둘러보기 화면(`/` · `/basics` · `/confusables` · `/glossary` · `/playlist/...`) 하단에 60pt 막대로 띄움. 기술 상세 · 비교 · 시트 · 모달 · 키보드가 열린 동안에는 숨김
+- 기술 상세에서 보던 기술을 둘러보기 화면(`/` · `/log` · `/search` · `/basics` · `/confusables` · `/glossary` · `/playlist/...`) 하단에 60pt 막대로 띄움. 기술 상세 · 비교 · 시트 · 모달 · 키보드가 열린 동안에는 숨김
 - 정지 센터 크롭 썸네일 + 기술명 + `이어보기 · 0:34` (세트면 `세트 이름 · 2/3 · 0:34`), `재생` · `다음 연결 기술`(세트일 때) · `닫기`
 - YouTube RMF: 미니 플레이어 안에는 WebView가 없음. 누르면(또는 `다음 연결 기술`) `player/[id]?resumeSec=` 모달(`presentation: 'modal'`)이 막대에서 위로 올라와 그 위치부터 재생. 헤더 `chevron-down`이나 아래로 쓸어내리기로 다시 막대로 접힘. 모달 본문은 `technique/[id]`와 같은 `TechniqueDetailView`(시퀀스 레일 · 세그먼트 · 헤더 버튼 동일, AppleZoom 타깃만 없음). 홈 썸네일에서는 여전히 `technique/[id]` AppleZoom 푸시
-- 홈에서는 iOS 26 하단 검색창 위(`insets.bottom + 72`), 하위 화면에서는 `insets.bottom + 12`에 붙음
+- 세 탭 화면에서는 떠 있는 iOS 26 탭 막대 위 12pt(`max(insets.bottom + 61, 95)`, 탭 막대 위쪽 끝 83pt 실측 기준), 하위 화면에서는 `insets.bottom + 12`에 붙음
 - 세션(`NowPlayingSession`)은 메모리에만 두고 저장하지 않음 (`useNowPlaying()`)
 
 ## 로컬 실행 및 검증
@@ -78,10 +91,11 @@ npx expo run:ios
 
 ## 데이터 저장
 
-계정·서버 없이 `AsyncStorage`(`judo-app:prefs:v1`)에 아래 4가지만 기기 내부에 가볍게 저장합니다.
+계정·서버 없이 `AsyncStorage`(`judo-app:prefs:v1`)에 아래 5가지만 기기 내부에 가볍게 저장합니다.
 - 최근 본 기술 (`recentIds`, 최대 12개)
 - 저장한 기술 (`bookmarkIds`, 홈 `저장` 필터)
 - 영상 기본 설정 (`muted`, `halfSpeed`, `introSkip`)
 - 연결 세트 (`playlists`, 최대 12세트 × 12기술, 이름 30자). `playlists` 키가 없는 이전 저장 값은 빈 목록으로 읽음 (`sanitizePlaylists`)
+- 도장 기록 (`trainingLogs`, 날짜 키 `YYYY-MM-DD` → 기술 id 최대 12개 + 기초 id, 최근 1000일). 키가 없는 이전 저장 값은 `{}`로 읽고, 없는 날짜(`2026-02-30`) · `__proto__` 같은 키 · 도감에 없는 id는 버림 (`sanitizeTrainingLogs`)
 
 이전 버전이 남긴 `personal` 필드는 읽지 않고 무시하며, 다음 저장 때 사라집니다.

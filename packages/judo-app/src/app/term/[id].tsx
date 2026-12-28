@@ -150,7 +150,7 @@ export default function TermSheetScreen() {
         pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPress={() =>
           dismissAndNavigate(() =>
-            router.dismissTo({ pathname: '/', params: { q: term.term, qt: String(Date.now()) } }),
+            router.dismissTo({ pathname: '/(tabs)/search', params: { q: term.term, qt: String(Date.now()) } }),
           )
         }
         style={({ pressed }) => [

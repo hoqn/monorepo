@@ -5,14 +5,13 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { PreferencesProvider } from '@/context/PreferencesContext';
 import { MiniPlayerBar } from '@/components/MiniPlayerBar';
 import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
 
 /**
- * v3 탭 없는 단일 스택.
- * 홈(`index`) 하나에서 모든 화면으로 들어가고, 하단 탭 막대는 두지 않는다.
+ * v5 루트 스택. 맨 아래에 2+1 네이티브 탭 `(tabs)`(도감 · 기록 · 검색)이 있고,
+ * 상세·모달·시트는 모두 이 스택 위로 올라온다.
  * 주의: formSheet + sheetAllowedDetents + headerShown: true 조합은 iOS 26에서 본문이 비어 보인다.
  * 네이티브 헤더가 필요한 모달은 presentation: 'modal'로, 그래버 시트는 headerShown: false로 띄운다.
  */
@@ -68,24 +67,7 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: canvas },
             }}
           >
-            <Stack.Screen
-              name="index"
-              options={{
-                title: '유도 도감',
-                headerLargeTitle: true,
-                ...solidHeader,
-                headerRight: () => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="설정"
-                    hitSlop={10}
-                    onPress={() => router.push('/settings')}
-                  >
-                    <Ionicons name="settings-outline" size={22} color={colors.accent} />
-                  </Pressable>
-                ),
-              }}
-            />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="technique/[id]"
               options={{
@@ -146,6 +128,18 @@ export default function RootLayout() {
                 sheetAllowedDetents: [0.45, 0.78],
                 sheetGrabberVisible: true,
                 headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="log-day"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                title: '도장 기록',
               }}
             />
             <Stack.Screen

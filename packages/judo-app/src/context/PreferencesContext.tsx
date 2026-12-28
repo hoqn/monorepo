@@ -11,6 +11,7 @@ import {
   type VideoPrefs,
 } from '@/lib/storage';
 import { applyPlaylistOp, buildPlaylist, type PlaylistOp } from '@/lib/playlists';
+import { applyTrainingLogOp, type TrainingLog, type TrainingLogOp } from '@/lib/training-logs';
 
 export type NowPlayingVideoSource = 'main' | 'escape';
 
@@ -61,6 +62,12 @@ interface PreferencesContextValue {
   removeTechniqueFromPlaylist: (playlistId: string, techniqueId: string) => void;
   moveTechniqueInPlaylist: (playlistId: string, fromIndex: number, toIndex: number) => void;
   playlistById: (playlistId: string) => ComboPlaylist | undefined;
+  // 도장 기록 (날짜 + 기술·기초 태그만)
+  trainingLogs: Record<string, TrainingLog>;
+  logByDate: (dateKey: string) => TrainingLog | undefined;
+  /** 태그 0개로 저장하면 출석만 남긴다 */
+  saveTrainingLog: (dateKey: string, techniqueIds: string[], fundamentalIds?: string[]) => void;
+  deleteTrainingLog: (dateKey: string) => void;
   /** 미니 플레이어가 떠 있을 수 있는지 (하단 여백 계산용, 재생 위치 갱신으로는 바뀌지 않음) */
   hasNowPlaying: boolean;
 }
@@ -82,6 +89,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     toggledBookmarks: Map<string, boolean>;
     videoPrefsPatch: Partial<VideoPrefs>;
     playlistOps: PlaylistOp[];
+    logOps: TrainingLogOp[];
   }>({
     dirty: false,
     clearedRecent: false,
@@ -89,6 +97,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     toggledBookmarks: new Map(),
     videoPrefsPatch: {},
     playlistOps: [],
+    logOps: [],
   });
   const [nowPlaying, setNowPlayingState] = useState<NowPlayingSession | null>(null);
 
@@ -124,12 +133,14 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       }
 
       const mergedPlaylists = pending.playlistOps.reduce(applyPlaylistOp, stored.playlists);
+      const mergedLogs = pending.logOps.reduce(applyTrainingLogOp, stored.trainingLogs);
 
       const merged: LoadedPrefs = {
         recentIds: mergedRecent,
         bookmarkIds: mergedBookmarks,
         videoPrefs: { ...stored.videoPrefs, ...pending.videoPrefsPatch },
         playlists: mergedPlaylists,
+        trainingLogs: mergedLogs,
       };
 
       pendingRef.current = {
@@ -139,6 +150,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         toggledBookmarks: new Map(),
         videoPrefsPatch: {},
         playlistOps: [],
+        logOps: [],
       };
       prefsRef.current = merged;
       setPrefs(merged);
@@ -325,6 +337,42 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     [prefs.playlists],
   );
 
+  const commitLogOp = useCallback(
+    (op: TrainingLogOp) => {
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.logOps.push(op);
+      }
+      commit((prev) => {
+        const trainingLogs = applyTrainingLogOp(prev.trainingLogs, op);
+        return trainingLogs === prev.trainingLogs ? prev : { ...prev, trainingLogs };
+      });
+    },
+    [commit],
+  );
+
+  const saveTrainingLog = useCallback(
+    (dateKey: string, techniqueIds: string[], fundamentalIds: string[] = []) => {
+      commitLogOp({ type: 'upsert', date: dateKey, techniqueIds, fundamentalIds, at: Date.now() });
+    },
+    [commitLogOp],
+  );
+
+  const deleteTrainingLog = useCallback(
+    (dateKey: string) => {
+      commitLogOp({ type: 'delete', date: dateKey });
+    },
+    [commitLogOp],
+  );
+
+  const logByDate = useCallback(
+    (dateKey: string) =>
+      Object.prototype.hasOwnProperty.call(prefs.trainingLogs, dateKey)
+        ? prefs.trainingLogs[dateKey]
+        : undefined,
+    [prefs.trainingLogs],
+  );
+
   const setNowPlaying = useCallback((session: NowPlayingSession | null) => {
     setNowPlayingState(session);
   }, []);
@@ -395,6 +443,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       removeTechniqueFromPlaylist,
       moveTechniqueInPlaylist,
       playlistById,
+      trainingLogs: prefs.trainingLogs,
+      logByDate,
+      saveTrainingLog,
+      deleteTrainingLog,
       hasNowPlaying,
     }),
     [
@@ -417,6 +469,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       removeTechniqueFromPlaylist,
       moveTechniqueInPlaylist,
       playlistById,
+      logByDate,
+      saveTrainingLog,
+      deleteTrainingLog,
       hasNowPlaying,
     ],
   );
