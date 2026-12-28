@@ -4,7 +4,6 @@ import {
   Keyboard,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -21,7 +20,6 @@ import { DraggableComboList } from '@/components/DraggableComboList';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { suggestNextForPlaylist } from '@/lib/combo-suggestions';
-import { buildComboShareMessage } from '@/lib/playlist-share';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
@@ -158,10 +156,9 @@ export default function PlaylistDetailScreen() {
   const suggestionMeta =
     allFromLast && lastTech ? `${lastTech.ko}에서 이어지는 연결` : `${suggestions.length}개`;
 
+  // 공유 모달: 카드 미리보기 + 이미지로 공유 / 링크만 공유 (평범한 화면 이동이라 햅틱 없음)
   const handleShare = () => {
-    void Share.share({
-      message: buildComboShareMessage(playlist.name, playlist.techniqueIds),
-    }).catch(() => undefined);
+    router.push({ pathname: '/share-set', params: { id: playlist.id } });
   };
 
   const handleAddSuggestion = (techniqueId: string) => {

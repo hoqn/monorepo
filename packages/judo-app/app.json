@@ -13,7 +13,8 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "CFBundleLocalizations": ["ko"],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "연결 세트 공유 카드를 사진 앱에 저장할 때 사용해요."
       }
     },
     "android": {

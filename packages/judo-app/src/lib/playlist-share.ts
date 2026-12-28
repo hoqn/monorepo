@@ -6,12 +6,13 @@ import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 export const COMBO_SHARE_SCHEME = 'judoapp';
 export const SHARED_SET_FALLBACK_NAME = '공유받은 연결 세트';
 
-function cleanName(raw: string): string {
+/** 공백을 한 칸으로 줄이고 다듬은 세트 이름 (최대 MAX_PLAYLIST_NAME_LENGTH자). 비면 빈 문자열. */
+export function cleanName(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim().slice(0, MAX_PLAYLIST_NAME_LENGTH);
 }
 
 /** 도감에 있는 기술 id만, 중복 없이, 최대 MAX_PLAYLIST_ITEMS개 (원래 순서 유지) */
-function cleanIds(ids: readonly string[]): string[] {
+export function cleanIds(ids: readonly string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of ids) {

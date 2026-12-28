@@ -178,6 +178,19 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="share-set"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                title: '공유',
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                headerRight: closeButton,
+              }}
+            />
+            <Stack.Screen
               name="settings"
               options={{
                 presentation: 'modal',

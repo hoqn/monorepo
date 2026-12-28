@@ -52,6 +52,7 @@
 - `src/app/pick-technique.tsx` (`formSheet`, 그래버) — 비교용 기술 선택, `mode=playlist&playlistId=`이면 세트에 담을 기술 선택(이미 담긴 기술 제외)
 - `src/app/add-to-playlist.tsx` (`formSheet` `[0.55, 0.85]`, 그래버, 헤더 없음) — `?techniqueId=` 기술을 세트에 1탭으로 담고 빼기 + 이름 프리셋(`내 주특기 연결` · `시합 루틴` · `오늘 도장 복습`)으로 새 세트 만들고 담기. `?mode=create`면 세트만 만들고 세트 화면으로 이동. 이때 아래에 「추천 세트로 바로 시작」 카드 4개(`src/data/starter-sets.ts`, 같은 이름 세트가 있으면 숨김)를 두어 1탭으로 기술이 담긴 세트를 만들고 바로 세트 화면으로 이동
 - `src/app/technique-info.tsx` (`modal`) — 받는 쪽 · 거는 쪽 안전, 핵심 포인트, 참고 자료 링크
+- `src/app/share-set.tsx` (`modal`) — 연결 세트 공유: 카드 미리보기 + `이미지로 공유`(1080 x 1350 PNG + 받기 링크, iOS) · `링크만 공유`
 - `src/app/player/[id].tsx` (`modal`) — 미니 플레이어에서 이어보는 기술 상세 (`<TechniqueDetailView modalPresentation />`)
 - `src/app/import-set.tsx` (`modal`, 헤더 `연결 세트 받기` + `닫기`) — 공유 링크(`judoapp://import-set?name=&ids=`)로 받은 세트 미리보기(이름 · 연결 흐름 · `01..N` 목록) + `내 세트로 저장` 1탭(세트 12개 한도면 안내). 도감에 없는 id · 중복은 버리고, 남는 기술이 없으면 `공유 링크에서 기술을 찾지 못했어요.`
 - `src/app/settings.tsx` (`modal`) — 영상 기본 설정, 출처 고지, 기기 저장 관리, 버전 정보
