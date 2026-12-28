@@ -1,4 +1,5 @@
 import { byId } from '@/data/techniques';
+import { APP_NAME } from '@/lib/app-name';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 
 /** 앱 URL 스킴 (`app.json`의 `scheme`과 같아야 한다) */
@@ -37,7 +38,7 @@ export function buildComboShareMessage(name: string, techniqueIds: readonly stri
     .map((tid) => byId(tid)?.ko ?? tid)
     .join(' → ');
   const url = buildComboShareUrl(name, techniqueIds);
-  return [`유도 연결 세트 「${trimmedName}」`, flow, `유도 도감 앱에서 받기: ${url}`]
+  return [`유도 연결 세트 「${trimmedName}」`, flow, `${APP_NAME} 앱에서 받기: ${url}`]
     .filter((line) => line.length > 0)
     .join('\n');
 }

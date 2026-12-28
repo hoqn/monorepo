@@ -20,6 +20,7 @@ import { CONFUSABLES } from '@/data/confusables';
 import { TERMS } from '@/data/terms';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePreferences } from '@/context/PreferencesContext';
+import { APP_NAME } from '@/lib/app-name';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
 import { TechniqueRow } from '@/components/TechniqueRow';
@@ -335,7 +336,7 @@ export default function HomeScreen() {
             numberOfLines={1}
             maxFontSizeMultiplier={1.3}
           >
-            유도 도감
+            {APP_NAME}
           </Text>
           <ScalePressable
             scaleTo={0.88}

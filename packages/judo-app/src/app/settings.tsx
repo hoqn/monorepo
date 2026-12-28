@@ -14,6 +14,7 @@ import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '@/context/PreferencesContext';
+import { APP_NAME } from '@/lib/app-name';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { GroupedCard, GroupedDivider, GroupedSection } from '@/components/GroupedList';
 import { SPACE, useThemeColors } from '@/theme/colors';
@@ -81,7 +82,6 @@ export default function SettingsScreen() {
     usePreferences();
   const logCount = Object.keys(trainingLogs).length;
 
-  const appName = Constants.expoConfig?.name ?? '유도 도감';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   const handleClearRecent = () => {
@@ -267,7 +267,7 @@ export default function SettingsScreen() {
 
       {/* 버전 정보 */}
       <Text style={[styles.versionText, { color: colors.textTertiary }]}>
-        {appName} v{appVersion}
+        {APP_NAME} v{appVersion}
       </Text>
     </ScrollView>
   );

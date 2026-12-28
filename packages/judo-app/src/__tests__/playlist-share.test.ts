@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import appJson from '../../app.json';
 import { TECHNIQUES, byId } from '@/data/techniques';
+import { APP_NAME } from '@/lib/app-name';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import {
   SHARED_SET_FALLBACK_NAME,
@@ -83,5 +85,12 @@ describe('parseComboImportParams', () => {
     expect(ids.length).toBeGreaterThan(MAX_PLAYLIST_ITEMS);
     const parsed = parseComboImportParams('많은 세트', ids.join(','));
     expect(parsed?.techniqueIds).toEqual(ids.slice(0, MAX_PLAYLIST_ITEMS));
+  });
+});
+
+describe('app name', () => {
+  it('matches app.json and appears in the share message', () => {
+    expect(appJson.expo.name).toBe(APP_NAME);
+    expect(buildComboShareMessage('세트', ['seoi-nage'])).toContain(`${APP_NAME} 앱에서 받기: `);
   });
 });
