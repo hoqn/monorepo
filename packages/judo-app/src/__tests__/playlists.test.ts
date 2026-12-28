@@ -40,6 +40,15 @@ import {
   playlistNeighbors,
   type PlaylistOp,
 } from '@/lib/playlists';
+import {
+  ROW_GAP,
+  ROW_HEIGHT,
+  ROW_STRIDE,
+  computeDragTargetIndex,
+  computeSiblingOffset,
+  rubberBand,
+  rubberBandDragDy,
+} from '@/lib/drag-reorder';
 
 const APP_ROOT = path.resolve(__dirname, '../..');
 
@@ -289,5 +298,93 @@ describe('v4 mini player & combo playlist invariants', () => {
     expect(player).toContain('resumeAtRef');
     expect(player).toContain('[videoId, retryNonce, clearTimers]');
     expect(player).toMatch(/buildEmbedHtml\(videoId, startAtRef\.current[\s\S]*?\[videoId, retryNonce\]/);
+  });
+});
+
+describe('drag-handle reorder math (DraggableComboList)', () => {
+  const read = (rel: string) => fs.readFileSync(path.join(APP_ROOT, rel), 'utf8');
+  /** 놓은 뒤 화면에 보이는 순서: 각 행의 원래 칸 + 비켜 선 거리 */
+  function visualOrder(n: number, from: number, target: number): number[] {
+    const slots = Array.from({ length: n }, (_, i) => {
+      const y = i === from ? target * ROW_STRIDE : i * ROW_STRIDE + computeSiblingOffset(i, from, target);
+      return { i, slot: y / ROW_STRIDE };
+    });
+    return slots.sort((a, b) => a.slot - b.slot).map((x) => x.i);
+  }
+
+  it('uses a 68 + 8 = 76pt stride', () => {
+    expect(ROW_HEIGHT).toBe(68);
+    expect(ROW_GAP).toBe(8);
+    expect(ROW_STRIDE).toBe(76);
+  });
+
+  it('no-op drag stays in place', () => {
+    expect(computeDragTargetIndex(2, 0, 5)).toBe(2);
+    expect(computeDragTargetIndex(2, 30, 5)).toBe(2);
+    expect(computeDragTargetIndex(2, -37, 5)).toBe(2);
+    for (let i = 0; i < 5; i += 1) expect(computeSiblingOffset(i, 2, 2)).toBe(0);
+  });
+
+  it('drag down crosses a slot past half a stride', () => {
+    expect(computeDragTargetIndex(0, 38, 5)).toBe(1);
+    expect(computeDragTargetIndex(0, 76 * 2, 5)).toBe(2);
+    expect(computeDragTargetIndex(1, 76 * 2 + 10, 5)).toBe(3);
+    // 0 → 2: 1·2번 행이 한 칸 위로, 나머지는 제자리
+    expect([0, 1, 2, 3, 4].map((i) => computeSiblingOffset(i, 0, 2))).toEqual([0, -76, -76, 0, 0]);
+    expect(visualOrder(5, 0, 2)).toEqual([1, 2, 0, 3, 4]);
+    expect(visualOrder(5, 0, 2)).toEqual(moveItem([0, 1, 2, 3, 4], 0, 2));
+  });
+
+  it('drag up shifts the rows in between down by one stride', () => {
+    expect(computeDragTargetIndex(4, -76, 5)).toBe(3);
+    expect(computeDragTargetIndex(4, -76 * 3 - 20, 5)).toBe(1);
+    expect([0, 1, 2, 3, 4].map((i) => computeSiblingOffset(i, 4, 1))).toEqual([0, 76, 76, 76, 0]);
+    expect(visualOrder(5, 4, 1)).toEqual(moveItem([0, 1, 2, 3, 4], 4, 1));
+  });
+
+  it('clamps the target to the list bounds', () => {
+    expect(computeDragTargetIndex(0, -500, 4)).toBe(0);
+    expect(Object.is(computeDragTargetIndex(0, -30, 4), -0)).toBe(false);
+    expect(computeDragTargetIndex(3, 900, 4)).toBe(3);
+    expect(computeDragTargetIndex(1, 76 * 10, 4)).toBe(3);
+    expect(computeDragTargetIndex(0, 50, 1)).toBe(0);
+    expect(computeDragTargetIndex(0, Number.NaN, 3)).toBe(0);
+  });
+
+  it('matches moveItem for every from/target pair', () => {
+    const base = [0, 1, 2, 3, 4, 5];
+    for (let from = 0; from < base.length; from += 1) {
+      for (let to = 0; to < base.length; to += 1) {
+        expect(visualOrder(base.length, from, to), `${from} → ${to}`).toEqual(moveItem(base, from, to));
+      }
+    }
+  });
+
+  it('rubber-bands only past the first and last slots', () => {
+    expect(rubberBandDragDy(40, 1, 4)).toBe(40);
+    expect(rubberBandDragDy(-76, 1, 4)).toBe(-76);
+    const pastTop = rubberBandDragDy(-76 - 200, 1, 4);
+    expect(pastTop).toBeLessThan(-76);
+    expect(pastTop).toBeGreaterThan(-76 - ROW_STRIDE);
+    const pastBottom = rubberBandDragDy(76 * 2 + 400, 1, 4);
+    expect(pastBottom).toBeGreaterThan(76 * 2);
+    expect(pastBottom).toBeLessThan(76 * 2 + ROW_STRIDE);
+    expect(rubberBand(0)).toBe(0);
+    expect(rubberBand(50)).toBeLessThan(rubberBand(100));
+    expect(computeDragTargetIndex(1, pastBottom, 4)).toBe(3);
+  });
+
+  it('builds on PanResponder + native-driver Animated without reanimated or arrows', () => {
+    const list = read('src/components/DraggableComboList.tsx');
+    expect(list).toContain('PanResponder.create');
+    expect(list).toContain('useNativeDriver: true');
+    expect(list).toContain('reorder-three-outline');
+    expect(list).toContain('onPanResponderTerminationRequest: () => false');
+    expect(list).toContain("name: 'increment'");
+    expect(list).not.toMatch(/react-native-reanimated|react-native-gesture-handler/);
+    const screen = read('src/app/playlist/[id].tsx');
+    expect(screen).toContain('<DraggableComboList');
+    expect(screen).toContain('scrollEnabled={!dragging}');
+    expect(screen).not.toMatch(/arrow-up|arrow-down|연습 타이머/);
   });
 });

@@ -117,6 +117,8 @@ describe('v3 tab-less single-stack invariants', () => {
       'lib/flow-graph.ts',
       'lib/kuzushi-direction.ts',
       'data/tracks.ts',
+      'app/practice',
+      'lib/practice-timer.ts',
     ]) {
       expect(fs.existsSync(path.join(SRC_ROOT, removed)), `${removed} must be removed`).toBe(false);
     }
@@ -145,11 +147,11 @@ describe('v3 tab-less single-stack invariants', () => {
       'technique-info',
       'settings',
       'playlist/[id]',
-      'practice/[id]',
     ]) {
       expect(layoutSrc, `Missing Stack.Screen name="${name}"`).toContain(`name="${name}"`);
     }
     expect(layoutSrc).not.toContain('NativeTabs');
+    expect(layoutSrc).not.toContain('practice/');
   });
 
   it('leaves zero stale references to removed routes, personal APIs or @react-navigation', () => {
@@ -166,6 +168,8 @@ describe('v3 tab-less single-stack invariants', () => {
       'youtube-url',
       '@react-navigation/',
       'paddingBottom: 110',
+      'practice-timer',
+      '/practice/',
     ];
     for (const file of nonTestSrcFiles()) {
       const content = fs.readFileSync(file, 'utf8');

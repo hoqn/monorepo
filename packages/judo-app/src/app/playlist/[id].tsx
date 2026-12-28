@@ -16,6 +16,7 @@ import { CATEGORY_LABEL, byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueThumb } from '@/components/TechniqueThumb';
 import { ScalePressable } from '@/components/ScalePressable';
+import { DraggableComboList } from '@/components/DraggableComboList';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { suggestNextForPlaylist } from '@/lib/combo-suggestions';
@@ -39,10 +40,16 @@ export default function PlaylistDetailScreen() {
   const playlist = id ? playlistById(id) : undefined;
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(playlist?.name ?? '');
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     if (!editing && playlist) setDraftName(playlist.name);
   }, [editing, playlist]);
+
+  // 편집을 끝내면 끌기 상태가 남아 스크롤이 잠기지 않게 한다.
+  useEffect(() => {
+    if (!editing) setDragging(false);
+  }, [editing]);
 
   // 세트에 담긴 id 중 도감에 있는 기술만 (원래 순서 유지)
   const items = useMemo(
@@ -101,11 +108,6 @@ export default function PlaylistDetailScreen() {
     router.push({ pathname: '/technique/[id]', params: { id: first.id, playlistId: playlist.id } });
   };
 
-  const handlePractice = () => {
-    if (!first) return;
-    router.push({ pathname: '/practice/[id]', params: { id: playlist.id } });
-  };
-
   const handleAdd = () => {
     if (!canAdd) return;
     router.push({
@@ -114,8 +116,8 @@ export default function PlaylistDetailScreen() {
     });
   };
 
+  // 햅틱은 DraggableComboList가 잡기·칸 넘기·VoiceOver 이동마다 직접 낸다.
   const handleMove = (from: number, to: number) => {
-    void Haptics.selectionAsync();
     moveTechniqueInPlaylist(playlist.id, from, to);
   };
 
@@ -185,6 +187,7 @@ export default function PlaylistDetailScreen() {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        scrollEnabled={!dragging}
       >
         {/* 히어로: 연결 흐름 + 순서대로 보기 */}
         <View style={styles.hero}>
@@ -223,49 +226,26 @@ export default function PlaylistDetailScreen() {
             {items.length}개 기술
           </Text>
 
-          <View style={styles.actionRow}>
-            <ScalePressable
-              scaleTo={0.97}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !first }}
-              disabled={!first}
-              onPress={handlePlayAll}
-              style={[styles.actionFlex, { opacity: !first ? 0.4 : 1 }]}
-              contentStyle={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+          <ScalePressable
+            scaleTo={0.97}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !first }}
+            disabled={!first}
+            onPress={handlePlayAll}
+            style={{ opacity: !first ? 0.4 : 1 }}
+            contentStyle={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+          >
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Ionicons name="play" size={17} color={colors.onAccent} />
+            </View>
+            <Text
+              style={[styles.primaryText, { color: colors.onAccent }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.2}
             >
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name="play" size={17} color={colors.onAccent} />
-              </View>
-              <Text
-                style={[styles.primaryText, { color: colors.onAccent }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-              >
-                순서대로 보기
-              </Text>
-            </ScalePressable>
-            <ScalePressable
-              scaleTo={0.97}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !first }}
-              accessibilityHint="기술마다 연습과 휴식 시간을 재 줘요"
-              disabled={!first}
-              onPress={handlePractice}
-              style={[styles.actionFlex, { opacity: !first ? 0.4 : 1 }]}
-              contentStyle={[styles.primaryBtn, { backgroundColor: colors.surfaceSecondary }]}
-            >
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name="stopwatch-outline" size={18} color={colors.text} />
-              </View>
-              <Text
-                style={[styles.primaryText, { color: colors.text }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-              >
-                연습 타이머
-              </Text>
-            </ScalePressable>
-          </View>
+              순서대로 보기
+            </Text>
+          </ScalePressable>
 
           <ScalePressable
             scaleTo={0.97}
@@ -283,13 +263,20 @@ export default function PlaylistDetailScreen() {
           </ScalePressable>
         </View>
 
-        {/* 순서 트랙 목록 */}
-        <View style={styles.trackList}>
-          {items.map(({ technique, index }) => (
-            <View key={technique.id} style={styles.trackRowWrap}>
+        {/* 순서 트랙 목록 (편집 중에는 ≡ 손잡이로 끌어 순서 바꾸기) */}
+        {editing ? (
+          <DraggableComboList
+            items={items}
+            onReorder={handleMove}
+            onRemove={handleRemove}
+            onDragStateChange={setDragging}
+          />
+        ) : (
+          <View style={styles.trackList}>
+            {items.map(({ technique, index }) => (
               <Pressable
-                disabled={editing}
-                accessibilityRole={editing ? undefined : 'button'}
+                key={technique.id}
+                accessibilityRole="button"
                 accessibilityLabel={`${index + 1}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() =>
@@ -300,16 +287,10 @@ export default function PlaylistDetailScreen() {
                 }
                 style={({ pressed }) => [
                   styles.trackRow,
-                  {
-                    backgroundColor: colors.surfaceSecondary,
-                    opacity: pressed && !editing ? 0.76 : 1,
-                  },
+                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
                 ]}
               >
-                <Text
-                  style={[styles.trackNum, { color: colors.text }]}
-                  maxFontSizeMultiplier={1.2}
-                >
+                <Text style={[styles.trackNum, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
                   {String(index + 1).padStart(2, '0')}
                 </Text>
                 <TechniqueThumb technique={technique} width={72} height={45} />
@@ -329,74 +310,13 @@ export default function PlaylistDetailScreen() {
                     {CATEGORY_LABEL[technique.category]}
                   </Text>
                 </View>
-                {!editing && (
-                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                  </View>
-                )}
-              </Pressable>
-              {editing && (
-                <View style={styles.editControls}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${technique.ko} 위로`}
-                    accessibilityState={{ disabled: index === 0 }}
-                    disabled={index === 0}
-                    hitSlop={2}
-                    onPress={() => handleMove(index, index - 1)}
-                    style={({ pressed }) => [
-                      styles.editBtn,
-                      { opacity: index === 0 ? 0.3 : pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="arrow-up"
-                      size={18}
-                      color={colors.accent}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${technique.ko} 아래로`}
-                    accessibilityState={{ disabled: index === lastIndex }}
-                    disabled={index === lastIndex}
-                    hitSlop={2}
-                    onPress={() => handleMove(index, index + 1)}
-                    style={({ pressed }) => [
-                      styles.editBtn,
-                      { opacity: index === lastIndex ? 0.3 : pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="arrow-down"
-                      size={18}
-                      color={colors.accent}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${technique.ko} 세트에서 빼기`}
-                    hitSlop={2}
-                    onPress={() => handleRemove(technique.id)}
-                    style={({ pressed }) => [styles.editBtn, { opacity: pressed ? 0.6 : 1 }]}
-                  >
-                    <Ionicons
-                      name="close-circle"
-                      size={20}
-                      color={colors.danger}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    />
-                  </Pressable>
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                 </View>
-              )}
-            </View>
-          ))}
-        </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         {showSuggestions && (
           <View style={styles.suggestSection}>
@@ -505,13 +425,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
-  actionRow: {
-    flexDirection: 'row',
-    gap: SPACE.sm,
-  },
-  actionFlex: {
-    flex: 1,
-  },
   headerBtn: {
     fontSize: 16,
     fontWeight: '600',
@@ -577,13 +490,7 @@ const styles = StyleSheet.create({
   trackList: {
     gap: 8,
   },
-  trackRowWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   trackRow: {
-    flex: 1,
     minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
@@ -611,17 +518,6 @@ const styles = StyleSheet.create({
   trackMeta: {
     fontSize: 12.5,
     fontWeight: '500',
-  },
-  editControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  editBtn: {
-    minWidth: 40,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   suggestSection: {
     gap: 8,
