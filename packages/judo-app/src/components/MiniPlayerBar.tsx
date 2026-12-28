@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Image,
   Keyboard,
   PanResponder,
@@ -19,6 +18,7 @@ import { byId, groupOf } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { useNowPlaying, usePreferences, type NowPlayingSession } from '@/context/PreferencesContext';
 import { formatResumeTime, playlistNeighbors } from '@/lib/playlists';
+import { EASE_OUT } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { SPACE, groupTint, useThemeColors } from '@/theme/colors';
 
@@ -36,7 +36,7 @@ const SUB_SCREEN_BOTTOM_CLEARANCE = 12;
 const DISMISS_DISTANCE = 28;
 const DISMISS_VELOCITY = 0.3;
 const EXIT_MS = 160;
-const EXIT_EASING = Easing.out(Easing.cubic);
+const EXIT_EASING = EASE_OUT;
 /** 임계 감쇠(ζ ≈ 0.97): 오버슈트 없이 붙고 중간에 다시 잡아도 끊기지 않는다 */
 const SPRING = { stiffness: 380, damping: 38, mass: 1, useNativeDriver: true } as const;
 
@@ -177,8 +177,11 @@ export function MiniPlayerBar() {
   const panResponder = useRef(
     PanResponder.create({
       // 세로로 6pt 넘게, 가로보다 크게 움직일 때만 가져온다. 탭과 가로 스와이프는 그대로 둔다.
-      onMoveShouldSetPanResponderCapture: (_e, g) =>
-        Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      // 두 번째 손가락이 닿은 상태(핀치 등)에서는 가져오지 않는다.
+      onMoveShouldSetPanResponderCapture: (e, g) =>
+        (e.nativeEvent.touches?.length ?? 1) <= 1 &&
+        Math.abs(g.dy) > 6 &&
+        Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         // 스프링 복귀 도중에 다시 잡으면 그 자리에서 이어 끈다.
@@ -186,7 +189,9 @@ export function MiniPlayerBar() {
           dragStartRef.current = value;
         });
       },
-      onPanResponderMove: (_e, g) => {
+      onPanResponderMove: (e, g) => {
+        // 두 번째 손가락이 닿으면 제스처 중심이 튀므로 그 이동은 무시한다.
+        if ((e.nativeEvent.touches?.length ?? 1) > 1) return;
         const raw = dragStartRef.current + g.dy;
         dragY.setValue(raw >= 0 ? raw : rubberband(raw, 60, 0.45));
       },
@@ -197,8 +202,10 @@ export function MiniPlayerBar() {
           void Haptics.selectionAsync();
           const { reducedMotion: rm, dismissNowPlaying: dismiss } = gestureRef.current;
           const timing = { duration: EXIT_MS, easing: EXIT_EASING, useNativeDriver: true };
+          // 손가락이 끌고 간 방향 그대로 계속 내려간다. 48pt보다 더 끌었어도 위로 되돌아오지 않는다.
+          const exitY = Math.max(MINI_PLAYER_HEIGHT, total + 36);
           Animated.parallel([
-            ...(rm ? [] : [Animated.timing(dragY, { toValue: 48, ...timing })]),
+            ...(rm ? [] : [Animated.timing(dragY, { toValue: exitY, ...timing })]),
             Animated.timing(swipeFade, { toValue: 0, ...timing }),
           ]).start(() => dismiss());
           return;

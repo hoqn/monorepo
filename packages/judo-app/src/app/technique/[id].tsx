@@ -352,17 +352,19 @@ export function TechniqueDetailView({
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (!reducedMotion) {
         bookmarkScale.stopAnimation();
+        // 짧은 ease-out 팝 뒤에는 인터럽트 가능한 스프링으로 제자리에 앉힌다.
         Animated.sequence([
           Animated.timing(bookmarkScale, {
-            toValue: 1.2,
-            duration: 90,
+            toValue: 1.18,
+            duration: 80,
             easing: EASE_OUT,
             useNativeDriver: true,
           }),
-          Animated.timing(bookmarkScale, {
+          Animated.spring(bookmarkScale, {
             toValue: 1,
-            duration: 130,
-            easing: EASE_OUT,
+            stiffness: 400,
+            damping: 24,
+            mass: 1,
             useNativeDriver: true,
           }),
         ]).start();
@@ -767,46 +769,53 @@ export function TechniqueDetailView({
     target: Technique | undefined;
     title: string;
     desc: React.ReactNode;
-  }) => (
-    <Pressable
-      key={opts.key}
-      disabled={!opts.target}
-      accessibilityRole={opts.target ? 'button' : undefined}
-      accessibilityLabel={opts.target ? `${opts.target.ko} 상세 보기` : undefined}
-      pressRetentionOffset={PRESS_RETENTION_OFFSET}
-      onPress={() => {
-        if (!opts.target) return;
-        navigateOut(`/technique/${opts.target.id}`);
-      }}
-      style={({ pressed }) => [
-        styles.linkCard,
-        {
-          backgroundColor: colors.surfaceSecondary,
-          opacity: pressed && opts.target ? 0.76 : 1,
-        },
-      ]}
-    >
-      {opts.target && <LinkThumb technique={opts.target} />}
-      <View style={styles.linkBody}>
-        <Text
-          style={[styles.cardTitle, { color: colors.text }]}
-          lineBreakStrategyIOS="hangul-word"
-        >
-          {opts.title}
-        </Text>
-        {opts.desc}
-      </View>
-      {opts.target && (
-        <Ionicons
-          name="chevron-forward"
-          size={16}
-          color={colors.textTertiary}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      )}
-    </Pressable>
-  );
+  }) => {
+    const target = opts.target;
+    const body = (
+      <>
+        {target && <LinkThumb technique={target} />}
+        <View style={styles.linkBody}>
+          <Text
+            style={[styles.cardTitle, { color: colors.text }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {opts.title}
+          </Text>
+          {opts.desc}
+        </View>
+        {target && (
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={colors.textTertiary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        )}
+      </>
+    );
+    const cardStyle = [styles.linkCard, { backgroundColor: colors.surfaceSecondary }];
+    if (!target) {
+      // 이동할 기술이 없으면 누를 수 없는 정보 카드로만 둔다.
+      return (
+        <View key={opts.key} style={cardStyle}>
+          {body}
+        </View>
+      );
+    }
+    return (
+      <ScalePressable
+        key={opts.key}
+        scaleTo={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={`${target.ko} 상세 보기`}
+        onPress={() => navigateOut(`/technique/${target.id}`)}
+        contentStyle={cardStyle}
+      >
+        {body}
+      </ScalePressable>
+    );
+  };
 
   const renderLinksTab = () => (
     <View style={styles.tabBody}>

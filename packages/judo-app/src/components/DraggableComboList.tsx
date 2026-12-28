@@ -6,6 +6,7 @@ import {
   Text,
   View,
   type AccessibilityActionEvent,
+  type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -38,6 +39,11 @@ const SPRING = { stiffness: 420, damping: 42, mass: 1, useNativeDriver: true } a
 const LIFT_SCALE = 1.025;
 /** 놓을 때 손가락 속도(pt/s)를 넘겨받되, 튕겨 나가지 않게 이 범위로 묶는다 */
 const MAX_RELEASE_VELOCITY = 1500;
+
+/** 두 번째 손가락이 닿은 상태인지 (핀치 등) */
+function isSingleTouch(e: GestureResponderEvent): boolean {
+  return (e.nativeEvent.touches?.length ?? 1) <= 1;
+}
 
 export interface DraggableComboItem {
   technique: Technique;
@@ -90,12 +96,16 @@ function DragHandle({
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: (e) => isSingleTouch(e),
+      onMoveShouldSetPanResponderCapture: (e) => isSingleTouch(e),
       onPanResponderTerminationRequest: () => false,
       onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => latest.current.onGrant(),
-      onPanResponderMove: (_e, g: PanResponderGestureState) => latest.current.onMove(g.dy),
+      onPanResponderMove: (e, g: PanResponderGestureState) => {
+        // 두 번째 손가락이 닿으면 제스처 중심이 튀므로 그 이동은 무시한다.
+        if (!isSingleTouch(e)) return;
+        latest.current.onMove(g.dy);
+      },
       onPanResponderRelease: (_e, g: PanResponderGestureState) => latest.current.onEnd(g.vy),
       onPanResponderTerminate: (_e, g: PanResponderGestureState) => latest.current.onEnd(g.vy),
     }),
@@ -304,61 +314,78 @@ export function DraggableComboList({
                 <Ionicons name="remove-circle" size={24} color={colors.danger} />
               </View>
             </ScalePressable>
+            {/* 그림자는 overflow를 자르지 않는 바깥 래퍼에 둔다. 래퍼는 항상 그려 손잡이가 다시 마운트되지 않게 한다. */}
             <View
               style={[
-                styles.card,
+                styles.cardWrap,
                 active
                   ? {
                       backgroundColor: colors.surface,
-                      borderColor: colors.accent,
-                      borderWidth: 1.5,
+                      shadowColor: colors.text,
+                      shadowOpacity: colors.isDark ? 0.42 : 0.14,
+                      shadowRadius: 12,
+                      shadowOffset: { width: 0, height: 6 },
+                      elevation: 8,
                     }
-                  : {
-                      backgroundColor: colors.surfaceSecondary,
-                      borderColor: colors.surfaceSecondary,
-                      borderWidth: 1.5,
-                    },
+                  : null,
               ]}
             >
               <View
-                style={styles.cardMain}
-                accessible
-                accessibilityLabel={`${shownNumber}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
+                style={[
+                  styles.card,
+                  active
+                    ? {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.accent,
+                        borderWidth: 1.5,
+                      }
+                    : {
+                        backgroundColor: colors.surfaceSecondary,
+                        borderColor: colors.surfaceSecondary,
+                        borderWidth: 1.5,
+                      },
+                ]}
               >
-                <Text style={[styles.num, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
-                  {String(shownNumber).padStart(2, '0')}
-                </Text>
-                <TechniqueThumb technique={technique} width={72} height={45} />
-                <View style={styles.body}>
-                  <Text
-                    style={[styles.title, { color: colors.text }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    {technique.ko}
+                <View
+                  style={styles.cardMain}
+                  accessible
+                  accessibilityLabel={`${shownNumber}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
+                >
+                  <Text style={[styles.num, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
+                    {String(shownNumber).padStart(2, '0')}
                   </Text>
-                  <Text
-                    style={[styles.meta, { color: colors.textSecondary }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.15}
-                  >
-                    {CATEGORY_LABEL[technique.category]}
-                  </Text>
+                  <TechniqueThumb technique={technique} width={72} height={45} />
+                  <View style={styles.body}>
+                    <Text
+                      style={[styles.title, { color: colors.text }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {technique.ko}
+                    </Text>
+                    <Text
+                      style={[styles.meta, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.15}
+                    >
+                      {CATEGORY_LABEL[technique.category]}
+                    </Text>
+                  </View>
                 </View>
+                <DragHandle
+                  callbacks={{
+                    onGrant: () => handleGrant(i),
+                    onMove: handleMove,
+                    onEnd: handleEnd,
+                  }}
+                  label={`${technique.ko} 순서 옮기기`}
+                  positionText={`${i + 1}번째, 전체 ${count}개`}
+                  canMoveUp={i > 0}
+                  canMoveDown={i < count - 1}
+                  onMoveUp={() => moveByOne(i, -1)}
+                  onMoveDown={() => moveByOne(i, 1)}
+                />
               </View>
-              <DragHandle
-                callbacks={{
-                  onGrant: () => handleGrant(i),
-                  onMove: handleMove,
-                  onEnd: handleEnd,
-                }}
-                label={`${technique.ko} 순서 옮기기`}
-                positionText={`${i + 1}번째, 전체 ${count}개`}
-                canMoveUp={i > 0}
-                canMoveDown={i < count - 1}
-                onMoveUp={() => moveByOne(i, -1)}
-                onMoveDown={() => moveByOne(i, 1)}
-              />
             </View>
           </Animated.View>
         );
@@ -382,6 +409,12 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cardWrap: {
+    flex: 1,
+    height: ROW_HEIGHT,
+    borderRadius: 14,
+    borderCurve: 'continuous',
   },
   card: {
     flex: 1,

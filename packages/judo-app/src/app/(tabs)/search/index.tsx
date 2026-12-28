@@ -9,6 +9,7 @@ import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { searchAll } from '@/lib/unified-search';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { ScalePressable } from '@/components/ScalePressable';
 import { TechniqueRow } from '@/components/TechniqueRow';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 
@@ -267,17 +268,14 @@ function SearchIdle({
         </View>
         <View style={styles.chipRow}>
           {SUGGESTED_QUERIES.map((word) => (
-            <Pressable
+            <ScalePressable
               key={word}
+              scaleTo={0.95}
               accessibilityRole="button"
               accessibilityLabel={`${word} 검색`}
               hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
               onPress={() => onPickQuery(word)}
-              style={({ pressed }) => [
-                styles.chip,
-                { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-              ]}
+              contentStyle={[styles.chip, { backgroundColor: colors.surfaceSecondary }]}
             >
               <Text
                 style={[styles.chipText, { color: colors.text }]}
@@ -286,7 +284,7 @@ function SearchIdle({
               >
                 {word}
               </Text>
-            </Pressable>
+            </ScalePressable>
           ))}
         </View>
         <Text

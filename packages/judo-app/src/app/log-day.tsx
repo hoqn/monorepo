@@ -15,7 +15,9 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
+import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { searchAll } from '@/lib/unified-search';
 import {
   FUNDAMENTAL_SHORT_LABEL,
@@ -140,6 +142,22 @@ export default function LogDayScreen() {
   const selectedTechniques = techIds.map(byId).filter((t): t is Technique => t !== undefined);
   const selectedCount = selectedTechniques.length + fundIds.length;
 
+  // 태그를 새로 고르면 고른 칩 줄 끝으로 따라가, 4번째 이후 칩도 바로 보이게 한다.
+  const reducedMotion = useReducedMotion();
+  const selectedScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const prevSelectedCountRef = useRef(selectedCount);
+  useEffect(() => {
+    if (selectedCount > prevSelectedCountRef.current) {
+      const frame = requestAnimationFrame(() =>
+        selectedScrollRef.current?.scrollToEnd({ animated: !reducedMotion }),
+      );
+      prevSelectedCountRef.current = selectedCount;
+      return () => cancelAnimationFrame(frame);
+    }
+    prevSelectedCountRef.current = selectedCount;
+    return undefined;
+  }, [selectedCount, reducedMotion]);
+
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Technique>) => {
       const on = techIds.includes(item.id);
@@ -176,20 +194,17 @@ export default function LogDayScreen() {
   );
 
   const pill = (key: string, label: string, on: boolean, onPress: () => void, dotColor: string) => (
-    <Pressable
+    <ScalePressable
       key={key}
+      scaleTo={0.95}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
       hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-      pressRetentionOffset={PRESS_RETENTION_OFFSET}
       onPress={onPress}
-      style={({ pressed }) => [
+      contentStyle={[
         styles.pill,
-        {
-          backgroundColor: on ? colors.accent : colors.surfaceSecondary,
-          opacity: pressed ? 0.76 : 1,
-        },
+        { backgroundColor: on ? colors.accent : colors.surfaceSecondary },
       ]}
     >
       <View style={[styles.dot, { backgroundColor: on ? colors.onAccent : dotColor }]} />
@@ -200,7 +215,7 @@ export default function LogDayScreen() {
       >
         {label}
       </Text>
-    </Pressable>
+    </ScalePressable>
   );
 
   const listHeader = (
@@ -259,7 +274,14 @@ export default function LogDayScreen() {
         options={{
           title: formatDateHeading(dateKey),
           headerLeft: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="취소" hitSlop={10} onPress={close}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="취소"
+              hitSlop={10}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
+              onPress={close}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+            >
               <Text style={[styles.headerBtnText, { color: colors.accent }]}>취소</Text>
             </Pressable>
           ),
@@ -268,7 +290,9 @@ export default function LogDayScreen() {
               accessibilityRole="button"
               accessibilityLabel={selectedCount === 0 ? '출석으로 저장' : `태그 ${selectedCount}개 저장`}
               hitSlop={10}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
               onPress={save}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
             >
               <Text style={[styles.headerBtnText, styles.headerSaveText, { color: colors.accent }]}>
                 저장
@@ -318,6 +342,7 @@ export default function LogDayScreen() {
         ) : (
           <>
             <ScrollView
+              ref={selectedScrollRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.selectedScroll}
@@ -325,42 +350,36 @@ export default function LogDayScreen() {
               keyboardShouldPersistTaps="handled"
             >
               {selectedTechniques.map((t) => (
-                <Pressable
+                <ScalePressable
                   key={t.id}
+                  scaleTo={0.95}
                   accessibilityRole="button"
                   accessibilityLabel={`${t.ko} 빼기`}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => toggleTech(t.id)}
-                  style={({ pressed }) => [
-                    styles.selChip,
-                    { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                  ]}
+                  contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
                 >
                   <View style={[styles.dot, { backgroundColor: techniqueDot(colors, t) }]} />
                   <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
                     {t.ko}
                   </Text>
                   <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
-                </Pressable>
+                </ScalePressable>
               ))}
               {fundIds.map((fid) => (
-                <Pressable
+                <ScalePressable
                   key={fid}
+                  scaleTo={0.95}
                   accessibilityRole="button"
                   accessibilityLabel={`${FUNDAMENTAL_SHORT_LABEL[fid] ?? fid} 빼기`}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => toggleFund(fid)}
-                  style={({ pressed }) => [
-                    styles.selChip,
-                    { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                  ]}
+                  contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
                 >
                   <View style={[styles.dot, { backgroundColor: colors.accent }]} />
                   <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
                     {FUNDAMENTAL_SHORT_LABEL[fid] ?? fid}
                   </Text>
                   <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
-                </Pressable>
+                </ScalePressable>
               ))}
             </ScrollView>
             <Text

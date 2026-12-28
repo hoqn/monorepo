@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { byId, groupOf } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { ScalePressable } from '@/components/ScalePressable';
-import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
   buildMonthGrid,
@@ -37,7 +37,25 @@ const SWIPE_CAPTURE_DX = 16;
 const SWIPE_DOMINANCE = 1.4;
 /** 손을 뗄 때 이 이상 움직였으면 달을 넘긴다. */
 const SWIPE_COMMIT_DX = 44;
-const MONTH_FADE_MS = 140;
+/** 거리가 모자라도 이 속도(pt/ms) 이상으로 튕기면 달을 넘긴다. */
+const SWIPE_COMMIT_VX = 0.35;
+/** 튕기기로 인정하는 최소 이동량(pt). 탭 떨림은 넘기지 않는다. */
+const SWIPE_FLICK_MIN_DX = 14;
+const MONTH_ENTER_MS = 160;
+/** 들어오는 달이 출발하는 가로 오프셋(pt) */
+const MONTH_ENTER_OFFSET = 18;
+/** 임계 감쇠 복귀 스프링: 오버슈트 없이 제자리로, 다시 잡아도 끊기지 않는다. */
+const GRID_SPRING = { stiffness: 420, damping: 42, mass: 1, useNativeDriver: true } as const;
+
+/** iOS 스크롤 끝 고무줄 저항: 끌수록 덜 따라오지만 벽처럼 멈추지는 않는다. */
+function rubberband(offset: number, dimension: number, constant: number): number {
+  const magnitude = Math.abs(offset);
+  return (1 - 1 / ((magnitude * constant) / dimension + 1)) * dimension * Math.sign(offset);
+}
+
+function touchCount(e: { nativeEvent: { touches?: readonly unknown[] } }): number {
+  return e.nativeEvent.touches?.length ?? 1;
+}
 
 const HIDDEN_FROM_A11Y = {
   accessibilityElementsHidden: true,
@@ -91,22 +109,35 @@ export default function LogScreen() {
     : undefined;
 
   const gridOpacity = useRef(new Animated.Value(1)).current;
+  /** 달력 격자의 가로 끌기 오프셋 (오른쪽 +) */
+  const gridDragX = useRef(new Animated.Value(0)).current;
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
 
-  const fadeInGrid = () => {
-    if (reducedMotionRef.current) return;
-    gridOpacity.stopAnimation();
-    gridOpacity.setValue(0.65);
-    Animated.timing(gridOpacity, {
-      toValue: 1,
-      duration: MONTH_FADE_MS,
-      useNativeDriver: true,
-    }).start();
+  const springGridBack = () => {
+    Animated.spring(gridDragX, { toValue: 0, ...GRID_SPRING }).start();
   };
 
-  const shiftMonth = (delta: number) => {
-    fadeInGrid();
+  /** 새 달이 넘긴 방향에서 살짝 밀려 들어온다. 동작 줄이기에서는 바로 바뀐다. */
+  const enterGrid = (delta: number) => {
+    gridOpacity.stopAnimation();
+    gridDragX.stopAnimation();
+    if (reducedMotionRef.current) {
+      gridDragX.setValue(0);
+      gridOpacity.setValue(1);
+      return;
+    }
+    gridOpacity.setValue(0.65);
+    gridDragX.setValue(delta > 0 ? MONTH_ENTER_OFFSET : -MONTH_ENTER_OFFSET);
+    const timing = { duration: MONTH_ENTER_MS, easing: EASE_OUT, useNativeDriver: true };
+    Animated.parallel([
+      Animated.timing(gridOpacity, { toValue: 1, ...timing }),
+      Animated.timing(gridDragX, { toValue: 0, ...timing }),
+    ]).start();
+  };
+
+  const shiftMonth = (delta: number, _source?: 'swipe' | 'button') => {
+    enterGrid(delta);
     setView((prev) => {
       const d = new Date(prev.year, prev.month - 1 + delta, 1);
       return { year: d.getFullYear(), month: d.getMonth() + 1 };
@@ -118,28 +149,65 @@ export default function LogScreen() {
   isCurrentMonthRef.current = isCurrentMonth;
   const shiftMonthRef = useRef(shiftMonth);
   shiftMonthRef.current = shiftMonth;
+  const springGridBackRef = useRef(springGridBack);
+  springGridBackRef.current = springGridBack;
 
   const swipeResponder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (_e, g) =>
-          Math.abs(g.dx) > SWIPE_CAPTURE_DX && Math.abs(g.dx) > Math.abs(g.dy) * SWIPE_DOMINANCE,
+        onMoveShouldSetPanResponderCapture: (e, g) =>
+          touchCount(e) <= 1 &&
+          Math.abs(g.dx) > SWIPE_CAPTURE_DX &&
+          Math.abs(g.dx) > Math.abs(g.dy) * SWIPE_DOMINANCE,
         onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: (_e, g) => {
-          if (g.dx <= -SWIPE_COMMIT_DX) {
-            if (isCurrentMonthRef.current) return;
-            void Haptics.selectionAsync();
-            shiftMonthRef.current(1);
-          } else if (g.dx >= SWIPE_COMMIT_DX) {
-            void Haptics.selectionAsync();
-            shiftMonthRef.current(-1);
+        onPanResponderGrant: () => {
+          // 들어오는 중이거나 복귀 중인 격자를 그 자리에서 다시 잡는다.
+          gridDragX.stopAnimation();
+        },
+        onPanResponderMove: (e, g) => {
+          // 두 번째 손가락이 닿으면 중심점이 튀므로 무시한다.
+          if (touchCount(e) > 1) return;
+          if (reducedMotionRef.current) return;
+          if (g.dx < 0 && isCurrentMonthRef.current) {
+            // 미래 달은 없다: 단단한 경계 저항으로 끝이라는 걸 손에 알려 준다.
+            gridDragX.setValue(rubberband(g.dx, 28, 0.28));
+          } else {
+            gridDragX.setValue(rubberband(g.dx, 72, 0.55));
           }
         },
+        onPanResponderRelease: (_e, g) => {
+          const forward =
+            g.dx <= -SWIPE_COMMIT_DX || (g.dx < -SWIPE_FLICK_MIN_DX && g.vx <= -SWIPE_COMMIT_VX);
+          const backward =
+            g.dx >= SWIPE_COMMIT_DX || (g.dx > SWIPE_FLICK_MIN_DX && g.vx >= SWIPE_COMMIT_VX);
+          if (forward) {
+            if (isCurrentMonthRef.current) {
+              springGridBackRef.current();
+              return;
+            }
+            void Haptics.selectionAsync();
+            shiftMonthRef.current(1, 'swipe');
+          } else if (backward) {
+            void Haptics.selectionAsync();
+            shiftMonthRef.current(-1, 'swipe');
+          } else {
+            springGridBackRef.current();
+          }
+        },
+        onPanResponderTerminate: () => {
+          springGridBackRef.current();
+        },
       }),
-    [],
+    [gridDragX],
   );
 
-  useEffect(() => () => gridOpacity.stopAnimation(), [gridOpacity]);
+  useEffect(
+    () => () => {
+      gridOpacity.stopAnimation();
+      gridDragX.stopAnimation();
+    },
+    [gridOpacity, gridDragX],
+  );
 
   const goToday = () => {
     setView({ year: todayYear, month: todayMonth });
@@ -223,7 +291,7 @@ export default function LogScreen() {
               scaleTo={0.9}
               accessibilityRole="button"
               accessibilityLabel="이전 달"
-              onPress={() => shiftMonth(-1)}
+              onPress={() => shiftMonth(-1, 'button')}
               style={styles.monthArrow}
             >
               <Ionicons name="chevron-back" size={20} color={colors.accent} {...HIDDEN_FROM_A11Y} />
@@ -238,29 +306,33 @@ export default function LogScreen() {
                 {`${view.year}년 ${view.month}월`}
                 {summary.visitCount > 0 ? ` · ${summary.visitCount}회` : ''}
               </Text>
-              {!isCurrentMonth && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="이번 달로 돌아가기"
-                  hitSlop={8}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={goToday}
-                  style={({ pressed }) => [
-                    styles.todayPill,
-                    { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                  ]}
-                >
-                  <Text style={[styles.todayPillText, { color: colors.textSecondary }]}>오늘</Text>
-                </Pressable>
-              )}
             </View>
+            {/* 제목 가로 위치를 흔들지 않도록 오늘 알약은 막대 위에 띄워 둔다. */}
+            {!isCurrentMonth && (
+              <ScalePressable
+                scaleTo={0.93}
+                accessibilityRole="button"
+                accessibilityLabel="이번 달로 돌아가기"
+                hitSlop={8}
+                onPress={goToday}
+                style={styles.todayPillWrap}
+                contentStyle={[styles.todayPill, { backgroundColor: colors.surfaceSecondary }]}
+              >
+                <Text
+                  style={[styles.todayPillText, { color: colors.textSecondary }]}
+                  maxFontSizeMultiplier={1.1}
+                >
+                  오늘
+                </Text>
+              </ScalePressable>
+            )}
             <ScalePressable
               scaleTo={0.9}
               accessibilityRole="button"
               accessibilityLabel="다음 달"
               accessibilityState={{ disabled: isCurrentMonth }}
               disabled={isCurrentMonth}
-              onPress={() => shiftMonth(1)}
+              onPress={() => shiftMonth(1, 'button')}
               style={[styles.monthArrow, { opacity: isCurrentMonth ? 0.3 : 1 }]}
             >
               <Ionicons name="chevron-forward" size={20} color={colors.accent} {...HIDDEN_FROM_A11Y} />
@@ -275,60 +347,76 @@ export default function LogScreen() {
             ))}
           </View>
 
-          <Animated.View
-            style={[styles.grid, { opacity: gridOpacity }]}
-            {...swipeResponder.panHandlers}
-          >
-            {grid.map((cell, idx) => {
-              if (!cell) return <View key={`pad-${idx}`} style={styles.cell} />;
-              const log = Object.prototype.hasOwnProperty.call(trainingLogs, cell.dateKey)
-                ? trainingLogs[cell.dateKey]
-                : undefined;
-              const dots = dayDotKind(log);
-              const isFuture = cell.dateKey > todayKey;
-              const isSelected = cell.dateKey === selectedKey;
-              const isToday = cell.dateKey === todayKey;
-              const circleBg = isSelected
-                ? colors.accent
-                : isToday
-                  ? colors.surfaceSecondary
-                  : 'transparent';
-              const numColor = isSelected
-                ? colors.onAccent
-                : isFuture
-                  ? colors.textTertiary
-                  : colors.text;
-              const bold = isSelected || isToday;
-              return (
-                <Pressable
-                  key={cell.dateKey}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}`}
-                  accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                  disabled={isFuture}
-                  onPress={() => selectDay(cell.dateKey)}
-                  style={[styles.cell, isFuture ? { opacity: 0.35 } : null]}
-                >
-                  <View style={[styles.dayCircle, { backgroundColor: circleBg }]}>
-                    <Text
-                      style={[
-                        styles.dayNum,
-                        { color: numColor, fontWeight: bold ? '700' : '500' },
-                      ]}
-                      maxFontSizeMultiplier={1.15}
-                    >
-                      {cell.day}
-                    </Text>
-                  </View>
-                  <View style={styles.dotRow}>
-                    {dots.hasThrow && <Dot color={colors.throwTint} />}
-                    {dots.hasGrapple && <Dot color={colors.grappleTint} />}
-                    {log && dots.hasNeutral && <Dot color={colors.accent} />}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </Animated.View>
+          <View style={styles.gridClip}>
+            <Animated.View
+              style={[styles.grid, { opacity: gridOpacity, transform: [{ translateX: gridDragX }] }]}
+              {...swipeResponder.panHandlers}
+            >
+              {grid.map((cell, idx) => {
+                if (!cell) return <View key={`pad-${idx}`} style={styles.cell} />;
+                const log = Object.prototype.hasOwnProperty.call(trainingLogs, cell.dateKey)
+                  ? trainingLogs[cell.dateKey]
+                  : undefined;
+                const dots = dayDotKind(log);
+                const isFuture = cell.dateKey > todayKey;
+                const isSelected = cell.dateKey === selectedKey;
+                const isToday = cell.dateKey === todayKey;
+                const circleBg = isSelected
+                  ? colors.accent
+                  : isToday
+                    ? colors.surfaceSecondary
+                    : 'transparent';
+                const numColor = isSelected
+                  ? colors.onAccent
+                  : isFuture
+                    ? colors.textTertiary
+                    : colors.text;
+                const bold = isSelected || isToday;
+                return (
+                  <Pressable
+                    key={cell.dateKey}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}`}
+                    accessibilityState={{ selected: isSelected, disabled: isFuture }}
+                    disabled={isFuture}
+                    onPress={() => selectDay(cell.dateKey)}
+                    style={[styles.cell, isFuture ? { opacity: 0.35 } : null]}
+                  >
+                    {({ pressed }) => (
+                      <>
+                        <View
+                          style={[
+                            styles.dayCircle,
+                            { backgroundColor: circleBg },
+                            pressed && !isFuture && !reducedMotion
+                              ? { transform: [{ scale: 0.92 }] }
+                              : pressed && !isFuture
+                                ? { opacity: 0.76 }
+                                : null,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dayNum,
+                              { color: numColor, fontWeight: bold ? '700' : '500' },
+                            ]}
+                            maxFontSizeMultiplier={1.15}
+                          >
+                            {cell.day}
+                          </Text>
+                        </View>
+                        <View style={styles.dotRow}>
+                          {dots.hasThrow && <Dot color={colors.throwTint} />}
+                          {dots.hasGrapple && <Dot color={colors.grappleTint} />}
+                          {log && dots.hasNeutral && <Dot color={colors.accent} />}
+                        </View>
+                      </>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </Animated.View>
+          </View>
 
           {summary.visitCount > 0 && (
             <View style={styles.legend} {...HIDDEN_FROM_A11Y}>
@@ -359,6 +447,8 @@ export default function LogScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${formatDateHeading(selectedKey)} 기록 편집`}
                 hitSlop={10}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                 onPress={() => openDay(selectedKey)}
               >
                 <Text style={[styles.editText, { color: colors.accent }]}>편집</Text>
@@ -434,6 +524,8 @@ export default function LogScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="배운 기술 태그 추가"
                 hitSlop={10}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                 onPress={() => openDay(selectedKey)}
               >
                 <Text style={[styles.addTagLink, { color: colors.accent }]}>+ 배운 기술 태그 추가</Text>
@@ -484,6 +576,8 @@ export default function LogScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${view.month}월 배운 기술로 연결 세트 만들기`}
                   hitSlop={10}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                   onPress={makeSet}
                 >
                   <Text style={[styles.summaryAction, { color: colors.accent }]}>세트로 묶기 ›</Text>
@@ -560,16 +654,21 @@ const styles = StyleSheet.create({
   },
   monthTitleWrap: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: SPACE.sm,
+    // 오늘 알약(약 46pt)이 놓일 자리만큼 양쪽을 똑같이 비워 제목을 정중앙에 고정한다.
+    paddingHorizontal: 50,
   },
   monthTitle: {
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
+  },
+  todayPillWrap: {
+    position: 'absolute',
+    right: 44,
+    top: 7,
   },
   todayPill: {
     minHeight: 26,
@@ -590,6 +689,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '600',
+  },
+  gridClip: {
+    overflow: 'hidden',
   },
   grid: {
     flexDirection: 'row',

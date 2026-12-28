@@ -146,12 +146,13 @@ export default function AddToPlaylistScreen() {
               : technique?.ko}
           </Text>
         </View>
-        <Pressable
+        <ScalePressable
+          scaleTo={0.88}
           accessibilityRole="button"
           accessibilityLabel="닫기"
           onPress={() => router.back()}
           hitSlop={10}
-          style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
+          contentStyle={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
         >
           <Ionicons
             name="close"
@@ -160,7 +161,7 @@ export default function AddToPlaylistScreen() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
-        </Pressable>
+        </ScalePressable>
       </View>
 
       {!createOnly && technique && playlists.length > 0 && (
@@ -229,19 +230,17 @@ export default function AddToPlaylistScreen() {
               {availablePresets.map((preset) => {
                 const active = name.trim() === preset;
                 return (
-                  <Pressable
+                  <ScalePressable
                     key={preset}
+                    scaleTo={0.95}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
+                    accessibilityLabel={preset}
                     hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
-                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={() => handlePickPreset(preset)}
-                    style={({ pressed }) => [
+                    contentStyle={[
                       styles.presetChip,
-                      {
-                        backgroundColor: active ? colors.accent : colors.surfaceSecondary,
-                        opacity: pressed ? 0.76 : 1,
-                      },
+                      { backgroundColor: active ? colors.accent : colors.surfaceSecondary },
                     ]}
                   >
                     <Text
@@ -254,7 +253,7 @@ export default function AddToPlaylistScreen() {
                     >
                       {preset}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 );
               })}
             </View>

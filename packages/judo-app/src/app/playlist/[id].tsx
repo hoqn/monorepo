@@ -199,7 +199,9 @@ export default function PlaylistDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={editing ? '편집 완료' : '세트 편집'}
                 hitSlop={10}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={toggleEditing}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
               >
                 <Text style={[styles.headerBtn, { color: colors.accent }]}>
                   {editing ? '완료' : '편집'}
@@ -304,21 +306,18 @@ export default function PlaylistDetailScreen() {
         ) : (
           <View style={styles.trackList}>
             {items.map(({ technique, index }) => (
-              <Pressable
+              <ScalePressable
                 key={technique.id}
+                scaleTo={0.98}
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() =>
                   router.push({
                     pathname: '/technique/[id]',
                     params: { id: technique.id, playlistId: playlist.id },
                   })
                 }
-                style={({ pressed }) => [
-                  styles.trackRow,
-                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                ]}
+                contentStyle={[styles.trackRow, { backgroundColor: colors.surfaceSecondary }]}
               >
                 <Text style={[styles.trackNum, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
                   {String(index + 1).padStart(2, '0')}
@@ -343,7 +342,7 @@ export default function PlaylistDetailScreen() {
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                 </View>
-              </Pressable>
+              </ScalePressable>
             ))}
           </View>
         )}
@@ -425,16 +424,14 @@ export default function PlaylistDetailScreen() {
         )}
 
         {editing && (
-          <Pressable
+          <ScalePressable
+            scaleTo={0.97}
             accessibilityRole="button"
             onPress={handleDelete}
-            style={({ pressed }) => [
-              styles.deleteBtn,
-              { backgroundColor: colors.dangerSoft, opacity: pressed ? 0.76 : 1 },
-            ]}
+            contentStyle={[styles.deleteBtn, { backgroundColor: colors.dangerSoft }]}
           >
             <Text style={[styles.deleteText, { color: colors.danger }]}>세트 삭제</Text>
-          </Pressable>
+          </ScalePressable>
         )}
       </ScrollView>
     </>

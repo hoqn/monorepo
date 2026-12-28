@@ -337,12 +337,13 @@ export default function HomeScreen() {
           >
             유도 도감
           </Text>
-          <Pressable
+          <ScalePressable
+            scaleTo={0.88}
             accessibilityRole="button"
             accessibilityLabel="설정"
             hitSlop={10}
             onPress={() => router.push('/settings')}
-            style={styles.settingsBtn}
+            contentStyle={styles.settingsBtn}
           >
             <Ionicons
               name="settings-outline"
@@ -351,7 +352,7 @@ export default function HomeScreen() {
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {/* 1. 보더리스 플랫 필터 필 5개 (한 줄, 375pt 안에 들어감) */}
@@ -360,8 +361,9 @@ export default function HomeScreen() {
             {PRIMARY_SCOPES.map((item) => {
               const active = item.value === scope;
               return (
-                <Pressable
+                <ScalePressable
                   key={item.value}
+                  scaleTo={0.95}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={
@@ -370,14 +372,10 @@ export default function HomeScreen() {
                       : item.label
                   }
                   hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   onPress={() => handleSelectScope(item.value)}
-                  style={({ pressed }) => [
+                  contentStyle={[
                     styles.scopePill,
-                    {
-                      backgroundColor: active ? colors.accent : colors.surfaceSecondary,
-                      opacity: pressed ? 0.76 : 1,
-                    },
+                    { backgroundColor: active ? colors.accent : colors.surfaceSecondary },
                   ]}
                 >
                   <Text
@@ -390,7 +388,7 @@ export default function HomeScreen() {
                   >
                     {item.label}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               );
             })}
           </View>
@@ -400,19 +398,17 @@ export default function HomeScreen() {
               {subCategories.map((cat) => {
                 const active = subCategory === cat.slug;
                 return (
-                  <Pressable
+                  <ScalePressable
                     key={cat.slug}
+                    scaleTo={0.95}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
+                    accessibilityLabel={cat.label}
                     hitSlop={{ top: 7, bottom: 7, left: 3, right: 3 }}
-                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={() => handleToggleSubCategory(cat.slug)}
-                    style={({ pressed }) => [
+                    contentStyle={[
                       styles.subPill,
-                      {
-                        backgroundColor: active ? colors.accent : colors.surfaceSecondary,
-                        opacity: pressed ? 0.74 : 1,
-                      },
+                      { backgroundColor: active ? colors.accent : colors.surfaceSecondary },
                     ]}
                   >
                     <Text
@@ -425,7 +421,7 @@ export default function HomeScreen() {
                     >
                       {cat.label}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 );
               })}
             </View>
@@ -518,15 +514,13 @@ export default function HomeScreen() {
                 ))}
               </ScrollView>
             ) : (
-              <Pressable
+              <ScalePressable
+                scaleTo={0.98}
                 accessibilityRole="button"
                 accessibilityLabel="내 주특기 연결기 묶어두기, 새 연결 세트 만들기"
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={openCreatePlaylist}
-                style={({ pressed }) => [
-                  styles.playlistPrompt,
-                  { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.76 : 1 },
-                ]}
+                style={styles.playlistPromptWrap}
+                contentStyle={[styles.playlistPrompt, { backgroundColor: colors.surfaceSecondary }]}
               >
                 <Text
                   style={[styles.playlistPromptText, { color: colors.text }]}
@@ -538,7 +532,7 @@ export default function HomeScreen() {
                 <Text style={[styles.playlistPromptAction, { color: colors.accent }]}>
                   + 새 세트
                 </Text>
-              </Pressable>
+              </ScalePressable>
             )}
           </View>
         )}
@@ -792,9 +786,11 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '500',
   },
+  playlistPromptWrap: {
+    marginHorizontal: SPACE.lg,
+  },
   playlistPrompt: {
     minHeight: 48,
-    marginHorizontal: SPACE.lg,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderCurve: 'continuous',
