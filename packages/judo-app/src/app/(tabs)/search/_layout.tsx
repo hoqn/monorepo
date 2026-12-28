@@ -9,7 +9,6 @@ export default function SearchLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: canvas },
         headerTintColor: colors.accent,
         headerTitleStyle: { color: colors.text, fontWeight: '700' },
         headerLargeTitleStyle: { color: colors.text, fontWeight: '800' },

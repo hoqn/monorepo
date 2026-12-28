@@ -21,6 +21,7 @@ import { TERMS } from '@/data/terms';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { usePreferences } from '@/context/PreferencesContext';
 import { APP_NAME } from '@/lib/app-name';
+import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-bar';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
 import { TechniqueRow } from '@/components/TechniqueRow';
@@ -196,9 +197,11 @@ export default function HomeScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
-  const { recentIds, bookmarkIds, clearRecent, playlists, hasNowPlaying } = usePreferences();
-  // 떠 있는 iOS 26 탭 막대와 미니 플레이어 둘 다 위로 마지막 항목이 올라오도록
-  const bottomPadding = hasNowPlaying ? 172 : 110;
+  const { recentIds, bookmarkIds, clearRecent, playlists } = usePreferences();
+  // 하단 탭 막대(와 미니 플레이어) 위로 마지막 항목이 올라오도록
+  const bottomPadding = useTabContentBottomPadding();
+  const listRef = useRef<FlatList<Technique>>(null);
+  const scrollToTop = useScrollToTopOnReselect('index', listRef);
 
   const [scope, setScope] = useState<PrimaryScope>('all');
   const [subCategory, setSubCategory] = useState<TechniqueCategory | null>(null);
@@ -568,6 +571,8 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: canvas }} edges={['top']}>
       <FlatList
+        ref={listRef}
+        {...scrollToTop}
         style={{ flex: 1, backgroundColor: canvas }}
         data={filteredTechniques}
         keyExtractor={keyExtractor}

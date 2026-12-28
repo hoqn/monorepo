@@ -1,35 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Image,
-  Keyboard,
-  PanResponder,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { Animated, PanResponder, StyleSheet } from 'react-native';
+import { usePathname } from 'expo-router';
+import { GlassView } from 'expo-glass-effect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
-import { ScalePressable } from '@/components/ScalePressable';
-import { byId, groupOf } from '@/data/techniques';
-import { youtubeThumbnailUrl } from '@/data/video-scenes';
-import { useNowPlaying, usePreferences, type NowPlayingSession } from '@/context/PreferencesContext';
-import { formatResumeTime, playlistNeighbors } from '@/lib/playlists';
+import { MiniPlayerRow } from '@/components/MiniPlayerRow';
+import { byId } from '@/data/techniques';
+import { useNowPlaying, type NowPlayingSession } from '@/context/PreferencesContext';
+import { GLASS_INK, LIQUID_GLASS, useReduceTransparency } from '@/lib/liquid-glass';
+import { useMiniPlayer } from '@/lib/use-mini-player';
+import { BOTTOM_BAR_SIDE, MINI_PLAYER_HEIGHT, miniPlayerTabBottom } from '@/lib/tab-bar';
+import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { EASE_OUT } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { useThemeColors } from '@/theme/colors';
 
-export const MINI_PLAYER_HEIGHT = 60;
-/**
- * iOS 26 떠 있는 Liquid Glass 탭 막대는 iPhone SE(insets.bottom 0)와 iPhone 16(34) 모두에서
- * 화면 아래 83pt에 위쪽 끝이 걸린다 (시뮬레이터 실측). 60pt 바를 그 위 정확히 12pt에 띄우려면
- * 세 탭 화면에서는 `max(insets.bottom + 61, 95)`를 쓴다.
- */
-const HOME_GLASS_OFFSET = 61;
-const HOME_MIN_BOTTOM = 95;
+/** 탭 밖 둘러보기 화면에서는 화면 아래 안전 영역 위 12pt에 띄운다 */
 const SUB_SCREEN_BOTTOM_CLEARANCE = 12;
 
 /** 아래로 이만큼 끌거나 이 속도(pt/ms) 이상으로 튕기면 닫는다 */
@@ -40,7 +26,7 @@ const EXIT_EASING = EASE_OUT;
 /** 임계 감쇠(ζ ≈ 0.97): 오버슈트 없이 붙고 중간에 다시 잡아도 끊기지 않는다 */
 const SPRING = { stiffness: 380, damping: 38, mass: 1, useNativeDriver: true } as const;
 
-/** 떠 있는 iOS 26 네이티브 탭 막대가 보이는 세 탭 (도감 · 기록 · 검색) */
+/** 하단 탭 막대(GlassTabBar)가 보이는 세 탭 (도감 · 기록 · 검색) */
 const TAB_PATHS = new Set(['/', '/log', '/search']);
 
 function isBrowsePath(pathname: string): boolean {
@@ -60,73 +46,59 @@ function rubberband(offset: number, dimension: number, constant: number): number
   return Math.sign(offset) * resisted;
 }
 
-function useKeyboardVisible(): boolean {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, () => setVisible(true));
-    const hideSub = Keyboard.addListener(hideEvent, () => setVisible(false));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-  return visible;
-}
-
-interface Session {
-  nowPlaying: NowPlayingSession;
-  technique: NonNullable<ReturnType<typeof byId>>;
-}
-
-const HIDDEN_FROM_A11Y = {
-  accessibilityElementsHidden: true,
-  importantForAccessibility: 'no-hide-descendants',
-} as const;
+const MISSING_SESSION: NowPlayingSession | null = null;
 
 /**
- * 「지금 보던 기술」 미니 플레이어.
- * YouTube RMF: 여기에는 WebView를 두지 않는다. 정지 썸네일과 저장된 재생 위치만 보여 주고,
- * 누르면 기술 상세로 돌아가 그 위치부터 이어서 재생한다.
+ * 「지금 보던 기술」 떠 있는 미니 플레이어. 세 탭과 둘러보기 화면(기초 · 헷갈리는 기술 · 용어 · 연결 세트)에서 뜬다.
+ * 세 탭에서는 하단 탭 막대(GlassTabBar) 바로 위에 같은 여백 · 같은 알약 모양으로 붙어 한 묶음으로 보인다.
+ * - iOS 26 Liquid Glass: 배경은 GlassView.
+ * - 그 밖의 환경(iOS 26 미만 · Android · 투명도 줄이기): 같은 모양의 불투명 막대.
  *
  * 모션: 들어올 때는 임계 감쇠 스프링, 나갈 때는 더 빠른 160ms ease-out. 나가는 동안에는
  * 마지막 세션을 그대로 그려 두었다가 끝난 뒤 언마운트한다. 아래로 끌어 닫기는 손가락을 1:1로 따른다.
+ * 유리는 opacity가 1보다 작으면 깨지므로, 유리 경로에서는 위치 · 크기만 움직이고
+ * 유리 자체는 glassEffectStyle 전환으로, 안의 내용만 페이드한다.
  */
 export function MiniPlayerBar() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const reducedMotion = useReducedMotion();
+  const reduceTransparency = useReduceTransparency();
   const keyboardVisible = useKeyboardVisible();
-  const { playlistById } = usePreferences();
   const { nowPlaying, dismissNowPlaying } = useNowPlaying();
+
+  // 투명도 줄이기에서는 유리 대신 불투명 막대를 쓴다 (탭 막대와 같은 규칙).
+  const glass = LIQUID_GLASS && !reduceTransparency;
+  const onTab = TAB_PATHS.has(pathname);
 
   const liveTechnique = nowPlaying ? byId(nowPlaying.techniqueId) : undefined;
   const visible = Boolean(liveTechnique) && isBrowsePath(pathname) && !keyboardVisible;
 
   // 나가는 애니메이션 동안 그릴 마지막 세션 (닫기 직후 nowPlaying은 이미 null)
-  const lastSessionRef = useRef<Session | null>(null);
+  const lastSessionRef = useRef<NowPlayingSession | null>(null);
   if (visible && nowPlaying && liveTechnique) {
-    lastSessionRef.current = { nowPlaying, technique: liveTechnique };
+    lastSessionRef.current = nowPlaying;
   }
   const [rendered, setRendered] = useState(visible);
-  const renderedSession = rendered ? lastSessionRef.current : null;
+  const model = useMiniPlayer(rendered ? lastSessionRef.current : MISSING_SESSION);
 
   /** 0 = 숨김, 1 = 표시 */
   const presence = useRef(new Animated.Value(0)).current;
   /** 끌기 오프셋 (아래 +) */
   const dragY = useRef(new Animated.Value(0)).current;
-  /** 끌어 닫을 때만 쓰는 페이드 */
+  /** 끌어 닫을 때만 쓰는 페이드 (유리 경로에서는 내용에만 건다) */
   const swipeFade = useRef(new Animated.Value(1)).current;
   const dragStartRef = useRef(0);
   const swipedOutRef = useRef(false);
-
-  const [thumbFailed, setThumbFailed] = useState(false);
-  const thumbVideoId = renderedSession?.technique.videoId;
+  /** 유리 재질을 켤지 (glassEffectStyle 'regular' ↔ 'none' 전환으로 나타나고 사라진다) */
+  const [glassOn, setGlassOn] = useState(false);
+  /** 1 = 탭 막대 위 자리, 0 = 둘러보기 화면 아래 자리. 화면이 바뀔 때 튀지 않고 미끄러져 옮겨 간다. */
+  const tabSeat = useRef(new Animated.Value(onTab ? 1 : 0)).current;
   useEffect(() => {
-    setThumbFailed(false);
-  }, [thumbVideoId]);
+    if (reducedMotion) tabSeat.setValue(onTab ? 1 : 0);
+    else Animated.spring(tabSeat, { toValue: onTab ? 1 : 0, ...SPRING }).start();
+  }, [onTab, reducedMotion, tabSeat]);
 
   useEffect(() => {
     if (visible) setRendered(true);
@@ -140,6 +112,7 @@ export function MiniPlayerBar() {
       dragY.stopAnimation();
       dragY.setValue(0);
       swipeFade.setValue(1);
+      setGlassOn(true);
       if (reducedMotion) {
         Animated.timing(presence, {
           toValue: 1,
@@ -152,8 +125,10 @@ export function MiniPlayerBar() {
       }
       return;
     }
+    setGlassOn(false);
     // 끌어서 이미 화면 밖으로 내보냈으면 바로 내린다.
     if (swipedOutRef.current) {
+      presence.stopAnimation();
       presence.setValue(0);
       setRendered(false);
       return;
@@ -171,8 +146,8 @@ export function MiniPlayerBar() {
   }, [visible, rendered, reducedMotion, presence, dragY, swipeFade]);
 
   // PanResponder는 한 번만 만들고, 최신 값은 ref로 읽는다.
-  const gestureRef = useRef({ reducedMotion, dismissNowPlaying });
-  gestureRef.current = { reducedMotion, dismissNowPlaying };
+  const gestureRef = useRef({ reducedMotion, dismissNowPlaying, setGlassOn });
+  gestureRef.current = { reducedMotion, dismissNowPlaying, setGlassOn };
 
   const panResponder = useRef(
     PanResponder.create({
@@ -200,7 +175,9 @@ export function MiniPlayerBar() {
         if (total >= DISMISS_DISTANCE || g.vy > DISMISS_VELOCITY) {
           swipedOutRef.current = true;
           void Haptics.selectionAsync();
-          const { reducedMotion: rm, dismissNowPlaying: dismiss } = gestureRef.current;
+          const { reducedMotion: rm, dismissNowPlaying: dismiss, setGlassOn: setGlass } =
+            gestureRef.current;
+          setGlass(false);
           const timing = { duration: EXIT_MS, easing: EXIT_EASING, useNativeDriver: true };
           // 손가락이 끌고 간 방향 그대로 계속 내려간다. 48pt보다 더 끌었어도 위로 되돌아오지 않는다.
           const exitY = Math.max(MINI_PLAYER_HEIGHT, total + 36);
@@ -218,53 +195,12 @@ export function MiniPlayerBar() {
     }),
   ).current;
 
-  if (!renderedSession) return null;
-  const { nowPlaying: session, technique } = renderedSession;
+  if (!rendered || !model) return null;
 
-  const playlist = session.playlistId ? playlistById(session.playlistId) : undefined;
-  const queue = playlistNeighbors(playlist, technique.id);
-  const inPlaylist = playlist !== undefined && queue.index >= 0;
-  const nextTechnique = inPlaylist && queue.nextId ? byId(queue.nextId) : undefined;
-  const tint = groupTint(colors, groupOf(technique.category));
-
-  const time = session.positionSec >= 1 ? formatResumeTime(session.positionSec) : null;
-  const subtitle = inPlaylist
-    ? `${playlist.name} · ${queue.index + 1}/${playlist.techniqueIds.length}${time ? ` · ${time}` : ''}`
-    : time
-      ? `이어보기 · ${time}`
-      : '이어보기';
-
-  const bottom =
-    TAB_PATHS.has(pathname)
-      ? Math.max(insets.bottom + HOME_GLASS_OFFSET, HOME_MIN_BOTTOM)
-      : insets.bottom + SUB_SCREEN_BOTTOM_CLEARANCE;
-
-  const openNowPlaying = () => {
-    if (!visible) return;
-    router.push({
-      pathname: '/player/[id]',
-      params: {
-        id: technique.id,
-        resumeSec: String(Math.floor(session.positionSec)),
-        ...(inPlaylist ? { playlistId: playlist.id } : {}),
-      },
-    });
-  };
-
-  const openNext = () => {
-    if (!visible || !nextTechnique || !inPlaylist) return;
-    void Haptics.selectionAsync();
-    router.push({
-      pathname: '/player/[id]',
-      params: { id: nextTechnique.id, playlistId: playlist.id },
-    });
-  };
-
-  const handleDismiss = () => {
-    if (!visible) return;
-    void Haptics.selectionAsync();
-    dismissNowPlaying();
-  };
+  // 아래 자리에 두고, 탭에서는 탭 막대 위까지 transform으로 올린다 (레이아웃은 그대로).
+  const bottom = insets.bottom + SUB_SCREEN_BOTTOM_CLEARANCE;
+  const seatLift = miniPlayerTabBottom(insets.bottom) - bottom;
+  const seatTranslate = tabSeat.interpolate({ inputRange: [0, 1], outputRange: [0, -seatLift] });
 
   const presenceTranslate = presence.interpolate({
     inputRange: [0, 1],
@@ -274,6 +210,42 @@ export function MiniPlayerBar() {
     inputRange: [0, 1],
     outputRange: reducedMotion ? [1, 1] : [0.96, 1],
   });
+  const transform = [
+    { translateY: Animated.add(Animated.add(presenceTranslate, dragY), seatTranslate) },
+    { scale: presenceScale },
+  ];
+  const fade = Animated.multiply(presence, swipeFade);
+
+  const row = (
+    <MiniPlayerRow
+      model={model}
+      ink={glass && GLASS_INK ? GLASS_INK : colors}
+      swipeToDismiss
+      interactive={visible}
+    />
+  );
+
+  if (glass) {
+    return (
+      <Animated.View
+        {...panResponder.panHandlers}
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[styles.container, { bottom, transform }]}
+      >
+        <GlassView
+          style={styles.glass}
+          glassEffectStyle={{
+            style: glassOn ? 'regular' : 'none',
+            animate: true,
+            animationDuration: glassOn ? 0.24 : EXIT_MS / 1000,
+          }}
+        >
+          {/* 유리 안쪽에 두어야 유리가 밝기를 뒤집을 때 글자색(DynamicColorIOS)도 함께 뒤집힌다 */}
+          <Animated.View style={[styles.glassContent, { opacity: fade }]}>{row}</Animated.View>
+        </GlassView>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View
@@ -281,6 +253,7 @@ export function MiniPlayerBar() {
       pointerEvents={visible ? 'auto' : 'none'}
       style={[
         styles.container,
+        styles.solidContainer,
         {
           bottom,
           // 떠 있는 재질: 밝은 면 + 가는 테두리 + 토큰 색 그림자 (스크롤되는 회색 카드와 섞이지 않게)
@@ -288,164 +261,46 @@ export function MiniPlayerBar() {
           borderColor: colors.border,
           shadowColor: colors.text,
           shadowOpacity: colors.isDark ? 0.42 : 0.1,
-          opacity: Animated.multiply(presence, swipeFade),
-          transform: [
-            { translateY: Animated.add(presenceTranslate, dragY) },
-            { scale: presenceScale },
-          ],
+          opacity: fade,
+          transform,
         },
       ]}
     >
-      <ScalePressable
-        scaleTo={0.985}
-        accessibilityRole="button"
-        accessibilityLabel={`${technique.ko} 이어서 보기, ${subtitle}`}
-        accessibilityHint="아래로 밀면 닫혀요"
-        onPress={openNowPlaying}
-        style={styles.main}
-        contentStyle={styles.mainContent}
-      >
-        <View style={[styles.thumb, { backgroundColor: tint.bg }]}>
-          {technique.videoId && !thumbFailed ? (
-            <Image
-              source={{ uri: youtubeThumbnailUrl(technique.videoId) }}
-              style={[StyleSheet.absoluteFill, styles.thumbCrop]}
-              resizeMode="cover"
-              onError={() => setThumbFailed(true)}
-            />
-          ) : (
-            <Text style={[styles.thumbKanji, { color: tint.fg }]} numberOfLines={1}>
-              {technique.kanji}
-            </Text>
-          )}
-        </View>
-        <View style={styles.textCol}>
-          <Text
-            style={[styles.title, { color: colors.text }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
-          >
-            {technique.ko}
-          </Text>
-          <Text
-            style={[styles.subtitle, { color: colors.textSecondary }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
-          >
-            {subtitle}
-          </Text>
-        </View>
-      </ScalePressable>
-
-      <View style={styles.controls}>
-        <ScalePressable
-          scaleTo={0.88}
-          accessibilityRole="button"
-          accessibilityLabel={`${technique.ko} 이어서 재생`}
-          hitSlop={6}
-          onPress={openNowPlaying}
-          style={styles.iconBtn}
-        >
-          <Ionicons name="play" size={22} color={colors.accent} {...HIDDEN_FROM_A11Y} />
-        </ScalePressable>
-        {nextTechnique && (
-          <ScalePressable
-            scaleTo={0.88}
-            accessibilityRole="button"
-            accessibilityLabel="다음 연결 기술"
-            accessibilityHint={nextTechnique.ko}
-            hitSlop={6}
-            onPress={openNext}
-            style={styles.iconBtn}
-          >
-            <Ionicons
-              name="play-skip-forward"
-              size={19}
-              color={colors.accent}
-              {...HIDDEN_FROM_A11Y}
-            />
-          </ScalePressable>
-        )}
-        <ScalePressable
-          scaleTo={0.88}
-          accessibilityRole="button"
-          accessibilityLabel="미니 플레이어 닫기"
-          hitSlop={6}
-          onPress={handleDismiss}
-          style={styles.iconBtn}
-        >
-          <Ionicons name="close" size={20} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
-        </ScalePressable>
-      </View>
+      {row}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  // 탭 막대와 같은 좌우 여백 · 같은 알약 모서리
   container: {
     position: 'absolute',
-    left: SPACE.md,
-    right: SPACE.md,
+    left: BOTTOM_BAR_SIDE,
+    right: BOTTOM_BAR_SIDE,
     height: MINI_PLAYER_HEIGHT,
-    borderRadius: 16,
+  },
+  solidContainer: {
+    borderRadius: MINI_PLAYER_HEIGHT / 2,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 8,
-    paddingRight: 4,
+    paddingHorizontal: 3,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  main: {
+  // overflow: 'hidden'을 두지 않는다: 유리의 가장자리 하이라이트와 그림자가 잘려 밝은 화면에 녹아든다.
+  // 안의 줄은 3pt 안쪽 여백 안에 있고 썸네일은 스스로 잘라서 알약 밖으로 나가지 않는다.
+  glass: {
     flex: 1,
-    height: '100%',
-    justifyContent: 'center',
-  },
-  mainContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  thumb: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    borderRadius: MINI_PLAYER_HEIGHT / 2,
     borderCurve: 'continuous',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  thumbCrop: {
-    transform: [{ scale: 1.45 }],
-  },
-  thumbKanji: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  textCol: {
+  glassContent: {
     flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-  },
-  controls: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  iconBtn: {
-    minWidth: 36,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 3,
   },
 });

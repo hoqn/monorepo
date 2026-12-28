@@ -4,11 +4,11 @@
 
 기존 웹 패키지(`packages/judo`, `packages/judo-log`, `packages/judo-push`)는 건드리지 않고, 검증된 순수 도메인 데이터(기술 49개, 출처 검증 가이드 36개, 방어 가이드, 헷갈리는 기술 4묶음, 용어 사전, 기본기 3종, 영상 타임스탬프)만 독립 이식했습니다.
 
-## 화면 구성 (v5 2+1 네이티브 탭)
+## 화면 구성 (탭 3개)
 
-루트 `Stack`(`src/app/_layout.tsx`) 맨 아래에 `NativeTabs`(`src/app/(tabs)/_layout.tsx`, `minimizeBehavior="onScrollDown"`)가 있고, 상세 · 모달 · 시트는 모두 그 위로 올라옵니다.
-- `도감` (`index`) · `기록` (`log`) + iOS 26에서 따로 떠 있는 `검색` (`search`, `role="search"`)
-- 세 탭 화면 모두 떠 있는 탭 막대 위로 마지막 항목이 올라오도록 `paddingBottom: hasNowPlaying ? 172 : 110`
+루트 `Stack`(`src/app/_layout.tsx`) 맨 아래에 `NativeTabs`(`src/app/(tabs)/_layout.tsx`, 시스템 막대는 `hidden`)와 꽉 찬 리퀴드 글래스 막대 `GlassTabBar`가 있고, 상세 · 모달 · 시트는 모두 그 위로 올라옵니다.
+- `도감` (`index`) · `기록` (`log`) · `검색` (`search`)
+- 세 탭 화면 모두 떠 있는 탭 막대 위로 마지막 항목이 올라오도록 `useTabContentBottomPadding()` 사용 (치수는 `src/lib/tab-bar-geometry.ts`)
 
 ### 도감 (`src/app/(tabs)/index.tsx`)
 - `SafeAreaView` 위 큰 제목 `유도킷`(34pt) + 우측 `설정` 버튼 하나

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
@@ -18,6 +18,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { ScalePressable } from '@/components/ScalePressable';
 import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-bar';
 import {
   buildMonthGrid,
   buildRollingWeeksGrid,
@@ -89,6 +90,28 @@ function heatmapCellStyle(
   }
 }
 
+/** 달력 안 막대 · 배너 · 요일 · 칸 사이 간격 */
+const CALENDAR_GAP = SPACE.sm;
+
+const HEATMAP_LEGEND: { kind: HeatmapCell['kind']; label: string }[] = [
+  { kind: 'throw', label: '메치기' },
+  { kind: 'grapple', label: '굳히기' },
+  { kind: 'both', label: '둘 다' },
+  { kind: 'neutral', label: '출석만' },
+];
+
+function heatmapLegendTone(colors: ThemeColors, canvas: string, kind: HeatmapCell['kind']) {
+  const sample: HeatmapCell = {
+    dateKey: '',
+    isToday: false,
+    isFuture: false,
+    visited: true,
+    intensity: 2,
+    kind,
+  };
+  return heatmapCellStyle(colors, canvas, sample);
+}
+
 function Dot({ color }: { color: string }) {
   return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
@@ -109,7 +132,19 @@ export default function LogScreen() {
   const colors = useThemeColors();
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const isFocused = useIsFocused();
-  const { trainingLogs, hasNowPlaying, createPlaylist } = usePreferences();
+  const { trainingLogs, createPlaylist } = usePreferences();
+  const bottomPadding = useTabContentBottomPadding();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollToTop = useScrollToTopOnReselect('log', scrollRef);
+  /** 지금 스크롤 위치와 달력 맨 위 (스크롤 내용 기준) */
+  const scrollYRef = useRef(0);
+  const calendarYRef = useRef(0);
+  /** 늘리면 다음 커밋 뒤 달력(과 필터 배너)이 보이도록 스크롤한다 */
+  const [revealNonce, setRevealNonce] = useState(0);
+  /** 필터 배너 높이(간격 포함)와 아래쪽 끝 (스크롤 내용 기준) */
+  const bannerRef = useRef({ height: 0, bottom: 0 });
+  /** 화면 위쪽 밖에서 배너가 빠질 때 그만큼 스크롤을 당겨 내용이 손가락 밑에서 밀리지 않게 */
+  const compensateRef = useRef(0);
   const reducedMotion = useReducedMotion();
   const { filterTechId: filterTechIdParam, filterNonce } = useLocalSearchParams<{
     filterTechId?: string;
@@ -273,8 +308,36 @@ export default function LogScreen() {
 
   const toggleFilter = (techniqueId: string) => {
     void Haptics.selectionAsync();
-    setFilterTechId((prev) => (prev === techniqueId ? null : techniqueId));
+    const turningOn = filterTechId !== techniqueId;
+    if (!turningOn && scrollYRef.current > bannerRef.current.bottom) {
+      compensateRef.current = bannerRef.current.height;
+    }
+    setFilterTechId(turningOn ? techniqueId : null);
+    // 켤 때는 배너가 화면 위쪽 밖에 생기므로 달력과 배너를 보여 준다. 끌 때는 보던 자리를 지킨다.
+    if (turningOn) setRevealNonce((n) => n + 1);
   };
+
+  // 배너가 빠진 커밋 직후, 그리기 전에 같은 높이만큼 스크롤을 당긴다.
+  useLayoutEffect(() => {
+    const dy = compensateRef.current;
+    if (filterTechId !== null || dy === 0) return;
+    compensateRef.current = 0;
+    const y = Math.max(0, scrollYRef.current - dy);
+    scrollYRef.current = y;
+    scrollRef.current?.scrollTo({ y, animated: false });
+  }, [filterTechId]);
+
+  // 달력이 화면 위쪽 밖에 있을 때만 끌어내린다. 동작 줄이기에서는 애니메이션 없이.
+  useEffect(() => {
+    if (revealNonce === 0) return;
+    const frame = requestAnimationFrame(() => {
+      const target = Math.max(0, calendarYRef.current - SPACE.sm);
+      if (scrollYRef.current > target) {
+        scrollRef.current?.scrollTo({ y: target, animated: !reducedMotion });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealNonce, reducedMotion]);
 
   const clearFilter = () => {
     void Haptics.selectionAsync();
@@ -289,6 +352,8 @@ export default function LogScreen() {
       setView({ year: y, month: m });
     }
     setSelectedKey(dateKey);
+    // 고른 날은 달력과 그 아래 카드에 보이므로, 화면 위쪽 밖이면 끌어내려 결과를 보여 준다.
+    setRevealNonce((n) => n + 1);
   };
 
   const selectDay = (dateKey: string) => {
@@ -332,11 +397,17 @@ export default function LogScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: canvas }} edges={['top']}>
       <ScrollView
+        ref={scrollRef}
+        {...scrollToTop}
+        onScroll={(e) => {
+          scrollYRef.current = e.nativeEvent.contentOffset.y;
+          scrollToTop.onScroll(e);
+        }}
         style={{ flex: 1, backgroundColor: canvas }}
         contentContainerStyle={{
           paddingHorizontal: SPACE.lg,
           gap: SPACE.xl,
-          paddingBottom: hasNowPlaying ? 172 : 110,
+          paddingBottom: bottomPadding,
         }}
         showsVerticalScrollIndicator={false}
       >
@@ -364,7 +435,12 @@ export default function LogScreen() {
         </View>
 
         {/* 1. 한 달 달력 */}
-        <View style={styles.calendar}>
+        <View
+          style={styles.calendar}
+          onLayout={(e) => {
+            calendarYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={styles.monthBar}>
             <ScalePressable
               scaleTo={0.9}
@@ -375,15 +451,27 @@ export default function LogScreen() {
             >
               <Ionicons name="chevron-back" size={20} color={colors.accent} {...HIDDEN_FROM_A11Y} />
             </ScalePressable>
-            <View style={styles.monthTitleWrap}>
+            {/* 달 이름과 횟수를 두 줄로: 큰 글자에서도 오늘 알약 옆에서 잘리지 않는다 */}
+            <View
+              style={styles.monthTitleWrap}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={`${view.year}년 ${view.month}월${summary.visitCount > 0 ? `, 도장 ${summary.visitCount}회` : ''}`}
+            >
               <Text
                 style={[styles.monthTitle, { color: colors.text }]}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.2}
-                accessibilityRole="header"
               >
                 {`${view.year}년 ${view.month}월`}
-                {summary.visitCount > 0 ? ` · ${summary.visitCount}회` : ''}
+              </Text>
+              {/* 횟수가 없는 달도 줄을 비워 두어 막대 높이가 달마다 바뀌지 않게 */}
+              <Text
+                style={[styles.monthCount, { color: colors.textSecondary }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {summary.visitCount > 0 ? `도장 ${summary.visitCount}회` : ' '}
               </Text>
             </View>
             {/* 제목 가로 위치를 흔들지 않도록 오늘 알약은 막대 위에 띄워 둔다. */}
@@ -419,7 +507,17 @@ export default function LogScreen() {
           </View>
 
           {filterTech && filterStats && filterTint && (
-            <View style={[styles.filterBanner, { backgroundColor: filterTint.bg }]}>
+            <View
+              style={[styles.filterBanner, { backgroundColor: filterTint.bg }]}
+              onLayout={(e) => {
+                const { y, height } = e.nativeEvent.layout;
+                // 달력 안 간격(gap)만큼 더 빠진다
+                bannerRef.current = {
+                  height: height + CALENDAR_GAP,
+                  bottom: calendarYRef.current + y + height,
+                };
+              }}
+            >
               <Dot color={techniqueDot(colors, filterTech)} />
               <Text
                 style={[styles.filterText, { color: colors.text }]}
@@ -431,7 +529,7 @@ export default function LogScreen() {
               <ScalePressable
                 scaleTo={0.94}
                 accessibilityRole="button"
-                accessibilityLabel={`${filterTech.ko} 기술 보기`}
+                accessibilityLabel={`필터 중인 ${filterTech.ko} 기술 보기`}
                 hitSlop={8}
                 onPress={() => openTechnique(filterTech.id)}
               >
@@ -808,6 +906,21 @@ export default function LogScreen() {
                 ))}
               </View>
 
+              {/* 색 범례: 섞인 날(진한 무채색)과 출석만 한 날(회색)이 무엇인지 알려 준다 */}
+              <View style={styles.heatmapLegend} {...HIDDEN_FROM_A11Y}>
+                {HEATMAP_LEGEND.map(({ kind, label }) => (
+                  <View key={kind} style={styles.heatmapLegendItem}>
+                    <View style={[styles.heatmapLegendSwatch, heatmapLegendTone(colors, canvas, kind)]} />
+                    <Text
+                      style={[styles.legendText, { color: colors.textSecondary }]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
               {balanceTotal > 0 && (
                 <View style={styles.balance}>
                   <View style={styles.balanceBar} {...HIDDEN_FROM_A11Y}>
@@ -876,7 +989,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   calendar: {
-    gap: SPACE.sm,
+    gap: CALENDAR_GAP,
   },
   monthBar: {
     flexDirection: 'row',
@@ -902,10 +1015,17 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
+  monthCount: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
   todayPillWrap: {
     position: 'absolute',
     right: 48,
-    top: 7,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
   },
   todayPill: {
     minHeight: 26,
@@ -1128,6 +1248,24 @@ const styles = StyleSheet.create({
   heatmapCell: {
     aspectRatio: 1,
     borderRadius: 4,
+    borderCurve: 'continuous',
+  },
+  heatmapLegend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: SPACE.md,
+    rowGap: SPACE.xs,
+  },
+  heatmapLegendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  heatmapLegendSwatch: {
+    width: 10,
+    height: 10,
+    borderRadius: 3,
     borderCurve: 'continuous',
   },
   balance: {

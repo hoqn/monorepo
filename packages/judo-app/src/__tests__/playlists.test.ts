@@ -277,10 +277,19 @@ describe('v4 mini player & combo playlist invariants', () => {
   const read = (rel: string) => fs.readFileSync(path.join(APP_ROOT, rel), 'utf8');
 
   it('MiniPlayerBar never renders a WebView and uses expo-router only', () => {
-    const src = read('src/components/MiniPlayerBar.tsx');
-    expect(src).not.toMatch(/react-native-webview|<WebView|<YoutubeVideoPlayer|YoutubeVideoPlayer'/);
-    expect(src).toContain("from 'expo-router'");
-    expect(src).toContain('scale: 1.45');
+    const bar = read('src/components/MiniPlayerBar.tsx');
+    const row = read('src/components/MiniPlayerRow.tsx');
+    const hook = read('src/lib/use-mini-player.ts');
+    for (const src of [bar, row, hook]) {
+      expect(src).not.toMatch(/react-native-webview|<WebView|<YoutubeVideoPlayer|YoutubeVideoPlayer'/);
+    }
+    expect(bar).toContain("from 'expo-router'");
+    expect(hook).toContain("from 'expo-router'");
+    expect(hook).toContain("pathname: '/player/[id]'");
+    expect(row).toContain('scale: 1.45');
+    // 밀어 닫기 힌트는 실제로 밀어 닫을 수 있는 막대에서만 알린다
+    expect(row).toContain("swipeToDismiss ? '아래로 밀면 닫혀요' : undefined");
+    expect(bar).toContain('swipeToDismiss');
   });
 
   it('registers new routes with the safe sheet pattern and mounts the mini player', () => {

@@ -10,6 +10,15 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { STORAGE_KEY } from '@/lib/storage';
+import {
+  BOTTOM_BAR_SIDE,
+  MINI_PLAYER_GAP,
+  MINI_PLAYER_HEIGHT,
+  TAB_BAR_HEIGHT,
+  miniPlayerTabBottom,
+  tabBarBottom,
+  tabContentBottomPadding,
+} from '@/lib/tab-bar-geometry';
 
 const APP_ROOT = path.resolve(__dirname, '../..');
 const SRC_ROOT = path.join(APP_ROOT, 'src');
@@ -105,16 +114,57 @@ describe('v5 2+1 NativeTabs invariants', () => {
   const nonTestSrcFiles = () =>
     listTsFiles(SRC_ROOT).filter((file) => !file.includes(`${path.sep}__tests__${path.sep}`));
 
-  it('declares exactly index · log · search(role="search") NativeTabs that minimize on scroll', () => {
+  it('keeps index · log · search in NativeTabs with the system bar hidden behind a full-width bar', () => {
     const tabsSrc = readText('src/app/(tabs)/_layout.tsx');
     expect(tabsSrc).toContain("from 'expo-router/native-tabs'");
-    expect(tabsSrc).toContain('minimizeBehavior="onScrollDown"');
     const triggers = [...tabsSrc.matchAll(/<NativeTabs\.Trigger name="([^"]+)"/g)].map((m) => m[1]);
     expect(triggers).toEqual(['index', 'log', 'search']);
-    expect(tabsSrc).toContain('<NativeTabs.Trigger name="search" role="search">');
     for (const label of ['도감', '기록', '검색']) {
       expect(tabsSrc).toContain(`<NativeTabs.Trigger.Label>${label}</NativeTabs.Trigger.Label>`);
     }
+    // v6.0b: iOS 26 시스템 막대는 세 탭을 묶어도 화면 폭의 약 70%라서 숨기고 GlassTabBar를 그린다.
+    // role="search"를 쓰면 검색이 따로 떨어진 원으로 나뉘고, 시스템 줄이기 동작은 흉내 내지 않는다.
+    expect(tabsSrc).toContain('<NativeTabs hidden>');
+    expect(tabsSrc).toContain('<GlassTabBar />');
+    expect(tabsSrc).not.toContain('role="search"');
+    expect(tabsSrc).not.toContain('minimizeBehavior');
+    expect(tabsSrc).not.toContain('BottomAccessory');
+
+    const barSrc = readText('src/components/GlassTabBar.tsx');
+    expect(barSrc).toContain("from 'expo-glass-effect'");
+    expect(barSrc).toContain('<GlassView');
+    expect(barSrc).toContain('LIQUID_GLASS && !reduceTransparency');
+    expect(barSrc).toContain('accessibilityRole="tabbar"');
+    expect(barSrc).toContain('accessibilityRole="tab"');
+    expect(barSrc).toContain('accessibilityState={{ selected: isSelected }}');
+    expect(barSrc).toContain('emitTabReselect');
+    // 언마운트하지 않는다 (Fabric 재활용으로 tabbar 특성이 다른 뷰에 남는다): 키보드 밑으로 내려 둔다
+    expect(barSrc).not.toContain('return null');
+    expect(barSrc).toContain('keyboardVisible ? styles.underKeyboard : null');
+    expect(barSrc).toContain('left: BOTTOM_BAR_SIDE');
+    expect(barSrc).toContain('right: BOTTOM_BAR_SIDE');
+
+    const glassSrc = readText('src/lib/liquid-glass.ts');
+    expect(glassSrc).toContain('isLiquidGlassAvailable() && isGlassEffectAPIAvailable()');
+    expect(glassSrc).toContain('DynamicColorIOS');
+  });
+
+  it('sizes the bottom bar, mini-player and tab content padding from one geometry', () => {
+    expect(TAB_BAR_HEIGHT).toBe(62);
+    expect(MINI_PLAYER_HEIGHT).toBe(58);
+    expect(MINI_PLAYER_GAP).toBe(8);
+    expect(BOTTOM_BAR_SIDE).toBeGreaterThanOrEqual(12);
+    expect(BOTTOM_BAR_SIDE).toBeLessThanOrEqual(16);
+    // iPhone 16 (insets.bottom 34): bar 22pt above the screen edge, like the system bar; SE (0): 12pt.
+    expect(tabBarBottom(34)).toBe(22);
+    expect(tabBarBottom(0)).toBe(12);
+    expect(miniPlayerTabBottom(34)).toBe(22 + 62 + 8);
+    expect(miniPlayerTabBottom(0)).toBe(12 + 62 + 8);
+    // last row clears the bar (and the mini-player) by 16pt, no larger dead gap
+    expect(tabContentBottomPadding(34, false)).toBe(100);
+    expect(tabContentBottomPadding(34, true)).toBe(166);
+    expect(tabContentBottomPadding(0, false)).toBe(90);
+    expect(tabContentBottomPadding(0, true)).toBe(156);
   });
 
   it('has no removed routes and no stale root Home', () => {
@@ -142,14 +192,20 @@ describe('v5 2+1 NativeTabs invariants', () => {
     }
   });
 
-  it('clears the floating tab bar on all three tab screens and keeps search in its own tab', () => {
-    for (const rel of [
-      'src/app/(tabs)/index.tsx',
-      'src/app/(tabs)/log.tsx',
-      'src/app/(tabs)/search/index.tsx',
-    ]) {
-      expect(readText(rel), `${rel} bottom padding`).toMatch(/(?:paddingBottom:|bottomPadding =)\s*hasNowPlaying \? 172 : 110/);
+  it('clears the bottom bar on all three tab screens and keeps search in its own tab', () => {
+    for (const [rel, tab] of [
+      ['src/app/(tabs)/index.tsx', 'index'],
+      ['src/app/(tabs)/log.tsx', 'log'],
+      ['src/app/(tabs)/search/index.tsx', 'search'],
+    ] as const) {
+      const src = readText(rel);
+      expect(src, `${rel} bottom padding`).toContain('useTabContentBottomPadding()');
+      expect(src, `${rel} hard-coded padding`).not.toMatch(/hasNowPlaying \? \d+ : \d+/);
+      expect(src, `${rel} scroll to top`).toContain(`useScrollToTopOnReselect('${tab}'`);
     }
+    // 검색 칸은 이제 헤더에 있다. 불투명 headerStyle 배경은 iOS 26에서 큰 제목 「검색」을 가린다.
+    const searchLayoutSrc = readText('src/app/(tabs)/search/_layout.tsx');
+    expect(searchLayoutSrc).not.toContain('headerStyle');
     const homeSrc = readText('src/app/(tabs)/index.tsx');
     expect(homeSrc).not.toContain('headerSearchBarOptions');
     const searchSrc = readText('src/app/(tabs)/search/index.tsx');
@@ -209,8 +265,15 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(logDaySrc).toContain('contentInsetAdjustmentBehavior="automatic"');
 
     const miniSrc = readText('src/components/MiniPlayerBar.tsx');
-    expect(miniSrc).toContain('const HOME_GLASS_OFFSET = 61;');
-    expect(miniSrc).toContain('const HOME_MIN_BOTTOM = 95;');
+    // 세 탭에서는 탭 막대 바로 위, 같은 여백 · 같은 알약 모서리
+    expect(miniSrc).toContain('miniPlayerTabBottom(insets.bottom)');
+    expect(miniSrc).toContain('left: BOTTOM_BAR_SIDE');
+    expect(miniSrc).toContain('borderRadius: MINI_PLAYER_HEIGHT / 2');
+    // 유리는 opacity < 1이면 깨진다: 유리 자체는 glassEffectStyle 전환, 내용만 페이드
+    expect(miniSrc).toContain("style: glassOn ? 'regular' : 'none'");
+    expect(miniSrc).toContain('<Animated.View style={[styles.glassContent, { opacity: fade }]}>');
+    const glassBlock = miniSrc.slice(miniSrc.indexOf('if (glass) {'), miniSrc.indexOf('<GlassView'));
+    expect(glassBlock).not.toContain('opacity');
   });
 
   it('leaves zero stale references to removed routes, personal APIs or @react-navigation', () => {

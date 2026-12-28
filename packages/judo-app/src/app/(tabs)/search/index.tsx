@@ -8,6 +8,7 @@ import { byId } from '@/data/techniques';
 import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { searchAll } from '@/lib/unified-search';
 import { usePreferences } from '@/context/PreferencesContext';
+import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-bar';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { ScalePressable } from '@/components/ScalePressable';
 import { TechniqueRow } from '@/components/TechniqueRow';
@@ -23,6 +24,8 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
   const totalExact =
     results.techniques.length + results.terms.length + results.fundamentals.length;
   const isChoseong = /^[ㄱ-ㅎ\s]+$/.test(query);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollToTop = useScrollToTopOnReselect('search', scrollRef);
 
   const openTerm = (id: string) => {
     Keyboard.dismiss();
@@ -36,6 +39,8 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
 
   return (
     <ScrollView
+      ref={scrollRef}
+      {...scrollToTop}
       style={{ flex: 1, backgroundColor: canvas }}
       contentContainerStyle={[styles.searchScroll, { paddingBottom: bottomPadding }]}
       contentInsetAdjustmentBehavior="automatic"
@@ -229,9 +234,13 @@ function SearchIdle({
         .slice(0, 4),
     [recentIds],
   );
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollToTop = useScrollToTopOnReselect('search', scrollRef);
 
   return (
     <ScrollView
+      ref={scrollRef}
+      {...scrollToTop}
       style={{ flex: 1, backgroundColor: canvas }}
       contentContainerStyle={[styles.searchScroll, { paddingBottom: bottomPadding }]}
       contentInsetAdjustmentBehavior="automatic"
@@ -299,9 +308,8 @@ function SearchIdle({
 export default function SearchScreen() {
   const { q, qt } = useLocalSearchParams<{ q?: string; qt?: string }>();
   const colors = useThemeColors();
-  const { hasNowPlaying } = usePreferences();
-  // 떠 있는 iOS 26 탭 막대와 미니 플레이어 둘 다 위로 마지막 항목이 올라오도록
-  const bottomPadding = hasNowPlaying ? 172 : 110;
+  // 하단 탭 막대(와 미니 플레이어) 위로 마지막 항목이 올라오도록
+  const bottomPadding = useTabContentBottomPadding();
   const searchBarRef = useRef<SearchBarCommands | null>(null);
   const [query, setQuery] = useState(typeof q === 'string' ? q : '');
 
