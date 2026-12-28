@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "icon": "./assets/JudoKit.icon",
       "bundleIdentifier": "com.hoqn.judoapp",
       "supportsTablet": false,
       "infoPlist": {
@@ -20,7 +21,7 @@
     "android": {
       "package": "com.hoqn.judoapp",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F3F2ED",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
