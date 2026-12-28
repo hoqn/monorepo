@@ -5,10 +5,11 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { GlassTabBar } from '@/components/GlassTabBar';
 
 /**
- * v6.0b 세 탭 「도감」 · 「기록」 · 「검색」.
+ * 세 탭 「도감」 · 「기록」 · 「검색」.
  * 화면은 NativeTabs가 그대로 들고 있어 탭마다 상태와 스크롤 위치가 남는다.
  * iOS 26 시스템 탭 막대는 폭을 넓힐 수 없어(화면 폭의 약 70%) `hidden`으로 숨기고,
- * 폭을 다 쓰는 GlassTabBar를 그 자리에 직접 그린다. 검색 칸은 검색 탭 헤더에 있다.
+ * 폭을 다 쓰는 GlassTabBar를 그 자리에 직접 그린다 (v6.2: 도감 · 기록 알약 + 오른쪽 검색 원).
+ * 검색 칸은 검색 탭 헤더에 있다.
  */
 export default function TabsLayout() {
   return (

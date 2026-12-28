@@ -14,9 +14,12 @@ import {
   BOTTOM_BAR_SIDE,
   MINI_PLAYER_GAP,
   MINI_PLAYER_HEIGHT,
+  SEARCH_BUTTON_GAP,
+  SEARCH_BUTTON_SIZE,
   TAB_BAR_HEIGHT,
   miniPlayerTabBottom,
   tabBarBottom,
+  tabCapsuleWidth,
   tabContentBottomPadding,
 } from '@/lib/tab-bar-geometry';
 
@@ -123,7 +126,8 @@ describe('v5 2+1 NativeTabs invariants', () => {
       expect(tabsSrc).toContain(`<NativeTabs.Trigger.Label>${label}</NativeTabs.Trigger.Label>`);
     }
     // v6.0b: iOS 26 시스템 막대는 세 탭을 묶어도 화면 폭의 약 70%라서 숨기고 GlassTabBar를 그린다.
-    // role="search"를 쓰면 검색이 따로 떨어진 원으로 나뉘고, 시스템 줄이기 동작은 흉내 내지 않는다.
+    // v6.2: 검색은 GlassTabBar 안에서 직접 떼어 낸 원으로 그린다 (시스템 role="search"는 쓰지 않는다).
+    // 시스템 줄이기 동작은 흉내 내지 않는다.
     expect(tabsSrc).toContain('<NativeTabs hidden>');
     expect(tabsSrc).toContain('<GlassTabBar />');
     expect(tabsSrc).not.toContain('role="search"');
@@ -143,6 +147,21 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(barSrc).toContain('keyboardVisible ? styles.underKeyboard : null');
     expect(barSrc).toContain('left: BOTTOM_BAR_SIDE');
     expect(barSrc).toContain('right: BOTTOM_BAR_SIDE');
+    // v6.2: 도감 · 기록 알약 + 떼어 낸 검색 원, 각자의 GlassView (합치지 않는다)
+    expect(barSrc.match(/<GlassView\b/g)?.length).toBe(2);
+    expect(barSrc).not.toContain('GlassContainer');
+    expect(barSrc).toContain('gap: SEARCH_BUTTON_GAP');
+    expect(barSrc).toContain('width: SEARCH_BUTTON_SIZE');
+    expect(barSrc).toContain('height: SEARCH_BUTTON_SIZE');
+    expect(barSrc).toContain('borderRadius: SEARCH_BUTTON_SIZE / 2');
+    // 두 조각 사이 빈틈이 터치를 삼키지 않는다
+    expect(barSrc).toContain("pointerEvents={keyboardVisible ? 'none' : 'box-none'}");
+    // tabbar는 두 조각을 감싸는 한 뷰에만: VoiceOver는 막대 하나에 탭 셋(도감 · 기록 · 검색)
+    expect(barSrc.match(/accessibilityRole="tabbar"/g)?.length).toBe(1);
+    expect(barSrc.match(/accessibilityRole="tab"/g)?.length).toBe(2);
+    expect(barSrc).toContain('accessibilityState={{ selected: searchSelected }}');
+    // GlassView에 overflow: 'hidden'을 두면 가장자리 · 그림자가 죽는다
+    expect(barSrc).not.toMatch(/overflow:\s*'hidden'/);
 
     const glassSrc = readText('src/lib/liquid-glass.ts');
     expect(glassSrc).toContain('isLiquidGlassAvailable() && isGlassEffectAPIAvailable()');
@@ -160,6 +179,15 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(tabBarBottom(0)).toBe(12);
     expect(miniPlayerTabBottom(34)).toBe(22 + 62 + 8);
     expect(miniPlayerTabBottom(0)).toBe(12 + 62 + 8);
+    // v6.2 떼어 낸 검색 원: 막대 높이와 같은 정원, 알약과 8pt
+    expect(SEARCH_BUTTON_SIZE).toBe(TAB_BAR_HEIGHT);
+    expect(SEARCH_BUTTON_GAP).toBe(8);
+    // 알약 + 간격 + 원 = 미니 플레이어 폭 (양 끝이 맞는다)
+    expect(tabCapsuleWidth(393)).toBe(299);
+    expect(tabCapsuleWidth(375)).toBe(281);
+    for (const w of [375, 393, 402, 440]) {
+      expect(tabCapsuleWidth(w) + SEARCH_BUTTON_GAP + SEARCH_BUTTON_SIZE).toBe(w - BOTTOM_BAR_SIDE * 2);
+    }
     // last row clears the bar (and the mini-player) by 16pt, no larger dead gap
     expect(tabContentBottomPadding(34, false)).toBe(100);
     expect(tabContentBottomPadding(34, true)).toBe(166);

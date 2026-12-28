@@ -9,9 +9,12 @@ export {
   BOTTOM_BAR_SIDE,
   MINI_PLAYER_GAP,
   MINI_PLAYER_HEIGHT,
+  SEARCH_BUTTON_GAP,
+  SEARCH_BUTTON_SIZE,
   TAB_BAR_HEIGHT,
   miniPlayerTabBottom,
   tabBarBottom,
+  tabCapsuleWidth,
   tabContentBottomPadding,
 } from '@/lib/tab-bar-geometry';
 
