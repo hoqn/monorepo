@@ -10,7 +10,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { Link, Stack, router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,6 +66,18 @@ function LinkThumb({ technique }: { technique: Technique }) {
 }
 
 export default function TechniqueDetailScreen() {
+  return <TechniqueDetailView />;
+}
+
+/**
+ * 기술 상세 본문. 홈 썸네일에서는 `technique/[id]` 푸시(AppleZoom)로,
+ * 미니 플레이어에서는 `player/[id]` 모달(`modalPresentation`)로 아래에서 올라와 띄운다.
+ */
+export function TechniqueDetailView({
+  modalPresentation = false,
+}: {
+  modalPresentation?: boolean;
+}) {
   const { id, from, playlistId, resumeSec } = useLocalSearchParams<{
     id: string;
     from?: string;
@@ -76,7 +88,8 @@ export default function TechniqueDetailScreen() {
   const canvas = colors.isDark ? colors.bg : colors.surface;
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const headerOffset = insets.top + 52;
+  // 모달은 불투명 네이티브 헤더 아래에 본문을 놓으므로 위 여백을 더하지 않는다.
+  const headerOffset = modalPresentation ? 0 : insets.top + 52;
   const { recentIds, isBookmarked, toggleBookmark, recordRecent, playlistById, playlists } =
     usePreferences();
   const { setNowPlaying, updateNowPlayingPosition } = useNowPlaying();
@@ -86,11 +99,22 @@ export default function TechniqueDetailScreen() {
   const playerRef = useRef<YoutubeVideoPlayerHandle>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const bookmarkScale = useRef(new Animated.Value(1)).current;
+  // 제자리 트랙 전환 때 레일 아래 본문을 살짝 흐렸다 되살려 한 프레임 끊김을 감춘다.
+  const contentFade = useRef(new Animated.Value(1)).current;
 
-  const technique = id ? byId(id) : undefined;
-  const guide = id ? guideFor(id) : undefined;
-  const defense = id ? defenseFor(id) : undefined;
-  const confusable = id ? confusableOf(id) : undefined;
+  // 연결 세트 트랙은 화면 전환 없이 이 화면 안에서 바꾼다 (route 파라미터는 첫 진입값).
+  const [activeTechId, setActiveTechId] = useState<string | undefined>(id);
+  useEffect(() => {
+    setActiveTechId(id);
+  }, [id]);
+
+  const technique = activeTechId ? byId(activeTechId) : undefined;
+  const guide = activeTechId ? guideFor(activeTechId) : undefined;
+  const defense = activeTechId ? defenseFor(activeTechId) : undefined;
+  const confusable = activeTechId ? confusableOf(activeTechId) : undefined;
+  const railRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const railPillX = useRef<Record<string, number>>({});
+  const railInitialScrolled = useRef(false);
 
   // 미니 플레이어에서 돌아올 때의 이어보기 시각 (탈출법으로 바꾸면 버린다)
   const initialResumeSec = useMemo(() => {
@@ -130,8 +154,24 @@ export default function TechniqueDetailScreen() {
     () => (technique ? playlistNeighbors(activePlaylist, technique.id) : { index: -1 }),
     [activePlaylist, technique],
   );
-  const prevTechnique = queue.prevId ? byId(queue.prevId) : undefined;
   const nextTechnique = queue.nextId ? byId(queue.nextId) : undefined;
+  const playlistTechs = useMemo(
+    () =>
+      (activePlaylist?.techniqueIds ?? [])
+        .map((tid) => byId(tid))
+        .filter((t): t is Technique => t !== undefined),
+    [activePlaylist],
+  );
+  const activeIdx = technique ? playlistTechs.findIndex((t) => t.id === technique.id) : -1;
+  const inPlaylist = Boolean(activePlaylist) && activeIdx >= 0;
+
+  // 활성 트랙 칩이 레일 안에서 편하게 보이도록 (왼쪽에 이전 칩이 살짝 보이게) 따라 스크롤
+  useEffect(() => {
+    if (!inPlaylist || !activeTechId) return;
+    const x = railPillX.current[activeTechId];
+    if (x === undefined) return;
+    railRef.current?.scrollTo({ x: Math.max(0, x - SPACE.lg - 48), animated: !reducedMotion });
+  }, [inPlaylist, activeTechId, activeIdx, reducedMotion]);
   const inAnyPlaylist = Boolean(
     technique && playlists.some((p) => p.techniqueIds.includes(technique.id)),
   );
@@ -263,9 +303,23 @@ export default function TechniqueDetailScreen() {
     guideSourceList.length > 0 ||
     defenseSourceList.length > 0;
 
+  /**
+   * 둘러보기 화면(세트 · 비교 · 다른 기술)으로 나갈 때. 미니 플레이어 모달 안이면 먼저 모달을
+   * 내려 보내고 다음 프레임에 루트 스택에 푸시한다 (모달 안에 일반 화면이 쌓이지 않게).
+   * 시트(`add-to-playlist` · `technique-info` · `term` · `pick-technique`)는 모달 위에 그대로 띄운다.
+   */
+  const navigateOut = (href: Href) => {
+    if (!modalPresentation) {
+      router.push(href);
+      return;
+    }
+    router.back();
+    requestAnimationFrame(() => router.push(href));
+  };
+
   const openCompare = () => {
     if (confusable) {
-      router.push({
+      navigateOut({
         pathname: '/compare',
         params: { ids: orderedFor(confusable, technique.id).join(',') },
       });
@@ -329,105 +383,175 @@ export default function TechniqueDetailScreen() {
     updateNowPlayingPosition(technique.id, 0, next);
   };
 
-  const goToQueueItem = (targetId: string | undefined) => {
-    if (!targetId || !activePlaylist) return;
+  const selectPlaylistTrack = (nextTechId: string, scrollToTop = false) => {
+    if (nextTechId === activeTechId) return;
     void Haptics.selectionAsync();
-    router.replace({
-      pathname: '/technique/[id]',
-      params: { id: targetId, playlistId: activePlaylist.id },
+    // 트랙을 바꾸면 이어보기 시각은 버리고 introSkip부터 깔끔하게 시작한다.
+    setResumeAt(0);
+    setCurrentPlaySec(0);
+    positionRef.current = 0;
+    videoSourceRef.current = 'main';
+    setVideoSource('main');
+    setTab('steps');
+    // 스택 이동 없이 제자리에서 트랙만 바꾼다 (페이지 전환 0).
+    setActiveTechId(nextTechId);
+    recordRecent(nextTechId);
+    setNowPlaying({
+      techniqueId: nextTechId,
+      positionSec: 0,
+      videoSource: 'main',
+      ...(activePlaylist ? { playlistId: activePlaylist.id } : {}),
     });
+    if (scrollToTop) scrollViewRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
+    contentFade.stopAnimation();
+    if (reducedMotion) {
+      contentFade.setValue(1);
+    } else {
+      contentFade.setValue(0.65);
+      Animated.timing(contentFade, {
+        toValue: 1,
+        duration: 140,
+        easing: EASE_OUT,
+        useNativeDriver: true,
+      }).start();
+    }
   };
 
-  const renderQueueStrip = () => {
-    if (!activePlaylist || queue.index < 0) return null;
-    const total = activePlaylist.techniqueIds.length;
-    const position = `${queue.index + 1}/${total}`;
+  const renderSequenceRail = () => {
+    if (!activePlaylist || !inPlaylist) return null;
+    const total = playlistTechs.length;
     return (
-      <View style={[styles.queueStrip, { backgroundColor: colors.surfaceSecondary }]}>
+      <View style={styles.rail}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${activePlaylist.name} 연결 세트, ${total}개 중 ${queue.index + 1}번째. 세트 보기`}
+          accessibilityLabel={`${activePlaylist.name} 연결 세트, ${total}개 중 ${activeIdx + 1}번째. 세트 보기`}
           pressRetentionOffset={PRESS_RETENTION_OFFSET}
-          onPress={() => router.push(`/playlist/${activePlaylist.id}`)}
-          style={({ pressed }) => [styles.queueInfo, { opacity: pressed ? 0.6 : 1 }]}
+          hitSlop={6}
+          onPress={() => navigateOut(`/playlist/${activePlaylist.id}`)}
+          style={({ pressed }) => [styles.railHeader, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Ionicons name="albums-outline" size={16} color={colors.textSecondary} />
-          </View>
           <Text
-            style={[styles.queueName, { color: colors.text }]}
+            style={[styles.railName, { color: colors.textSecondary }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.2}
           >
             {activePlaylist.name}
           </Text>
           <Text
-            style={[styles.queuePos, { color: colors.textSecondary }]}
+            style={[styles.railPos, { color: colors.textTertiary }]}
             maxFontSizeMultiplier={1.2}
           >
-            {position}
+            {`${activeIdx + 1}/${total}`}
           </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={13}
+            color={colors.textTertiary}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </Pressable>
-        <View style={styles.queueControls}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              prevTechnique ? `이전 연결 기술, ${prevTechnique.ko}` : '이전 연결 기술 없음'
-            }
-            accessibilityState={{ disabled: !prevTechnique }}
-            disabled={!prevTechnique}
-            hitSlop={6}
-            onPress={() => goToQueueItem(prevTechnique?.id)}
-            style={({ pressed }) => [
-              styles.queueIconBtn,
-              { opacity: !prevTechnique ? 0.32 : pressed ? 0.6 : 1 },
-            ]}
-          >
-            <Ionicons
-              name="play-skip-back"
-              size={17}
-              color={colors.accent}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              nextTechnique ? `다음 연결 기술, ${nextTechnique.ko}` : '마지막 연결 기술'
-            }
-            accessibilityState={{ disabled: !nextTechnique }}
-            disabled={!nextTechnique}
-            hitSlop={6}
-            onPress={() => goToQueueItem(nextTechnique?.id)}
-            style={({ pressed }) => [
-              styles.queueNextPill,
-              {
-                backgroundColor: nextTechnique ? colors.accent : 'transparent',
-                opacity: pressed ? 0.76 : 1,
-              },
-            ]}
-          >
-            {nextTechnique ? (
-              <Text
-                style={[styles.queueNextText, { color: colors.onAccent }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.15}
+        <ScrollView
+          ref={railRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.railScroll}
+          contentContainerStyle={styles.railContent}
+        >
+          {playlistTechs.map((t, i) => {
+            const isCurrent = i === activeIdx;
+            return (
+              <View
+                key={t.id}
+                style={styles.railItem}
+                onLayout={(e) => {
+                  railPillX.current[t.id] = e.nativeEvent.layout.x;
+                  // 처음 열 때 한 번만, 활성 칩이 보이도록 애니메이션 없이 맞춘다.
+                  if (isCurrent && i > 0 && !railInitialScrolled.current) {
+                    railInitialScrolled.current = true;
+                    railRef.current?.scrollTo({
+                      x: Math.max(0, e.nativeEvent.layout.x - SPACE.lg - 48),
+                      animated: false,
+                    });
+                  }
+                }}
               >
-                다음: {nextTechnique.ko} ›
-              </Text>
-            ) : (
-              <Text
-                style={[styles.queueNextText, { color: colors.textTertiary }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.15}
-              >
-                마지막
-              </Text>
-            )}
-          </Pressable>
-        </View>
+                {i > 0 && (
+                  <Text
+                    style={[styles.railArrow, { color: colors.textTertiary }]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    →
+                  </Text>
+                )}
+                <ScalePressable
+                  scaleTo={0.95}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isCurrent }}
+                  accessibilityLabel={`${i + 1}번째 ${t.ko}`}
+                  onPress={() => selectPlaylistTrack(t.id, false)}
+                  contentStyle={[
+                    styles.railPill,
+                    {
+                      backgroundColor: isCurrent ? colors.accent : colors.surfaceSecondary,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.railPillText,
+                      isCurrent ? styles.railPillTextActive : null,
+                      { color: isCurrent ? colors.onAccent : colors.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {`${String(i + 1).padStart(2, '0')} ${t.ko}`}
+                  </Text>
+                </ScalePressable>
+              </View>
+            );
+          })}
+        </ScrollView>
       </View>
+    );
+  };
+
+  const renderNextCard = () => {
+    if (!inPlaylist || !nextTechnique) return null;
+    return (
+      <ScalePressable
+        scaleTo={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={`다음 연결, ${playlistTechs.length}개 중 ${activeIdx + 2}번째 ${nextTechnique.ko}로 넘어가기`}
+        onPress={() => selectPlaylistTrack(nextTechnique.id, true)}
+        contentStyle={[styles.nextCard, { backgroundColor: colors.surfaceSecondary }]}
+      >
+        <Text
+          style={[styles.nextOverline, { color: colors.textTertiary }]}
+          maxFontSizeMultiplier={1.2}
+        >
+          {`다음 연결 (${activeIdx + 2}/${playlistTechs.length})`}
+        </Text>
+        <View style={styles.nextRow}>
+          <Text
+            style={[styles.nextTitle, { color: colors.text }]}
+            numberOfLines={1}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {nextTechnique.ko}
+          </Text>
+          <Ionicons
+            name="arrow-forward"
+            size={20}
+            color={colors.accent}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        </View>
+      </ScalePressable>
     );
   };
 
@@ -533,6 +657,8 @@ export default function TechniqueDetailScreen() {
           style={[styles.stepBody, { color: colors.textSecondary }]}
         />
       )}
+
+      {renderNextCard()}
     </View>
   );
 
@@ -650,7 +776,7 @@ export default function TechniqueDetailScreen() {
       pressRetentionOffset={PRESS_RETENTION_OFFSET}
       onPress={() => {
         if (!opts.target) return;
-        router.push(`/technique/${opts.target.id}`);
+        navigateOut(`/technique/${opts.target.id}`);
       }}
       style={({ pressed }) => [
         styles.linkCard,
@@ -767,11 +893,59 @@ export default function TechniqueDetailScreen() {
     </View>
   );
 
+  const heroMedia = (
+    <View collapsable={false}>
+      {activeVideoId ? (
+        <YoutubeVideoPlayer
+          ref={playerRef}
+          videoId={activeVideoId}
+          marks={activeMarks}
+          onTimeChange={handleTimeChange}
+          resumeAt={videoSource === 'main' && resumeAt > 0 ? resumeAt : undefined}
+        />
+      ) : (
+        <View
+          style={[
+            styles.noVideoHeader,
+            { backgroundColor: tint.bg, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.noVideoKanji, { color: tint.fg }]}>{technique.kanji}</Text>
+          <Text style={[styles.noVideoNote, { color: colors.textSecondary }]}>
+            등록된 시연 영상이 없는 기술이에요
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <>
       <Stack.Screen
         options={{
           title: showHeaderTitle ? technique.ko : '',
+          ...(modalPresentation
+            ? {
+                headerLeft: () => (
+                  <ScalePressable
+                    scaleTo={0.9}
+                    accessibilityRole="button"
+                    accessibilityLabel="미니 플레이어로 접기"
+                    hitSlop={10}
+                    onPress={() => router.back()}
+                    contentStyle={styles.headerIconBtn}
+                  >
+                    <Ionicons
+                      name="chevron-down"
+                      size={24}
+                      color={colors.accent}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
+                  </ScalePressable>
+                ),
+              }
+            : {}),
           headerRight: () => (
             <View style={styles.headerActions}>
               <ScalePressable
@@ -886,148 +1060,127 @@ export default function TechniqueDetailScreen() {
             </View>
           )}
 
-          <Link.AppleZoomTarget>
-            <View collapsable={false}>
-              {activeVideoId ? (
-                <YoutubeVideoPlayer
-                  ref={playerRef}
-                  videoId={activeVideoId}
-                  marks={activeMarks}
-                  onTimeChange={handleTimeChange}
-                  resumeAt={videoSource === 'main' && resumeAt > 0 ? resumeAt : undefined}
-                />
-              ) : (
-                <View
-                  style={[
-                    styles.noVideoHeader,
-                    { backgroundColor: tint.bg, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.noVideoKanji, { color: tint.fg }]}>{technique.kanji}</Text>
-                  <Text style={[styles.noVideoNote, { color: colors.textSecondary }]}>
-                    등록된 시연 영상이 없는 기술이에요
-                  </Text>
-                </View>
-              )}
-            </View>
-          </Link.AppleZoomTarget>
+          {/* 미니 플레이어 모달은 아래에서 올라오므로 AppleZoom 타깃 없이 그린다 */}
+          {modalPresentation ? heroMedia : <Link.AppleZoomTarget>{heroMedia}</Link.AppleZoomTarget>}
         </View>
 
         <View style={styles.body}>
-          {/* 연결 세트 큐 (세트로 열었을 때만) */}
-          {renderQueueStrip()}
+          {/* 연결 세트 시퀀스 레일 (세트로 열었을 때만, 화면 전환 없이 트랙 전환) */}
+          {renderSequenceRail()}
 
-          {/* 히어로 타이틀 */}
-          <View style={styles.titleBlock}>
-            <View style={styles.kickerRow}>
-              <Text style={[styles.kickerCat, { color: tint.fg }]}>
-                {CATEGORY_LABEL[technique.category]}
-              </Text>
-              {technique.isCore && (
-                <Text style={[styles.kickerMeta, { color: colors.textSecondary }]}>
-                  · 입문 핵심
+          <Animated.View style={[styles.fadeBlock, { opacity: contentFade }]}>
+            {/* 히어로 타이틀 */}
+            <View style={styles.titleBlock}>
+              <View style={styles.kickerRow}>
+                <Text style={[styles.kickerCat, { color: tint.fg }]}>
+                  {CATEGORY_LABEL[technique.category]}
                 </Text>
+                {technique.isCore && (
+                  <Text style={[styles.kickerMeta, { color: colors.textSecondary }]}>
+                    · 입문 핵심
+                  </Text>
+                )}
+                {technique.isForbidden && (
+                  <View style={[styles.dangerBadge, { backgroundColor: colors.dangerSoft }]}>
+                    <Text
+                      style={[styles.dangerBadgeText, { color: colors.danger }]}
+                      maxFontSizeMultiplier={1.15}
+                    >
+                      시합 금지
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[styles.title, { color: colors.text }]} lineBreakStrategyIOS="hangul-word">
+                {technique.ko}
+              </Text>
+              <Text style={[styles.origin, { color: colors.textSecondary }]}>
+                {technique.jp} · {technique.kanji} · {technique.romaji}
+              </Text>
+              {glance && (
+                <GlossedText text={glance} style={[styles.glance, { color: colors.text }]} />
               )}
-              {technique.isForbidden && (
-                <View style={[styles.dangerBadge, { backgroundColor: colors.dangerSoft }]}>
+              {technique.nameNote && (
+                <View style={[styles.noticeRule, { borderLeftColor: colors.amber }]}>
                   <Text
-                    style={[styles.dangerBadgeText, { color: colors.danger }]}
-                    maxFontSizeMultiplier={1.15}
+                    style={[styles.noticeText, { color: colors.textSecondary }]}
+                    lineBreakStrategyIOS="hangul-word"
                   >
-                    시합 금지
+                    {technique.nameNote}
                   </Text>
                 </View>
               )}
             </View>
-            <Text style={[styles.title, { color: colors.text }]} lineBreakStrategyIOS="hangul-word">
-              {technique.ko}
-            </Text>
-            <Text style={[styles.origin, { color: colors.textSecondary }]}>
-              {technique.jp} · {technique.kanji} · {technique.romaji}
-            </Text>
-            {glance && (
-              <GlossedText text={glance} style={[styles.glance, { color: colors.text }]} />
-            )}
-            {technique.nameNote && (
-              <View style={[styles.noticeRule, { borderLeftColor: colors.amber }]}>
-                <Text
-                  style={[styles.noticeText, { color: colors.textSecondary }]}
-                  lineBreakStrategyIOS="hangul-word"
-                >
-                  {technique.nameNote}
-                </Text>
-              </View>
-            )}
-          </View>
 
-          {/* 안전 주의 (high 등급일 때만) */}
-          {isHighSafety && guide && (
-            <View
-              style={[
-                styles.highSafetyCard,
-                { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-              ]}
-            >
-              <View style={styles.highSafetyHeader}>
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="shield-checkmark-outline" size={18} color={colors.danger} />
+            {/* 안전 주의 (high 등급일 때만) */}
+            {isHighSafety && guide && (
+              <View
+                style={[
+                  styles.highSafetyCard,
+                  { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+                ]}
+              >
+                <View style={styles.highSafetyHeader}>
+                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Ionicons name="shield-checkmark-outline" size={18} color={colors.danger} />
+                  </View>
+                  <Text style={[styles.highSafetyTitle, { color: colors.danger }]}>
+                    안전에 주의해야 하는 기술이에요
+                  </Text>
                 </View>
-                <Text style={[styles.highSafetyTitle, { color: colors.danger }]}>
-                  안전에 주의해야 하는 기술이에요
-                </Text>
+                {(ukeSplit?.stages.length ? ukeSplit.stages : guide.safety.forUke)
+                  .slice(0, 3)
+                  .map((line, i) => (
+                    <GlossedText
+                      key={`${i}-${line}`}
+                      text={`• ${line}`}
+                      style={[styles.highSafetyLine, { color: colors.text }]}
+                    />
+                  ))}
               </View>
-              {(ukeSplit?.stages.length ? ukeSplit.stages : guide.safety.forUke)
-                .slice(0, 3)
-                .map((line, i) => (
-                  <GlossedText
-                    key={`${i}-${line}`}
-                    text={`• ${line}`}
-                    style={[styles.highSafetyLine, { color: colors.text }]}
-                  />
-                ))}
-            </View>
-          )}
+            )}
 
-          {/* 3분할 세그먼트 (내용이 있는 탭만) */}
-          {tabOptions.length > 1 && (
-            <SegmentedControl options={tabOptions} value={effectiveTab} onChange={setTab} />
-          )}
+            {/* 3분할 세그먼트 (내용이 있는 탭만) */}
+            {tabOptions.length > 1 && (
+              <SegmentedControl options={tabOptions} value={effectiveTab} onChange={setTab} />
+            )}
 
-          {effectiveTab === 'steps' && renderStepsTab()}
-          {effectiveTab === 'tips' && renderTipsTab()}
-          {effectiveTab === 'links' && renderLinksTab()}
+            {effectiveTab === 'steps' && renderStepsTab()}
+            {effectiveTab === 'tips' && renderTipsTab()}
+            {effectiveTab === 'links' && renderLinksTab()}
 
-          {/* 안전 · 참고 출처 (모달 한 줄) */}
-          {hasInfo && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="안전 안내와 참고 출처 보기"
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={() =>
-                router.push({ pathname: '/technique-info', params: { id: technique.id } })
-              }
-              style={({ pressed }) => [
-                styles.infoRow,
-                { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 },
-              ]}
+            {/* 안전 · 참고 출처 (모달 한 줄) */}
+            {hasInfo && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="안전 안내와 참고 출처 보기"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() =>
+                  router.push({ pathname: '/technique-info', params: { id: technique.id } })
+                }
+                style={({ pressed }) => [
+                  styles.infoRow,
+                  { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.infoRowText, { color: colors.text }]}>안전 · 참고 출처</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={colors.textTertiary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              </Pressable>
+            )}
+
+            <Text
+              style={[styles.attributionNote, { color: colors.textTertiary }]}
+              lineBreakStrategyIOS="hangul-word"
             >
-              <Text style={[styles.infoRowText, { color: colors.text }]}>안전 · 참고 출처</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={colors.textTertiary}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-            </Pressable>
-          )}
-
-          <Text
-            style={[styles.attributionNote, { color: colors.textTertiary }]}
-            lineBreakStrategyIOS="hangul-word"
-          >
-            시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
-          </Text>
+              시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
+            </Text>
+          </Animated.View>
         </View>
       </ScrollView>
     </>
@@ -1075,57 +1228,83 @@ const styles = StyleSheet.create({
     paddingTop: SPACE.md,
     gap: SPACE.xl,
   },
-  queueStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    paddingLeft: SPACE.md,
-    paddingRight: 6,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  rail: {
     gap: SPACE.sm,
   },
-  queueInfo: {
-    flex: 1,
+  fadeBlock: {
+    gap: SPACE.xl,
+  },
+  railHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: 6,
-    minHeight: 44,
+    minHeight: 28,
+    maxWidth: '100%',
   },
-  queueName: {
+  railName: {
     flexShrink: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.15,
-  },
-  queuePos: {
     fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  railPos: {
+    fontSize: 12.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  queueControls: {
+  railScroll: {
+    marginHorizontal: -SPACE.lg,
+  },
+  railContent: {
+    paddingHorizontal: SPACE.lg,
+    gap: 6,
+    alignItems: 'center',
+  },
+  railItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    flexShrink: 1,
+    gap: 6,
   },
-  queueIconBtn: {
-    minWidth: 36,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+  railArrow: {
+    fontSize: 12,
   },
-  queueNextPill: {
+  railPill: {
     minHeight: 34,
-    maxWidth: 168,
     paddingHorizontal: 12,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  queueNextText: {
+  railPillText: {
     fontSize: 13.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  railPillTextActive: {
     fontWeight: '700',
+  },
+  nextCard: {
+    padding: SPACE.lg,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    gap: 4,
+  },
+  nextOverline: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  nextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  nextTitle: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.25,
   },
   sourceRow: {
     flexDirection: 'row',

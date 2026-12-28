@@ -21,7 +21,6 @@ import {
   computeSiblingOffset,
   rubberBandDragDy,
 } from '@/lib/drag-reorder';
-import { EASE_OUT } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
@@ -37,7 +36,8 @@ export {
 /** 임계 감쇠(ζ ≈ 1) 스프링: 오버슈트 없이 붙고, 중간에 다시 잡혀도 자연스럽다. */
 const SPRING = { stiffness: 420, damping: 42, mass: 1, useNativeDriver: true } as const;
 const LIFT_SCALE = 1.025;
-const SETTLE_MS = 160;
+/** 놓을 때 손가락 속도(pt/s)를 넘겨받되, 튕겨 나가지 않게 이 범위로 묶는다 */
+const MAX_RELEASE_VELOCITY = 1500;
 
 export interface DraggableComboItem {
   technique: Technique;
@@ -57,7 +57,8 @@ interface DraggableComboListProps {
 interface HandleCallbacks {
   onGrant: () => void;
   onMove: (dy: number) => void;
-  onEnd: () => void;
+  /** 손을 뗄 때 세로 속도 (pt/ms, PanResponder `vy`) */
+  onEnd: (vy: number) => void;
 }
 
 /**
@@ -95,8 +96,8 @@ function DragHandle({
       onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => latest.current.onGrant(),
       onPanResponderMove: (_e, g: PanResponderGestureState) => latest.current.onMove(g.dy),
-      onPanResponderRelease: () => latest.current.onEnd(),
-      onPanResponderTerminate: () => latest.current.onEnd(),
+      onPanResponderRelease: (_e, g: PanResponderGestureState) => latest.current.onEnd(g.vy),
+      onPanResponderTerminate: (_e, g: PanResponderGestureState) => latest.current.onEnd(g.vy),
     }),
   ).current;
 
@@ -132,7 +133,8 @@ function DragHandle({
  * 편집 모드 연결 세트 목록: 왼쪽 빼기(−), 오른쪽 손잡이(≡)로 1:1 끌어 순서 바꾸기.
  * - 손가락은 dragY로 그대로 따라오고, 처음·끝 너머는 고무줄 저항
  * - 칸을 넘을 때마다 선택 햅틱 + 이웃 행이 임계 감쇠 스프링으로 비켜 섬
- * - 놓으면 160ms ease-out으로 칸에 안착한 뒤 순서를 확정한다
+ * - 놓으면 손가락 속도를 이어받은 임계 감쇠 스프링으로 칸에 안착한 뒤 순서를 확정한다
+ * - 끄는 동안 번호(01..)가 놓일 자리 기준으로 실시간으로 바뀐다
  * - 동작 줄이기에서는 확대·스프링 없이 즉시 위치만 바꾼다
  */
 export function DraggableComboList({
@@ -144,6 +146,7 @@ export function DraggableComboList({
   const colors = useThemeColors();
   const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [liveTargetIndex, setLiveTargetIndex] = useState<number | null>(null);
 
   const dragY = useRef(new Animated.Value(0)).current;
   const dragScale = useRef(new Animated.Value(1)).current;
@@ -186,6 +189,7 @@ export function DraggableComboList({
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     fromRef.current = i;
     targetRef.current = i;
+    setLiveTargetIndex(i);
     dragY.stopAnimation();
     dragY.setValue(0);
     setActiveIndex(i);
@@ -202,6 +206,7 @@ export function DraggableComboList({
     const next = computeDragTargetIndex(from, clampedDy, count);
     if (next === targetRef.current) return;
     targetRef.current = next;
+    setLiveTargetIndex(next);
     void Haptics.selectionAsync();
     items.forEach((item, i) => {
       if (i === from) return;
@@ -213,7 +218,7 @@ export function DraggableComboList({
     });
   };
 
-  const handleEnd = () => {
+  const handleEnd = (vy: number) => {
     if (!draggingRef.current) return;
     const from = fromRef.current;
     const finalTarget = targetRef.current;
@@ -233,6 +238,7 @@ export function DraggableComboList({
         resetOffsets();
       }
       setActiveIndex(null);
+      setLiveTargetIndex(null);
       onDragStateChange?.(false);
     };
 
@@ -244,20 +250,25 @@ export function DraggableComboList({
       commit();
       return;
     }
+    const releaseVelocity = Math.max(
+      -MAX_RELEASE_VELOCITY,
+      Math.min(MAX_RELEASE_VELOCITY, (Number.isFinite(vy) ? vy : 0) * 1000),
+    );
     Animated.parallel([
-      Animated.timing(dragY, {
-        toValue: destY,
-        duration: SETTLE_MS,
-        easing: EASE_OUT,
-        useNativeDriver: true,
-      }),
-      Animated.timing(dragScale, {
-        toValue: 1,
-        duration: SETTLE_MS,
-        easing: EASE_OUT,
-        useNativeDriver: true,
-      }),
+      Animated.spring(dragY, { toValue: destY, velocity: releaseVelocity, ...SPRING }),
+      Animated.spring(dragScale, { toValue: 1, ...SPRING }),
     ]).start(commit);
+  };
+
+  /** 끄는 동안 각 행이 놓일 자리 기준 번호 (1부터) */
+  const displayNumber = (i: number): number => {
+    if (activeIndex === null || liveTargetIndex === null) return i + 1;
+    const from = activeIndex;
+    const target = liveTargetIndex;
+    if (i === from) return target + 1;
+    if (from < target && i > from && i <= target) return i;
+    if (from > target && i >= target && i < from) return i + 2;
+    return i + 1;
   };
 
   const moveByOne = (i: number, delta: -1 | 1) => {
@@ -270,8 +281,9 @@ export function DraggableComboList({
 
   return (
     <View style={styles.list}>
-      {items.map(({ technique, index }, i) => {
+      {items.map(({ technique }, i) => {
         const active = activeIndex === i;
+        const shownNumber = displayNumber(i);
         const transform = active
           ? [{ translateY: dragY }, { scale: dragScale }]
           : [{ translateY: offsetFor(technique.id) }];
@@ -311,10 +323,10 @@ export function DraggableComboList({
               <View
                 style={styles.cardMain}
                 accessible
-                accessibilityLabel={`${index + 1}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
+                accessibilityLabel={`${shownNumber}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
               >
                 <Text style={[styles.num, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
-                  {String(index + 1).padStart(2, '0')}
+                  {String(shownNumber).padStart(2, '0')}
                 </Text>
                 <TechniqueThumb technique={technique} width={72} height={45} />
                 <View style={styles.body}>

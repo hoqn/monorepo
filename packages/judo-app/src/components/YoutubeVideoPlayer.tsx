@@ -880,10 +880,22 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 />
               )}
               <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-              <Ionicons name="videocam-off-outline" size={28} color={ERROR_SCRIM_FG} />
-              <Text style={styles.errorTitle}>앱 안에서 영상을 열지 못했어요</Text>
-              <Text style={styles.errorSub} lineBreakStrategyIOS="hangul-word">
-                오류 코드 {errorCode} · 오프라인이거나 임베드가 제한될 수 있어요
+              <Ionicons
+                name="cloud-offline-outline"
+                size={28}
+                color={ERROR_SCRIM_FG}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+              <Text style={styles.errorTitle} accessibilityRole="header">
+                영상을 불러올 수 없어요
+              </Text>
+              <Text
+                style={styles.errorSub}
+                lineBreakStrategyIOS="hangul-word"
+                accessibilityHint={errorCode > 0 ? `오류 코드 ${errorCode}` : undefined}
+              >
+                오프라인이거나 연결이 불안정해요. 아래 동작 단계를 먼저 살펴보세요.
               </Text>
               <View style={styles.errorActions}>
                 <ScalePressable
@@ -893,7 +905,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                   onPress={handleRetry}
                   contentStyle={[styles.openYtBtn, { backgroundColor: colors.accent }]}
                 >
-                  <Ionicons name="refresh" size={15} color={colors.onAccent} />
+                  <Ionicons name="refresh" size={15} color={colors.onAccent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <Text
                     style={[styles.openYtBtnText, { color: colors.onAccent }]}
                     maxFontSizeMultiplier={1.2}
@@ -911,7 +923,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                     { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
                   ]}
                 >
-                  <Ionicons name="logo-youtube" size={16} color={colors.text} />
+                  <Ionicons name="logo-youtube" size={16} color={colors.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                   <Text
                     style={[styles.openYtBtnText, { color: colors.text }]}
                     maxFontSizeMultiplier={1.2}
@@ -1291,8 +1303,9 @@ const styles = StyleSheet.create({
   },
   errorSub: {
     color: ERROR_SCRIM_FG,
-    opacity: 0.84,
-    fontSize: 12,
+    opacity: 0.88,
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: 'center',
   },
   errorActions: {

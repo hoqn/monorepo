@@ -4,6 +4,7 @@ import {
   Keyboard,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +21,7 @@ import { DraggableComboList } from '@/components/DraggableComboList';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { suggestNextForPlaylist } from '@/lib/combo-suggestions';
+import { buildComboShareMessage } from '@/lib/playlist-share';
 import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
@@ -155,6 +157,12 @@ export default function PlaylistDetailScreen() {
   const suggestionMeta =
     allFromLast && lastTech ? `${lastTech.ko}에서 이어지는 연결` : `${suggestions.length}개`;
 
+  const handleShare = () => {
+    void Share.share({
+      message: buildComboShareMessage(playlist.name, playlist.techniqueIds),
+    }).catch(() => undefined);
+  };
+
   const handleAddSuggestion = (techniqueId: string) => {
     void Haptics.selectionAsync();
     addTechniqueToPlaylist(playlist.id, techniqueId);
@@ -166,16 +174,36 @@ export default function PlaylistDetailScreen() {
         options={{
           title: playlist.name,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={editing ? '편집 완료' : '세트 편집'}
-              hitSlop={10}
-              onPress={toggleEditing}
-            >
-              <Text style={[styles.headerBtn, { color: colors.accent }]}>
-                {editing ? '완료' : '편집'}
-              </Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              {!editing && items.length > 0 && (
+                <ScalePressable
+                  scaleTo={0.9}
+                  accessibilityRole="button"
+                  accessibilityLabel="연결 세트 공유"
+                  hitSlop={10}
+                  onPress={handleShare}
+                  contentStyle={styles.headerIconBtn}
+                >
+                  <Ionicons
+                    name="share-outline"
+                    size={21}
+                    color={colors.accent}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                </ScalePressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={editing ? '편집 완료' : '세트 편집'}
+                hitSlop={10}
+                onPress={toggleEditing}
+              >
+                <Text style={[styles.headerBtn, { color: colors.accent }]}>
+                  {editing ? '완료' : '편집'}
+                </Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -428,6 +456,19 @@ const styles = StyleSheet.create({
   headerBtn: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    // iOS 26 헤더 유리 알약 안에서 양옆 여백이 고르게 보이도록
+    paddingHorizontal: 6,
+  },
+  headerIconBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scroll: {
     paddingHorizontal: SPACE.lg,

@@ -228,7 +228,7 @@ export function MiniPlayerBar() {
   const openNowPlaying = () => {
     if (!visible) return;
     router.push({
-      pathname: '/technique/[id]',
+      pathname: '/player/[id]',
       params: {
         id: technique.id,
         resumeSec: String(Math.floor(session.positionSec)),
@@ -241,7 +241,7 @@ export function MiniPlayerBar() {
     if (!visible || !nextTechnique || !inPlaylist) return;
     void Haptics.selectionAsync();
     router.push({
-      pathname: '/technique/[id]',
+      pathname: '/player/[id]',
       params: { id: nextTechnique.id, playlistId: playlist.id },
     });
   };
@@ -269,8 +269,11 @@ export function MiniPlayerBar() {
         styles.container,
         {
           bottom,
-          backgroundColor: colors.isDark ? colors.surface : colors.surfaceSecondary,
+          // 떠 있는 재질: 밝은 면 + 가는 테두리 + 토큰 색 그림자 (스크롤되는 회색 카드와 섞이지 않게)
+          backgroundColor: colors.surface,
           borderColor: colors.border,
+          shadowColor: colors.text,
+          shadowOpacity: colors.isDark ? 0.42 : 0.1,
           opacity: Animated.multiply(presence, swipeFade),
           transform: [
             { translateY: Animated.add(presenceTranslate, dragY) },
@@ -377,6 +380,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 8,
     paddingRight: 4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   main: {
     flex: 1,

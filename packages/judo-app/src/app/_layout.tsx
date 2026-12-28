@@ -36,6 +36,17 @@ export default function RootLayout() {
     </Pressable>
   );
 
+  const closeButton = () => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="닫기"
+      hitSlop={10}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+    >
+      <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>닫기</Text>
+    </Pressable>
+  );
+
   const solidHeader = {
     headerTransparent: false,
     headerStyle: { backgroundColor: canvas },
@@ -81,6 +92,18 @@ export default function RootLayout() {
                 title: '',
                 headerBackTitle: '도감',
                 headerTransparent: true,
+              }}
+            />
+            <Stack.Screen
+              name="player/[id]"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                title: '',
               }}
             />
             <Stack.Screen
@@ -145,6 +168,19 @@ export default function RootLayout() {
                 headerStyle: { backgroundColor: canvas },
                 contentStyle: { backgroundColor: canvas },
                 headerRight: doneButton,
+              }}
+            />
+            <Stack.Screen
+              name="import-set"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                title: '연결 세트 받기',
+                headerStyle: { backgroundColor: canvas },
+                contentStyle: { backgroundColor: canvas },
+                headerRight: closeButton,
               }}
             />
             <Stack.Screen
