@@ -154,7 +154,9 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(homeSrc).not.toContain('headerSearchBarOptions');
     const searchSrc = readText('src/app/(tabs)/search/index.tsx');
     expect(searchSrc).toContain('headerSearchBarOptions');
-    expect(searchSrc).toContain('automaticallyAdjustKeyboardInsets');
+    // v6.0: 큰 제목 + 검색 막대에서 키보드 인셋 자동 조정을 겹치면 첫 줄이 상태 막대 밑으로 밀린다.
+    expect(searchSrc).not.toContain('automaticallyAdjustKeyboardInsets');
+    expect(searchSrc).toContain('contentInsetAdjustmentBehavior="automatic"');
   });
 
   it('keeps the tag sheet typing-free apart from the optional filter', () => {

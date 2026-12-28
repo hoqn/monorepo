@@ -11,7 +11,13 @@ import {
   type VideoPrefs,
 } from '@/lib/storage';
 import { applyPlaylistOp, buildPlaylist, type PlaylistOp } from '@/lib/playlists';
-import { applyTrainingLogOp, type TrainingLog, type TrainingLogOp } from '@/lib/training-logs';
+import {
+  applyTrainingLogOp,
+  toDateKey,
+  toggleTechniqueInDateLogOp,
+  type TrainingLog,
+  type TrainingLogOp,
+} from '@/lib/training-logs';
 
 export type NowPlayingVideoSource = 'main' | 'escape';
 
@@ -68,6 +74,8 @@ interface PreferencesContextValue {
   /** 태그 0개로 저장하면 출석만 남긴다 */
   saveTrainingLog: (dateKey: string, techniqueIds: string[], fundamentalIds?: string[]) => void;
   deleteTrainingLog: (dateKey: string) => void;
+  /** 오늘 기록에 기술을 넣거나 뺀다. 마지막 기술을 빼도 출석은 남는다. 12개가 차 있으면 'full' */
+  toggleTechniqueToday: (techniqueId: string) => 'added' | 'removed' | 'full';
   /** 저장된 수련 기록을 모두 지운다 (복원 전에 불려도 복원 뒤 그대로 반영) */
   clearTrainingLogs: () => void;
   /** 미니 플레이어가 떠 있을 수 있는지 (하단 여백 계산용, 재생 위치 갱신으로는 바뀌지 않음) */
@@ -364,6 +372,24 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     [commitLogOp],
   );
 
+  const toggleTechniqueToday = useCallback(
+    (techniqueId: string): 'added' | 'removed' | 'full' => {
+      const todayKey = toDateKey(new Date());
+      const { logs, status } = toggleTechniqueInDateLogOp(
+        prefsRef.current.trainingLogs,
+        todayKey,
+        techniqueId,
+      );
+      if (status === 'added' || status === 'removed') {
+        const updated = logs[todayKey];
+        if (updated) saveTrainingLog(todayKey, updated.techniqueIds, updated.fundamentalIds);
+        return status;
+      }
+      return 'full';
+    },
+    [saveTrainingLog],
+  );
+
   const deleteTrainingLog = useCallback(
     (dateKey: string) => {
       commitLogOp({ type: 'delete', date: dateKey });
@@ -465,6 +491,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       logByDate,
       saveTrainingLog,
       deleteTrainingLog,
+      toggleTechniqueToday,
       clearTrainingLogs,
       hasNowPlaying,
     }),
@@ -491,6 +518,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       logByDate,
       saveTrainingLog,
       deleteTrainingLog,
+      toggleTechniqueToday,
       clearTrainingLogs,
       hasNowPlaying,
     ],

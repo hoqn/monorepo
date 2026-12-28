@@ -41,7 +41,6 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
       showsVerticalScrollIndicator={false}
     >
       {results.techniques.length > 0 && (
@@ -238,7 +237,6 @@ function SearchIdle({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
       showsVerticalScrollIndicator={false}
     >
       {recent.length > 0 && (

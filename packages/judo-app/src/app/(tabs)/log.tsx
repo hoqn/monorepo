@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,14 +20,18 @@ import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
   buildMonthGrid,
+  buildRollingWeeksGrid,
   dayDotKind,
   formatDateHeading,
   FUNDAMENTAL_SHORT_LABEL,
+  latestLoggedDateInMonth,
   monthSummary,
+  techniqueLogStats,
   toDateKey,
+  type HeatmapCell,
 } from '@/lib/training-logs';
 import { MAX_PLAYLISTS } from '@/lib/storage';
-import { RADIUS, SPACE, useThemeColors, type ThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, groupTint, useThemeColors, type ThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
@@ -66,6 +70,25 @@ function techniqueDot(colors: ThemeColors, technique: Technique): string {
   return groupOf(technique.category) === '메치기' ? colors.throwTint : colors.grappleTint;
 }
 
+function heatmapCellStyle(
+  colors: ThemeColors,
+  canvas: string,
+  cell: HeatmapCell,
+): { backgroundColor: string; opacity: number } {
+  if (cell.isFuture) return { backgroundColor: 'transparent', opacity: 1 };
+  if (!cell.visited) return { backgroundColor: canvas, opacity: 1 };
+  switch (cell.kind) {
+    case 'throw':
+      return { backgroundColor: colors.throwTint, opacity: cell.intensity === 2 ? 1 : 0.55 };
+    case 'grapple':
+      return { backgroundColor: colors.grappleTint, opacity: cell.intensity === 2 ? 1 : 0.55 };
+    case 'both':
+      return { backgroundColor: colors.accent, opacity: cell.intensity === 2 ? 1 : 0.72 };
+    default:
+      return { backgroundColor: colors.textSecondary, opacity: 0.55 };
+  }
+}
+
 function Dot({ color }: { color: string }) {
   return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
@@ -88,6 +111,10 @@ export default function LogScreen() {
   const isFocused = useIsFocused();
   const { trainingLogs, hasNowPlaying, createPlaylist } = usePreferences();
   const reducedMotion = useReducedMotion();
+  const { filterTechId: filterTechIdParam, filterNonce } = useLocalSearchParams<{
+    filterTechId?: string;
+    filterNonce?: string;
+  }>();
 
   // 자정을 넘겨 다시 돌아와도 오늘이 맞도록 포커스마다 다시 계산한다.
   const today = useMemo(() => new Date(), [isFocused]);
@@ -96,7 +123,30 @@ export default function LogScreen() {
   const todayMonth = today.getMonth() + 1;
 
   const [view, setView] = useState({ year: todayYear, month: todayMonth });
-  const [selectedKey, setSelectedKey] = useState(todayKey);
+  /** null이면 기록 없는 지난 달을 보고 있는 중 */
+  const [selectedKey, setSelectedKey] = useState<string | null>(todayKey);
+  /** 고른 기술이 든 날만 또렷하게 보여 준다 */
+  const [filterTechId, setFilterTechId] = useState<string | null>(null);
+  const filterTech = filterTechId ? byId(filterTechId) : undefined;
+  const filterStats = useMemo(
+    () => (filterTechId ? techniqueLogStats(trainingLogs, filterTechId) : null),
+    [trainingLogs, filterTechId],
+  );
+  const heatmap = useMemo(() => buildRollingWeeksGrid(trainingLogs, today, 12), [trainingLogs, today]);
+
+  // 도감의 「도장에서 N번 · 11/14 ›」에서 왔으면 그 기술로 거르고 마지막으로 배운 날로 간다.
+  const trainingLogsRef = useRef(trainingLogs);
+  trainingLogsRef.current = trainingLogs;
+  useEffect(() => {
+    if (typeof filterTechIdParam !== 'string' || !byId(filterTechIdParam)) return;
+    setFilterTechId(filterTechIdParam);
+    const { lastDate } = techniqueLogStats(trainingLogsRef.current, filterTechIdParam);
+    if (lastDate) {
+      const [y, m] = lastDate.split('-').map(Number);
+      setView({ year: y, month: m });
+      setSelectedKey(lastDate);
+    }
+  }, [filterTechIdParam, filterNonce]);
 
   const isCurrentMonth = view.year === todayYear && view.month === todayMonth;
   const grid = useMemo(() => buildMonthGrid(view.year, view.month), [view]);
@@ -104,9 +154,10 @@ export default function LogScreen() {
     () => monthSummary(trainingLogs, view.year, view.month),
     [trainingLogs, view],
   );
-  const selectedLog = Object.prototype.hasOwnProperty.call(trainingLogs, selectedKey)
-    ? trainingLogs[selectedKey]
-    : undefined;
+  const selectedLog =
+    selectedKey !== null && Object.prototype.hasOwnProperty.call(trainingLogs, selectedKey)
+      ? trainingLogs[selectedKey]
+      : undefined;
 
   const gridOpacity = useRef(new Animated.Value(1)).current;
   /** 달력 격자의 가로 끌기 오프셋 (오른쪽 +) */
@@ -138,10 +189,16 @@ export default function LogScreen() {
 
   const shiftMonth = (delta: number, _source?: 'swipe' | 'button') => {
     enterGrid(delta);
-    setView((prev) => {
-      const d = new Date(prev.year, prev.month - 1 + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() + 1 };
-    });
+    const d = new Date(view.year, view.month - 1 + delta, 1);
+    const nextYear = d.getFullYear();
+    const nextMonth = d.getMonth() + 1;
+    setView({ year: nextYear, month: nextMonth });
+    // 달을 넘기면 고른 날도 그 달 안으로: 이번 달은 오늘, 지난 달은 마지막 기록일, 없으면 비운다.
+    if (nextYear === todayYear && nextMonth === todayMonth) {
+      setSelectedKey(todayKey);
+    } else {
+      setSelectedKey(latestLoggedDateInMonth(trainingLogs, nextYear, nextMonth));
+    }
   };
 
   // PanResponder는 한 번만 만들므로 최신 값은 ref로 읽는다.
@@ -214,6 +271,26 @@ export default function LogScreen() {
     setSelectedKey(todayKey);
   };
 
+  const toggleFilter = (techniqueId: string) => {
+    void Haptics.selectionAsync();
+    setFilterTechId((prev) => (prev === techniqueId ? null : techniqueId));
+  };
+
+  const clearFilter = () => {
+    void Haptics.selectionAsync();
+    setFilterTechId(null);
+  };
+
+  const openHeatmapDay = (dateKey: string) => {
+    void Haptics.selectionAsync();
+    const [y, m] = dateKey.split('-').map(Number);
+    if (y !== view.year || m !== view.month) {
+      enterGrid(dateKey < `${view.year}-${String(view.month).padStart(2, '0')}` ? -1 : 1);
+      setView({ year: y, month: m });
+    }
+    setSelectedKey(dateKey);
+  };
+
   const selectDay = (dateKey: string) => {
     if (dateKey > todayKey) return;
     void Haptics.selectionAsync();
@@ -248,6 +325,8 @@ export default function LogScreen() {
   const selectedFundamentals = selectedLog?.fundamentalIds ?? [];
   const selectedTagCount = selectedTechniques.length + selectedFundamentals.length;
   const selectedIsToday = selectedKey === todayKey;
+  const filterTint = filterTech ? groupTint(colors, groupOf(filterTech.category)) : null;
+  const balanceTotal = heatmap.throwTagCount + heatmap.grappleTagCount;
   const summaryTitle = isCurrentMonth ? '이번 달 배운 기술' : `${view.month}월 배운 기술`;
 
   return (
@@ -313,7 +392,7 @@ export default function LogScreen() {
                 scaleTo={0.93}
                 accessibilityRole="button"
                 accessibilityLabel="이번 달로 돌아가기"
-                hitSlop={8}
+                hitSlop={{ top: 9, bottom: 9, left: 6, right: 6 }}
                 onPress={goToday}
                 style={styles.todayPillWrap}
                 contentStyle={[styles.todayPill, { backgroundColor: colors.surfaceSecondary }]}
@@ -339,6 +418,40 @@ export default function LogScreen() {
             </ScalePressable>
           </View>
 
+          {filterTech && filterStats && filterTint && (
+            <View style={[styles.filterBanner, { backgroundColor: filterTint.bg }]}>
+              <Dot color={techniqueDot(colors, filterTech)} />
+              <Text
+                style={[styles.filterText, { color: colors.text }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {`${filterTech.ko} · ${filterStats.count}회`}
+              </Text>
+              <ScalePressable
+                scaleTo={0.94}
+                accessibilityRole="button"
+                accessibilityLabel={`${filterTech.ko} 기술 보기`}
+                hitSlop={8}
+                onPress={() => openTechnique(filterTech.id)}
+              >
+                <Text style={[styles.filterAction, { color: colors.accent }]} maxFontSizeMultiplier={1.2}>
+                  기술 보기 ›
+                </Text>
+              </ScalePressable>
+              <ScalePressable
+                scaleTo={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="기술 필터 지우기"
+                hitSlop={10}
+                onPress={clearFilter}
+                style={styles.filterClear}
+              >
+                <Ionicons name="close" size={17} color={colors.textSecondary} {...HIDDEN_FROM_A11Y} />
+              </ScalePressable>
+            </View>
+          )}
+
           <View style={styles.weekRow} {...HIDDEN_FROM_A11Y}>
             {WEEKDAYS.map((w) => (
               <Text key={w} style={[styles.weekday, { color: colors.textTertiary }]}>
@@ -361,22 +474,28 @@ export default function LogScreen() {
                 const isFuture = cell.dateKey > todayKey;
                 const isSelected = cell.dateKey === selectedKey;
                 const isToday = cell.dateKey === todayKey;
+                const hasFilterTech = Boolean(
+                  filterTechId && log && log.techniqueIds.includes(filterTechId),
+                );
                 const circleBg = isSelected
                   ? colors.accent
-                  : isToday
-                    ? colors.surfaceSecondary
-                    : 'transparent';
+                  : hasFilterTech && filterTint
+                    ? filterTint.bg
+                    : isToday
+                      ? colors.surfaceSecondary
+                      : 'transparent';
                 const numColor = isSelected
                   ? colors.onAccent
                   : isFuture
                     ? colors.textTertiary
                     : colors.text;
-                const bold = isSelected || isToday;
+                const bold = isSelected || isToday || hasFilterTech;
+                const dimDots = Boolean(filterTechId) && !hasFilterTech;
                 return (
                   <Pressable
                     key={cell.dateKey}
                     accessibilityRole="button"
-                    accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}`}
+                    accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}${hasFilterTech && filterTech ? `, ${filterTech.ko} 배움` : ''}`}
                     accessibilityState={{ selected: isSelected, disabled: isFuture }}
                     disabled={isFuture}
                     onPress={() => selectDay(cell.dateKey)}
@@ -405,7 +524,7 @@ export default function LogScreen() {
                             {cell.day}
                           </Text>
                         </View>
-                        <View style={styles.dotRow}>
+                        <View style={[styles.dotRow, dimDots ? { opacity: 0.22 } : null]}>
                           {dots.hasThrow && <Dot color={colors.throwTint} />}
                           {dots.hasGrapple && <Dot color={colors.grappleTint} />}
                           {log && dots.hasNeutral && <Dot color={colors.accent} />}
@@ -432,7 +551,24 @@ export default function LogScreen() {
           )}
         </View>
 
-        {/* 2. 고른 날 */}
+        {/* 2. 고른 날 (기록 없는 지난 달이면 달 안내만) */}
+        {selectedKey === null ? (
+          <View style={[styles.dayCard, { backgroundColor: colors.surfaceSecondary }]}>
+            <Text
+              style={[styles.dayHeading, { color: colors.text }]}
+              accessibilityRole="header"
+              maxFontSizeMultiplier={1.25}
+            >
+              {`${view.year}년 ${view.month}월`}
+            </Text>
+            <Text
+              style={[styles.quietText, { color: colors.textSecondary }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
+              이 달 기록이 없어요. 날짜를 눌러 기록할 수 있어요.
+            </Text>
+          </View>
+        ) : (
         <View style={[styles.dayCard, { backgroundColor: colors.surfaceSecondary }]}>
           <View style={styles.dayCardTop}>
             <Text
@@ -559,6 +695,7 @@ export default function LogScreen() {
             </View>
           )}
         </View>
+        )}
 
         {/* 3. 이번 달 배운 기술 */}
         {topTechniques.length > 0 && (
@@ -585,26 +722,126 @@ export default function LogScreen() {
               )}
             </View>
             <View style={styles.pillWrap}>
-              {topTechniques.map(({ technique, count }) => (
-                <ScalePressable
-                  key={technique.id}
-                  scaleTo={0.96}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${technique.ko}, ${count}회`}
-                  onPress={() => openTechnique(technique.id)}
-                  contentStyle={[styles.pill, { backgroundColor: colors.surfaceSecondary }]}
-                >
-                  <Dot color={techniqueDot(colors, technique)} />
-                  <Text
-                    style={[styles.pillText, { color: colors.text }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.2}
+              {topTechniques.map(({ technique, count }) => {
+                const active = filterTechId === technique.id;
+                return (
+                  <ScalePressable
+                    key={technique.id}
+                    scaleTo={0.96}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${technique.ko}, ${count}회, ${active ? '필터 지우기' : '달력에서 이 기술만 보기'}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => toggleFilter(technique.id)}
+                    contentStyle={[
+                      styles.pill,
+                      { backgroundColor: active ? colors.accent : colors.surfaceSecondary },
+                    ]}
                   >
-                    {technique.ko}
-                  </Text>
-                  <Text style={[styles.pillCount, { color: colors.textTertiary }]}>{count}</Text>
-                </ScalePressable>
-              ))}
+                    <Dot color={active ? colors.onAccent : techniqueDot(colors, technique)} />
+                    <Text
+                      style={[styles.pillText, { color: active ? colors.onAccent : colors.text }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {technique.ko}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.pillCount,
+                        { color: active ? colors.onAccent : colors.textTertiary },
+                      ]}
+                    >
+                      {count}
+                    </Text>
+                  </ScalePressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {/* 4. 최근 12주 */}
+        {heatmap.totalAllTimeVisits > 0 && (
+          <View style={styles.summary}>
+            <View style={styles.summaryHeader}>
+              <Text
+                style={[styles.summaryTitle, { color: colors.text }]}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={1.25}
+              >
+                최근 12주
+              </Text>
+              <Text
+                style={[styles.heatmapTotal, { color: colors.textSecondary }]}
+                maxFontSizeMultiplier={1.2}
+              >
+                {`총 ${heatmap.visitCount}회`}
+              </Text>
+            </View>
+            <View style={[styles.heatmapCard, { backgroundColor: colors.surfaceSecondary }]}>
+              <View style={styles.heatmapGrid}>
+                {heatmap.columns.map((column) => (
+                  <View key={column[0].dateKey} style={styles.heatmapColumn}>
+                    {column.map((cell) => {
+                      const tone = heatmapCellStyle(colors, canvas, cell);
+                      const cellStyle = [
+                        styles.heatmapCell,
+                        { backgroundColor: tone.backgroundColor, opacity: tone.opacity },
+                        cell.isToday ? { borderWidth: 1.5, borderColor: colors.text } : null,
+                      ];
+                      if (!cell.visited) return <View key={cell.dateKey} style={cellStyle} />;
+                      return (
+                        <Pressable
+                          key={cell.dateKey}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${formatDateHeading(cell.dateKey)}, 기록 보기`}
+                          hitSlop={2}
+                          onPress={() => openHeatmapDay(cell.dateKey)}
+                          style={({ pressed }) => [
+                            cellStyle,
+                            pressed ? { opacity: tone.opacity * 0.6 } : null,
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+
+              {balanceTotal > 0 && (
+                <View style={styles.balance}>
+                  <View style={styles.balanceBar} {...HIDDEN_FROM_A11Y}>
+                    {heatmap.throwTagCount > 0 && (
+                      <View style={{ flex: heatmap.throwTagCount, backgroundColor: colors.throwTint }} />
+                    )}
+                    {heatmap.grappleTagCount > 0 && (
+                      <View
+                        style={{ flex: heatmap.grappleTagCount, backgroundColor: colors.grappleTint }}
+                      />
+                    )}
+                  </View>
+                  <View
+                    style={styles.balanceCaption}
+                    accessible
+                    accessibilityLabel={`메치기 ${heatmap.throwTagCount}, 굳히기 ${heatmap.grappleTagCount}${heatmap.fundamentalTagCount > 0 ? `, 기초 ${heatmap.fundamentalTagCount}` : ''}`}
+                  >
+                    <Dot color={colors.throwTint} />
+                    <Text style={[styles.balanceText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.2}>
+                      {`메치기 ${heatmap.throwTagCount}`}
+                    </Text>
+                    <Text style={[styles.balanceText, { color: colors.textTertiary }]}>·</Text>
+                    <Dot color={colors.grappleTint} />
+                    <Text style={[styles.balanceText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.2}>
+                      {`굳히기 ${heatmap.grappleTagCount}`}
+                    </Text>
+                    {heatmap.fundamentalTagCount > 0 && (
+                      <Text style={[styles.balanceText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.2}>
+                        {`· 기초 ${heatmap.fundamentalTagCount}`}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
             </View>
           </View>
         )}
@@ -657,7 +894,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     // 오늘 알약(약 46pt)이 놓일 자리만큼 양쪽을 똑같이 비워 제목을 정중앙에 고정한다.
-    paddingHorizontal: 50,
+    paddingHorizontal: 52,
   },
   monthTitle: {
     fontSize: 17,
@@ -667,7 +904,7 @@ const styles = StyleSheet.create({
   },
   todayPillWrap: {
     position: 'absolute',
-    right: 44,
+    right: 48,
     top: 7,
   },
   todayPill: {
@@ -839,6 +1076,77 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pillCount: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  filterBanner: {
+    minHeight: 40,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    paddingLeft: 12,
+    paddingRight: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  filterText: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  filterAction: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  filterClear: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heatmapTotal: {
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  heatmapCard: {
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    padding: SPACE.lg,
+    gap: SPACE.md,
+  },
+  heatmapGrid: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  heatmapColumn: {
+    flex: 1,
+    gap: 4,
+  },
+  heatmapCell: {
+    aspectRatio: 1,
+    borderRadius: 4,
+    borderCurve: 'continuous',
+  },
+  balance: {
+    gap: SPACE.sm,
+  },
+  balanceBar: {
+    height: 8,
+    borderRadius: RADIUS.pill,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    gap: 2,
+  },
+  balanceCaption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  balanceText: {
     fontSize: 13,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Image,
   Pressable,
@@ -25,6 +26,7 @@ import {
   youtubeThumbnailUrl,
 } from '@/data/video-scenes';
 import { glanceFromTechnique } from '@/lib/glance';
+import { formatShortMonthDay, techniqueLogStats, toDateKey } from '@/lib/training-logs';
 import { useNowPlaying, usePreferences } from '@/context/PreferencesContext';
 import { playlistNeighbors } from '@/lib/playlists';
 import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/YoutubeVideoPlayer';
@@ -90,8 +92,16 @@ export function TechniqueDetailView({
   const insets = useSafeAreaInsets();
   // 모달은 불투명 네이티브 헤더 아래에 본문을 놓으므로 위 여백을 더하지 않는다.
   const headerOffset = modalPresentation ? 0 : insets.top + 52;
-  const { recentIds, isBookmarked, toggleBookmark, recordRecent, playlistById, playlists } =
-    usePreferences();
+  const {
+    recentIds,
+    isBookmarked,
+    toggleBookmark,
+    recordRecent,
+    playlistById,
+    playlists,
+    trainingLogs,
+    toggleTechniqueToday,
+  } = usePreferences();
   const { setNowPlaying, updateNowPlayingPosition } = useNowPlaying();
   const isFocused = useIsFocused();
   const recentIdsRef = useRef(recentIds);
@@ -278,6 +288,14 @@ export function TechniqueDetailView({
 
   const effectiveTab: DetailTab = tabOptions.some((o) => o.value === tab) ? tab : 'steps';
 
+  // 자정을 넘겨 다시 돌아와도 오늘이 맞도록 포커스마다 다시 계산한다.
+  const todayKey = useMemo(() => toDateKey(new Date()), [isFocused]);
+  const techniqueId = technique?.id ?? '';
+  const logStats = useMemo(
+    () => techniqueLogStats(trainingLogs, techniqueId),
+    [trainingLogs, techniqueId],
+  );
+
   if (!technique) {
     return (
       <View style={[styles.missing, { backgroundColor: canvas }]}>
@@ -289,6 +307,19 @@ export function TechniqueDetailView({
   }
 
   const bookmarked = isBookmarked(technique.id);
+  const loggedToday = Boolean(trainingLogs[todayKey]?.techniqueIds.includes(technique.id));
+
+  const onToggleToday = () => {
+    const result = toggleTechniqueToday(technique.id);
+    if (result === 'added') {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else if (result === 'removed') {
+      void Haptics.selectionAsync();
+    } else {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert('오늘 기록이 가득 찼어요', '하루 최대 12개 기술까지 담을 수 있어요.');
+    }
+  };
   const tint = groupTint(colors, groupOf(technique.category));
   const glance = guide?.glance ?? glanceFromTechnique(technique);
   const isHighSafety = guide?.safety.level === 'high';
@@ -1109,6 +1140,78 @@ export function TechniqueDetailView({
               {glance && (
                 <GlossedText text={glance} style={[styles.glance, { color: colors.text }]} />
               )}
+              {/* 도감 ↔ 기록: 오늘 배움 한 번 누르기 + 지난 기록으로 건너가기 */}
+              <View style={styles.matStrip}>
+                <ScalePressable
+                  scaleTo={0.96}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: loggedToday }}
+                  accessibilityLabel={
+                    loggedToday
+                      ? `${technique.ko}, 오늘 도장 기록에서 빼기`
+                      : `${technique.ko}, 오늘 도장 기록에 추가`
+                  }
+                  onPress={onToggleToday}
+                  contentStyle={[
+                    styles.matPill,
+                    { backgroundColor: loggedToday ? colors.accent : colors.surfaceSecondary },
+                  ]}
+                >
+                  <Ionicons
+                    name={loggedToday ? 'checkmark' : 'add'}
+                    size={16}
+                    color={loggedToday ? colors.onAccent : colors.text}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                  <Text
+                    style={[
+                      styles.matPillText,
+                      { color: loggedToday ? colors.onAccent : colors.text },
+                    ]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    오늘 배움
+                  </Text>
+                </ScalePressable>
+                {logStats.count > 0 && (
+                  <ScalePressable
+                    scaleTo={0.96}
+                    accessibilityRole="button"
+                    accessibilityLabel={`도장에서 ${logStats.count}번 배움${logStats.lastDate ? `, 마지막 ${formatShortMonthDay(logStats.lastDate)}` : ''}, 기록 보기`}
+                    onPress={() => {
+                      // 탭은 루트 스택에 이미 있으므로 새로 쌓지 않고 그 자리까지 내려간다.
+                      const href: Href = {
+                        pathname: '/(tabs)/log',
+                        params: { filterTechId: technique.id, filterNonce: String(Date.now()) },
+                      };
+                      if (modalPresentation) {
+                        router.back();
+                        requestAnimationFrame(() => router.dismissTo(href));
+                      } else {
+                        router.dismissTo(href);
+                      }
+                    }}
+                    contentStyle={[styles.matPill, { backgroundColor: colors.surfaceSecondary }]}
+                  >
+                    <Text
+                      style={[styles.matPillText, styles.matPillCount, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {`도장에서 ${logStats.count}번${logStats.lastDate ? ` · ${formatShortMonthDay(logStats.lastDate)}` : ''}`}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={13}
+                      color={colors.textTertiary}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
+                  </ScalePressable>
+                )}
+              </View>
               {technique.nameNote && (
                 <View style={[styles.noticeRule, { borderLeftColor: colors.amber }]}>
                   <Text
@@ -1377,6 +1480,28 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     fontWeight: '500',
     marginTop: SPACE.sm,
+  },
+  matStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: SPACE.md,
+  },
+  matPill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  matPillText: {
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  matPillCount: {
+    fontVariant: ['tabular-nums'],
   },
   noticeRule: {
     borderLeftWidth: 2.5,

@@ -262,3 +262,175 @@ export function applyTrainingLogOp(
     ? upsertTrainingLogOp(logs, op.date, op.techniqueIds, op.fundamentalIds, op.at)
     : deleteTrainingLogOp(logs, op.date);
 }
+
+// ── v6.0: 도감 ↔ 기록 연결, 최근 12주 ────────────────────────────────
+
+export interface TechniqueLogStats {
+  count: number;
+  lastDate: string | null;
+  /** 최근 날짜부터 */
+  dates: string[];
+}
+
+/** 한 기술이 기록된 날짜들 (최근 순), 횟수, 마지막 날 */
+export function techniqueLogStats(
+  logs: Record<string, TrainingLog>,
+  techniqueId: string,
+): TechniqueLogStats {
+  const dates: string[] = [];
+  for (const key of Object.keys(logs)) {
+    if (!isValidDateKey(key)) continue;
+    const log = logs[key];
+    if (log && Array.isArray(log.techniqueIds) && log.techniqueIds.includes(techniqueId)) {
+      dates.push(key);
+    }
+  }
+  dates.sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+  return { count: dates.length, lastDate: dates[0] ?? null, dates };
+}
+
+export type ToggleTechniqueStatus = 'added' | 'removed' | 'full' | 'invalid';
+
+/**
+ * 그날 기록에 기술 하나를 넣거나 뺀다. 마지막 기술을 빼도 출석 기록은 남긴다.
+ * 이미 MAX_LOG_TECHNIQUES개면 'full'로 그대로 돌려준다.
+ */
+export function toggleTechniqueInDateLogOp(
+  logs: Record<string, TrainingLog>,
+  dateKey: string,
+  techniqueId: string,
+  at: number = Date.now(),
+): { logs: Record<string, TrainingLog>; status: ToggleTechniqueStatus } {
+  if (!isValidDateKey(dateKey) || !byId(techniqueId)) return { logs, status: 'invalid' };
+  const existing = Object.prototype.hasOwnProperty.call(logs, dateKey) ? logs[dateKey] : undefined;
+  if (!existing) {
+    return { logs: upsertTrainingLogOp(logs, dateKey, [techniqueId], [], at), status: 'added' };
+  }
+  if (existing.techniqueIds.includes(techniqueId)) {
+    const nextIds = existing.techniqueIds.filter((id) => id !== techniqueId);
+    return {
+      logs: upsertTrainingLogOp(logs, dateKey, nextIds, existing.fundamentalIds, at),
+      status: 'removed',
+    };
+  }
+  if (existing.techniqueIds.length >= MAX_LOG_TECHNIQUES) return { logs, status: 'full' };
+  return {
+    logs: upsertTrainingLogOp(
+      logs,
+      dateKey,
+      [...existing.techniqueIds, techniqueId],
+      existing.fundamentalIds,
+      at,
+    ),
+    status: 'added',
+  };
+}
+
+/** '2026-12-28' → '12/28' */
+export function formatShortMonthDay(dateKey: string): string {
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return dateKey;
+  return `${parsed.month}/${parsed.day}`;
+}
+
+export interface HeatmapCell {
+  dateKey: string;
+  isToday: boolean;
+  isFuture: boolean;
+  visited: boolean;
+  /** 0 = 미출석, 1 = 출석/1~2태그, 2 = 3+태그 */
+  intensity: 0 | 1 | 2;
+  kind: 'none' | 'throw' | 'grapple' | 'both' | 'neutral';
+}
+
+export interface RollingWeeksGrid {
+  /** weeks개 열, 각 열은 일..토 7칸 */
+  columns: HeatmapCell[][];
+  visitCount: number;
+  throwTagCount: number;
+  grappleTagCount: number;
+  fundamentalTagCount: number;
+  totalAllTimeVisits: number;
+}
+
+/**
+ * 오늘이 든 주의 토요일로 끝나는 최근 N주 격자 (열 = 주, 행 = 일..토).
+ * 날짜는 로컬 연·월·일 생성자로만 더해 서머타임에도 하루가 밀리지 않는다.
+ */
+export function buildRollingWeeksGrid(
+  logs: Record<string, TrainingLog>,
+  today: Date,
+  weeks = 12,
+): RollingWeeksGrid {
+  const todayKey = toDateKey(today);
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const startDay = today.getDate() - today.getDay() - (weeks - 1) * 7;
+  const columns: HeatmapCell[][] = [];
+  let visitCount = 0;
+  let throwTagCount = 0;
+  let grappleTagCount = 0;
+  let fundamentalTagCount = 0;
+
+  for (let w = 0; w < weeks; w++) {
+    const column: HeatmapCell[] = [];
+    for (let d = 0; d < 7; d++) {
+      const dateKey = toDateKey(new Date(y, m, startDay + w * 7 + d));
+      const isFuture = dateKey > todayKey;
+      const log =
+        !isFuture && Object.prototype.hasOwnProperty.call(logs, dateKey) ? logs[dateKey] : undefined;
+      let kind: HeatmapCell['kind'] = 'none';
+      let intensity: HeatmapCell['intensity'] = 0;
+      if (log) {
+        visitCount += 1;
+        let throws = 0;
+        let grapples = 0;
+        for (const id of log.techniqueIds) {
+          const t = byId(id);
+          if (!t) continue;
+          if (groupOf(t.category) === '메치기') throws += 1;
+          else grapples += 1;
+        }
+        throwTagCount += throws;
+        grappleTagCount += grapples;
+        fundamentalTagCount += log.fundamentalIds.length;
+        kind = throws > 0 && grapples > 0 ? 'both' : throws > 0 ? 'throw' : grapples > 0 ? 'grapple' : 'neutral';
+        const tags = log.techniqueIds.length + log.fundamentalIds.length;
+        intensity = tags >= 3 ? 2 : 1;
+      }
+      column.push({
+        dateKey,
+        isToday: dateKey === todayKey,
+        isFuture,
+        visited: Boolean(log),
+        intensity,
+        kind,
+      });
+    }
+    columns.push(column);
+  }
+
+  return {
+    columns,
+    visitCount,
+    throwTagCount,
+    grappleTagCount,
+    fundamentalTagCount,
+    totalAllTimeVisits: Object.keys(logs).length,
+  };
+}
+
+/** 그 달에 기록된 가장 최근 날짜. 없으면 null. month는 1..12 */
+export function latestLoggedDateInMonth(
+  logs: Record<string, TrainingLog>,
+  year: number,
+  month: number,
+): string | null {
+  const prefix = `${year}-${pad2(month)}-`;
+  let latest: string | null = null;
+  for (const key of Object.keys(logs)) {
+    if (!key.startsWith(prefix) || !isValidDateKey(key)) continue;
+    if (latest === null || key > latest) latest = key;
+  }
+  return latest;
+}
