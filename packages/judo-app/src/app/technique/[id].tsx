@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_LABEL, byId, groupOf } from '@/data/techniques';
-import { collectSources, guideFor, guideSourceIds, splitUkeStages } from '@/data/technique-guides';
+import { collectSources, guideFor, guideSourceIds } from '@/data/technique-guides';
 import { defenseFor, defenseSources } from '@/data/defense-guides';
 import { confusableOf, orderedFor } from '@/data/confusables';
 import {
@@ -26,6 +26,7 @@ import {
   youtubeThumbnailUrl,
 } from '@/data/video-scenes';
 import { glanceFromTechnique } from '@/lib/glance';
+import { safetyCardModel } from '@/lib/safety-card';
 import { formatShortMonthDay, techniqueLogStats, toDateKey } from '@/lib/training-logs';
 import { useNowPlaying, usePreferences } from '@/context/PreferencesContext';
 import { playlistNeighbors } from '@/lib/playlists';
@@ -322,8 +323,9 @@ export function TechniqueDetailView({
   };
   const tint = groupTint(colors, groupOf(technique.category));
   const glance = guide?.glance ?? glanceFromTechnique(technique);
-  const isHighSafety = guide?.safety.level === 'high';
-  const ukeSplit = guide ? splitUkeStages(guide.safety.forUke) : null;
+  const safetyCard = safetyCardModel(technique, guide);
+  const openInfo = () =>
+    router.push({ pathname: '/technique-info', params: { id: technique.id } });
   const hasInfo =
     Boolean(
       guide &&
@@ -683,6 +685,29 @@ export function TechniqueDetailView({
               </ScalePressable>
             );
           })}
+        </View>
+      ) : technique.isForbidden ? (
+        // 시합 금지 기술: 따라 할 단계 대신 참고용 안내와 출처 있는 핵심 포인트만 (출처 없는 description은 쓰지 않는다)
+        <View style={[styles.flatCard, { backgroundColor: colors.surfaceSecondary }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>참고용으로만 보는 기술이에요</Text>
+          <Text
+            style={[styles.cardBody, { color: colors.textSecondary }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
+            시합에서 금지된 기술이라 따라 하며 연습하는 용도가 아니에요. 단계 대신 출처가 있는 핵심만 담았어요.
+          </Text>
+          {(guide?.entry.keyPoints.length ?? 0) > 0 && (
+            <View style={styles.referenceList}>
+              <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>핵심 포인트</Text>
+              {guide?.entry.keyPoints.map((kp, i) => (
+                <GlossedText
+                  key={`${i}-${kp}`}
+                  text={`• ${kp}`}
+                  style={[styles.cardBody, { color: colors.text }]}
+                />
+              ))}
+            </View>
+          )}
         </View>
       ) : (
         <GlossedText
@@ -1224,8 +1249,8 @@ export function TechniqueDetailView({
               )}
             </View>
 
-            {/* 안전 주의 (high 등급일 때만) */}
-            {isHighSafety && guide && (
+            {/* 안전 주의 (high 등급일 때만). 줄 고르기는 safety-card.ts */}
+            {safetyCard && (
               <View
                 style={[
                   styles.highSafetyCard,
@@ -1240,15 +1265,57 @@ export function TechniqueDetailView({
                     안전에 주의해야 하는 기술이에요
                   </Text>
                 </View>
-                {(ukeSplit?.stages.length ? ukeSplit.stages : guide.safety.forUke)
-                  .slice(0, 3)
-                  .map((line, i) => (
-                    <GlossedText
-                      key={`${i}-${line}`}
-                      text={`• ${line}`}
-                      style={[styles.highSafetyLine, { color: colors.text }]}
+                {safetyCard.lines.map((line, i) => (
+                  <GlossedText
+                    key={`${i}-${line}`}
+                    text={`• ${line}`}
+                    style={[styles.highSafetyLine, { color: colors.text }]}
+                  />
+                ))}
+                {safetyCard.sides.map((side) => (
+                  <View key={side.label} style={styles.highSafetySide}>
+                    <Text
+                      style={[styles.highSafetySideLabel, { color: colors.danger }]}
+                      maxFontSizeMultiplier={1.3}
+                    >
+                      {side.label}
+                    </Text>
+                    {side.lines.map((line, i) => (
+                      <GlossedText
+                        key={`${i}-${line}`}
+                        text={`• ${line}`}
+                        style={[styles.highSafetySideLine, { color: colors.text }]}
+                      />
+                    ))}
+                  </View>
+                ))}
+                {safetyCard.moreLabel && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${safetyCard.moreLabel}, 안전 안내와 참고 출처`}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={openInfo}
+                    style={({ pressed }) => [
+                      styles.highSafetyMore,
+                      { borderTopColor: colors.danger, opacity: pressed ? 0.6 : 1 },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.highSafetyMoreText, { color: colors.danger }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.3}
+                    >
+                      {safetyCard.moreLabel}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={15}
+                      color={colors.danger}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
                     />
-                  ))}
+                  </Pressable>
+                )}
               </View>
             )}
 
@@ -1267,9 +1334,7 @@ export function TechniqueDetailView({
                 accessibilityRole="button"
                 accessibilityLabel="안전 안내와 참고 출처 보기"
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={() =>
-                  router.push({ pathname: '/technique-info', params: { id: technique.id } })
-                }
+                onPress={openInfo}
                 style={({ pressed }) => [
                   styles.infoRow,
                   { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 },
@@ -1531,6 +1596,37 @@ const styles = StyleSheet.create({
   highSafetyLine: {
     fontSize: 15,
     lineHeight: 22,
+  },
+  highSafetySide: {
+    gap: 1,
+  },
+  highSafetySideLabel: {
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 0.15,
+  },
+  highSafetySideLine: {
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  highSafetyMore: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginBottom: -SPACE.sm,
+  },
+  highSafetyMoreText: {
+    flexShrink: 1,
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  referenceList: {
+    gap: SPACE.xs,
+    marginTop: SPACE.xs,
   },
   tabBody: {
     gap: SPACE.xl,

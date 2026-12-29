@@ -836,8 +836,10 @@ export const TECHNIQUES: Technique[] = [
     english: 'Entangled leg lock',
     aliases: [],
     category: 'kansetsu-waza',
+    // 가이드 출처(강도관 정의 · IJF 규정)가 말하는 것만: 무릎 관절을 펴서 꺾고, 팔꿈치가 아닌 관절이라 시합 금지.
+    // 금지 까닭(부상 위험)은 출처가 적지 않아 쓰지 않는다(가이드 gaps).
     description:
-      '자신의 다리로 상대의 다리를 얽어 무릎 관절을 비트는 기술입니다. 무릎 부상 위험이 매우 커서 현재 시합에서는 금지돼 있고, 형(形)에만 남아 있습니다.',
+      '다리로 상대의 다리를 감아 무릎 관절을 펴서 꺾는 기술입니다. 팔꿈치가 아닌 관절을 꺾는 기술이라 시합에서 금지돼 있고, 굳히기의 형(카타메노카타)에서 다룹니다.',
     videoId: 'BWWb0GoAtZw',
     isForbidden: true,
     steps: [],

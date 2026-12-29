@@ -10,7 +10,7 @@ import { hideHanjaInParens } from './glance';
  * - `c.direction === 'to'`   → G → c.toTechniqueId
  * - `c.direction === 'from'` → c.toTechniqueId → G
  * 같은 연결이 양쪽 가이드에 거울처럼 실려 있을 수 있어 기술 id로 중복을 지운다.
- * 간선이 하나도 없으면 빈 배열(채워 넣지 않는다).
+ * 간선이 하나도 없으면 빈 배열(채워 넣지 않는다). 시합 금지 기술(`isForbidden`)은 권하지 않는다.
  */
 export interface ComboSuggestion {
   techniqueId: string;
@@ -63,7 +63,9 @@ export function suggestNextForPlaylist(
   ) => {
     if (out.length >= limit) return;
     if (existing.has(techniqueId) || seen.has(techniqueId)) return;
-    if (!byId(techniqueId)) return;
+    const tech = byId(techniqueId);
+    // 시합 금지 기술은 찾아 열 수는 있어도 연결로 권하지 않는다
+    if (!tech || tech.isForbidden) return;
     seen.add(techniqueId);
     out.push({ techniqueId, fromTechniqueId, how: hideHanjaInParens(how), relation });
   };
