@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { SETTLE, releaseVelocity as toReleaseVelocity } from '@/lib/motion';
 import {
   Animated,
   PanResponder,
@@ -35,10 +36,8 @@ export {
 } from '@/lib/drag-reorder';
 
 /** 임계 감쇠(ζ ≈ 1) 스프링: 오버슈트 없이 붙고, 중간에 다시 잡혀도 자연스럽다. */
-const SPRING = { stiffness: 420, damping: 42, mass: 1, useNativeDriver: true } as const;
+const SPRING = { ...SETTLE, useNativeDriver: true } as const;
 const LIFT_SCALE = 1.025;
-/** 놓을 때 손가락 속도(pt/s)를 넘겨받되, 튕겨 나가지 않게 이 범위로 묶는다 */
-const MAX_RELEASE_VELOCITY = 1500;
 
 /** 두 번째 손가락이 닿은 상태인지 (핀치 등) */
 function isSingleTouch(e: GestureResponderEvent): boolean {
@@ -260,10 +259,8 @@ export function DraggableComboList({
       commit();
       return;
     }
-    const releaseVelocity = Math.max(
-      -MAX_RELEASE_VELOCITY,
-      Math.min(MAX_RELEASE_VELOCITY, (Number.isFinite(vy) ? vy : 0) * 1000),
-    );
+    // 손가락 속도(pt/ms)를 pt/s로 넘겨받되, 튕겨 나가지 않게 묶는다
+    const releaseVelocity = toReleaseVelocity(vy);
     Animated.parallel([
       Animated.spring(dragY, { toValue: destY, velocity: releaseVelocity, ...SPRING }),
       Animated.spring(dragScale, { toValue: 1, ...SPRING }),

@@ -148,7 +148,7 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
                       {fundamental.koreanName}
                     </Text>
                     {matchedSegment && (
-                      <Text style={[styles.matchLabel, { color: colors.amber }]}>
+                      <Text style={[styles.matchLabel, { color: colors.textSecondary }]}>
                         {matchedSegment}
                       </Text>
                     )}

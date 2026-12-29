@@ -107,8 +107,8 @@ export default function BasicsScreen() {
 
           {/* 기억할 점 (에디토리얼 좌측 앰버 액센트 바) */}
           {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
-            <View style={[styles.tipsBlock, { borderLeftColor: colors.amber }]}>
-              <Text style={[styles.tipsTitle, { color: colors.amber }]}>기억할 점</Text>
+            <View style={[styles.tipsBlock, { borderLeftColor: colors.border }]}>
+              <Text style={[styles.tipsTitle, { color: colors.textSecondary }]}>기억할 점</Text>
               {selectedFundamental.tips.map((tip) => (
                 <Text
                   key={tip}

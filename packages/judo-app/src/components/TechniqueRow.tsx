@@ -3,17 +3,21 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { Technique } from '@/types';
-import { CATEGORY_LABEL, groupOf } from '@/data/techniques';
+import { CATEGORY_LABEL } from '@/data/techniques';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import { guideFor } from '@/data/technique-guides';
+import { usePreferences } from '@/context/PreferencesContext';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
+import { learnedCounts } from '@/lib/training-logs';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { SPACE, groupTint, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 interface TechniqueRowProps {
   technique: Technique;
   href?: Href;
   onPress?: () => void;
+  /** 예전 호출 호환용. 행은 선이 아니라 여백으로 나눈다 (quiet v7) */
   showDivider?: boolean;
   rightElement?: React.ReactNode;
   compact?: boolean;
@@ -23,11 +27,14 @@ interface TechniqueRowProps {
   noteLine?: string;
 }
 
+/**
+ * 기술 한 줄: 사진 · 이름 · 원어와 분류(글자) · 오른쪽에는 배운 횟수(청색) 또는 화살표.
+ * 분류는 색 없이 글자로만 쓴다. 시합 금지 기술은 메타 줄 끝에 빨강 글자로 알린다.
+ */
 export function TechniqueRow({
   technique,
   href,
   onPress,
-  showDivider = true,
   rightElement,
   compact = false,
   hideSummary = false,
@@ -36,8 +43,8 @@ export function TechniqueRow({
   noteLine,
 }: TechniqueRowProps) {
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
-  const tint = groupTint(colors, groupOf(technique.category));
+  const { trainingLogs } = usePreferences();
+  const learned = learnedCounts(trainingLogs).get(technique.id) ?? 0;
   const [imgErr, setImgErr] = useState(false);
 
   useEffect(() => {
@@ -51,10 +58,8 @@ export function TechniqueRow({
     return raw ? hideHanjaInParens(raw) : undefined;
   }, [compact, hideSummary, technique]);
 
-  const thumbW = compact ? 64 : 96;
-  const thumbH = compact ? 40 : 60;
-  const thumbRadius = compact ? 8 : 10;
-  const dividerInset = SPACE.lg + thumbW + SPACE.md;
+  const thumbW = compact ? 64 : 100;
+  const thumbH = compact ? 40 : 64;
 
   const renderThumbBox = () => {
     const inner = (
@@ -62,12 +67,7 @@ export function TechniqueRow({
         collapsable={false}
         style={StyleSheet.flatten([
           styles.thumb,
-          {
-            width: thumbW,
-            height: thumbH,
-            borderRadius: thumbRadius,
-            backgroundColor: tint.bg,
-          },
+          { width: thumbW, height: thumbH, backgroundColor: colors.fill },
         ])}
       >
         {technique.videoId && !imgErr ? (
@@ -78,16 +78,7 @@ export function TechniqueRow({
             onError={() => setImgErr(true)}
           />
         ) : (
-          <Text style={[styles.kanjiFallback, { color: tint.fg }]}>{technique.kanji}</Text>
-        )}
-        {useAppleZoom && href && (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.cardBorder,
-              { borderRadius: thumbRadius, borderColor: colors.border },
-            ]}
-          />
+          <Text style={[styles.kanjiFallback, { color: colors.t2 }]}>{technique.kanji}</Text>
         )}
       </View>
     );
@@ -98,64 +89,67 @@ export function TechniqueRow({
     return inner;
   };
 
+  const metaParts = [
+    technique.jp,
+    CATEGORY_LABEL[technique.category],
+    !hideSummary && technique.isCore ? '입문' : null,
+    extraMeta ?? null,
+  ].filter((x): x is string => Boolean(x));
+
+  const right =
+    rightElement ??
+    (learned > 0 ? (
+      <Text style={[styles.learned, { color: colors.blueText }]} maxFontSizeMultiplier={1.4}>
+        {`${learned}번 배움`}
+      </Text>
+    ) : (
+      <Ionicons
+        name="chevron-forward"
+        size={18}
+        color={colors.t2}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
+    ));
+
   const renderContent = (pressed: boolean) => (
-    <View style={{ backgroundColor: canvas }}>
-      <View
-        style={StyleSheet.flatten([
-          styles.row,
-          {
-            backgroundColor: pressed ? colors.surfaceSecondary : canvas,
-          },
-        ])}
-      >
-        {renderThumbBox()}
+    <View style={[styles.row, compact ? styles.rowCompact : null, { opacity: pressed ? 0.6 : 1 }]}>
+      {renderThumbBox()}
 
-        <View style={styles.content}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-              {technique.ko}
-            </Text>
-            {technique.isForbidden && (
-              <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
-                <Text
-                  style={[styles.badgeText, { color: colors.danger }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  금지
-                </Text>
-              </View>
-            )}
-          </View>
-          <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
-            {technique.jp} · {CATEGORY_LABEL[technique.category]}
-            {!hideSummary && technique.isCore ? ' · 입문' : ''}
-            {extraMeta ? ` · ${extraMeta}` : ''}
+      <View style={styles.content}>
+        <Text
+          style={[styles.title, { color: colors.ink }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
+        >
+          {technique.ko}
+        </Text>
+        <Text style={[styles.meta, { color: colors.t2 }]} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+          {metaParts.join(' · ')}
+          {technique.isForbidden ? (
+            <Text style={{ color: colors.red }}>{' · 시합 금지'}</Text>
+          ) : null}
+        </Text>
+        {(noteLine ?? summary) && (
+          <Text style={[styles.meta, { color: colors.t2 }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {noteLine ?? summary}
           </Text>
-          {(noteLine ?? summary) && (
-            <Text style={[styles.summary, { color: colors.textTertiary }]} numberOfLines={1}>
-              {noteLine ?? summary}
-            </Text>
-          )}
-        </View>
-
-        {rightElement ?? <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />}
+        )}
       </View>
-      {showDivider && (
-        <View
-          style={[
-            styles.divider,
-            { backgroundColor: colors.border, marginLeft: dividerInset },
-          ]}
-        />
-      )}
+
+      {right}
     </View>
   );
 
-  const handlePress = () => {
-    onPress?.();
-  };
-
-  const a11yLabel = `${technique.ko}, ${technique.jp}, ${CATEGORY_LABEL[technique.category]}`;
+  const a11yLabel = [
+    technique.ko,
+    technique.jp,
+    CATEGORY_LABEL[technique.category],
+    technique.isForbidden ? '시합 금지' : null,
+    learned > 0 && !rightElement ? `${learned}번 배움` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   if (href) {
     return (
@@ -165,7 +159,7 @@ export function TechniqueRow({
           accessibilityLabel={a11yLabel}
           style={styles.rowPressable}
           pressRetentionOffset={PRESS_RETENTION_OFFSET}
-          onPress={handlePress}
+          onPress={() => onPress?.()}
         >
           {({ pressed }) => renderContent(pressed)}
         </Pressable>
@@ -179,7 +173,7 @@ export function TechniqueRow({
       accessibilityLabel={a11yLabel}
       style={styles.rowPressable}
       pressRetentionOffset={PRESS_RETENTION_OFFSET}
-      onPress={handlePress}
+      onPress={() => onPress?.()}
     >
       {({ pressed }) => renderContent(pressed)}
     </Pressable>
@@ -193,11 +187,17 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: 11,
+    minHeight: 82,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.lg,
+  },
+  rowCompact: {
+    minHeight: 56,
     gap: SPACE.md,
   },
   thumb: {
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
@@ -206,49 +206,24 @@ const styles = StyleSheet.create({
   thumbCrop: {
     transform: [{ scale: 1.28 }],
   },
-  cardBorder: {
-    ...StyleSheet.absoluteFill,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-  },
   kanjiFallback: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '700',
   },
   content: {
     flex: 1,
     gap: 2,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   title: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.25,
-    flexShrink: 1,
-  },
-  badge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderCurve: 'continuous',
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   meta: {
-    fontSize: 13,
+    ...TYPE.small,
   },
-  summary: {
-    fontSize: 12,
-    marginTop: 1,
+  learned: {
+    ...TYPE.small,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });

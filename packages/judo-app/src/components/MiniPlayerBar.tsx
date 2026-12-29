@@ -3,7 +3,6 @@ import { Animated, PanResponder, StyleSheet } from 'react-native';
 import { usePathname } from 'expo-router';
 import { GlassView } from 'expo-glass-effect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { MiniPlayerRow } from '@/components/MiniPlayerRow';
 import { byId } from '@/data/techniques';
 import { useNowPlaying, type NowPlayingSession } from '@/context/PreferencesContext';
@@ -11,7 +10,7 @@ import { GLASS_INK, LIQUID_GLASS, useReduceTransparency } from '@/lib/liquid-gla
 import { useMiniPlayer } from '@/lib/use-mini-player';
 import { BOTTOM_BAR_SIDE, MINI_PLAYER_HEIGHT, miniPlayerTabBottom } from '@/lib/tab-bar';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
-import { EASE_OUT } from '@/lib/use-press-scale';
+import { EASE_OUT, EXIT_MS, SETTLE, releaseVelocity } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useThemeColors } from '@/theme/colors';
 
@@ -21,10 +20,9 @@ const SUB_SCREEN_BOTTOM_CLEARANCE = 12;
 /** 아래로 이만큼 끌거나 이 속도(pt/ms) 이상으로 튕기면 닫는다 */
 const DISMISS_DISTANCE = 28;
 const DISMISS_VELOCITY = 0.3;
-const EXIT_MS = 160;
 const EXIT_EASING = EASE_OUT;
-/** 임계 감쇠(ζ ≈ 0.97): 오버슈트 없이 붙고 중간에 다시 잡아도 끊기지 않는다 */
-const SPRING = { stiffness: 380, damping: 38, mass: 1, useNativeDriver: true } as const;
+/** 임계 감쇠 SETTLE: 오버슈트 없이 붙고 중간에 다시 잡아도 끊기지 않는다 */
+const SPRING = { ...SETTLE, useNativeDriver: true } as const;
 
 /** 하단 탭 막대(GlassTabBar)가 보이는 세 탭 (도감 · 기록 · 검색) */
 const TAB_PATHS = new Set(['/', '/log', '/search']);
@@ -173,24 +171,40 @@ export function MiniPlayerBar() {
       },
       onPanResponderRelease: (_e, g) => {
         const total = dragStartRef.current + g.dy;
-        if (total >= DISMISS_DISTANCE || g.vy > DISMISS_VELOCITY) {
+        // 위로 당겼다가 아래로 튕겨 돌려놓는 것은 닫기가 아니다: 아래로 조금이라도 내려와 있어야 한다
+        if (total >= DISMISS_DISTANCE || (total > 4 && g.vy > DISMISS_VELOCITY)) {
           swipedOutRef.current = true;
-          void Haptics.selectionAsync();
           const { reducedMotion: rm, dismissNowPlaying: dismiss, setGlassOn: setGlass } =
             gestureRef.current;
           setGlass(false);
-          const timing = { duration: EXIT_MS, easing: EXIT_EASING, useNativeDriver: true };
           // 손가락이 끌고 간 방향 그대로 계속 내려간다. 48pt보다 더 끌었어도 위로 되돌아오지 않는다.
           const exitY = Math.max(MINI_PLAYER_HEIGHT, total + 36);
+          // 빠르게 튕겼으면 손가락 속도 그대로 빠져나간다 (갑자기 느려지지 않게)
+          const speed = Math.max(0, releaseVelocity(g.vy));
+          const dist = Math.max(1, exitY - total);
+          const exitDuration =
+            !rm && speed > 250 ? Math.max(75, Math.min(EXIT_MS, Math.round((dist / speed) * 1000))) : EXIT_MS;
+          const timing = { duration: exitDuration, easing: EXIT_EASING, useNativeDriver: true };
           Animated.parallel([
             ...(rm ? [] : [Animated.timing(dragY, { toValue: exitY, ...timing })]),
             Animated.timing(swipeFade, { toValue: 0, ...timing }),
           ]).start(() => dismiss());
           return;
         }
-        Animated.spring(dragY, { toValue: 0, velocity: g.vy, ...SPRING }).start();
+        if (gestureRef.current.reducedMotion) {
+          dragY.stopAnimation();
+          dragY.setValue(0);
+          return;
+        }
+        // PanResponder vy는 pt/ms, spring velocity는 pt/s
+        Animated.spring(dragY, { toValue: 0, velocity: releaseVelocity(g.vy), ...SPRING }).start();
       },
       onPanResponderTerminate: () => {
+        if (gestureRef.current.reducedMotion) {
+          dragY.stopAnimation();
+          dragY.setValue(0);
+          return;
+        }
         Animated.spring(dragY, { toValue: 0, ...SPRING }).start();
       },
     }),

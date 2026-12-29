@@ -28,11 +28,13 @@ export function GlossedText({ text, style, numberOfLines, disableLinks = false }
             key={`${seg.term.id}-${idx}`}
             accessibilityRole="link"
             accessibilityHint="용어 풀이 보기"
+            // iOS CoreText의 점선 밑줄은 한글 받침을 굵은 점으로 관통하므로 쓰지 않는다.
+            // 대신 가는 실선(line 색 헤어라인): 고른 내용 탭의 2pt 먹색 밑줄과 굵기 · 색으로 구분된다.
             style={{
-              color: colors.accent,
-              textDecorationLine: 'underline',
-              textDecorationColor: colors.amber,
+              color: colors.ink,
               fontWeight: '600',
+              textDecorationLine: 'underline',
+              textDecorationColor: colors.line,
             }}
             onPress={() => router.push(`/term/${seg.term.id}`)}
           >

@@ -10,6 +10,7 @@ import {
 import { PRESS_RETENTION_OFFSET, usePressScale } from '@/lib/use-press-scale';
 
 interface ScalePressableProps extends Omit<PressableProps, 'style' | 'children'> {
+  /** 무시한다: 누름 크기는 motion.ts의 PRESS.scale 하나로 통일했다 (예전 호출 호환용) */
   scaleTo?: number;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -21,7 +22,7 @@ interface ScalePressableProps extends Omit<PressableProps, 'style' | 'children'>
  * 주의: <Link asChild> 또는 <Link.AppleZoom> 직계 자식에는 사용하지 않는다.
  */
 export function ScalePressable({
-  scaleTo = 0.97,
+  scaleTo: _ignoredScaleTo,
   style,
   contentStyle,
   disabled,
@@ -36,7 +37,7 @@ export function ScalePressable({
     reducedMotion,
     onPressIn: scaleIn,
     onPressOut: scaleOut,
-  } = usePressScale(scaleTo);
+  } = usePressScale();
 
   const handlePressIn = (e: GestureResponderEvent) => {
     if (!disabled) scaleIn();

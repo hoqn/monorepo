@@ -47,9 +47,11 @@ import {
 } from '@/data/video-scenes';
 import { usePreferences } from '@/context/PreferencesContext';
 import { ScalePressable } from '@/components/ScalePressable';
-import { EASE_OUT, PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { EASE_OUT, PRESS, SETTLE } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { LIGHT_COLORS, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { DISABLED_OPACITY, LIGHT_COLORS, PAGE_MARGIN, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 // react-native-webview v14의 generic index.d.ts가 RN 0.88 타입과 충돌해 명시적 컴포넌트 타입으로 사용한다.
 const TypedWebView = WebView as unknown as React.ComponentType<
@@ -461,7 +463,6 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       ref,
       () => ({
         jumpTo: (seconds: number, options?: { pause?: boolean }) => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           performJump(seconds, options?.pause ?? false);
         },
       }),
@@ -592,7 +593,6 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     );
 
     const togglePlay = useCallback(() => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (playing) {
         cancelResumeRecovery();
         setRepeating(false);
@@ -614,14 +614,12 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     );
 
     const toggleHalfSpeed = useCallback(() => {
-      void Haptics.selectionAsync();
       setRepeating(false);
       updateVideoPrefs({ halfSpeed: !videoPrefs.halfSpeed });
     }, [updateVideoPrefs, videoPrefs.halfSpeed]);
 
     const toggleRepeat = useCallback(() => {
       if (!repeatRange) return;
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (repeating) {
         setRepeating(false);
       } else {
@@ -636,12 +634,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     }, [cancelResumeRecovery, repeatRange, repeating, runCmd]);
 
     const toggleMute = useCallback(() => {
-      void Haptics.selectionAsync();
       updateVideoPrefs({ muted: !videoPrefs.muted });
     }, [updateVideoPrefs, videoPrefs.muted]);
 
     const handleRetry = useCallback(() => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setRetryNonce((prev) => prev + 1);
     }, []);
 
@@ -683,18 +679,12 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         }
         thumbScale.stopAnimation();
         if (springRelease) {
-          Animated.spring(thumbScale, {
-            toValue,
-            stiffness: 420,
-            damping: 41,
-            mass: 1,
-            useNativeDriver: true,
-          }).start();
+          Animated.spring(thumbScale, { toValue, ...SETTLE, useNativeDriver: true }).start();
           return;
         }
         Animated.timing(thumbScale, {
           toValue,
-          duration: 90,
+          duration: PRESS.durationMs,
           easing: EASE_OUT,
           useNativeDriver: true,
         }).start();
@@ -727,7 +717,6 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         setScrubTime(target);
         setCurrentTime(target);
         animateThumb(1.3, false);
-        void Haptics.selectionAsync();
         commitScrubSeek(target);
       },
       [animateThumb, barWidth, cancelResumeRecovery, commitScrubSeek, duration, scrubTargetFromEvent],
@@ -833,14 +822,8 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       <View
         style={[
           styles.wrapper,
-          { backgroundColor: colors.surface, borderBottomColor: colors.border },
-          rounded && {
-            borderRadius: RADIUS.lg,
-            overflow: 'hidden',
-            borderBottomWidth: 0,
-            borderWidth: 1,
-            borderColor: colors.border,
-          },
+          { backgroundColor: colors.bg },
+          rounded && { borderRadius: RADIUS.photo, overflow: 'hidden' },
         ]}
       >
         {errorCode !== null && collapsedError ? (
@@ -989,14 +972,14 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         </View>
         )}
 
-        {/* 영상 밖 상태 줄 (장면 이름 · 라벨) */}
+        {/* 영상 밖 상태 줄 (장면 이름 · 라벨). 영상 위에는 아무것도 얹지 않는다 */}
         {(activeScene || badgeLabel) && (
           <View style={styles.statusRow}>
             {activeScene ? (
               <Text
-                style={[styles.statusText, { color: colors.textSecondary }]}
+                style={[styles.statusText, { color: colors.t2 }]}
                 numberOfLines={1}
-                maxFontSizeMultiplier={1.25}
+                maxFontSizeMultiplier={1.4}
               >
                 현재 장면 · {markDisplayLabel(activeScene.label)}
               </Text>
@@ -1004,27 +987,22 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               <View />
             )}
             {badgeLabel && (
-              <View style={[styles.statusPill, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text
-                  style={[styles.statusPillText, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  {badgeLabel}
-                </Text>
-              </View>
+              <Text
+                style={[styles.statusText, styles.statusBadge, { color: colors.t2 }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.4}
+              >
+                {badgeLabel}
+              </Text>
             )}
           </View>
         )}
 
-        {/* 커스텀 시크바 */}
+        {/* 시크바: 3pt 선 + 먹색 진행, 위쪽 눈금 = 장면, 선 위 점 = 단계 */}
         <View style={styles.scrubRow}>
           <Text
-            style={[
-              styles.timeText,
-              { color: isScrubbing ? colors.accent : colors.textSecondary },
-            ]}
-            maxFontSizeMultiplier={1.15}
+            style={[styles.timeText, { color: isScrubbing ? colors.ink : colors.t2 }]}
+            maxFontSizeMultiplier={1.3}
           >
             {formatVideoTime(displayTime)}
           </Text>
@@ -1046,7 +1024,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               { name: 'decrement', label: '5초 뒤로' },
             ]}
             onAccessibilityAction={handleSeekbarAccessibilityAction}
-            hitSlop={{ top: 10, bottom: 10 }}
+            hitSlop={{ top: 6, bottom: 6 }}
             style={styles.barTouch}
             onLayout={handleBarLayout}
             onStartShouldSetResponder={() => true}
@@ -1057,14 +1035,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             onResponderRelease={handleScrubRelease}
             onResponderTerminate={handleScrubRelease}
           >
-            <View style={[styles.barTrack, { backgroundColor: colors.surfaceSecondary }]}>
+            <View style={[styles.barTrack, { backgroundColor: colors.line }]}>
               <View
                 style={[
                   styles.barFill,
-                  {
-                    backgroundColor: repeating ? colors.amber : colors.accent,
-                    width: `${progressRatio * 100}%`,
-                  },
+                  { backgroundColor: colors.ink, width: `${progressRatio * 100}%` },
                 ]}
               />
               {duration > 0 &&
@@ -1075,7 +1050,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                       styles.sceneTick,
                       {
                         left: `${Math.min(99, (m.at / duration) * 100)}%`,
-                        backgroundColor: colors.textTertiary,
+                        backgroundColor: colors.t2,
                       },
                     ]}
                   />
@@ -1088,8 +1063,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                       styles.stepDot,
                       {
                         left: `${Math.min(98, (m.at / duration) * 100)}%`,
-                        backgroundColor: colors.amber,
-                        borderColor: colors.surface,
+                        backgroundColor: colors.ink,
                       },
                     ]}
                   />
@@ -1101,8 +1075,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                     styles.scrubThumb,
                     {
                       left: `${progressRatio * 100}%`,
-                      backgroundColor: repeating ? colors.amber : colors.accent,
-                      borderColor: colors.surface,
+                      backgroundColor: colors.ink,
                       transform: [{ scale: thumbScale }],
                     },
                   ]}
@@ -1111,153 +1084,109 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
             </View>
           </View>
           <Text
-            style={[styles.timeText, { color: colors.textSecondary, textAlign: 'right' }]}
-            maxFontSizeMultiplier={1.15}
+            style={[styles.timeText, { color: colors.t2, textAlign: 'right' }]}
+            maxFontSizeMultiplier={1.3}
           >
             {duration > 0 ? formatVideoTime(duration) : '--:--'}
           </Text>
         </View>
 
-        {/* 엄지 컨트롤 줄 */}
+        {/* 조작 줄: 같은 너비의 칸, 높이 48. 켜진 토글은 채움 알약 */}
         <View style={styles.controlsRow}>
-          <View style={styles.controlsGroup}>
+          <View style={[styles.ctrlCol, styles.ctrlColFirst]}>
             <ScalePressable
-              scaleTo={0.92}
               accessibilityRole="button"
               accessibilityLabel={playing ? '일시정지' : '재생'}
               accessibilityState={{ disabled: !ready }}
-              hitSlop={4}
               onPress={togglePlay}
               contentStyle={[
-                styles.ctrlBtnPrimary,
-                { backgroundColor: colors.accent, opacity: ready ? 1 : 0.5 },
-              ]}
-            >
-              <Ionicons name={playing ? 'pause' : 'play'} size={20} color={colors.onAccent} />
-            </ScalePressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="0.2초 뒤로"
-              hitSlop={4}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={() => handleStepFrame(-FRAME_STEP_SECONDS)}
-              style={({ pressed }) => [
-                styles.ctrlBtn,
-                { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Text
-                style={[styles.ctrlBtnText, { color: colors.text }]}
-                maxFontSizeMultiplier={1.15}
-              >
-                −0.2
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="0.2초 앞으로"
-              hitSlop={4}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={() => handleStepFrame(FRAME_STEP_SECONDS)}
-              style={({ pressed }) => [
-                styles.ctrlBtn,
-                { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <Text
-                style={[styles.ctrlBtnText, { color: colors.text }]}
-                maxFontSizeMultiplier={1.15}
-              >
-                +0.2
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={videoPrefs.halfSpeed ? '0.5배속 끄기' : '0.5배속 켜기'}
-              accessibilityState={{ selected: videoPrefs.halfSpeed && !repeating }}
-              hitSlop={4}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={toggleHalfSpeed}
-              style={({ pressed }) => [
-                styles.ctrlBtn,
-                {
-                  backgroundColor:
-                    videoPrefs.halfSpeed && !repeating
-                      ? colors.accentSoft
-                      : colors.surfaceSecondary,
-                  borderColor: videoPrefs.halfSpeed && !repeating ? colors.accent : 'transparent',
-                  borderWidth: 1,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ctrlBtnText,
-                  { color: videoPrefs.halfSpeed && !repeating ? colors.accent : colors.text },
-                ]}
-                maxFontSizeMultiplier={1.15}
-              >
-                0.5x
-              </Text>
-            </Pressable>
-
-            {repeatRange && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="짓기에서 걸기까지 반복"
-                accessibilityState={{ selected: repeating }}
-                hitSlop={4}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                onPress={toggleRepeat}
-                style={({ pressed }) => [
-                  styles.ctrlBtnWide,
-                  {
-                    backgroundColor: repeating ? colors.amberSoft : colors.surfaceSecondary,
-                    borderColor: repeating ? colors.amber : 'transparent',
-                    borderWidth: 1,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="repeat" size={14} color={repeating ? colors.amber : colors.text} />
-                <Text
-                  style={[styles.ctrlBtnText, { color: repeating ? colors.amber : colors.text }]}
-                  maxFontSizeMultiplier={1.15}
-                >
-                  반복
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          <View style={styles.controlsGroup}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={videoPrefs.muted ? '소리 켜기' : '음소거'}
-              accessibilityState={{ selected: videoPrefs.muted }}
-              hitSlop={4}
-              pressRetentionOffset={PRESS_RETENTION_OFFSET}
-              onPress={toggleMute}
-              style={({ pressed }) => [
-                styles.ctrlIconBtn,
-                { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 },
+                styles.playBtn,
+                { backgroundColor: colors.ink, opacity: ready ? 1 : DISABLED_OPACITY },
               ]}
             >
               <Ionicons
-                name={videoPrefs.muted ? 'volume-mute-outline' : 'volume-high-outline'}
-                size={19}
-                color={videoPrefs.muted ? colors.textSecondary : colors.accent}
+                name={playing ? 'pause' : 'play'}
+                size={22}
+                color={colors.bg}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
               />
-            </Pressable>
-
+            </ScalePressable>
           </View>
+
+          <ControlCell label="0.2초 뒤로" onPress={() => handleStepFrame(-FRAME_STEP_SECONDS)}>
+            <Text
+              style={[styles.ctrlText, { color: colors.ink }]}
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              −0.2
+            </Text>
+          </ControlCell>
+
+          <ControlCell label="0.2초 앞으로" onPress={() => handleStepFrame(FRAME_STEP_SECONDS)}>
+            <Text
+              style={[styles.ctrlText, { color: colors.ink }]}
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              +0.2
+            </Text>
+          </ControlCell>
+
+          <ControlCell
+            label={videoPrefs.halfSpeed ? '0.5배속 끄기' : '0.5배속 켜기'}
+            selected={videoPrefs.halfSpeed && !repeating}
+            onPress={toggleHalfSpeed}
+          >
+            <Text
+              style={[styles.ctrlText, { color: videoPrefs.halfSpeed && !repeating ? colors.bg : colors.ink }]}
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              0.5x
+            </Text>
+          </ControlCell>
+
+          {repeatRange && (
+            <ControlCell
+              label="짓기에서 걸기까지 반복"
+              selected={repeating}
+              onPress={toggleRepeat}
+            >
+              <Ionicons
+                name="repeat"
+                size={22}
+                color={repeating ? colors.bg : colors.ink}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            </ControlCell>
+          )}
+
+          <ControlCell
+            label={videoPrefs.muted ? '소리 켜기' : '음소거'}
+            selected={videoPrefs.muted}
+            showSelectedFill={false}
+            onPress={toggleMute}
+          >
+            <Ionicons
+              name={videoPrefs.muted ? 'volume-mute-outline' : 'volume-high-outline'}
+              size={22}
+              color={videoPrefs.muted ? colors.t2 : colors.ink}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+          </ControlCell>
         </View>
 
-        {/* 단계 · 장면 바로가기 칩 줄 */}
+        {/* 바로 가기 줄: 점은 단계, 눈금은 장면 */}
         {shortcuts.length > 0 && (
           <ScrollView
             horizontal
@@ -1273,53 +1202,32 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                 <Pressable
                   key={`${m.kind}-${m.at}-${m.label}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${label}, ${timeLabel}로 이동`}
+                  accessibilityLabel={`${isStep ? '단계' : '장면'} ${label}, ${timeLabel}로 이동`}
                   accessibilityState={{ selected: isNear }}
                   pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    performJump(m.at, false);
-                  }}
-                  style={({ pressed }) => [
-                    styles.shortcutChip,
-                    {
-                      backgroundColor: isNear
-                        ? isStep
-                          ? colors.amberSoft
-                          : colors.accentSoft
-                        : colors.surfaceSecondary,
-                      borderColor: isNear ? (isStep ? colors.amber : colors.accent) : 'transparent',
-                      borderWidth: 1,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
+                  onPress={() => performJump(m.at, false)}
+                  style={({ pressed }) => [styles.shortcut, { opacity: pressed ? 0.6 : 1 }]}
                 >
-                  <Ionicons
-                    name={isStep ? 'locate-outline' : 'play-skip-forward-outline'}
-                    size={13}
-                    color={isStep ? colors.amber : colors.accent}
+                  <View
+                    style={[
+                      isStep ? styles.shortcutDot : styles.shortcutTick,
+                      { backgroundColor: isStep ? colors.ink : colors.t2 },
+                    ]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
                   />
                   <Text
-                    style={[
-                      styles.shortcutText,
-                      { color: isNear ? (isStep ? colors.amber : colors.accent) : colors.text },
-                    ]}
-                    maxFontSizeMultiplier={1.25}
+                    style={[styles.shortcutText, { color: colors.ink }]}
+                    maxFontSizeMultiplier={1.4}
                   >
                     {label}
                   </Text>
                   <Text
                     style={[
                       styles.shortcutTime,
-                      {
-                        color: isNear
-                          ? isStep
-                            ? colors.amber
-                            : colors.accent
-                          : colors.textTertiary,
-                      },
+                      { color: isNear ? colors.ink : colors.t2 },
                     ]}
-                    maxFontSizeMultiplier={1.15}
+                    maxFontSizeMultiplier={1.4}
                   >
                     {timeLabel}
                   </Text>
@@ -1333,9 +1241,42 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
   },
 );
 
+/** 조작 줄의 한 칸: 칸 전체(높이 48)가 누르는 곳. 켜진 토글은 채움 알약을 깐다 */
+function ControlCell({
+  label,
+  selected,
+  showSelectedFill = true,
+  onPress,
+  children,
+}: {
+  label: string;
+  selected?: boolean;
+  showSelectedFill?: boolean;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  const colors = useThemeColors();
+  const filled = Boolean(selected && showSelectedFill);
+  return (
+    <ScalePressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      onPress={onPress}
+      style={styles.ctrlCol}
+      contentStyle={styles.ctrlCell}
+    >
+      {/* 켜진 토글은 먹색 알약 (안의 글자 · 아이콘은 부르는 쪽에서 bg 색으로) */}
+      <View style={[styles.ctrlPill, filled ? { backgroundColor: colors.ink } : null]}>
+        {children}
+      </View>
+    </ScalePressable>
+  );
+}
+
 const styles = StyleSheet.create({
   wrapper: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: SPACE.xs,
   },
   webview: {
     flex: 1,
@@ -1350,15 +1291,14 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     color: ERROR_SCRIM_FG,
-    fontSize: 15,
+    ...TYPE.body,
     fontWeight: '700',
     marginTop: 4,
   },
   errorSub: {
     color: ERROR_SCRIM_FG,
     opacity: 0.88,
-    fontSize: 13,
-    lineHeight: 18,
+    ...TYPE.small,
     textAlign: 'center',
   },
   errorActions: {
@@ -1378,7 +1318,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   openYtBtnText: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
   },
   collapseLink: {
@@ -1390,9 +1330,8 @@ const styles = StyleSheet.create({
   collapseLinkText: {
     color: ERROR_SCRIM_FG,
     opacity: 0.88,
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
-    textDecorationLine: 'underline',
   },
   offlineBar: {
     minHeight: 52,
@@ -1400,7 +1339,7 @@ const styles = StyleSheet.create({
     marginVertical: SPACE.sm,
     paddingLeft: SPACE.md,
     paddingRight: SPACE.sm,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
@@ -1408,7 +1347,7 @@ const styles = StyleSheet.create({
   },
   offlineBarText: {
     flex: 1,
-    fontSize: 14,
+    ...TYPE.small,
     fontWeight: '600',
   },
   offlineRetryPill: {
@@ -1422,150 +1361,130 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
-    paddingTop: 4,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.sm,
     gap: SPACE.sm,
   },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...TYPE.cap,
   },
-  statusPill: {
+  statusBadge: {
     flexShrink: 1,
     maxWidth: '60%',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
-  },
-  statusPillText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   scrubRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACE.lg,
-    paddingTop: 2,
-    gap: SPACE.sm,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.sm,
+    gap: SPACE.md,
   },
   timeText: {
-    width: 44,
-    fontSize: 11,
-    fontWeight: '600',
+    ...TYPE.cap,
+    minWidth: 46,
     fontVariant: ['tabular-nums'],
   },
   barTouch: {
     flex: 1,
-    height: 24,
+    height: 32,
     justifyContent: 'center',
   },
   barTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 3,
+    borderRadius: 1.5,
     position: 'relative',
     justifyContent: 'center',
   },
   barFill: {
-    height: 4,
-    borderRadius: 2,
+    height: 3,
+    borderRadius: 1.5,
   },
   sceneTick: {
     position: 'absolute',
-    width: 2,
-    height: 8,
-    borderRadius: 1,
-    marginLeft: -1,
+    top: -10,
+    width: 1.5,
+    height: 7,
+    marginLeft: -0.75,
   },
   stepDot: {
     position: 'absolute',
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    marginLeft: -4.5,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginLeft: -3.5,
   },
   scrubThumb: {
     position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    marginLeft: -6,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    marginLeft: -7,
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 6,
-    gap: 6,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.xs,
   },
-  controlsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  ctrlCol: {
+    flex: 1,
+    height: 48,
   },
-  ctrlBtnPrimary: {
-    width: 44,
-    minHeight: 40,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  ctrlColFirst: {
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  ctrlCell: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctrlBtn: {
-    minWidth: 46,
-    minHeight: 40,
-    paddingHorizontal: 6,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  ctrlPill: {
+    minWidth: 44,
+    maxWidth: '100%',
+    minHeight: 32,
+    paddingHorizontal: SPACE.xs + 2,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctrlBtnWide: {
-    minHeight: 40,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  ctrlIconBtn: {
-    width: 44,
-    minHeight: 40,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  playBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctrlBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+  ctrlText: {
+    ...TYPE.body,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   shortcutRow: {
-    paddingHorizontal: SPACE.lg,
-    paddingTop: 0,
-    paddingBottom: 6,
-    gap: SPACE.sm,
+    paddingHorizontal: PAGE_MARGIN,
+    gap: SPACE.xl,
   },
-  shortcutChip: {
+  shortcut: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    height: 32,
-    borderRadius: RADIUS.pill,
+    gap: 6,
+    minHeight: 44,
+  },
+  shortcutDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  shortcutTick: {
+    width: 1.5,
+    height: 10,
   },
   shortcutText: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
   },
   shortcutTime: {
-    fontSize: 11,
-    fontWeight: '500',
+    ...TYPE.small,
     fontVariant: ['tabular-nums'],
   },
 });

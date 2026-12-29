@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { clearFirstRecordFill, markFirstRecord } from '@/lib/practice-fill';
 import {
   DEFAULT_PREFS,
   MAX_PLAYLISTS,
@@ -367,6 +368,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const saveTrainingLog = useCallback(
     (dateKey: string, techniqueIds: string[], fundamentalIds: string[] = []) => {
+      // 그날의 첫 기록이면 기록 탭으로 돌아왔을 때 그 칸만 한 번 물들인다 (저장 데이터는 그대로).
+      if (!Object.prototype.hasOwnProperty.call(prefsRef.current.trainingLogs, dateKey)) {
+        markFirstRecord(dateKey);
+      }
       commitLogOp({ type: 'upsert', date: dateKey, techniqueIds, fundamentalIds, at: Date.now() });
     },
     [commitLogOp],
@@ -392,12 +397,14 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const deleteTrainingLog = useCallback(
     (dateKey: string) => {
+      clearFirstRecordFill(dateKey);
       commitLogOp({ type: 'delete', date: dateKey });
     },
     [commitLogOp],
   );
 
   const clearTrainingLogs = useCallback(() => {
+    clearFirstRecordFill();
     if (!hydratedRef.current) {
       pendingRef.current.dirty = true;
       pendingRef.current.clearedLogs = true;

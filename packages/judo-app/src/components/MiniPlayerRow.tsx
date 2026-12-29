@@ -5,6 +5,8 @@ import { ScalePressable } from '@/components/ScalePressable';
 import { youtubeThumbnailUrl } from '@/data/video-scenes';
 import type { MiniPlayerInk } from '@/lib/liquid-glass';
 import type { MiniPlayerModel } from '@/lib/use-mini-player';
+import { RADIUS } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 interface MiniPlayerRowProps {
   model: MiniPlayerModel;
@@ -44,7 +46,6 @@ export function MiniPlayerRow({
   return (
     <View style={styles.row}>
       <ScalePressable
-        scaleTo={0.985}
         accessibilityRole="button"
         accessibilityLabel={`${technique.ko} 이어서 보기, ${subtitle}`}
         accessibilityHint={swipeToDismiss ? '아래로 밀면 닫혀요' : undefined}
@@ -86,7 +87,6 @@ export function MiniPlayerRow({
 
       <View style={styles.controls}>
         <ScalePressable
-          scaleTo={0.88}
           accessibilityRole="button"
           accessibilityLabel={`${technique.ko} 이어서 재생`}
           hitSlop={6}
@@ -97,7 +97,6 @@ export function MiniPlayerRow({
         </ScalePressable>
         {nextTechnique && (
           <ScalePressable
-            scaleTo={0.88}
             accessibilityRole="button"
             accessibilityLabel="다음 연결 기술"
             accessibilityHint={nextTechnique.ko}
@@ -114,14 +113,13 @@ export function MiniPlayerRow({
           </ScalePressable>
         )}
         <ScalePressable
-          scaleTo={0.88}
           accessibilityRole="button"
           accessibilityLabel="미니 플레이어 닫기"
           hitSlop={6}
           onPress={guard(model.dismiss)}
           style={styles.iconBtn}
         >
-          <Ionicons name="close" size={20} color={ink.textTertiary} {...HIDDEN_FROM_A11Y} />
+          <Ionicons name="close" size={20} color={ink.textSecondary} {...HIDDEN_FROM_A11Y} />
         </ScalePressable>
       </View>
     </View>
@@ -148,9 +146,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   thumb: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
@@ -160,7 +158,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.45 }],
   },
   thumbKanji: {
-    fontSize: 12,
+    ...TYPE.cap,
     fontWeight: '700',
   },
   textCol: {
@@ -168,13 +166,13 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   title: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    lineHeight: 22,
+    fontWeight: '600',
   },
   subtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    ...TYPE.small,
+    lineHeight: 18,
     fontVariant: ['tabular-nums'],
   },
   controls: {
@@ -182,7 +180,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   iconBtn: {
-    minWidth: 38,
+    minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',

@@ -434,3 +434,22 @@ export function latestLoggedDateInMonth(
   }
   return latest;
 }
+
+const learnedCountCache = new WeakMap<Record<string, TrainingLog>, Map<string, number>>();
+
+/**
+ * 기술마다 배운 날 수. 목록의 「N번 배움」용으로, 같은 기록 객체에는 한 번만 센다.
+ */
+export function learnedCounts(logs: Record<string, TrainingLog>): Map<string, number> {
+  const cached = learnedCountCache.get(logs);
+  if (cached) return cached;
+  const counts = new Map<string, number>();
+  for (const key of Object.keys(logs)) {
+    if (!isValidDateKey(key)) continue;
+    const log = logs[key];
+    if (!log || !Array.isArray(log.techniqueIds)) continue;
+    for (const id of new Set(log.techniqueIds)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  learnedCountCache.set(logs, counts);
+  return counts;
+}

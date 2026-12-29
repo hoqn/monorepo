@@ -13,7 +13,7 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { TECHNIQUES, byId, groupOf } from '@/data/techniques';
+import { TECHNIQUES, byId } from '@/data/techniques';
 import { usePreferences } from '@/context/PreferencesContext';
 import { ScalePressable } from '@/components/ScalePressable';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
@@ -26,7 +26,7 @@ import {
   isValidDateKey,
   toDateKey,
 } from '@/lib/training-logs';
-import { RADIUS, SPACE, useThemeColors, type ThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import type { Technique } from '@/types';
 
 const QUICK_PICK_MAX = 8;
@@ -37,10 +37,6 @@ const HIDDEN_FROM_A11Y = {
   accessibilityElementsHidden: true,
   importantForAccessibility: 'no-hide-descendants',
 } as const;
-
-function techniqueDot(colors: ThemeColors, technique: Technique): string {
-  return groupOf(technique.category) === '메치기' ? colors.throwTint : colors.grappleTint;
-}
 
 /**
  * 그날 도장 기록 모달 (presentation: 'modal', 네이티브 헤더 `취소` · 날짜 · `저장`).
@@ -173,7 +169,6 @@ export default function LogDayScreen() {
             { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
           ]}
         >
-          <View style={[styles.dot, { backgroundColor: techniqueDot(colors, item) }]} />
           <Text
             style={[styles.rowName, { color: colors.text }]}
             numberOfLines={1}
@@ -193,7 +188,7 @@ export default function LogDayScreen() {
     [techIds, toggleTech, colors, canvas],
   );
 
-  const pill = (key: string, label: string, on: boolean, onPress: () => void, dotColor: string) => (
+  const pill = (key: string, label: string, on: boolean, onPress: () => void) => (
     <ScalePressable
       key={key}
       scaleTo={0.95}
@@ -207,7 +202,6 @@ export default function LogDayScreen() {
         { backgroundColor: on ? colors.accent : colors.surfaceSecondary },
       ]}
     >
-      <View style={[styles.dot, { backgroundColor: on ? colors.onAccent : dotColor }]} />
       <Text
         style={[styles.pillText, { color: on ? colors.onAccent : colors.text }]}
         numberOfLines={1}
@@ -225,7 +219,7 @@ export default function LogDayScreen() {
           <Text style={[styles.overline, { color: colors.textSecondary }]}>빠른 선택</Text>
           <View style={styles.pillWrap}>
             {quickPicks.map((t) =>
-              pill(t.id, t.ko, techIds.includes(t.id), () => toggleTech(t.id), techniqueDot(colors, t)),
+              pill(t.id, t.ko, techIds.includes(t.id), () => toggleTech(t.id)),
             )}
           </View>
         </View>
@@ -235,7 +229,7 @@ export default function LogDayScreen() {
           <Text style={[styles.overline, { color: colors.textSecondary }]}>기초</Text>
           <View style={styles.pillWrap}>
             {FUNDAMENTAL_ORDER.map((fid) =>
-              pill(fid, FUNDAMENTAL_SHORT_LABEL[fid], fundIds.includes(fid), () => toggleFund(fid), colors.accent),
+              pill(fid, FUNDAMENTAL_SHORT_LABEL[fid], fundIds.includes(fid), () => toggleFund(fid)),
             )}
           </View>
         </View>
@@ -358,7 +352,6 @@ export default function LogDayScreen() {
                   onPress={() => toggleTech(t.id)}
                   contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
                 >
-                  <View style={[styles.dot, { backgroundColor: techniqueDot(colors, t) }]} />
                   <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
                     {t.ko}
                   </Text>
@@ -374,7 +367,6 @@ export default function LogDayScreen() {
                   onPress={() => toggleFund(fid)}
                   contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
                 >
-                  <View style={[styles.dot, { backgroundColor: colors.accent }]} />
                   <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
                     {FUNDAMENTAL_SHORT_LABEL[fid] ?? fid}
                   </Text>

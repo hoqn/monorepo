@@ -399,3 +399,72 @@ describe('Color hygiene (BRAND_DIRECTION.md §3.2)', () => {
     expect(unauthorizedColorViolations, 'Unauthorized raw hex/rgba literals found').toEqual([]);
   });
 });
+
+describe('Quiet language v7 (design system revision)', () => {
+  // v7 화면(홈 · 기술 상세 · 기록)과 그 부품은 여섯 단계 글자만 쓴다: 크기는 TYPE에서만 가져온다.
+  const V7_FILES = [
+    'src/app/(tabs)/index.tsx',
+    'src/app/(tabs)/log.tsx',
+    'src/app/technique/[id].tsx',
+    'src/components/YoutubeVideoPlayer.tsx',
+    'src/components/TechniqueRow.tsx',
+    'src/components/MiniPlayerRow.tsx',
+    'src/components/PracticeButton.tsx',
+    'src/components/SegmentedControl.tsx',
+  ];
+
+  it('uses only the six type sizes in the v7 screens (no raw fontSize literals)', () => {
+    const offenders: string[] = [];
+    for (const rel of V7_FILES) {
+      readText(rel)
+        .split('\n')
+        .forEach((line, idx) => {
+          if (/fontSize:\s*\d/.test(line)) offenders.push(`${rel}:${idx + 1}: ${line.trim()}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+    const typeSrc = readText('src/theme/type.ts');
+    expect(typeSrc.match(/fontSize: \d+/g)?.map((m) => Number(m.split(' ')[1]))).toEqual([33, 30, 20, 17, 14, 12]);
+  });
+
+  it('keeps blue for practice only and red for safety only in the v7 screens', () => {
+    for (const rel of V7_FILES) {
+      const src = readText(rel);
+      expect(src, rel).not.toMatch(/groupTint|categoryTint|throwTint|grappleTint|colors\.amber|colors\.green/);
+    }
+    // 청색은 수련 버튼 · 달력 · 잔디 · 배운 횟수에만
+    const blueUsers = V7_FILES.filter((rel) => /colors\.blue\b|colors\.blueText|colors\.blueMark/.test(readText(rel)));
+    expect(blueUsers.sort()).toEqual(
+      [
+        'src/app/(tabs)/log.tsx',
+        'src/app/technique/[id].tsx',
+        'src/components/PracticeButton.tsx',
+        'src/components/TechniqueRow.tsx',
+      ].sort(),
+    );
+  });
+
+  it('draws 오늘 배움 / 오늘 기록 with an empty ring before and a blue check after', () => {
+    const btn = readText('src/components/PracticeButton.tsx');
+    expect(btn).toContain('name="ellipse-outline"');
+    expect(btn).toContain('name="checkmark"');
+    expect(btn).not.toContain('name="add"');
+    expect(btn).toContain('backgroundColor: colors.blue');
+    expect(readText('src/app/technique/[id].tsx')).toContain('<PracticeButton');
+    expect(readText('src/app/(tabs)/log.tsx')).toContain('<PracticeButton');
+  });
+
+  it('draws the 12-week heatmap as full-width squares, not dots', () => {
+    const log = readText('src/app/(tabs)/log.tsx');
+    expect(log).toMatch(/const HEAT_GAP = [34];/);
+    expect(log).toMatch(/heatmapColumn: \{[^}]*flex: 1,[^}]*gap: HEAT_GAP/);
+    expect(log).toMatch(/heatmapCell: \{[^}]*aspectRatio: 1,[^}]*borderRadius: RADIUS\.mark/);
+    const colors = readText('src/theme/colors.ts');
+    expect(colors).toMatch(/mark: 3,/);
+  });
+
+  it('hides 오늘 배움 on prohibited techniques unless today already holds it (so it can be undone)', () => {
+    const src = readText('src/app/technique/[id].tsx');
+    expect(src).toContain('const showTodayButton = !technique.isForbidden || loggedToday;');
+  });
+});

@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, type TextProps } from 'react-native';
 import { APP_NAME } from '@/lib/app-name';
 import type { ShareCardDensity, ShareCardModel } from '@/lib/share-card';
-import { DARK_COLORS, groupTint, type ThemeColors } from '@/theme/colors';
+import { DARK_COLORS, type ThemeColors } from '@/theme/colors';
 
 /** 디자인 기준 폭. 모든 치수는 이 폭의 단위(u)로 적고 실제 폭에 맞춰 늘린다. */
 const BASE_W = 360;
@@ -110,7 +110,8 @@ export function ComboShareCard({ model, width, palette = DARK_COLORS, ref }: Com
 
       <View style={[styles.flow, { paddingVertical: 18 * u }]}>
         {model.items.map((item, i) => {
-          const tint = groupTint(palette, item.group);
+          // 분류는 색 없이 글자로 (quiet v7): 번호 원은 채움 회색 위 먹색
+          const tint = { fg: palette.text, bg: palette.surfaceSecondary };
           const last = i === model.items.length - 1 && model.overflow === 0;
           return (
             <View key={item.index}>

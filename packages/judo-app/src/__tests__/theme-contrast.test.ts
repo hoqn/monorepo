@@ -4,15 +4,7 @@ vi.mock('react-native', () => ({
   useColorScheme: () => 'light',
 }));
 
-import {
-  DARK_COLORS,
-  LIGHT_COLORS,
-  OVERLAY_PILL,
-  categoryTint,
-  groupTint,
-  type ThemeColors,
-} from '@/theme/colors';
-import type { TechniqueCategory, TechniqueGroup } from '@/types';
+import { DARK_COLORS, LIGHT_COLORS, OVERLAY_PILL, type ThemeColors } from '@/theme/colors';
 
 interface Rgba {
   r: number;
@@ -86,6 +78,8 @@ function contrastRatio(fgColor: string, bgColor: string, backdrop?: string): num
 }
 
 const WCAG_AA = 4.5;
+/** 글자가 아닌 뜻 있는 표시 (WCAG 1.4.11) */
+const NON_TEXT = 3;
 
 const THEMES: ReadonlyArray<{ name: string; colors: ThemeColors }> = [
   { name: 'LIGHT_COLORS', colors: LIGHT_COLORS },
@@ -133,63 +127,40 @@ describe('WCAG 2.1 AA theme color contrast', () => {
         }
       });
 
-      it('ensures semantic foregrounds (amber, danger, green) meet AA on solid and composited *Soft surfaces', () => {
-        const semanticPairs: ReadonlyArray<{
-          label: string;
-          fg: string;
-          soft: string;
-        }> = [
-          { label: 'amber', fg: colors.amber, soft: colors.amberSoft },
-          { label: 'danger', fg: colors.danger, soft: colors.dangerSoft },
-          { label: 'green', fg: colors.green, soft: colors.greenSoft },
-        ];
+      it('quiet v7 roles: ink and t2 meet AA on bg and on the fill ground of controls', () => {
+        for (const fg of [colors.ink, colors.t2]) {
+          for (const bg of [colors.bg, colors.fill]) {
+            const ratio = contrastRatio(fg, bg);
+            expect(ratio, `${name} ${fg} on ${bg} (got ${ratio.toFixed(2)}:1)`).toBeGreaterThanOrEqual(WCAG_AA);
+          }
+        }
+        // 먹색 버튼(순서대로 보기, 재생) 위 바탕색 글자 · 아이콘
+        expect(contrastRatio(colors.bg, colors.ink)).toBeGreaterThanOrEqual(WCAG_AA);
+      });
 
-        for (const { label, fg, soft } of semanticPairs) {
-          for (const base of [colors.surface, colors.bg, colors.surfaceSecondary]) {
-            const ratio = contrastRatio(fg, base);
-            expect(
-              ratio,
-              `${name}.${label} on ${base} (got ${ratio.toFixed(2)}:1)`,
-            ).toBeGreaterThanOrEqual(WCAG_AA);
-          }
-          for (const backdrop of [colors.surface, colors.bg]) {
-            const ratio = contrastRatio(fg, soft, backdrop);
-            expect(
-              ratio,
-              `${name}.${label} on ${label}Soft over ${backdrop} (got ${ratio.toFixed(2)}:1)`,
-            ).toBeGreaterThanOrEqual(WCAG_AA);
-          }
+      it('quiet v7 practice blue: done buttons, calendar days and learned counts meet AA, marks meet 3:1', () => {
+        // 한 뒤의 오늘 배움 · 오늘 기록, 다녀온 날 원: 청색 위 흰 글자
+        expect(contrastRatio(colors.onBlue, colors.blue)).toBeGreaterThanOrEqual(WCAG_AA);
+        // 「2번 배움」 · 「N번」 글자
+        expect(contrastRatio(colors.blueText, colors.bg)).toBeGreaterThanOrEqual(WCAG_AA);
+        // 다녀온 날 원은 바탕 위 뜻 있는 표시 (글자 아님): 3:1
+        expect(contrastRatio(colors.blue, colors.bg)).toBeGreaterThanOrEqual(NON_TEXT);
+        // 잔디 칸: 바탕과 빈 칸 둘 다에 3:1 (예전 다크 청색은 빈 칸 대비 2.74:1이었다)
+        expect(contrastRatio(colors.blueMark, colors.bg)).toBeGreaterThanOrEqual(NON_TEXT);
+        expect(contrastRatio(colors.blueMark, colors.dot)).toBeGreaterThanOrEqual(NON_TEXT);
+      });
+
+      it('quiet v7 safety red meets AA on bg; the legacy danger pair stays readable', () => {
+        expect(contrastRatio(colors.red, colors.bg)).toBeGreaterThanOrEqual(WCAG_AA);
+        for (const backdrop of [colors.surface, colors.bg]) {
+          expect(contrastRatio(colors.danger, colors.dangerSoft, backdrop)).toBeGreaterThanOrEqual(WCAG_AA);
         }
       });
 
-      it('ensures throwTint and grappleTint meet AA via groupTint and categoryTint helpers', () => {
-        const groups: TechniqueGroup[] = ['메치기', '굳히기'];
-        for (const group of groups) {
-          const { fg, bg } = groupTint(colors, group);
-          for (const backdrop of [colors.surface, colors.bg]) {
-            const ratio = contrastRatio(fg, bg, backdrop);
-            expect(
-              ratio,
-              `${name} groupTint(${group}) over ${backdrop} (got ${ratio.toFixed(2)}:1)`,
-            ).toBeGreaterThanOrEqual(WCAG_AA);
-          }
-          expect(contrastRatio(fg, colors.surface)).toBeGreaterThanOrEqual(WCAG_AA);
-          expect(contrastRatio(fg, colors.bg)).toBeGreaterThanOrEqual(WCAG_AA);
-        }
-
-        const categories: TechniqueCategory[] = [
-          'te-waza',
-          'koshi-waza',
-          'ashi-waza',
-          'ma-sutemi-waza',
-          'yoko-sutemi-waza',
-          'osaekomi-waza',
-          'shime-waza',
-          'kansetsu-waza',
-        ];
-        for (const category of categories) {
-          const { fg, bg } = categoryTint(colors, category);
-          expect(contrastRatio(fg, bg, colors.surface)).toBeGreaterThanOrEqual(WCAG_AA);
+      it('has no category colours or extra accent hues left in the palette', () => {
+        const keys = Object.keys(colors);
+        for (const removed of ['throwTint', 'grappleTint', 'throwSoft', 'grappleSoft', 'amber', 'green', 't3']) {
+          expect(keys, removed).not.toContain(removed);
         }
       });
     });

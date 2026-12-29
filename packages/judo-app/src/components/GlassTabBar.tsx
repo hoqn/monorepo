@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } f
 import { router, usePathname, type Href } from 'expo-router';
 import { GlassView } from 'expo-glass-effect';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GLASS_INK, LIQUID_GLASS, useReduceTransparency } from '@/lib/liquid-glass';
 import {
@@ -15,7 +16,7 @@ import {
   type TabName,
 } from '@/lib/tab-bar';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
-import { EASE_OUT } from '@/lib/use-press-scale';
+import { EASE_OUT, FADE_MS, SETTLE } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useThemeColors } from '@/theme/colors';
 
@@ -32,9 +33,7 @@ const SEARCH_INDEX = 2;
 
 const INSET = 4;
 /** 임계 감쇠에 가까운 스프링: 알약이 고른 칸으로 미끄러져 붙는다 */
-const SPRING = { stiffness: 420, damping: 40, mass: 1, useNativeDriver: true } as const;
-/** 알약 ↔ 검색 단추 채움이 서로 넘겨받는 짧은 페이드 */
-const HANDOFF_MS = 150;
+const SPRING = { ...SETTLE, useNativeDriver: true } as const;
 
 function tabIndexForPath(pathname: string): number {
   return TABS.findIndex((t) => t.path === pathname);
@@ -103,7 +102,7 @@ export function GlassTabBar() {
       // 검색으로 갈 때는 알약이 있던 자리에서 그대로 사라진다.
       pillX.stopAnimation();
     }
-    const fade = { duration: HANDOFF_MS, easing: EASE_OUT, useNativeDriver: true } as const;
+    const fade = { duration: FADE_MS, easing: EASE_OUT, useNativeDriver: true } as const;
     Animated.timing(pillOpacity, { toValue: inCapsule ? 1 : 0, ...fade }).start();
     Animated.timing(searchFill, { toValue: inCapsule ? 0 : 1, ...fade }).start();
   }, [selected, itemWidth, reducedMotion, pillX, pillOpacity, searchFill]);
@@ -118,6 +117,8 @@ export function GlassTabBar() {
       emitTabReselect(tab.name);
       return;
     }
+    // 다른 탭으로 값이 바뀔 때만 (다시 누르기는 맨 위로 가기라 햅틱 없음)
+    if (index !== pathIndex) void Haptics.selectionAsync();
     setSelected(index);
     router.navigate(tab.href);
   };

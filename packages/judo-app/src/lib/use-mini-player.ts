@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import { byId, groupOf } from '@/data/techniques';
+import { byId } from '@/data/techniques';
 import { usePreferences, useNowPlaying, type NowPlayingSession } from '@/context/PreferencesContext';
 import { formatResumeTime, playlistNeighbors } from '@/lib/playlists';
-import { groupTint, useThemeColors } from '@/theme/colors';
+import { useThemeColors } from '@/theme/colors';
 
 export type MiniPlayerTechnique = NonNullable<ReturnType<typeof byId>>;
 
@@ -61,12 +60,10 @@ export function useMiniPlayer(sessionOverride?: NowPlayingSession | null): MiniP
 
   const openNext = useCallback(() => {
     if (!nextId || !playlistId) return;
-    void Haptics.selectionAsync();
     router.push({ pathname: '/player/[id]', params: { id: nextId, playlistId } });
   }, [nextId, playlistId]);
 
   const dismiss = useCallback(() => {
-    void Haptics.selectionAsync();
     dismissNowPlaying();
   }, [dismissNowPlaying]);
 
@@ -83,7 +80,7 @@ export function useMiniPlayer(sessionOverride?: NowPlayingSession | null): MiniP
       technique,
       nextTechnique,
       subtitle,
-      tint: groupTint(colors, groupOf(technique.category)),
+      tint: { fg: colors.t2, bg: colors.fill },
       open,
       openNext,
       dismiss,
