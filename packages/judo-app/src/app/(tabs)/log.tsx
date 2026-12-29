@@ -200,6 +200,12 @@ export default function LogScreen() {
 
   const isCurrentMonth = view.year === todayYear && view.month === todayMonth;
   const grid = useMemo(() => buildMonthGrid(view.year, view.month), [view]);
+  // 402pt · 430pt에서 100/7% + flexWrap은 Yoga float32 오차로 7번째 칸(토요일)이 다음 줄로 밀린다.
+  const weeks = useMemo(() => {
+    const rows: (typeof grid)[] = [];
+    for (let i = 0; i < grid.length; i += 7) rows.push(grid.slice(i, i + 7));
+    return rows;
+  }, [grid]);
   const summary = useMemo(
     () => monthSummary(trainingLogs, view.year, view.month),
     [trainingLogs, view],
@@ -573,73 +579,77 @@ export default function LogScreen() {
               style={[styles.grid, { opacity: gridOpacity, transform: [{ translateX: gridDragX }] }]}
               {...swipeResponder.panHandlers}
             >
-              {grid.map((cell, idx) => {
-                if (!cell) return <View key={`pad-${idx}`} style={styles.cell} />;
-                const log = Object.prototype.hasOwnProperty.call(trainingLogs, cell.dateKey)
-                  ? trainingLogs[cell.dateKey]
-                  : undefined;
-                const isFuture = cell.dateKey > todayKey;
-                const isSelected = cell.dateKey === selectedKey;
-                const isToday = cell.dateKey === todayKey;
-                const hasFilterTech = Boolean(
-                  filterTechId && log && log.techniqueIds.includes(filterTechId),
-                );
-                // 필터 중에는 그 기술을 배운 날만 청색
-                const blueDay = Boolean(log) && (!filterTechId || hasFilterTech);
-                const numColor = blueDay ? colors.onBlue : isFuture ? colors.t2 : colors.ink;
-                // 오늘(기록 전)은 안쪽 먹색 고리. 고른 날은 바깥 고리 (다녀온 날이면 청색, 아니면 먹색)
-                const todayRing = isToday && !blueDay;
-                const outerRing = isSelected && !todayRing;
-                return (
-                  <Pressable
-                    key={cell.dateKey}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}${hasFilterTech && filterTech ? `, ${filterTech.ko} 배움` : ''}`}
-                    accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                    disabled={isFuture}
-                    onPress={() => selectDay(cell.dateKey)}
-                    style={styles.cell}
-                  >
-                    {({ pressed }) => (
-                      <View
-                        style={[
-                          styles.dayRing,
-                          outerRing ? { borderColor: blueDay ? colors.blue : colors.ink } : null,
-                          isFuture ? { opacity: DISABLED_OPACITY } : null,
-                          pressed && !isFuture && !reducedMotion
-                            ? { transform: [{ scale: PRESS.scale }] }
-                            : pressed && !isFuture
-                              ? { opacity: 0.6 }
-                              : null,
-                        ]}
+              {weeks.map((week, wIdx) => (
+                <View key={`w-${wIdx}`} style={styles.weekGridRow}>
+                  {week.map((cell, dIdx) => {
+                    if (!cell) return <View key={`pad-${wIdx}-${dIdx}`} style={styles.cell} />;
+                    const log = Object.prototype.hasOwnProperty.call(trainingLogs, cell.dateKey)
+                      ? trainingLogs[cell.dateKey]
+                      : undefined;
+                    const isFuture = cell.dateKey > todayKey;
+                    const isSelected = cell.dateKey === selectedKey;
+                    const isToday = cell.dateKey === todayKey;
+                    const hasFilterTech = Boolean(
+                      filterTechId && log && log.techniqueIds.includes(filterTechId),
+                    );
+                    // 필터 중에는 그 기술을 배운 날만 청색
+                    const blueDay = Boolean(log) && (!filterTechId || hasFilterTech);
+                    const numColor = blueDay ? colors.onBlue : isFuture ? colors.t2 : colors.ink;
+                    // 오늘(기록 전)은 안쪽 먹색 고리. 고른 날은 바깥 고리 (다녀온 날이면 청색, 아니면 먹색)
+                    const todayRing = isToday && !blueDay;
+                    const outerRing = isSelected && !todayRing;
+                    return (
+                      <Pressable
+                        key={cell.dateKey}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${formatDateHeading(cell.dateKey)}${isToday ? ', 오늘' : ''}${log ? ', 기록 있음' : ''}${hasFilterTech && filterTech ? `, ${filterTech.ko} 배움` : ''}`}
+                        accessibilityState={{ selected: isSelected, disabled: isFuture }}
+                        disabled={isFuture}
+                        onPress={() => selectDay(cell.dateKey)}
+                        style={styles.cell}
                       >
-                        <View
-                          style={[
-                            styles.dayDisc,
-                            todayRing ? { borderWidth: 1.5, borderColor: colors.ink } : null,
-                          ]}
-                        >
-                          <DayDisc
-                            visited={blueDay}
-                            fillToken={fillDay?.key === cell.dateKey ? fillDay.token : 0}
-                            reducedMotion={reducedMotion}
-                            color={colors.blue}
-                          />
-                          <Text
+                        {({ pressed }) => (
+                          <View
                             style={[
-                              styles.dayNum,
-                              { color: numColor, fontWeight: blueDay || isToday ? '600' : '400' },
+                              styles.dayRing,
+                              outerRing ? { borderColor: blueDay ? colors.blue : colors.ink } : null,
+                              isFuture ? { opacity: DISABLED_OPACITY } : null,
+                              pressed && !isFuture && !reducedMotion
+                                ? { transform: [{ scale: PRESS.scale }] }
+                                : pressed && !isFuture
+                                  ? { opacity: 0.6 }
+                                  : null,
                             ]}
-                            maxFontSizeMultiplier={1.2}
                           >
-                            {cell.day}
-                          </Text>
-                        </View>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
+                            <View
+                              style={[
+                                styles.dayDisc,
+                                todayRing ? { borderWidth: 1.5, borderColor: colors.ink } : null,
+                              ]}
+                            >
+                              <DayDisc
+                                visited={blueDay}
+                                fillToken={fillDay?.key === cell.dateKey ? fillDay.token : 0}
+                                reducedMotion={reducedMotion}
+                                color={colors.blue}
+                              />
+                              <Text
+                                style={[
+                                  styles.dayNum,
+                                  { color: numColor, fontWeight: blueDay || isToday ? '600' : '400' },
+                                ]}
+                                maxFontSizeMultiplier={1.2}
+                              >
+                                {cell.day}
+                              </Text>
+                            </View>
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
             </Animated.View>
           </View>
         </View>
@@ -968,18 +978,18 @@ const styles = StyleSheet.create({
   },
   weekday: {
     ...TYPE.cap,
-    width: `${100 / 7}%`,
+    flex: 1,
     textAlign: 'center',
   },
   gridClip: {
     overflow: 'hidden',
   },
-  grid: {
+  grid: {},
+  weekGridRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
   },
   cell: {
-    width: `${100 / 7}%`,
+    flex: 1,
     height: DAY_DISC + (DAY_RING_GAP + DAY_RING) * 2 + 4,
     alignItems: 'center',
     justifyContent: 'center',

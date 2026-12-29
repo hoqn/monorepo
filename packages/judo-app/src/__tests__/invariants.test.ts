@@ -463,6 +463,14 @@ describe('Quiet language v7 (design system revision)', () => {
     expect(colors).toMatch(/mark: 3,/);
   });
 
+  it('renders the 7-column calendar as explicit flex week rows (no 100/7% flexWrap overflow)', () => {
+    const log = readText('src/app/(tabs)/log.tsx');
+    expect(log).not.toContain('100 / 7');
+    expect(log).toMatch(/weekGridRow: \{[^}]*flexDirection: 'row'/);
+    expect(log).toMatch(/weekday: \{[^}]*flex: 1/);
+    expect(log).toMatch(/cell: \{[^}]*flex: 1/);
+  });
+
   it('hides 오늘 배움 on prohibited techniques unless today already holds it (so it can be undone)', () => {
     const src = readText('src/app/technique/[id].tsx');
     expect(src).toContain('const showTodayButton = !technique.isForbidden || loggedToday;');
