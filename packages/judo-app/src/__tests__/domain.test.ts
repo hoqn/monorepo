@@ -29,7 +29,7 @@ describe('domain data integrity', () => {
   });
 
   it('loads verified guides, defense guides, confusables, terms, fundamentals', () => {
-    expect(GUIDE_FILE.guides.length).toBe(36);
+    expect(GUIDE_FILE.guides.length).toBe(49);
     expect(DEFENSE_FILE.guides.length).toBeGreaterThan(0);
     expect(CONFUSABLES.length).toBe(4);
     expect(TERMS.length).toBeGreaterThanOrEqual(40);

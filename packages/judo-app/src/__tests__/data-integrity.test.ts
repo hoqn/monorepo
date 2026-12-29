@@ -29,7 +29,7 @@ describe('full domain dataset cross-reference integrity', () => {
   it('maintains expected asset counts and unique IDs across all datasets', () => {
     expect(TECHNIQUES.length).toBe(49);
     expect(TERMS.length).toBe(47);
-    expect(GUIDE_FILE.guides.length).toBe(36);
+    expect(GUIDE_FILE.guides.length).toBe(49);
     expect(DEFENSE_FILE.guides.length).toBe(4);
     expect(CONFUSABLES.length).toBe(4);
     expect(FUNDAMENTALS.length).toBe(3);
@@ -80,6 +80,116 @@ describe('full domain dataset cross-reference integrity', () => {
             `guide ${guide.techniqueId} counter target ${counter.byTechniqueId} missing`,
           ).toBeDefined();
         }
+      }
+    }
+  });
+
+  it('gives every technique a guide, and every guide text item at least one source', () => {
+    for (const tech of TECHNIQUES) {
+      expect(guideFor(tech.id), `technique ${tech.id} has no guide`).toBeDefined();
+    }
+    for (const guide of GUIDE_FILE.guides) {
+      const items = [
+        guide.safety,
+        guide.entry,
+        ...(guide.cue ? [guide.cue] : []),
+        ...guide.triggers,
+        ...guide.situations,
+        ...guide.combinations,
+        ...guide.counters,
+        ...guide.mistakes,
+        ...guide.soloDrills,
+      ];
+      for (const item of items) {
+        expect(item.sourceIds.length, `guide ${guide.techniqueId} has an unsourced item`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('keeps glance a word-subsequence of the summary first sentence', () => {
+    for (const guide of GUIDE_FILE.guides) {
+      const first = guide.summary.split('. ')[0].replace(/\.$/, '').split(/\s+/);
+      const words = guide.glance.split(/\s+/);
+      let i = 0;
+      words.forEach((word, j) => {
+        const isLast = j === words.length - 1;
+        // 끝 어절만 어미를 바꿀 수 있다(.md 0장). 그 밖의 어절은 원문 그대로여야 한다.
+        while (i < first.length && !(first[i] === word || (isLast && first[i][0] === word[0]))) i++;
+        expect(i < first.length, `guide ${guide.techniqueId} glance word 「${word}」`).toBe(true);
+        i++;
+      });
+    }
+  });
+
+  it('keeps strangles, joint locks and forbidden techniques safe', () => {
+    for (const guide of GUIDE_FILE.guides) {
+      const tech = byId(guide.techniqueId)!;
+      if (tech.category === 'shime-waza' || tech.category === 'kansetsu-waza') {
+        expect(guide.safety.level, `${guide.techniqueId} safety level`).toBe('high');
+        expect(guide.safety.forUke.length, `${guide.techniqueId} forUke`).toBeGreaterThan(0);
+        expect(guide.safety.forTori.length, `${guide.techniqueId} forTori`).toBeGreaterThan(0);
+        for (const drill of guide.soloDrills) {
+          expect(drill.where, `${guide.techniqueId} home drill`).not.toBe('집');
+        }
+      }
+      if (tech.isForbidden) {
+        // 금지 기술은 따라 할 단계를 싣지 않고, 화면 맨 위 안전 카드(받는 쪽 줄)에 금지를 먼저 보인다.
+        expect(guide.entry.steps, `${guide.techniqueId} steps`).toEqual([]);
+        expect(guide.soloDrills, `${guide.techniqueId} drills`).toEqual([]);
+        expect(guide.combinations, `${guide.techniqueId} combinations`).toEqual([]);
+        expect(guide.safety.forUke[0], `${guide.techniqueId} first safety line`).toContain('금지');
+        expect(guide.glance, `${guide.techniqueId} glance`).toContain('금지');
+      }
+    }
+    for (const guide of GUIDE_FILE.guides) {
+      for (const combo of guide.combinations) {
+        expect(byId(combo.toTechniqueId)?.isForbidden, `edge to forbidden ${combo.toTechniqueId}`).not.toBe(true);
+      }
+    }
+  });
+
+  it('keeps combination edges paired and visible text free of dashes', () => {
+    const edges = new Set<string>();
+    for (const guide of GUIDE_FILE.guides) {
+      for (const c of guide.combinations) {
+        edges.add(c.direction === 'to' ? `${guide.techniqueId}>${c.toTechniqueId}` : `${c.toTechniqueId}>${guide.techniqueId}`);
+      }
+    }
+    for (const edge of edges) {
+      const [from, to] = edge.split('>');
+      const fromGuide = guideFor(from)!;
+      const toGuide = guideFor(to)!;
+      expect(
+        fromGuide.combinations.some((c) => c.toTechniqueId === to && c.direction === 'to'),
+        `${edge} missing on ${from}`,
+      ).toBe(true);
+      expect(
+        toGuide.combinations.some((c) => c.toTechniqueId === from && c.direction === 'from'),
+        `${edge} missing on ${to}`,
+      ).toBe(true);
+    }
+
+    for (const guide of GUIDE_FILE.guides) {
+      const visible = [
+        guide.summary,
+        guide.glance,
+        ...guide.safety.forUke,
+        ...guide.safety.forTori,
+        guide.entry.kuzushi ?? '',
+        ...guide.entry.steps,
+        ...guide.entry.keyPoints,
+        guide.cue?.phrase ?? '',
+        guide.cue?.detail ?? '',
+        ...guide.triggers.flatMap((x) => [x.phrase, x.detail]),
+        ...guide.situations.flatMap((x) => [x.when, x.why]),
+        ...guide.combinations.flatMap((x) => [x.name, x.how]),
+        ...guide.counters.flatMap((x) => [x.name, x.howToAvoid]),
+        ...guide.mistakes.flatMap((x) => [x.mistake, x.fix]),
+        ...guide.soloDrills.flatMap((x) => [x.name, x.how, x.safety]),
+        ...guide.askInstructor,
+      ];
+      for (const text of visible) {
+        expect(text, `${guide.techniqueId} dash`).not.toMatch(/[–—]/);
       }
     }
   });
