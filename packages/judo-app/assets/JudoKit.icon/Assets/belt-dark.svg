@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="belt-d" x1="512" y1="584" x2="512" y2="668" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE1EB"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#belt-d)">
+    <rect x="240" y="584" width="194" height="84"/>
+    <rect x="466" y="584" width="92" height="84"/>
+    <rect x="590" y="584" width="194" height="84"/>
+  </g>
+</svg>

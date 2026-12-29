@@ -1,4 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<!-- JudoKit icon layer 5/7: belt (flat fill, no shadow or highlight; full 1024 canvas so it aligns at scale 1) -->
-<path d="M166,432 L858,432 A8,8 0 0 1 866,440 L866,520 A8,8 0 0 1 858,528 L166,528 A8,8 0 0 1 158,520 L158,440 A8,8 0 0 1 166,432 Z" fill="#141418"/>
+  <defs>
+    <linearGradient id="belt-l" x1="512" y1="584" x2="512" y2="668" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#232730"/>
+      <stop offset="100%" stop-color="#111318"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#belt-l)">
+    <rect x="240" y="584" width="194" height="84"/>
+    <rect x="466" y="584" width="92" height="84"/>
+    <rect x="590" y="584" width="194" height="84"/>
+  </g>
 </svg>

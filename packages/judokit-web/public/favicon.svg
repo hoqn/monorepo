@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="172 172 680 680">
+  <defs>
+    <linearGradient id="gi-l" x1="512" y1="204" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#66B3FF"/>
+      <stop offset="55%" stop-color="#4D97FA"/>
+      <stop offset="100%" stop-color="#3175EE"/>
+    </linearGradient>
+    <linearGradient id="gi-d" x1="512" y1="204" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#72BAFF"/>
+      <stop offset="100%" stop-color="#3F7FF2"/>
+    </linearGradient>
+    <style>
+      .gi { fill: url(#gi-l); }
+      .belt { fill: #121419; }
+      @media (prefers-color-scheme: dark) {
+        .gi { fill: url(#gi-d); }
+        .belt { fill: #F3F4F6; }
+      }
+    </style>
+  </defs>
+  <g class="gi">
+    <path d="M382,204 L492.9,374.6 L377.6,552 L240,552 L240,306 Q240,260 280,244 Z"/>
+    <path d="M642,204 L744,244 Q784,260 784,306 L784,552 L415.8,552 Z"/>
+    <path d="M240,700 L370.3,700 L370.3,820 L284,820 Q240,820 240,776 Z"/>
+    <path d="M402.3,700 L784,700 L784,776 Q784,820 740,820 L402.3,820 Z"/>
+  </g>
+  <g class="belt">
+    <rect x="240" y="584" width="194" height="84"/>
+    <rect x="466" y="584" width="92" height="84"/>
+    <rect x="590" y="584" width="194" height="84"/>
+  </g>
+</svg>

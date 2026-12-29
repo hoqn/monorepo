@@ -2,6 +2,7 @@
 import { getImage } from 'astro:assets';
 import { INDEXABLE, SITE_URL } from '../../site.config.mjs';
 import iconSrc from '../../../judo-app/assets/icon.png';
+import faviconPngSrc from '../../../judo-app/assets/favicon.png';
 import '../styles/tokens.css';
 import '../styles/global.css';
 
@@ -16,7 +17,7 @@ interface Props {
 const { title, description, path, ogImage, ogAlt, ogType = 'website' } = Astro.props;
 const canonical = new URL(path, `${SITE_URL}/`).href;
 const ogUrl = ogImage ? new URL(ogImage, `${SITE_URL}/`).href : undefined;
-const favicon = await getImage({ src: iconSrc, width: 64, height: 64, format: 'png' });
+const faviconPng = await getImage({ src: faviconPngSrc, width: 48, height: 48, format: 'png' });
 const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format: 'png' });
 ---
 <!doctype html>
@@ -30,7 +31,8 @@ const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format
     {!INDEXABLE && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0C0F" />
-    <link rel="icon" type="image/png" href={favicon.src} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href={faviconPng.src} />
     <link rel="apple-touch-icon" href={touchIcon.src} />
     <meta property="og:site_name" content="JudoKit" />
     <meta property="og:locale" content="ko_KR" />

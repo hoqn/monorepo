@@ -2,13 +2,13 @@
   "fill-specializations": [
     {
       "value": {
-        "solid": "extended-srgb:0.95294,0.94902,0.92941,1.00000"
+        "solid": "extended-srgb:0.98824,0.99216,1.00000,1.00000"
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "solid": "extended-srgb:0.08235,0.09412,0.16078,1.00000"
+        "solid": "extended-srgb:0.04314,0.04706,0.05882,1.00000"
       }
     }
   ],
@@ -16,37 +16,15 @@
     {
       "layers": [
         {
-          "name": "knot",
-          "glass": false,
-          "image-name-specializations": [
-            {
-              "value": "knot.svg"
-            },
-            {
-              "appearance": "tinted",
-              "value": "knot-tinted.svg"
-            }
-          ]
-        },
-        {
-          "name": "tails",
-          "glass": false,
-          "image-name-specializations": [
-            {
-              "value": "tails.svg"
-            },
-            {
-              "appearance": "tinted",
-              "value": "tails-tinted.svg"
-            }
-          ]
-        },
-        {
           "name": "belt",
           "glass": false,
           "image-name-specializations": [
             {
               "value": "belt.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "belt-dark.svg"
             },
             {
               "appearance": "tinted",
@@ -57,7 +35,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.2
       },
       "specular": true,
       "translucency": {
@@ -68,42 +46,26 @@
     {
       "layers": [
         {
-          "image-name": "toplapel.svg",
-          "name": "toplapel",
-          "glass": false
-        },
-        {
-          "image-name": "under.svg",
-          "name": "under",
-          "glass": false
+          "name": "gi",
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "gi.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "gi-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "gi-tinted.svg"
+            }
+          ]
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "layers": [
-        {
-          "image-name": "face.svg",
-          "name": "face",
-          "glass": false
-        },
-        {
-          "image-name": "fold.svg",
-          "name": "fold",
-          "glass": false
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.2
       },
       "specular": true,
       "translucency": {
