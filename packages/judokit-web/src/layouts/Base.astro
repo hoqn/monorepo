@@ -29,7 +29,7 @@ const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format
     <link rel="canonical" href={canonical} />
     {!INDEXABLE && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0C0F" />
     <link rel="icon" type="image/png" href={favicon.src} />
     <link rel="apple-touch-icon" href={touchIcon.src} />
     <meta property="og:site_name" content="JudoKit" />
@@ -49,17 +49,16 @@ const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <header class="site-header">
       <div class="wrap site-header-inner">
-        <a class="brand" href="/">
-          <img src={favicon.src} width="28" height="28" alt="" />
-          <span>JudoKit</span>
-        </a>
-        <span class="brand-sub">유도 기술 참고서</span>
+        <a class="brand" href="/">JudoKit</a>
+        <nav class="site-nav" aria-label="사이트">
+          <a href="/" aria-current={path === '/' ? 'page' : undefined}>도감</a>
+        </nav>
       </div>
     </header>
     <slot />
     <footer class="site-footer">
       <div class="wrap">
-        <p>시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. JudoKit은 비공식 유도 학습 도감입니다.</p>
+        <p>시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 YouTube 플레이어로 재생해요. JudoKit은 비공식 유도 학습 도감이에요.</p>
         <p>JudoKit은 도장 기록과 연결 세트를 담는 앱으로도 준비하고 있어요.</p>
       </div>
     </footer>

@@ -101,7 +101,6 @@ export interface TechniquePage {
   romaji: string;
   english: string | null;
   group: TechniqueGroup;
-  tone: 'throw' | 'grapple';
   categoryLabel: string;
   categoryKanji: string | null;
   isCore: boolean;
@@ -413,7 +412,6 @@ export function buildTechniquePage(technique: Technique): TechniquePage {
     romaji: technique.romaji,
     english: technique.english ?? null,
     group,
-    tone: group === '메치기' ? 'throw' : 'grapple',
     categoryLabel,
     categoryKanji: categoryMetaOf(technique.category)?.kanji ?? null,
     isCore: technique.isCore === true,

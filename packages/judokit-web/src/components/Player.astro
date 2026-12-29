@@ -1,35 +1,43 @@
 ---
 /**
- * 강도관 YouTube 영상. 누르기 전에는 외부 요청이 없다: 포스터는 이 사이트가 그린 글자 포스터이고(유튜브 썸네일을
- * 불러오지 않는다), 누르면 그때 youtube-nocookie.com 플레이어를 넣는다. 플레이어 위에는 아무것도 얹지 않는다.
+ * 강도관 YouTube 영상. 처음에는 강도관 시연 썸네일(i.ytimg.com 정적 이미지)만 보이고, 재생이나 장면을 누르면
+ * 그때 youtube-nocookie.com 플레이어를 넣는다. 플레이어 위에는 아무것도 얹지 않는다.
  * JS가 없으면 포스터와 장면 버튼은 그 시각의 YouTube 페이지로 가는 보통 링크다.
  */
 import type { VideoView } from '../lib/technique-page';
 interface Props {
   video: VideoView;
   title: string;
-  kanji: string;
-  tone: 'throw' | 'grapple';
   showMarks?: boolean;
+  /** 첫 화면에 보이는 영상이면 바로 불러온다 */
+  eager?: boolean;
 }
-const { video, title, kanji, tone, showMarks = true } = Astro.props;
+const { video, title, showMarks = true, eager = true } = Astro.props;
 const startLabel = video.start > 0 ? `${Math.floor(video.start / 60)}:${String(video.start % 60).padStart(2, '0')}부터` : '처음부터';
 ---
 <figure class="player" id={video.playerId} data-player data-video-id={video.videoId} data-title={`${title} ${video.label} (YouTube)`}>
   <div class="player-frame" data-frame>
-    <a class:list={['poster', `poster-${tone}`]} href={video.watchUrl} data-seek={video.start} data-for={video.playerId}>
-      <span class="poster-kanji" lang="ja" aria-hidden="true" style={`--n:${[...kanji].length}`}>{kanji}</span>
+    <a class="poster" href={video.watchUrl} data-seek={video.start} data-for={video.playerId}>
+      <img
+        class="poster-photo"
+        src={`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`}
+        alt=""
+        width="480"
+        height="360"
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        referrerpolicy="no-referrer"
+      />
       <span class="poster-play" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="28" height="28" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" width="26" height="26" focusable="false"><path d="M8.5 5.5v13l10-6.5z" fill="currentColor"/></svg>
       </span>
       <span class="poster-text">
         <span class="poster-title">{video.label} 재생</span>
-        <span class="poster-sub">{startLabel} · 소리 없이 시작해요</span>
+        <span class="poster-sub">{startLabel}, 소리 없이 시작해요</span>
       </span>
     </a>
   </div>
   <figcaption class="player-caption">
-    <p class="player-note">누르면 YouTube(youtube-nocookie.com)에서 영상을 불러와요. 그 전에는 YouTube로 아무것도 보내지 않아요.</p>
     {showMarks && video.marks.length > 0 && (
       <div class="marks">
         <p class="marks-label" id={`${video.playerId}-marks`}>장면으로 가기</p>
@@ -37,11 +45,12 @@ const startLabel = video.start > 0 ? `${Math.floor(video.start / 60)}:${String(v
           {video.marks.map((m) => (
             <li>
               <a
-                class:list={['mark', { 'mark-step': m.kind === 'step' }]}
+                class:list={['mark', m.kind === 'step' ? 'mark-step' : 'mark-scene']}
                 href={`https://www.youtube.com/watch?v=${video.videoId}&t=${Math.floor(m.at)}s`}
                 data-seek={m.at}
                 data-for={video.playerId}
               >
+                <span class="mark-glyph" aria-hidden="true"></span>
                 <span class="mark-label">{m.label}</span>
                 <span class="mark-time">{m.time}</span>
               </a>
@@ -50,5 +59,6 @@ const startLabel = video.start > 0 ? `${Math.floor(video.start / 60)}:${String(v
         </ul>
       </div>
     )}
+    <p class="player-note">재생을 누르면 YouTube(youtube-nocookie.com) 플레이어를 불러와요.</p>
   </figcaption>
 </figure>

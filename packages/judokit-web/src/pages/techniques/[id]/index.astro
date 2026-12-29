@@ -49,53 +49,13 @@ const toc = [
   ogAlt={page.meta.ogAlt}
   ogType="article"
 >
-  <main id="main" class:list={['wrap', 'tech', `tone-${page.tone}`]}>
-    <nav class="crumbs" aria-label="현재 위치">
-      <a href="/">기술 목록</a>
-      <span aria-hidden="true">/</span>
-      <span>{page.group} · {page.categoryLabel}</span>
-    </nav>
-
-    <header class="tech-head">
-      <p class="kicker">
-        <span class="kicker-cat">{page.categoryLabel}</span>
-        {page.isCore && <span class="kicker-meta">입문 핵심</span>}
-        {page.isForbidden && <span class="badge-danger">시합 금지</span>}
-      </p>
-      <h1>{page.ko}</h1>
-      <p class="origin">
-        <span>{page.jp}</span>
-        <span class="dot" aria-hidden="true">·</span>
-        <span lang="ja">{page.kanji}</span>
-        <span class="dot" aria-hidden="true">·</span>
-        <span lang="ja-Latn">{page.romaji}</span>
-        {page.english && (
-          <>
-            <span class="dot" aria-hidden="true">·</span>
-            <span lang="en">{page.english}</span>
-          </>
-        )}
-      </p>
-      {(page.summary ?? page.glance) && <p class="lede"><Rich value={(page.summary ?? page.glance)!} /></p>}
-      {status && <p class="status">{status} {CONVENTION_NOTE}</p>}
-      {page.isForbidden && (
-        <div class="reference-note" role="note">
-          <p class="reference-title">참고용으로만 보는 기술이에요</p>
-          <p>시합에서 금지된 기술이라 따라 하며 연습하는 용도가 아니에요. 단계 대신 출처가 있는 핵심만 담았어요.</p>
-        </div>
-      )}
-      {page.nameNote && <p class="name-note"><Rich value={page.nameNote} /></p>}
-    </header>
-
-    <div class:list={['tech-grid', { 'no-video': !page.video }]}>
+  <main id="main" class="wrap tech">
+    <div class="tech-grid">
       <aside class="tech-media" aria-label="시연 영상">
         {page.video ? (
-          <Player video={page.video} title={page.ko} kanji={page.kanji} tone={page.tone} />
+          <Player video={page.video} title={page.ko} />
         ) : (
-          <div class="no-video-tile">
-            <span lang="ja" aria-hidden="true">{page.kanji}</span>
-            <p>등록된 시연 영상이 없는 기술이에요</p>
-          </div>
+          <p class="no-video"><strong>등록된 시연 영상이 없는 기술이에요</strong>동작과 주의할 점은 아래 글과 출처로 정리했어요.</p>
         )}
         {toc.length > 2 && (
           <nav class="toc" aria-label="이 페이지 차례">
@@ -108,9 +68,43 @@ const toc = [
       </aside>
 
       <div class="tech-body">
+        <header class="tech-head">
+          <p class="kicker">
+            <span>{page.categoryLabel}</span>
+            {page.isCore && (<><span class="sep" aria-hidden="true">·</span><span>입문 핵심</span></>)}
+            {page.isForbidden && (<><span class="sep" aria-hidden="true">·</span><span class="forbidden">시합 금지</span></>)}
+          </p>
+          <h1>{page.ko}</h1>
+          <p class="origin">
+            <span>{page.jp}</span>
+            <span aria-hidden="true">·</span>
+            <span lang="ja">{page.kanji}</span>
+            <span aria-hidden="true">·</span>
+            <span lang="ja-Latn">{page.romaji}</span>
+            {page.english && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span lang="en">{page.english}</span>
+              </>
+            )}
+          </p>
+          {(page.summary ?? page.glance) && <p class="lede"><Rich value={(page.summary ?? page.glance)!} /></p>}
+          {page.isForbidden && (
+            <div class="reference-note" role="note">
+              <p class="reference-title">참고용으로만 보는 기술이에요</p>
+              <p>시합에서 금지된 기술이라 따라 하며 연습하는 용도가 아니에요. 단계 대신 출처가 있는 핵심만 담았어요.</p>
+            </div>
+          )}
+          {page.nameNote && <p class="name-note"><Rich value={page.nameNote} /></p>}
+          {status && <p class="status">{status} {CONVENTION_NOTE}</p>}
+        </header>
+
         {highSafety && (
           <section id="safety" class="block safety-high" aria-labelledby="safety-h">
-            <h2 id="safety-h">안전에 주의해야 하는 기술이에요</h2>
+            <h2 id="safety-h">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 3 5 5.8v5.4c0 4.5 3 8.3 7 9.8 4-1.5 7-5.3 7-9.8V5.8L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              안전에 주의해야 하는 기술이에요
+            </h2>
             {(highSafety.ukeStages.length + highSafety.ukeNotes.length) > 0 && (
               <div class="side">
                 <h3>받는 쪽</h3>
@@ -157,7 +151,7 @@ const toc = [
                         data-for={page.video.playerId}
                         aria-label={`${s.mark.time} 영상으로 가기, ${i + 1}단계${s.head ? ` ${s.head}` : ''}`}
                       >
-                        <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+                        <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
                         {s.mark.time}
                       </a>
                     )}
@@ -247,7 +241,7 @@ const toc = [
             <ul class="pairs">
               {page.drills.map((d) => (
                 <li>
-                  <p class="pair-head">{d.name} <span class="where">{d.where}</span></p>
+                  <p class="pair-head">{d.name}<span class="where"> · {d.where}</span></p>
                   <p><Rich value={d.how} /></p>
                   {d.safety && <p class="caution"><span class="caution-label">주의</span> <Rich value={d.safety} /></p>}
                   <Refs refs={d.refs} />
@@ -337,7 +331,7 @@ const toc = [
         {page.escapeVideo && (
           <section id="escape" class="block" aria-labelledby="escape-h">
             <h2 id="escape-h">빠져나오는 법</h2>
-            <Player video={page.escapeVideo} title={page.ko} kanji={page.kanji} tone={page.tone} showMarks={false} />
+            <Player video={page.escapeVideo} title={page.ko} showMarks={false} eager={false} />
           </section>
         )}
 

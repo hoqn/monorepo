@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TECHNIQUES } from '@/data/techniques';
+import { STARTER_COMBO_SETS } from '@/data/starter-sets';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const built = existsSync(`${dist}techniques`);
@@ -79,10 +80,45 @@ describe.skipIf(!built)('빌드된 기술 페이지', () => {
     for (const m of html.matchAll(/popovertarget="([^"]+)"/g)) expect(ids.has(m[1]), `${id} ${m[1]}`).toBe(true);
     for (const m of html.matchAll(/data-for="([^"]+)"/g)) expect(ids.has(m[1]), `${id} ${m[1]}`).toBe(true);
 
-    // 처음 열 때 외부로 불러오는 것이 없다(iframe·외부 img·script·stylesheet)
+    // 처음 열 때 외부로 불러오는 것은 강도관 시연 썸네일(i.ytimg.com 정적 이미지)뿐이다.
+    // iframe·외부 script·stylesheet는 없고, 플레이어는 재생을 누를 때 넣는다.
     expect(html).not.toMatch(/<iframe/);
-    expect(html).not.toMatch(/<(img|script|source)[^>]+src="https?:/);
+    expect(html).not.toMatch(/<(script|source)[^>]+src="https?:/);
     expect(html).not.toMatch(/<link[^>]+rel="(stylesheet|preconnect|dns-prefetch|preload)"[^>]+href="https?:/);
+    for (const m of html.matchAll(/<img[^>]+src="(https?:[^"]+)"/g)) {
+      expect(m[1], `${id} 외부 이미지`).toMatch(/^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/hqdefault\.jpg$/);
+    }
+    const t = TECHNIQUES.find((x) => x.id === id);
+    if (t?.videoId) expect(html).toContain(`src="https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg"`);
+    // 웹에는 청색·분류색이 없다
+    expect(html).not.toMatch(/tone-(throw|grapple)|--(blue|amber|green|throw|grapple|danger|accent)/);
+  });
+});
+
+describe.skipIf(!built)('홈', () => {
+  const html = built ? readFileSync(`${dist}index.html`, 'utf8') : '';
+
+  it('기술 49개 페이지로 모두 이어진다', () => {
+    for (const t of TECHNIQUES) expect(html, t.id).toContain(`href="/techniques/${t.id}/"`);
+  });
+
+  it('입문 핵심 네 기술을 시연 사진으로 보인다', () => {
+    const ids = STARTER_COMBO_SETS.find((s) => s.id === 'starter-core-4')?.techniqueIds ?? [];
+    expect(ids).toHaveLength(4);
+    for (const id of ids) {
+      const t = TECHNIQUES.find((x) => x.id === id);
+      expect(t?.videoId, id).toBeTruthy();
+      expect(html).toContain(`src="https://i.ytimg.com/vi/${t?.videoId}/hqdefault.jpg"`);
+    }
+    expect(html.match(/<img[^>]+src="https:/g)).toHaveLength(4);
+  });
+
+  it('처음 열 때 플레이어·외부 스크립트가 없고 화면 글에 대시가 없다', () => {
+    expect(html).not.toMatch(/<iframe/);
+    expect(html).not.toMatch(/<(script|source)[^>]+src="https?:/);
+    expect(html).not.toMatch(/<link[^>]+rel="(stylesheet|preconnect|dns-prefetch|preload)"[^>]+href="https?:/);
+    expect(visibleText(html)).not.toMatch(/[–—]/);
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
   });
 });
 

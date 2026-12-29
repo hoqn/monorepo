@@ -22,22 +22,26 @@ const h = (type: string, style: Record<string, unknown>, children?: unknown): No
 
 export const GET: APIRoute = async ({ props }) => {
   const page = (props as { page: TechniquePage }).page;
-  const tint = page.tone === 'throw' ? '#1D4ED8' : '#9A3412';
+  // 조용한 언어 v3: 흰 바탕, 먹 글자, 분류는 회색(t2) 글자. 빨강은 「시합 금지」에만
+  const INK = '#16181D';
+  const T2 = '#5F6570';
+  const RED = '#B3261E';
   const glance = page.glance ? plain(page.glance) : '';
   const tree = h(
     'div',
-    { width: 1200, height: 630, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '72px 80px', background: '#FFFFFF', color: '#111827', fontFamily: 'Pretendard' },
+    { width: 1200, height: 630, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '72px 80px 64px', background: '#FFFFFF', color: INK, fontFamily: 'Pretendard' },
     [
-      h('div', { display: 'flex', alignItems: 'center', gap: 16, fontSize: 30, fontWeight: 700 }, [
-        h('div', { color: tint }, page.categoryLabel),
-        page.isForbidden ? h('div', { color: '#B91C1C', background: 'rgba(185,28,28,0.10)', padding: '2px 12px', borderRadius: 8 }, '시합 금지') : h('div', {}, ''),
+      h('div', { display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 700, color: T2 }, [
+        h('div', {}, page.categoryLabel),
+        page.isForbidden ? h('div', { color: T2, fontWeight: 400 }, '·') : h('div', {}, ''),
+        page.isForbidden ? h('div', { color: RED }, '시합 금지') : h('div', {}, ''),
       ]),
-      h('div', { display: 'flex', flexDirection: 'column', gap: 16 }, [
+      h('div', { display: 'flex', flexDirection: 'column', gap: 14 }, [
         h('div', { fontSize: 104, fontWeight: 700, letterSpacing: -3, lineHeight: 1.1 }, page.ko),
-        h('div', { fontSize: 36, color: '#525866' }, `${page.jp} · ${page.romaji}`),
+        h('div', { fontSize: 36, color: T2 }, `${page.jp} · ${page.romaji}`),
         glance ? h('div', { fontSize: 34, lineHeight: 1.45, marginTop: 12, maxWidth: 1000, wordBreak: 'keep-all' }, glance) : h('div', {}, ''),
       ]),
-      h('div', { display: 'flex', fontSize: 30, fontWeight: 700, color: '#18181B' }, 'JudoKit'),
+      h('div', { display: 'flex', fontSize: 36, fontWeight: 700, letterSpacing: -1, color: INK }, 'JudoKit'),
     ],
   );
   const svg = await satori(tree as never, {
