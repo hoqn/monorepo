@@ -1,0 +1,402 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Player from '../../../components/Player.astro';
+import Rich from '../../../components/Rich.astro';
+import Refs from '../../../components/Refs.astro';
+import {
+  ALL_TECHNIQUES,
+  CONVENTION_NOTE,
+  GUIDE_STATUS,
+  buildTechniquePage,
+  statusNote,
+  type TechniquePage,
+} from '../../../lib/technique-page';
+
+export function getStaticPaths() {
+  return ALL_TECHNIQUES.map((t) => ({ params: { id: t.id }, props: { page: buildTechniquePage(t) } }));
+}
+
+interface Props { page: TechniquePage }
+const { page } = Astro.props;
+const status = statusNote(GUIDE_STATUS(page.id));
+
+const highSafety = page.safety?.level === 'high' ? page.safety : null;
+const normalSafety = page.safety?.level === 'normal' ? page.safety : null;
+const hasSteps = page.steps.length > 0 || page.kuzushi !== null || page.cue !== null;
+const hasLinks = page.combinations.length + page.counters.length > 0;
+
+const toc = [
+  highSafety ? { id: 'safety', label: '안전' } : null,
+  hasSteps ? { id: 'steps', label: '동작' } : null,
+  page.keyPoints.length > 0 ? { id: 'points', label: page.isForbidden ? '알아 둘 점' : '핵심 포인트' } : null,
+  page.mistakes.length > 0 ? { id: 'mistakes', label: '흔한 실수' } : null,
+  page.situations.length > 0 ? { id: 'situations', label: '언제 거는지' } : null,
+  normalSafety ? { id: 'safety', label: '안전' } : null,
+  page.drills.length > 0 ? { id: 'drills', label: '연습' } : null,
+  hasLinks ? { id: 'links', label: '연결과 되치기' } : null,
+  page.defense ? { id: 'defense', label: '상대가 걸어 올 때' } : null,
+  page.escapeVideo ? { id: 'escape', label: '빠져나오는 법' } : null,
+  page.confusable ? { id: 'confusable', label: '헷갈리는 기술' } : null,
+  page.askInstructor.length > 0 ? { id: 'ask', label: '사범님께 물어볼 것' } : null,
+  page.sources.length > 0 ? { id: 'sources', label: '참고 자료' } : null,
+].filter((x): x is { id: string; label: string } => x !== null);
+---
+<Base
+  title={page.meta.title}
+  description={page.meta.description}
+  path={page.path}
+  ogImage={`${page.path}og.png`}
+  ogAlt={page.meta.ogAlt}
+  ogType="article"
+>
+  <main id="main" class:list={['wrap', 'tech', `tone-${page.tone}`]}>
+    <nav class="crumbs" aria-label="현재 위치">
+      <a href="/">기술 목록</a>
+      <span aria-hidden="true">/</span>
+      <span>{page.group} · {page.categoryLabel}</span>
+    </nav>
+
+    <header class="tech-head">
+      <p class="kicker">
+        <span class="kicker-cat">{page.categoryLabel}</span>
+        {page.isCore && <span class="kicker-meta">입문 핵심</span>}
+        {page.isForbidden && <span class="badge-danger">시합 금지</span>}
+      </p>
+      <h1>{page.ko}</h1>
+      <p class="origin">
+        <span>{page.jp}</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <span lang="ja">{page.kanji}</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <span lang="ja-Latn">{page.romaji}</span>
+        {page.english && (
+          <>
+            <span class="dot" aria-hidden="true">·</span>
+            <span lang="en">{page.english}</span>
+          </>
+        )}
+      </p>
+      {(page.summary ?? page.glance) && <p class="lede"><Rich value={(page.summary ?? page.glance)!} /></p>}
+      {status && <p class="status">{status} {CONVENTION_NOTE}</p>}
+      {page.isForbidden && (
+        <div class="reference-note" role="note">
+          <p class="reference-title">참고용으로만 보는 기술이에요</p>
+          <p>시합에서 금지된 기술이라 따라 하며 연습하는 용도가 아니에요. 단계 대신 출처가 있는 핵심만 담았어요.</p>
+        </div>
+      )}
+      {page.nameNote && <p class="name-note"><Rich value={page.nameNote} /></p>}
+    </header>
+
+    <div class:list={['tech-grid', { 'no-video': !page.video }]}>
+      <aside class="tech-media" aria-label="시연 영상">
+        {page.video ? (
+          <Player video={page.video} title={page.ko} kanji={page.kanji} tone={page.tone} />
+        ) : (
+          <div class="no-video-tile">
+            <span lang="ja" aria-hidden="true">{page.kanji}</span>
+            <p>등록된 시연 영상이 없는 기술이에요</p>
+          </div>
+        )}
+        {toc.length > 2 && (
+          <nav class="toc" aria-label="이 페이지 차례">
+            <p class="toc-label">이 페이지</p>
+            <ul>
+              {toc.map((t) => <li><a href={`#${t.id}`}>{t.label}</a></li>)}
+            </ul>
+          </nav>
+        )}
+      </aside>
+
+      <div class="tech-body">
+        {highSafety && (
+          <section id="safety" class="block safety-high" aria-labelledby="safety-h">
+            <h2 id="safety-h">안전에 주의해야 하는 기술이에요</h2>
+            {(highSafety.ukeStages.length + highSafety.ukeNotes.length) > 0 && (
+              <div class="side">
+                <h3>받는 쪽</h3>
+                {highSafety.ukeStages.length > 0 && (
+                  <ol class="stages">
+                    {highSafety.ukeStages.map((s, i) => <li><span class="stage-n">{i + 1}단계</span><span><Rich value={s} /></span></li>)}
+                  </ol>
+                )}
+                {highSafety.ukeNotes.length > 0 && (
+                  <ul class="lines">{highSafety.ukeNotes.map((s) => <li><Rich value={s} /></li>)}</ul>
+                )}
+              </div>
+            )}
+            {highSafety.tori.length > 0 && (
+              <div class="side">
+                <h3>거는 쪽</h3>
+                <ul class="lines">{highSafety.tori.map((s) => <li><Rich value={s} /></li>)}</ul>
+              </div>
+            )}
+            <Refs refs={highSafety.refs} block />
+          </section>
+        )}
+
+        {hasSteps && (
+          <section id="steps" class="block" aria-labelledby="steps-h">
+            <h2 id="steps-h">동작</h2>
+            {page.kuzushi && (
+              <p class="callout"><span class="callout-label">무너뜨리기 방향</span><span><Rich value={page.kuzushi} /></span></p>
+            )}
+            {page.steps.length > 0 && (
+              <ol class="steps">
+                {page.steps.map((s, i) => (
+                  <li class="step">
+                    <span class="step-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                    <div class="step-text">
+                      {s.head && <p class="step-head">{s.head}</p>}
+                      <p class="step-body"><Rich value={s.body} /></p>
+                    </div>
+                    {s.mark && page.video && (
+                      <a
+                        class="step-time"
+                        href={`https://www.youtube.com/watch?v=${page.video.videoId}&t=${Math.floor(s.mark.at)}s`}
+                        data-seek={s.mark.at}
+                        data-for={page.video.playerId}
+                        aria-label={`${s.mark.time} 영상으로 가기, ${i + 1}단계${s.head ? ` ${s.head}` : ''}`}
+                      >
+                        <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+                        {s.mark.time}
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {page.cue && (
+              <div class="callout callout-cue">
+                <span class="callout-label">핵심 감각</span>
+                <p class="cue-phrase">{page.cue.phrase}</p>
+                <p><Rich value={page.cue.detail} /></p>
+                <Refs refs={page.cue.refs} />
+              </div>
+            )}
+            {page.keyPoints.length === 0 && <Refs refs={page.entryRefs} block />}
+          </section>
+        )}
+
+        {page.keyPoints.length > 0 && (
+          <section id="points" class="block" aria-labelledby="points-h">
+            <h2 id="points-h">{page.isForbidden ? '알아 둘 점' : '핵심 포인트'}</h2>
+            <ul class="lines">{page.keyPoints.map((k) => <li><Rich value={k} /></li>)}</ul>
+            <Refs refs={page.entryRefs} block />
+          </section>
+        )}
+
+        {page.mistakes.length > 0 && (
+          <section id="mistakes" class="block" aria-labelledby="mistakes-h">
+            <h2 id="mistakes-h">흔한 실수</h2>
+            <ul class="pairs">
+              {page.mistakes.map((m) => (
+                <li>
+                  <p class="pair-head"><Rich value={m.mistake} /></p>
+                  {m.fix && <p class="fix"><span class="fix-label">고치기</span> <Rich value={m.fix} /></p>}
+                  <Refs refs={m.refs} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {page.situations.length > 0 && (
+          <section id="situations" class="block" aria-labelledby="situations-h">
+            <h2 id="situations-h">언제 거는지</h2>
+            <ul class="pairs">
+              {page.situations.map((s) => (
+                <li>
+                  <p class="pair-head"><Rich value={s.when} /></p>
+                  {s.why && <p><Rich value={s.why} /></p>}
+                  <Refs refs={s.refs} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {normalSafety && (
+          <section id="safety" class="block" aria-labelledby="safety-h">
+            <h2 id="safety-h">안전하게 연습하기</h2>
+            {(normalSafety.ukeStages.length + normalSafety.ukeNotes.length) > 0 && (
+              <div class="side">
+                <h3>받는 쪽</h3>
+                {normalSafety.ukeStages.length > 0 && (
+                  <ol class="stages">
+                    {normalSafety.ukeStages.map((s, i) => <li><span class="stage-n">{i + 1}단계</span><span><Rich value={s} /></span></li>)}
+                  </ol>
+                )}
+                {normalSafety.ukeNotes.length > 0 && (
+                  <ul class="lines">{normalSafety.ukeNotes.map((s) => <li><Rich value={s} /></li>)}</ul>
+                )}
+              </div>
+            )}
+            {normalSafety.tori.length > 0 && (
+              <div class="side">
+                <h3>거는 쪽</h3>
+                <ul class="lines">{normalSafety.tori.map((s) => <li><Rich value={s} /></li>)}</ul>
+              </div>
+            )}
+            <Refs refs={normalSafety.refs} block />
+          </section>
+        )}
+
+        {page.drills.length > 0 && (
+          <section id="drills" class="block" aria-labelledby="drills-h">
+            <h2 id="drills-h">연습</h2>
+            <ul class="pairs">
+              {page.drills.map((d) => (
+                <li>
+                  <p class="pair-head">{d.name} <span class="where">{d.where}</span></p>
+                  <p><Rich value={d.how} /></p>
+                  {d.safety && <p class="caution"><span class="caution-label">주의</span> <Rich value={d.safety} /></p>}
+                  <Refs refs={d.refs} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {hasLinks && (
+          <section id="links" class="block" aria-labelledby="links-h">
+            <h2 id="links-h">연결과 되치기</h2>
+            {page.combinations.length > 0 && (
+              <>
+                <h3>이어지는 기술</h3>
+                <ul class="pairs">
+                  {page.combinations.map((c) => (
+                    <li>
+                      <p class="pair-head">{c.href ? <a class="tech-link" href={c.href}>{c.title}</a> : c.title}</p>
+                      <p><Rich value={c.how} /></p>
+                      <Refs refs={c.refs} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {page.counters.length > 0 && (
+              <>
+                <h3>되치기</h3>
+                <ul class="pairs">
+                  {page.counters.map((c) => (
+                    <li>
+                      <p class="pair-head">{c.href ? <a class="tech-link" href={c.href}>{c.title}</a> : c.title}</p>
+                      {c.howToAvoid
+                        ? <p><Rich value={c.howToAvoid} /></p>
+                        : <p class="muted">피하는 법은 도장에서 사범님께 확인해 보세요.</p>}
+                      <Refs refs={c.refs} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        )}
+
+        {page.defense && (
+          <section id="defense" class="block" aria-labelledby="defense-h">
+            <h2 id="defense-h">상대가 걸어 올 때</h2>
+            {page.defense.signals.length > 0 && (
+              <>
+                <h3>미리 알아채는 신호</h3>
+                <ul class="pairs">
+                  {page.defense.signals.map((s) => (
+                    <li>
+                      <p class="pair-head">{s.signal}{s.unconfirmed && <span class="unconfirmed"> · 사범님 확인 전</span>}</p>
+                      <p><Rich value={s.detail} /></p>
+                      <Refs refs={s.refs} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {page.defense.moves.length > 0 && (
+              <>
+                <h3>막고 피하기</h3>
+                <ul class="pairs">
+                  {page.defense.moves.map((d) => (
+                    <li>
+                      <p class="pair-head"><Rich value={d.how} /></p>
+                      {d.caution && <p class="caution"><span class="caution-label">주의</span> <Rich value={d.caution} /></p>}
+                      <Refs refs={d.refs} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {page.defense.ukemi.length > 0 && (
+              <>
+                <h3>낙법으로 받을 때</h3>
+                <ul class="lines">{page.defense.ukemi.map((u) => <li><Rich value={u} /></li>)}</ul>
+                <Refs refs={page.defense.ukemiRefs} block />
+              </>
+            )}
+          </section>
+        )}
+
+        {page.escapeVideo && (
+          <section id="escape" class="block" aria-labelledby="escape-h">
+            <h2 id="escape-h">빠져나오는 법</h2>
+            <Player video={page.escapeVideo} title={page.ko} kanji={page.kanji} tone={page.tone} showMarks={false} />
+          </section>
+        )}
+
+        {page.confusable && (
+          <section id="confusable" class="block" aria-labelledby="confusable-h">
+            <h2 id="confusable-h">헷갈리는 기술</h2>
+            <p class="chips-line">
+              {page.confusable.others.map((o) => <a class="chip" href={o.href}>{o.ko}</a>)}
+            </p>
+            {page.confusable.differences.length > 0 && (
+              <ul class="pairs">
+                {page.confusable.differences.map((d) => (
+                  <li><p><Rich value={d.text} /></p><Refs refs={d.refs} /></li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {page.askInstructor.length > 0 && (
+          <section id="ask" class="block" aria-labelledby="ask-h">
+            <h2 id="ask-h">사범님께 물어볼 것</h2>
+            <p class="muted">조사한 자료에서 답을 찾지 못한 질문이에요. 도장에서 여쭤 보세요.</p>
+            <ul class="questions">{page.askInstructor.map((q) => <li>{q}</li>)}</ul>
+          </section>
+        )}
+
+        {page.sources.length > 0 && (
+          <section id="sources" class="block sources" aria-labelledby="sources-h">
+            <h2 id="sources-h">참고 자료</h2>
+            <ol>
+              {page.sources.map((s) => (
+                <li id={s.anchor}>
+                  <span class="source-n">{s.n}</span>
+                  <span class="source-body">
+                    <a href={s.url} rel="noopener noreferrer">{s.title}</a>
+                    <span class="source-meta">{s.publisher}{s.kind === 'document' ? ' · 문서' : ''} · {s.accessed} 확인</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
+    </div>
+
+    {page.terms.map((t) => (
+      <div class="term-pop" popover id={`term-${t.id}`} role="dialog" aria-labelledby={`term-${t.id}-name`}>
+        <p class="term-pop-name" id={`term-${t.id}-name`}>
+          {t.term}
+          {t.japanese && <span lang="ja" class="term-pop-ja">{t.japanese}</span>}
+        </p>
+        <p class="term-pop-short">{t.shortDefinition}</p>
+        <p>{t.longDefinition}</p>
+        <button type="button" class="term-pop-close" popovertarget={`term-${t.id}`} popovertargetaction="hide">닫기</button>
+      </div>
+    ))}
+  </main>
+  <script>
+    import '../../../scripts/player';
+  </script>
+</Base>

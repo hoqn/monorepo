@@ -1,0 +1,14 @@
+---
+/** 항목 옆 출처 번호. 아래 「참고 자료」 목록으로 이어진다 */
+import type { SourceRef } from '../lib/technique-page';
+interface Props { refs: SourceRef[]; block?: boolean }
+const { refs, block = false } = Astro.props;
+---
+{refs.length > 0 && (
+  <span class:list={['refs', { 'refs-block': block }]}>
+    <span class="refs-label">출처</span>
+    {refs.map((r) => (
+      <a href={`#${r.anchor}`} aria-label={`출처 ${r.n}, ${r.label}`}>{r.n}</a>
+    ))}
+  </span>
+)}

@@ -1,0 +1,67 @@
+---
+import { getImage } from 'astro:assets';
+import { INDEXABLE, SITE_URL } from '../../site.config.mjs';
+import iconSrc from '../../../judo-app/assets/icon.png';
+import '../styles/tokens.css';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  ogImage?: string;
+  ogAlt?: string;
+  ogType?: 'website' | 'article';
+}
+const { title, description, path, ogImage, ogAlt, ogType = 'website' } = Astro.props;
+const canonical = new URL(path, `${SITE_URL}/`).href;
+const ogUrl = ogImage ? new URL(ogImage, `${SITE_URL}/`).href : undefined;
+const favicon = await getImage({ src: iconSrc, width: 64, height: 64, format: 'png' });
+const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format: 'png' });
+---
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {!INDEXABLE && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <link rel="icon" type="image/png" href={favicon.src} />
+    <link rel="apple-touch-icon" href={touchIcon.src} />
+    <meta property="og:site_name" content="JudoKit" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogUrl && <meta property="og:image" content={ogUrl} />}
+    {ogUrl && <meta property="og:image:width" content="1200" />}
+    {ogUrl && <meta property="og:image:height" content="630" />}
+    {ogUrl && ogAlt && <meta property="og:image:alt" content={ogAlt} />}
+    <meta name="twitter:card" content={ogUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="site-header">
+      <div class="wrap site-header-inner">
+        <a class="brand" href="/">
+          <img src={favicon.src} width="28" height="28" alt="" />
+          <span>JudoKit</span>
+        </a>
+        <span class="brand-sub">유도 기술 참고서</span>
+      </div>
+    </header>
+    <slot />
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. JudoKit은 비공식 유도 학습 도감입니다.</p>
+        <p>JudoKit은 도장 기록과 연결 세트를 담는 앱으로도 준비하고 있어요.</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+/*
+ * 앱 색 토큰(packages/judo-app/src/theme/colors.ts)을 CSS 변수로 옮긴 것.
+ * 이름은 앱 키를 케밥 표기로: surfaceSecondary → --surface-secondary.
+ * 값이 앱과 같은지는 tests/tokens.test.ts가 원본 파일 글을 읽어 비교한다. 여기만 고치지 말 것.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-secondary: #E9E9EF;
+  --text: #111827;
+  --text-secondary: #525866;
+  --text-tertiary: #606774;
+  --border: rgba(17, 24, 39, 0.09);
+  --accent: #18181B;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(24, 24, 27, 0.08);
+  --amber: #92400E;
+  --amber-soft: rgba(146, 64, 14, 0.11);
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+  --green: #046C4E;
+  --green-soft: rgba(4, 108, 78, 0.10);
+  --throw-tint: #1D4ED8;
+  --throw-soft: rgba(29, 78, 216, 0.09);
+  --grapple-tint: #9A3412;
+  --grapple-soft: rgba(154, 52, 18, 0.09);
+  --media-bg: #0F172A;
+  --scrim: rgba(0, 0, 0, 0.56);
+
+  /* 앱처럼 라이트는 흰 바탕(surface), 다크는 검은 바탕(bg)을 캔버스로 */
+  --canvas: var(--surface);
+  --panel: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1C1C1E;
+    --surface-secondary: #2C2C2E;
+    --text: #F9FAFB;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #8D95A3;
+    --border: rgba(255, 255, 255, 0.12);
+    --accent: #F4F4F5;
+    --on-accent: #09090B;
+    --accent-soft: rgba(244, 244, 245, 0.14);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.16);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.18);
+    --green: #34D399;
+    --green-soft: rgba(52, 211, 153, 0.16);
+    --throw-tint: #60A5FA;
+    --throw-soft: rgba(96, 165, 250, 0.16);
+    --grapple-tint: #FB923C;
+    --grapple-soft: rgba(251, 146, 60, 0.16);
+    --media-bg: #09090B;
+    --scrim: rgba(0, 0, 0, 0.68);
+
+    --canvas: var(--bg);
+    --panel: var(--surface);
+  }
+}

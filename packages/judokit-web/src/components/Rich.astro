@@ -1,0 +1,9 @@
+---
+/** 글 조각을 그린다. 용어는 풀이 팝오버를 여는 버튼(키보드·터치 모두, JS 없이 Popover API) */
+import type { Rich } from '../lib/technique-page';
+interface Props { value: Rich }
+const { value } = Astro.props;
+---
+{value.map((seg) => (typeof seg === 'string' ? seg : (
+  <button type="button" class="term" popovertarget={`term-${seg.termId}`}>{seg.shown}</button>
+)))}

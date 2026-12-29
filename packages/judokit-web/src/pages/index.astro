@@ -1,0 +1,30 @@
+---
+/**
+ * 1단계 임시 목록: 기술 페이지 49개로 가는 길만. 검색·분류 화면은 2단계에서 따로 설계한다.
+ */
+import Base from '../layouts/Base.astro';
+import { CATEGORIES } from '@/data/categories';
+import { ALL_TECHNIQUES, techniquePath } from '../lib/technique-page';
+---
+<Base
+  title="JudoKit: 유도 기술 참고서"
+  description="유도 기술 49개를 강도관 시연 영상, 동작 단계, 안전 안내와 함께 출처를 달아 정리했어요."
+  path="/"
+>
+  <main id="main" class="wrap">
+    <header class="index-head">
+      <h1>유도 기술</h1>
+      <p class="muted">기술 {ALL_TECHNIQUES.length}개. 이름을 누르면 그 기술 페이지로 가요.</p>
+    </header>
+    {CATEGORIES.map((c) => (
+      <section class:list={['index-group', c.group === '메치기' ? 'tone-throw' : 'tone-grapple']} aria-labelledby={`cat-${c.slug}`}>
+        <h2 id={`cat-${c.slug}`}>{c.group} · {c.label}</h2>
+        <ul class="index-list">
+          {ALL_TECHNIQUES.filter((t) => t.category === c.slug).map((t) => (
+            <li><a class="chip" href={techniquePath(t.id)}>{t.ko}</a></li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </main>
+</Base>
