@@ -24,7 +24,8 @@ import {
   rubberBandDragDy,
 } from '@/lib/drag-reorder';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import type { Technique } from '@/types';
 
 export {
@@ -132,7 +133,7 @@ function DragHandle({
       style={styles.handle}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Ionicons name="reorder-three-outline" size={22} color={colors.textSecondary} />
+        <Ionicons name="reorder-three-outline" size={24} color={colors.t2} />
       </View>
     </View>
   );
@@ -141,7 +142,7 @@ function DragHandle({
 /**
  * 편집 모드 연결 세트 목록: 왼쪽 빼기(−), 오른쪽 손잡이(≡)로 1:1 끌어 순서 바꾸기.
  * - 손가락은 dragY로 그대로 따라오고, 처음·끝 너머는 고무줄 저항
- * - 칸을 넘을 때마다 선택 햅틱 + 이웃 행이 임계 감쇠 스프링으로 비켜 섬
+ * - 칸을 넘을 때마다 선택 햅틱 (들어 올릴 때는 진동 없음) + 이웃 행이 임계 감쇠 스프링으로 비켜 섬
  * - 놓으면 손가락 속도를 이어받은 임계 감쇠 스프링으로 칸에 안착한 뒤 순서를 확정한다
  * - 끄는 동안 번호(01..)가 놓일 자리 기준으로 실시간으로 바뀐다
  * - 동작 줄이기에서는 확대·스프링 없이 즉시 위치만 바꾼다
@@ -195,7 +196,7 @@ export function DraggableComboList({
     if (draggingRef.current) return;
     draggingRef.current = true;
     onDragStateChange?.(true);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // 들어 올릴 때는 진동하지 않는다: 햅틱은 칸을 넘을 때(selection)만 (v3 햅틱 규칙)
     fromRef.current = i;
     targetRef.current = i;
     setLiveTargetIndex(i);
@@ -300,7 +301,6 @@ export function DraggableComboList({
             style={[styles.row, { zIndex: active ? 20 : 0, transform }]}
           >
             <ScalePressable
-              scaleTo={0.88}
               accessibilityRole="button"
               accessibilityLabel={`${technique.ko} 세트에서 빼기`}
               disabled={activeIndex !== null}
@@ -308,7 +308,8 @@ export function DraggableComboList({
               contentStyle={styles.removeBtn}
             >
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name="remove-circle" size={24} color={colors.danger} />
+                {/* 빼기는 되돌릴 수 있는 편집이라 빨강을 쓰지 않는다 (빨강은 안전 안내에만) */}
+                <Ionicons name="remove-circle-outline" size={24} color={colors.t2} />
               </View>
             </ScalePressable>
             {/* 그림자는 overflow를 자르지 않는 바깥 래퍼에 둔다. 래퍼는 항상 그려 손잡이가 다시 마운트되지 않게 한다. */}
@@ -317,8 +318,8 @@ export function DraggableComboList({
                 styles.cardWrap,
                 active
                   ? {
-                      backgroundColor: colors.surface,
-                      shadowColor: colors.text,
+                      backgroundColor: colors.bg,
+                      shadowColor: colors.ink,
                       shadowOpacity: colors.isDark ? 0.42 : 0.14,
                       shadowRadius: 12,
                       shadowOffset: { width: 0, height: 6 },
@@ -327,41 +328,27 @@ export function DraggableComboList({
                   : null,
               ]}
             >
-              <View
-                style={[
-                  styles.card,
-                  active
-                    ? {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.accent,
-                        borderWidth: 1.5,
-                      }
-                    : {
-                        backgroundColor: colors.surfaceSecondary,
-                        borderColor: colors.surfaceSecondary,
-                        borderWidth: 1.5,
-                      },
-                ]}
-              >
+              {/* 평소에는 상자 없는 줄. 끄는 동안만 바탕색 면과 그림자로 살짝 떠오른다 */}
+              <View style={[styles.card, { backgroundColor: active ? colors.bg : 'transparent' }]}>
                 <View
                   style={styles.cardMain}
                   accessible
                   accessibilityLabel={`${shownNumber}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
                 >
-                  <Text style={[styles.num, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
-                    {String(shownNumber).padStart(2, '0')}
+                  <Text style={[styles.num, { color: colors.t2 }]} maxFontSizeMultiplier={1.2}>
+                    {shownNumber}
                   </Text>
                   <TechniqueThumb technique={technique} width={72} height={45} />
                   <View style={styles.body}>
                     <Text
-                      style={[styles.title, { color: colors.text }]}
+                      style={[styles.title, { color: colors.ink }]}
                       numberOfLines={1}
                       maxFontSizeMultiplier={1.2}
                     >
                       {technique.ko}
                     </Text>
                     <Text
-                      style={[styles.meta, { color: colors.textSecondary }]}
+                      style={[styles.meta, { color: colors.t2 }]}
                       numberOfLines={1}
                       maxFontSizeMultiplier={1.15}
                     >
@@ -410,7 +397,7 @@ const styles = StyleSheet.create({
   cardWrap: {
     flex: 1,
     height: ROW_HEIGHT,
-    borderRadius: 14,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
   },
   card: {
@@ -418,9 +405,9 @@ const styles = StyleSheet.create({
     height: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
-    paddingLeft: SPACE.md,
+    paddingLeft: SPACE.sm,
     overflow: 'hidden',
   },
   cardMain: {
@@ -430,23 +417,20 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
   },
   num: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...TYPE.body,
     fontVariant: ['tabular-nums'],
-    minWidth: 24,
+    minWidth: 20,
   },
   body: {
     flex: 1,
     gap: 2,
   },
   title: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   meta: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    ...TYPE.small,
   },
   handle: {
     width: 44,

@@ -3,23 +3,77 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import type { SearchBarCommands } from 'react-native-screens';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import { byId } from '@/data/techniques';
 import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { searchAll } from '@/lib/unified-search';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-bar';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { ScalePressable } from '@/components/ScalePressable';
+import { HighlightText } from '@/components/HighlightText';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 const SUGGESTED_QUERIES = ['ㅇㄷㄹ', '업어치기', '구즈시', '낙법', '안뒤축'] as const;
+
+/** 섹션 이름 (small · t2)과 오른쪽 개수 */
+function SectionHeader({ label, count }: { label: string; count?: number }) {
+  const colors = useThemeColors();
+  return (
+    <View style={styles.sectionHeader} accessibilityRole="header">
+      <Text style={[styles.sectionLabel, { color: colors.t2 }]}>{label}</Text>
+      {count !== undefined && (
+        <Text style={[styles.sectionMeta, { color: colors.t2 }]}>{count}</Text>
+      )}
+    </View>
+  );
+}
+
+/** 용어 · 기초 한 줄: 상자 없이 이름(검색어는 굵게)과 한두 줄 설명 */
+function TextResultRow({
+  title,
+  query,
+  inline,
+  desc,
+  accessibilityLabel,
+  onPress,
+}: {
+  title: string;
+  query: string;
+  inline?: string;
+  desc: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      pressRetentionOffset={PRESS_RETENTION_OFFSET}
+      onPress={onPress}
+      style={({ pressed }) => [styles.itemRow, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View style={styles.itemTitleLine}>
+        <HighlightText style={[styles.itemTitle, { color: colors.ink }]} query={query}>
+          {title}
+        </HighlightText>
+        {inline ? <Text style={[styles.itemInline, { color: colors.t2 }]}>{inline}</Text> : null}
+      </View>
+      <Text
+        style={[styles.itemDesc, { color: colors.t2 }]}
+        numberOfLines={2}
+        lineBreakStrategyIOS="hangul-word"
+      >
+        {desc}
+      </Text>
+    </Pressable>
+  );
+}
 
 /** 검색어가 있을 때의 통합 결과 (기술 · 용어 · 기초 · 비슷한 기술) */
 function SearchResults({ query, bottomPadding }: { query: string; bottomPadding: number }) {
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const results = useMemo(() => searchAll(query), [query]);
   const totalExact =
     results.techniques.length + results.terms.length + results.fundamentals.length;
@@ -41,7 +95,7 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
     <ScrollView
       ref={scrollRef}
       {...scrollToTop}
-      style={{ flex: 1, backgroundColor: canvas }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={[styles.searchScroll, { paddingBottom: bottomPadding }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -50,12 +104,7 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
     >
       {results.techniques.length > 0 && (
         <View style={styles.searchSection}>
-          <View style={styles.searchSectionHeader}>
-            <Text style={[styles.overline, { color: colors.textSecondary }]}>기술</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-              {results.techniques.length}
-            </Text>
-          </View>
+          <SectionHeader label="기술" count={results.techniques.length} />
           <View>
             {results.techniques.map((t) => (
               <TechniqueRow
@@ -63,7 +112,7 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
                 technique={t}
                 href={`/technique/${t.id}`}
                 onPress={() => Keyboard.dismiss()}
-                showDivider={false}
+                highlightQuery={query}
               />
             ))}
           </View>
@@ -72,50 +121,18 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
 
       {results.terms.length > 0 && (
         <View style={styles.searchSection}>
-          <View style={styles.searchSectionHeader}>
-            <Text style={[styles.overline, { color: colors.textSecondary }]}>용어</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-              {results.terms.length}
-            </Text>
-          </View>
-          <View>
+          <SectionHeader label="용어" count={results.terms.length} />
+          <View style={styles.textRows}>
             {results.terms.map((term) => (
-              <Pressable
+              <TextResultRow
                 key={term.id}
-                accessibilityRole="button"
+                title={term.term}
+                query={query}
+                inline={term.japanese}
+                desc={term.shortDefinition}
                 accessibilityLabel={`${term.term}, ${TERM_CATEGORY_LABEL[term.category]}`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openTerm(term.id)}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-                ]}
-              >
-                <View style={styles.itemBody}>
-                  <View style={styles.itemTitleLine}>
-                    <Text style={[styles.itemTitle, { color: colors.text }]}>{term.term}</Text>
-                    {term.japanese && (
-                      <Text style={[styles.itemSubInline, { color: colors.textTertiary }]}>
-                        {term.japanese}
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.itemDesc, { color: colors.textSecondary }]}
-                    numberOfLines={2}
-                    lineBreakStrategyIOS="hangul-word"
-                  >
-                    {term.shortDefinition}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={15}
-                  color={colors.textTertiary}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-              </Pressable>
+              />
             ))}
           </View>
         </View>
@@ -123,52 +140,18 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
 
       {results.fundamentals.length > 0 && (
         <View style={styles.searchSection}>
-          <View style={styles.searchSectionHeader}>
-            <Text style={[styles.overline, { color: colors.textSecondary }]}>기초</Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-              {results.fundamentals.length}
-            </Text>
-          </View>
-          <View>
+          <SectionHeader label="기초" count={results.fundamentals.length} />
+          <View style={styles.textRows}>
             {results.fundamentals.map(({ fundamental, matchedSegment }) => (
-              <Pressable
+              <TextResultRow
                 key={fundamental.id}
-                accessibilityRole="button"
+                title={fundamental.koreanName}
+                query={query}
+                inline={matchedSegment}
+                desc={fundamental.description}
                 accessibilityLabel={`${fundamental.koreanName} 기초 영상 보기`}
-                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => openFundamental(fundamental.id)}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-                ]}
-              >
-                <View style={styles.itemBody}>
-                  <View style={styles.itemTitleLine}>
-                    <Text style={[styles.itemTitle, { color: colors.text }]}>
-                      {fundamental.koreanName}
-                    </Text>
-                    {matchedSegment && (
-                      <Text style={[styles.matchLabel, { color: colors.textSecondary }]}>
-                        {matchedSegment}
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.itemDesc, { color: colors.textSecondary }]}
-                    numberOfLines={2}
-                    lineBreakStrategyIOS="hangul-word"
-                  >
-                    {fundamental.description}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={15}
-                  color={colors.textTertiary}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                />
-              </Pressable>
+              />
             ))}
           </View>
         </View>
@@ -176,14 +159,10 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
 
       {totalExact === 0 && results.similar.length > 0 && (
         <View style={styles.searchSection}>
-          <View style={styles.searchSectionHeader}>
-            <Text style={[styles.overline, { color: colors.textSecondary }]}>
-              {isChoseong ? '초성 · 비슷한 기술' : '비슷한 기술'}
-            </Text>
-            <Text style={[styles.sectionMeta, { color: colors.textTertiary }]}>
-              {results.similar.length}
-            </Text>
-          </View>
+          <SectionHeader
+            label={isChoseong ? '초성 · 비슷한 기술' : '비슷한 기술'}
+            count={results.similar.length}
+          />
           <View>
             {results.similar.map((t) => (
               <TechniqueRow
@@ -191,7 +170,7 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
                 technique={t}
                 href={`/technique/${t.id}`}
                 onPress={() => Keyboard.dismiss()}
-                showDivider={false}
+                highlightQuery={query}
               />
             ))}
           </View>
@@ -200,13 +179,10 @@ function SearchResults({ query, bottomPadding }: { query: string; bottomPadding:
 
       {totalExact === 0 && results.similar.length === 0 && (
         <View style={styles.emptyWrap}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+          <Text style={[styles.emptyTitle, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
             「{query}」 검색 결과가 없어요
           </Text>
-          <Text
-            style={[styles.emptySub, { color: colors.textSecondary }]}
-            lineBreakStrategyIOS="hangul-word"
-          >
+          <Text style={[styles.emptySub, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
             기술명, 도장 별칭, 일본어, 용어, 초성으로 찾아보세요.
           </Text>
         </View>
@@ -224,7 +200,6 @@ function SearchIdle({
   onPickQuery: (q: string) => void;
 }) {
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { recentIds } = usePreferences();
   const recent = useMemo(
     () =>
@@ -241,7 +216,7 @@ function SearchIdle({
     <ScrollView
       ref={scrollRef}
       {...scrollToTop}
-      style={{ flex: 1, backgroundColor: canvas }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={[styles.searchScroll, { paddingBottom: bottomPadding }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -250,9 +225,7 @@ function SearchIdle({
     >
       {recent.length > 0 && (
         <View style={styles.searchSection}>
-          <View style={styles.searchSectionHeader}>
-            <Text style={[styles.overline, { color: colors.textSecondary }]}>최근 본</Text>
-          </View>
+          <SectionHeader label="최근 본" />
           <View>
             {recent.map((t) => (
               <TechniqueRow
@@ -260,9 +233,7 @@ function SearchIdle({
                 technique={t}
                 href={`/technique/${t.id}`}
                 onPress={() => Keyboard.dismiss()}
-                compact
                 hideSummary
-                showDivider={false}
               />
             ))}
           </View>
@@ -270,34 +241,24 @@ function SearchIdle({
       )}
 
       <View style={styles.searchSection}>
-        <View style={styles.searchSectionHeader}>
-          <Text style={[styles.overline, { color: colors.textSecondary }]}>이렇게 찾아보세요</Text>
-        </View>
-        <View style={styles.chipRow}>
+        <SectionHeader label="이렇게 찾아보세요" />
+        <View style={styles.wordRow}>
           {SUGGESTED_QUERIES.map((word) => (
-            <ScalePressable
+            <Pressable
               key={word}
-              scaleTo={0.95}
               accessibilityRole="button"
               accessibilityLabel={`${word} 검색`}
-              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              pressRetentionOffset={PRESS_RETENTION_OFFSET}
               onPress={() => onPickQuery(word)}
-              contentStyle={[styles.chip, { backgroundColor: colors.surfaceSecondary }]}
+              style={({ pressed }) => [styles.word, { opacity: pressed ? 0.6 : 1 }]}
             >
-              <Text
-                style={[styles.chipText, { color: colors.text }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-              >
+              <Text style={[styles.wordText, { color: colors.t2 }]} numberOfLines={1}>
                 {word}
               </Text>
-            </ScalePressable>
+            </Pressable>
           ))}
         </View>
-        <Text
-          style={[styles.hint, { color: colors.textTertiary }]}
-          lineBreakStrategyIOS="hangul-word"
-        >
+        <Text style={[styles.hint, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
           기술명, 도장 별칭, 일본어, 용어, 초성으로 찾을 수 있어요.
         </Text>
       </View>
@@ -341,10 +302,13 @@ export default function SearchScreen() {
             cancelButtonText: '취소',
             autoCapitalize: 'none',
             hideWhenScrolling: false,
+            // 다크 모드에서 검색 칸 글자가 어두운 칸 위에 묻히지 않게 먹색으로 고정한다
+            textColor: colors.ink,
+            tintColor: colors.ink,
             onChangeText: (e) => setQuery(e.nativeEvent.text),
             onCancelButtonPress: () => setQuery(''),
           },
-          headerLargeTitleStyle: { color: colors.text, fontWeight: '800' },
+          headerLargeTitleStyle: { color: colors.ink, fontWeight: '700' },
         }}
       />
       {trimmed.length > 0 ? (
@@ -362,93 +326,77 @@ const styles = StyleSheet.create({
     gap: SPACE.xxl,
   },
   searchSection: {
-    gap: SPACE.sm,
+    gap: SPACE.xs,
   },
-  searchSectionHeader: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingBottom: SPACE.xs,
   },
-  overline: {
-    fontSize: 13,
+  sectionLabel: {
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
   },
   sectionMeta: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...TYPE.small,
     fontVariant: ['tabular-nums'],
   },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md + 2,
-    gap: SPACE.md,
+  textRows: {
+    gap: SPACE.xs,
   },
-  itemBody: {
-    flex: 1,
-    gap: 3,
+  itemRow: {
+    minHeight: TAP_MIN,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingVertical: SPACE.sm,
+    gap: 2,
   },
   itemTitleLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    columnGap: 6,
     flexWrap: 'wrap',
   },
   itemTitle: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
-  itemSubInline: {
-    fontSize: 13,
-  },
-  matchLabel: {
-    fontSize: 12.5,
-    fontWeight: '700',
+  itemInline: {
+    ...TYPE.small,
   },
   itemDesc: {
-    fontSize: 15,
-    lineHeight: 21,
+    ...TYPE.small,
   },
   emptyWrap: {
-    alignItems: 'center',
-    paddingTop: 40,
+    paddingTop: SPACE.xxl,
+    paddingHorizontal: PAGE_MARGIN,
     gap: SPACE.sm,
   },
   emptyTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    paddingHorizontal: SPACE.lg,
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontSize: 15,
-    textAlign: 'center',
-    paddingHorizontal: SPACE.xl,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: SPACE.lg,
-  },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: {
-    fontSize: 15,
+    ...TYPE.body,
     fontWeight: '600',
   },
+  emptySub: {
+    ...TYPE.small,
+  },
+  wordRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
+  },
+  word: {
+    minHeight: TAP_MIN,
+    minWidth: TAP_MIN,
+    justifyContent: 'center',
+  },
+  wordText: {
+    ...TYPE.body,
+  },
   hint: {
-    fontSize: 13,
-    lineHeight: 18,
-    paddingHorizontal: SPACE.lg,
+    ...TYPE.small,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.xs,
   },
 });

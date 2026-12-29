@@ -26,7 +26,8 @@ import {
   isValidDateKey,
   toDateKey,
 } from '@/lib/training-logs';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import type { Technique } from '@/types';
 
 const QUICK_PICK_MAX = 8;
@@ -45,7 +46,6 @@ const HIDDEN_FROM_A11Y = {
 export default function LogDayScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { loaded, logByDate, saveTrainingLog, deleteTrainingLog, recentIds, playlists } =
     usePreferences();
 
@@ -121,7 +121,9 @@ export default function LogDayScreen() {
     close();
   };
 
+  // 되돌릴 수 없는 삭제: 경고 진동 뒤 확인창 (지운 뒤에는 진동 없음)
   const confirmDelete = () => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert(`${formatDateHeading(dateKey)} 기록을 지울까요?`, '태그와 출석 표시가 함께 지워져요.', [
       { text: '취소', style: 'cancel' },
       {
@@ -164,13 +166,10 @@ export default function LogDayScreen() {
           accessibilityLabel={item.ko}
           pressRetentionOffset={PRESS_RETENTION_OFFSET}
           onPress={() => toggleTech(item.id)}
-          style={({ pressed }) => [
-            styles.row,
-            { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-          ]}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
         >
           <Text
-            style={[styles.rowName, { color: colors.text }]}
+            style={[styles.rowName, { color: colors.ink }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.25}
           >
@@ -179,31 +178,29 @@ export default function LogDayScreen() {
           <Ionicons
             name={on ? 'checkmark-circle' : 'ellipse-outline'}
             size={22}
-            color={on ? colors.accent : colors.textTertiary}
+            color={on ? colors.ink : colors.t2}
             {...HIDDEN_FROM_A11Y}
           />
         </Pressable>
       );
     },
-    [techIds, toggleTech, colors, canvas],
+    [techIds, toggleTech, colors],
   );
 
   const pill = (key: string, label: string, on: boolean, onPress: () => void) => (
     <ScalePressable
       key={key}
-      scaleTo={0.95}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
-      hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
       onPress={onPress}
       contentStyle={[
         styles.pill,
-        { backgroundColor: on ? colors.accent : colors.surfaceSecondary },
+        { backgroundColor: on ? colors.ink : colors.fill },
       ]}
     >
       <Text
-        style={[styles.pillText, { color: on ? colors.onAccent : colors.text }]}
+        style={[styles.pillText, { color: on ? colors.bg : colors.ink }]}
         numberOfLines={1}
         maxFontSizeMultiplier={1.2}
       >
@@ -216,7 +213,7 @@ export default function LogDayScreen() {
     <View style={styles.listHeader}>
       {!trimmed && quickPicks.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.overline, { color: colors.textSecondary }]}>빠른 선택</Text>
+          <Text style={[styles.overline, { color: colors.t2 }]}>빠른 선택</Text>
           <View style={styles.pillWrap}>
             {quickPicks.map((t) =>
               pill(t.id, t.ko, techIds.includes(t.id), () => toggleTech(t.id)),
@@ -226,7 +223,7 @@ export default function LogDayScreen() {
       )}
       {!trimmed && (
         <View style={styles.section}>
-          <Text style={[styles.overline, { color: colors.textSecondary }]}>기초</Text>
+          <Text style={[styles.overline, { color: colors.t2 }]}>기초</Text>
           <View style={styles.pillWrap}>
             {FUNDAMENTAL_ORDER.map((fid) =>
               pill(fid, FUNDAMENTAL_SHORT_LABEL[fid], fundIds.includes(fid), () => toggleFund(fid)),
@@ -234,7 +231,7 @@ export default function LogDayScreen() {
           </View>
         </View>
       )}
-      <Text style={[styles.overline, styles.listTitle, { color: colors.textSecondary }]}>
+      <Text style={[styles.overline, styles.listTitle, { color: colors.t2 }]}>
         {trimmed ? `찾은 기술 ${listData.length}` : '전체 기술'}
       </Text>
     </View>
@@ -243,7 +240,7 @@ export default function LogDayScreen() {
   const listFooter = (
     <View style={styles.footer}>
       {trimmed && listData.length === 0 && (
-        <Text style={[styles.emptyText, { color: colors.textSecondary }]} lineBreakStrategyIOS="hangul-word">
+        <Text style={[styles.emptyText, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
           「{trimmed}」에 맞는 기술이 없어요
         </Text>
       )}
@@ -251,19 +248,20 @@ export default function LogDayScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="이날 기록 지우기"
-          hitSlop={8}
+          accessibilityHint="확인창이 열려요"
           pressRetentionOffset={PRESS_RETENTION_OFFSET}
           onPress={confirmDelete}
           style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.deleteText, { color: colors.danger }]}>이날 기록 지우기</Text>
+          {/* 삭제는 빨강이 아니다 (빨강은 안전 안내에만) */}
+          <Text style={[styles.deleteText, { color: colors.t2 }]}>이날 기록 지우기</Text>
         </Pressable>
       )}
     </View>
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: canvas }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <Stack.Screen
         options={{
           title: formatDateHeading(dateKey),
@@ -276,7 +274,7 @@ export default function LogDayScreen() {
               onPress={close}
               style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
             >
-              <Text style={[styles.headerBtnText, { color: colors.accent }]}>취소</Text>
+              <Text style={[styles.headerBtnText, { color: colors.ink }]}>취소</Text>
             </Pressable>
           ),
           headerRight: () => (
@@ -288,7 +286,7 @@ export default function LogDayScreen() {
               onPress={save}
               style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
             >
-              <Text style={[styles.headerBtnText, styles.headerSaveText, { color: colors.accent }]}>
+              <Text style={[styles.headerBtnText, styles.headerSaveText, { color: colors.ink }]}>
                 저장
               </Text>
             </Pressable>
@@ -297,14 +295,14 @@ export default function LogDayScreen() {
       />
 
       {/* 거르기 (선택 사항) */}
-      <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
-        <Ionicons name="search" size={16} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+      <View style={[styles.searchBox, { backgroundColor: colors.fill }]}>
+        <Ionicons name="search" size={18} color={colors.t2} {...HIDDEN_FROM_A11Y} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="기술 이름 · 초성으로 찾기"
-          placeholderTextColor={colors.textTertiary}
-          style={[styles.searchInput, { color: colors.text }]}
+          placeholderTextColor={colors.t2}
+          style={[styles.searchInput, { color: colors.ink }]}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="done"
@@ -315,10 +313,10 @@ export default function LogDayScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="검색어 지우기"
-            hitSlop={10}
             onPress={() => setQuery('')}
+            style={styles.clearBtn}
           >
-            <Ionicons name="close-circle" size={17} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+            <Ionicons name="close-circle" size={18} color={colors.t2} {...HIDDEN_FROM_A11Y} />
           </Pressable>
         )}
       </View>
@@ -327,7 +325,7 @@ export default function LogDayScreen() {
       <View style={styles.selectedBar}>
         {selectedCount === 0 ? (
           <Text
-            style={[styles.selectedHint, { color: colors.textTertiary }]}
+            style={[styles.selectedHint, { color: colors.t2 }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.2}
           >
@@ -346,36 +344,36 @@ export default function LogDayScreen() {
               {selectedTechniques.map((t) => (
                 <ScalePressable
                   key={t.id}
-                  scaleTo={0.95}
+                  hitSlop={{ top: 6, bottom: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`${t.ko} 빼기`}
                   onPress={() => toggleTech(t.id)}
-                  contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
+                  contentStyle={[styles.selChip, { backgroundColor: colors.fill }]}
                 >
-                  <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.selChipText, { color: colors.ink }]} numberOfLines={1}>
                     {t.ko}
                   </Text>
-                  <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+                  <Ionicons name="close" size={13} color={colors.t2} {...HIDDEN_FROM_A11Y} />
                 </ScalePressable>
               ))}
               {fundIds.map((fid) => (
                 <ScalePressable
                   key={fid}
-                  scaleTo={0.95}
+                  hitSlop={{ top: 6, bottom: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`${FUNDAMENTAL_SHORT_LABEL[fid] ?? fid} 빼기`}
                   onPress={() => toggleFund(fid)}
-                  contentStyle={[styles.selChip, { backgroundColor: colors.surfaceSecondary }]}
+                  contentStyle={[styles.selChip, { backgroundColor: colors.fill }]}
                 >
-                  <Text style={[styles.selChipText, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.selChipText, { color: colors.ink }]} numberOfLines={1}>
                     {FUNDAMENTAL_SHORT_LABEL[fid] ?? fid}
                   </Text>
-                  <Ionicons name="close" size={13} color={colors.textTertiary} {...HIDDEN_FROM_A11Y} />
+                  <Ionicons name="close" size={13} color={colors.t2} {...HIDDEN_FROM_A11Y} />
                 </ScalePressable>
               ))}
             </ScrollView>
             <Text
-              style={[styles.countText, { color: colors.textTertiary }]}
+              style={[styles.countText, { color: colors.t2 }]}
               accessibilityLabel={`기술 ${techIds.length}개, 최대 ${MAX_LOG_TECHNIQUES}개`}
               maxFontSizeMultiplier={1.2}
             >
@@ -412,135 +410,132 @@ const styles = StyleSheet.create({
     paddingTop: SPACE.sm,
   },
   headerBtnText: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...TYPE.body,
   },
   headerSaveText: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   selectedBar: {
-    height: 44,
+    height: TAP_MIN,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: SPACE.lg,
+    paddingRight: PAGE_MARGIN,
     gap: SPACE.sm,
   },
   selectedHint: {
+    ...TYPE.small,
     flex: 1,
-    paddingLeft: SPACE.lg,
-    fontSize: 13,
-    fontWeight: '500',
+    paddingLeft: PAGE_MARGIN,
   },
   selectedScrollView: {
     flex: 1,
     flexGrow: 1,
   },
   selectedScroll: {
-    paddingLeft: SPACE.lg,
-    gap: 6,
+    paddingLeft: PAGE_MARGIN,
+    gap: SPACE.sm,
   },
   selChip: {
     minHeight: 32,
-    paddingHorizontal: 10,
+    paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: SPACE.xs,
   },
   selChipText: {
-    fontSize: 13.5,
+    ...TYPE.small,
     fontWeight: '600',
   },
   countText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...TYPE.small,
     fontVariant: ['tabular-nums'],
   },
   searchBox: {
-    minHeight: 40,
-    marginHorizontal: SPACE.lg,
+    minHeight: TAP_MIN,
+    marginHorizontal: PAGE_MARGIN,
     marginTop: SPACE.md,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderCurve: 'continuous',
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.xs,
+    borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACE.sm,
   },
   searchInput: {
+    ...TYPE.body,
     flex: 1,
-    fontSize: 16,
-    paddingVertical: 8,
+    paddingVertical: SPACE.sm,
+  },
+  clearBtn: {
+    width: TAP_MIN,
+    height: TAP_MIN,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   listHeader: {
-    gap: SPACE.lg,
+    gap: SPACE.xl,
     paddingTop: SPACE.sm,
     paddingBottom: SPACE.xs,
   },
   section: {
     gap: SPACE.sm,
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
   },
   overline: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
   },
   listTitle: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
   },
   pillWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACE.sm,
   },
   pill: {
-    minHeight: 36,
-    paddingHorizontal: 12,
+    minHeight: TAP_MIN,
+    paddingHorizontal: SPACE.lg,
     borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: SPACE.xs,
   },
   pillText: {
-    fontSize: 14.5,
+    ...TYPE.small,
     fontWeight: '600',
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
   },
   row: {
     minHeight: 48,
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
   },
   rowName: {
-    flex: 1,
-    fontSize: 16,
+    ...TYPE.body,
     fontWeight: '600',
+    flex: 1,
   },
   footer: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.lg,
     paddingBottom: 48,
     gap: SPACE.lg,
     alignItems: 'center',
   },
   emptyText: {
-    fontSize: 15,
+    ...TYPE.body,
     textAlign: 'center',
   },
   deleteBtn: {
-    minHeight: 44,
+    minHeight: TAP_MIN,
     justifyContent: 'center',
     paddingHorizontal: SPACE.lg,
   },
   deleteText: {
-    fontSize: 15,
+    ...TYPE.body,
     fontWeight: '600',
   },
 });

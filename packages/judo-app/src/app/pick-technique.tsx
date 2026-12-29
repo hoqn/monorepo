@@ -17,7 +17,8 @@ import { TECHNIQUES, byId, searchTechniques } from '@/data/techniques';
 import { similarTechniques } from '@/lib/similar-names';
 import { usePreferences } from '@/context/PreferencesContext';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import type { Technique } from '@/types';
 
 interface PickerSection {
@@ -35,7 +36,6 @@ export default function PickTechniqueScreen() {
     playlistId?: string;
   }>();
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { recentIds, setCompareSlot, playlistById, addTechniqueToPlaylist } = usePreferences();
   const [query, setQuery] = useState('');
 
@@ -92,7 +92,6 @@ export default function PickTechniqueScreen() {
       Keyboard.dismiss();
       if (mode === 'playlist') {
         if (targetPlaylist) {
-          void Haptics.selectionAsync();
           addTechniqueToPlaylist(targetPlaylist.id, id);
         }
         router.back();
@@ -130,15 +129,14 @@ export default function PickTechniqueScreen() {
       <View
         style={[
           styles.sectionHeaderWrap,
-          { backgroundColor: canvas },
+          { backgroundColor: colors.bg },
           section.key === 'all' && !trimmed && recentList.length > 0 && styles.sectionSpacer,
         ]}
       >
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{section.title}</Text>
-        <View style={[styles.hairlineTop, { borderTopColor: colors.border }]} />
+        <Text style={[styles.sectionLabel, { color: colors.t2 }]}>{section.title}</Text>
       </View>
     ),
-    [canvas, colors.textSecondary, colors.border, trimmed, recentList.length],
+    [colors.bg, colors.t2, trimmed, recentList.length],
   );
 
   const keyExtractor = useCallback((item: Technique, index: number) => `${item.id}-${index}`, []);
@@ -147,11 +145,11 @@ export default function PickTechniqueScreen() {
     () => (
       <View style={styles.emptyWrap}>
         <View style={styles.emptyBlock}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+          <Text style={[styles.emptyTitle, { color: colors.ink }]}>
             「{trimmed}」 검색 결과가 없어요
           </Text>
           <Text
-            style={[styles.emptySub, { color: colors.textSecondary }]}
+            style={[styles.emptySub, { color: colors.t2 }]}
             lineBreakStrategyIOS="hangul-word"
           >
             다른 이름, 일본어 발음, 초성(ㅇㄷㄹ)으로 찾아보세요.
@@ -159,10 +157,10 @@ export default function PickTechniqueScreen() {
         </View>
         {similar.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            <Text style={[styles.sectionLabel, { color: colors.t2 }]}>
               비슷한 기술을 찾으셨나요?
             </Text>
-            <View style={[styles.hairlineTop, { borderTopColor: colors.border }]}>
+            <View>
               {similar.map((t, idx) => (
                 <TechniqueRow
                   key={t.id}
@@ -177,17 +175,17 @@ export default function PickTechniqueScreen() {
         )}
       </View>
     ),
-    [colors.text, colors.textSecondary, colors.border, trimmed, similar, handleSelect],
+    [colors.ink, colors.t2, trimmed, similar, handleSelect],
   );
 
   return (
     <>
       <View
         collapsable={false}
-        style={[styles.header, { backgroundColor: canvas, borderBottomColor: colors.border }]}
+        style={[styles.header, { backgroundColor: colors.bg }]}
       >
         <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
             {mode === 'playlist'
               ? `${targetPlaylist?.name ?? '연결 세트'}에 추가`
               : mode === 'slot'
@@ -198,20 +196,20 @@ export default function PickTechniqueScreen() {
             accessibilityRole="button"
             accessibilityLabel="닫기"
             onPress={() => router.back()}
-            hitSlop={10}
-            style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <Ionicons name="close" size={18} color={colors.textSecondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            <Ionicons name="close" size={24} color={colors.ink} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Pressable>
         </View>
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
-          <Ionicons name="search" size={16} color={colors.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <View style={[styles.searchBox, { backgroundColor: colors.fill }]}>
+          <Ionicons name="search" size={18} color={colors.t2} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="기술명 또는 일본어 검색"
-            placeholderTextColor={colors.textTertiary}
-            style={[styles.searchInput, { color: colors.text }]}
+            placeholderTextColor={colors.t2}
+            style={[styles.searchInput, { color: colors.ink }]}
+            accessibilityLabel="기술 검색"
             returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
@@ -220,20 +218,17 @@ export default function PickTechniqueScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="검색어 지우기"
-              onPress={() => {
-                void Haptics.selectionAsync();
-                setQuery('');
-              }}
-              hitSlop={8}
+              onPress={() => setQuery('')}
+              style={styles.clearBtn}
             >
-              <Ionicons name="close-circle" size={16} color={colors.textTertiary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <Ionicons name="close-circle" size={18} color={colors.t2} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             </Pressable>
           )}
         </View>
       </View>
 
       <SectionList
-        style={{ flex: 1, backgroundColor: canvas }}
+        style={{ flex: 1, backgroundColor: colors.bg }}
         sections={sections}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
@@ -254,52 +249,54 @@ export default function PickTechniqueScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.xl,
-    paddingBottom: SPACE.md,
-    gap: SPACE.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.lg,
+    paddingBottom: SPACE.sm,
+    gap: SPACE.sm,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.md,
+    marginRight: -SPACE.md,
   },
   title: {
+    ...TYPE.head,
     flexShrink: 1,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.35,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: TAP_MIN,
+    height: TAP_MIN,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 38,
-    paddingVertical: 6,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    paddingHorizontal: SPACE.md,
+    minHeight: TAP_MIN,
+    borderRadius: RADIUS.pill,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.xs,
     gap: SPACE.sm,
   },
   searchInput: {
+    ...TYPE.body,
     flex: 1,
-    fontSize: 15,
-    paddingVertical: 0,
+    paddingVertical: SPACE.sm,
+  },
+  clearBtn: {
+    width: TAP_MIN,
+    height: TAP_MIN,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scroll: {
-    paddingTop: SPACE.lg,
+    paddingTop: SPACE.md,
     paddingBottom: 36,
   },
   sectionHeaderWrap: {
-    gap: SPACE.sm,
+    paddingBottom: SPACE.xs,
   },
   sectionSpacer: {
     paddingTop: SPACE.xl,
@@ -308,30 +305,24 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   sectionLabel: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     fontVariant: ['tabular-nums'],
-  },
-  hairlineTop: {
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   emptyWrap: {
     gap: SPACE.xl,
   },
   emptyBlock: {
-    paddingHorizontal: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.xl,
-    alignItems: 'center',
-    gap: 6,
+    gap: SPACE.xs,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
   emptySub: {
-    fontSize: 13.5,
-    textAlign: 'center',
+    ...TYPE.small,
   },
 });

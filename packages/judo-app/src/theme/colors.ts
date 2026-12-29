@@ -6,8 +6,8 @@ import { useColorScheme } from 'react-native';
  * 청색은 내가 수련한 것에만 (다녀온 날, 배운 횟수, 한 뒤의 오늘 배움 · 오늘 기록).
  * 빨강은 안전 안내에만. 나머지는 먹 · 회색 · 시연 사진. 분류(메치기 · 굳히기)는 색 없이 글자로 쓴다.
  *
- * 아래쪽 `text` · `surface` · `accent` 같은 이름은 아직 옮기지 않은 화면을 위한 별칭이다.
- * 새 코드는 위쪽 역할 이름(ink · t2 · line · fill · blue · blueText · blueMark · red · dot)을 쓴다.
+ * 역할 이름만 쓴다: ink · t2 · line · fill · blue · onBlue · blueText · blueMark · red · dot · mediaBg · scrim · accentSoft.
+ * (v7 2부에서 예전 별칭 text · surface · accent · danger 등을 모두 옮기고 지웠다.)
  * t3는 없앴다(t2와 1.2:1 차이라 구분되지 않았다). 꺼진 상태는 DISABLED_OPACITY로 흐린다.
  */
 export interface ThemeColors {
@@ -38,18 +38,8 @@ export interface ThemeColors {
   mediaBg: string;
   /** 오류 대체 카드의 어두운 막 (활성 플레이어 위에는 쓰지 않는다) */
   scrim: string;
-  // 옮기기 전 화면용 별칭
-  surface: string;
-  surfaceSecondary: string;
-  text: string;
-  textSecondary: string;
-  textTertiary: string;
-  border: string;
-  accent: string;
-  onAccent: string;
+  /** 유리 탭 막대에서 고른 칸의 옅은 먹색 알약 */
   accentSoft: string;
-  danger: string;
-  dangerSoft: string;
 }
 
 export const LIGHT_COLORS: ThemeColors = {
@@ -67,17 +57,7 @@ export const LIGHT_COLORS: ThemeColors = {
   dot: '#E3E5E9',
   mediaBg: '#0F172A',
   scrim: 'rgba(0, 0, 0, 0.56)',
-  surface: '#FFFFFF',
-  surfaceSecondary: '#F2F3F5',
-  text: '#16181D',
-  textSecondary: '#5F6570',
-  textTertiary: '#5F6570',
-  border: '#E8E9EC',
-  accent: '#16181D',
-  onAccent: '#FFFFFF',
   accentSoft: 'rgba(22, 24, 29, 0.08)',
-  danger: '#B3261E',
-  dangerSoft: 'rgba(179, 38, 30, 0.08)',
 };
 
 export const DARK_COLORS: ThemeColors = {
@@ -95,17 +75,7 @@ export const DARK_COLORS: ThemeColors = {
   dot: '#24272D',
   mediaBg: '#09090B',
   scrim: 'rgba(0, 0, 0, 0.68)',
-  surface: '#0B0C0F',
-  surfaceSecondary: '#1C1E23',
-  text: '#F3F4F6',
-  textSecondary: '#A2A8B4',
-  textTertiary: '#A2A8B4',
-  border: '#24272D',
-  accent: '#F3F4F6',
-  onAccent: '#0B0C0F',
   accentSoft: 'rgba(243, 244, 246, 0.14)',
-  danger: '#FF8A80',
-  dangerSoft: 'rgba(255, 138, 128, 0.12)',
 };
 
 /**
@@ -155,9 +125,4 @@ export const RADIUS = {
   sheet: 22,
   /** 누르는 것 */
   pill: 999,
-  // 옮기기 전 화면용 (새 코드에서는 쓰지 않는다)
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
 } as const;

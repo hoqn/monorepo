@@ -5,7 +5,8 @@ import { FUNDAMENTALS } from '@/data/fundamentals';
 import { GlossedText } from '@/components/GlossedText';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, SPACE, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import { usePreferences } from '@/context/PreferencesContext';
 
 const FUNDAMENTAL_OPTIONS = [
@@ -18,7 +19,6 @@ export default function BasicsScreen() {
   const { fundamentalId, from } = useLocalSearchParams<{ fundamentalId?: string; from?: string }>();
   const colors = useThemeColors();
   const { hasNowPlaying } = usePreferences();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const [selectedId, setSelectedId] = useState(
     fundamentalId && FUNDAMENTALS.some((f) => f.id === fundamentalId)
       ? fundamentalId
@@ -38,89 +38,72 @@ export default function BasicsScreen() {
 
   return (
     <ScrollView
-      style={[styles.safe, { backgroundColor: canvas }]}
+      style={[styles.safe, { backgroundColor: colors.bg }]}
       contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
-        <Stack.Screen options={{ headerBackTitle: from === 'log' ? '기록' : '도감' }} />
-        <View style={styles.header}>
-          <SegmentedControl
-            options={FUNDAMENTAL_OPTIONS}
-            value={selectedFundamental.id as (typeof FUNDAMENTAL_OPTIONS)[number]['value']}
-            onChange={(next) => setSelectedId(next)}
+      <Stack.Screen options={{ headerBackTitle: from === 'log' ? '기록' : '도감' }} />
+      <View style={styles.header}>
+        <SegmentedControl
+          options={FUNDAMENTAL_OPTIONS}
+          value={selectedFundamental.id as (typeof FUNDAMENTAL_OPTIONS)[number]['value']}
+          onChange={(next) => setSelectedId(next)}
+        />
+      </View>
+
+      {/* 기술 상세와 같은 풀블리드 플레이어 */}
+      <YoutubeVideoPlayer videoId={selectedFundamental.videoId} />
+
+      <View style={styles.content}>
+        <View style={styles.fTitleBlock}>
+          <Text style={[styles.fTitle, { color: colors.ink }]} accessibilityRole="header">
+            {selectedFundamental.koreanName}
+          </Text>
+          <Text style={[styles.fSub, { color: colors.t2 }]}>
+            {[selectedFundamental.japaneseName, selectedFundamental.romaji].filter(Boolean).join(' · ')}
+          </Text>
+          <GlossedText
+            text={selectedFundamental.description}
+            style={[styles.fDesc, { color: colors.ink }]}
           />
         </View>
 
-        {/* 기술 상세와 같은 풀블리드 플레이어 */}
-        <YoutubeVideoPlayer videoId={selectedFundamental.videoId} />
-
-        <View style={styles.content}>
-          <View style={styles.fTitleBlock}>
-            <Text style={[styles.fTitle, { color: colors.text }]}>
-              {selectedFundamental.koreanName}
-            </Text>
-            <Text style={[styles.fSub, { color: colors.textSecondary }]}>
-              {[selectedFundamental.japaneseName, selectedFundamental.romaji]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-            <GlossedText
-              text={selectedFundamental.description}
-              style={[styles.fDesc, { color: colors.textSecondary }]}
-            />
-          </View>
-
-          {/* 동작 단계 (순수 타이포그래피 01/02/03 + 헤어라인 구분선) */}
-          <View style={[styles.segList, { borderTopColor: colors.border }]}>
-            {selectedFundamental.segments.map((seg, idx) => (
-              <View
-                key={seg.koreanName}
-                style={[
-                  styles.segRow,
-                  idx < selectedFundamental.segments.length - 1 && {
-                    borderBottomColor: colors.border,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
-              >
-                <Text style={[styles.segNum, { color: colors.textTertiary }]}>
-                  {String(idx + 1).padStart(2, '0')}
+        {/* 동작 단계: 상자 없이 번호(1, 2, 3)와 여백으로 나눈다 */}
+        <View style={styles.segList}>
+          {selectedFundamental.segments.map((seg, idx) => (
+            <View key={seg.koreanName} style={styles.segRow}>
+              <Text style={[styles.segNum, { color: colors.t2 }]}>{idx + 1}</Text>
+              <View style={styles.segBody}>
+                <Text style={styles.segHead}>
+                  <Text style={[styles.segTitle, { color: colors.ink }]}>{seg.koreanName}</Text>
+                  {seg.romaji ? (
+                    <Text style={[styles.segRomaji, { color: colors.t2 }]}>{`  ${seg.romaji}`}</Text>
+                  ) : null}
                 </Text>
-                <View style={styles.segBody}>
-                  <View style={styles.segHead}>
-                    <Text style={[styles.segTitle, { color: colors.text }]}>
-                      {seg.koreanName}
-                    </Text>
-                    <Text style={[styles.segRomaji, { color: colors.textTertiary }]}>
-                      {seg.romaji}
-                    </Text>
-                  </View>
-                  <GlossedText
-                    text={seg.note}
-                    style={[styles.segNote, { color: colors.textSecondary }]}
-                  />
-                </View>
+                <GlossedText text={seg.note} style={[styles.segNote, { color: colors.t2 }]} />
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* 기억할 점: 막대 없이 구역 제목과 글자만 */}
+        {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
+          <View style={styles.tipsBlock}>
+            <Text style={[styles.tipsTitle, { color: colors.ink }]} accessibilityRole="header">
+              기억할 점
+            </Text>
+            {selectedFundamental.tips.map((tip) => (
+              <View key={tip} style={styles.tipRow}>
+                <Text style={[styles.tipDot, { color: colors.t2 }]}>·</Text>
+                <Text style={[styles.tipItem, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
+                  {tip}
+                </Text>
               </View>
             ))}
           </View>
-
-          {/* 기억할 점 (에디토리얼 좌측 앰버 액센트 바) */}
-          {selectedFundamental.tips && selectedFundamental.tips.length > 0 && (
-            <View style={[styles.tipsBlock, { borderLeftColor: colors.border }]}>
-              <Text style={[styles.tipsTitle, { color: colors.textSecondary }]}>기억할 점</Text>
-              {selectedFundamental.tips.map((tip) => (
-                <Text
-                  key={tip}
-                  style={[styles.tipItem, { color: colors.text }]}
-                  lineBreakStrategyIOS="hangul-word"
-                >
-                  {tip}
-                </Text>
-              ))}
-            </View>
-          )}
-        </View>
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -130,87 +113,76 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.sm,
   },
   scroll: {
-    paddingBottom: 40,
     gap: SPACE.lg,
   },
   content: {
-    paddingHorizontal: SPACE.lg,
-    gap: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
+    gap: SPACE.xxl,
   },
   fTitleBlock: {
-    gap: 4,
+    gap: SPACE.xs,
   },
   fTitle: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    ...TYPE.title,
   },
   fSub: {
-    fontSize: 15,
-    fontWeight: '500',
+    ...TYPE.small,
   },
   fDesc: {
-    fontSize: 17,
-    lineHeight: 25,
-    fontWeight: '500',
-    marginTop: 6,
+    ...TYPE.body,
+    marginTop: SPACE.sm,
   },
   segList: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: SPACE.xl,
   },
   segRow: {
     flexDirection: 'row',
-    paddingVertical: SPACE.md + 2,
     gap: SPACE.md,
     alignItems: 'flex-start',
   },
   segNum: {
-    width: 32,
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '800',
+    ...TYPE.body,
+    width: 24,
     fontVariant: ['tabular-nums'],
   },
   segBody: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
   segHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-    flexWrap: 'wrap',
+    flexShrink: 1,
   },
   segTitle: {
-    fontSize: 17,
+    ...TYPE.body,
     fontWeight: '700',
-    letterSpacing: -0.2,
   },
   segRomaji: {
-    fontSize: 13.5,
+    ...TYPE.small,
   },
   segNote: {
-    fontSize: 16,
-    lineHeight: 24,
+    ...TYPE.body,
   },
   tipsBlock: {
-    borderLeftWidth: 2.5,
-    paddingLeft: SPACE.md + 2,
-    paddingVertical: 2,
     gap: SPACE.sm,
   },
   tipsTitle: {
-    fontSize: 13.5,
+    ...TYPE.head,
+    marginBottom: SPACE.xs,
+  },
+  tipRow: {
+    flexDirection: 'row',
+    gap: SPACE.sm,
+  },
+  tipDot: {
+    ...TYPE.body,
     fontWeight: '700',
-    letterSpacing: 0.15,
   },
   tipItem: {
-    fontSize: 16,
-    lineHeight: 24,
+    ...TYPE.body,
+    flex: 1,
   },
 });

@@ -4,16 +4,15 @@ import { useThemeColors } from '@/theme/colors';
 
 export default function SearchLayout() {
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
 
   return (
     <Stack
       screenOptions={{
-        headerTintColor: colors.accent,
-        headerTitleStyle: { color: colors.text, fontWeight: '700' },
-        headerLargeTitleStyle: { color: colors.text, fontWeight: '800' },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { color: colors.ink, fontWeight: '700' },
+        headerLargeTitleStyle: { color: colors.ink, fontWeight: '700' },
         headerShadowVisible: false,
-        contentStyle: { backgroundColor: canvas },
+        contentStyle: { backgroundColor: colors.bg },
       }}
     >
       <Stack.Screen name="index" />

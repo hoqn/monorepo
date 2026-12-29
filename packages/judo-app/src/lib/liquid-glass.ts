@@ -59,10 +59,10 @@ export function useReduceTransparency(): boolean {
 type InkColor = string | OpaqueColorValue;
 
 export interface MiniPlayerInk {
-  text: InkColor;
-  textSecondary: InkColor;
-  textTertiary: InkColor;
-  accent: InkColor;
+  /** 제목 · 켜진 아이콘 (먹색) */
+  ink: InkColor;
+  /** 보조 글자 · 꺼진 탭 */
+  t2: InkColor;
   /** 탭 막대에서 고른 칸의 알약 채움 */
   accentSoft: InkColor;
 }
@@ -80,10 +80,8 @@ function dynamicInk(key: keyof Omit<ThemeColors, 'isDark'>): InkColor {
  */
 export const GLASS_INK: MiniPlayerInk | null = LIQUID_GLASS
   ? {
-      text: dynamicInk('text'),
-      textSecondary: dynamicInk('textSecondary'),
-      textTertiary: dynamicInk('textTertiary'),
-      accent: dynamicInk('accent'),
+      ink: dynamicInk('ink'),
+      t2: dynamicInk('t2'),
       accentSoft: dynamicInk('accentSoft'),
     }
   : null;

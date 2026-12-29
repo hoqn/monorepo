@@ -129,9 +129,9 @@ export function GlassTabBar() {
     : [
         styles.solidPiece,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          shadowColor: colors.text,
+          backgroundColor: colors.bg,
+          borderColor: colors.line,
+          shadowColor: colors.ink,
           shadowOpacity: colors.isDark ? 0.42 : 0.1,
         },
       ];
@@ -183,7 +183,7 @@ export function GlassTabBar() {
           )}
           {TABS.slice(0, CAPSULE_TABS).map((tab, index) => {
             const isSelected = index === selected;
-            const tint = isSelected ? ink.accent : ink.textSecondary;
+            const tint = isSelected ? ink.ink : ink.t2;
             return (
               <Pressable
                 key={tab.name}
@@ -233,7 +233,7 @@ export function GlassTabBar() {
           <Ionicons
             name={searchSelected ? search.iconSelected : search.icon}
             size={25}
-            color={searchSelected ? ink.accent : ink.textSecondary}
+            color={searchSelected ? ink.ink : ink.t2}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />

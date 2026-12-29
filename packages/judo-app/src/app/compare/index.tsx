@@ -15,13 +15,13 @@ import { GlossedText } from '@/components/GlossedText';
 import { ScalePressable } from '@/components/ScalePressable';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 export default function CompareDetailScreen() {
   const { ids } = useLocalSearchParams<{ ids?: string }>();
   const colors = useThemeColors();
   const { playlists, createPlaylist } = usePreferences();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const headerOffset = insets.top + 52;
 
@@ -74,8 +74,8 @@ export default function CompareDetailScreen() {
 
   if (items.length < 2 || !activeTech || !partnerTech) {
     return (
-      <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Text style={[styles.missingText, { color: colors.textSecondary }]}>
+      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.missingText, { color: colors.t2 }]}>
           비교할 기술을 두 개 이상 골라 주세요.
         </Text>
       </View>
@@ -114,6 +114,7 @@ export default function CompareDetailScreen() {
     }
     const created = createPlaylist(pairName, pairIds);
     if (!created) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       Alert.alert(
         '연결 세트가 가득 찼어요',
         '안 쓰는 세트를 정리한 뒤 다시 만들어 주세요.',
@@ -131,89 +132,57 @@ export default function CompareDetailScreen() {
     <>
       <Stack.Screen options={{ title: `${activeTech.ko} vs ${partnerTech.ko}` }} />
       <ScrollView
-        style={[styles.container, { backgroundColor: canvas }]}
+        style={[styles.container, { backgroundColor: colors.bg }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 상단 전환 세그먼트 + 영상 (자연 스크롤) */}
-        <View
-          style={[
-            styles.heroWrap,
-            { backgroundColor: canvas, paddingTop: headerOffset },
-          ]}
-        >
+        {/* 상단 낱말 탭 + 영상 (자연 스크롤) */}
+        <View style={[styles.heroWrap, { backgroundColor: colors.bg, paddingTop: headerOffset }]}>
           <View style={styles.switchWrap}>
-            <SegmentedControl
-              options={segmentOptions}
-              value={activeTech.id}
-              onChange={handleSelectActive}
-            />
+            <SegmentedControl options={segmentOptions} value={activeTech.id} onChange={handleSelectActive} />
           </View>
           {activeTech.videoId ? (
-            <YoutubeVideoPlayer
-              videoId={activeTech.videoId}
-              marks={activeMarks}
-              badgeLabel={activeTech.ko}
-            />
+            <YoutubeVideoPlayer videoId={activeTech.videoId} marks={activeMarks} badgeLabel={activeTech.ko} />
           ) : (
-            <View
-              style={[
-                styles.noVideo,
-                { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.noVideoTitle, { color: colors.text }]}>{activeTech.kanji}</Text>
-              <Text style={[styles.noVideoSub, { color: colors.textSecondary }]}>
-                {activeTech.ko} · 등록된 영상 없음
-              </Text>
+            <View style={[styles.noVideo, { backgroundColor: colors.fill }]}>
+              <Text style={[styles.noVideoTitle, { color: colors.ink }]}>{activeTech.kanji}</Text>
+              <Text style={[styles.noVideoSub, { color: colors.t2 }]}>{activeTech.ko} · 등록된 영상 없음</Text>
             </View>
           )}
         </View>
 
         <View style={styles.scrollBody}>
-          {/* 핵심 차이 (에디토리얼 좌측 액센트 바) */}
+          {/* 핵심 차이: 막대 없이 번호와 여백 */}
           {differences.length > 0 && (
-            <View style={[styles.diffBlock, { borderLeftColor: colors.accent }]}>
-              <Text style={[styles.overline, { color: colors.textSecondary }]}>핵심 차이</Text>
-              {differences.map((d, i) => (
-                <GlossedText
-                  key={`${i}-${d.techniqueId}`}
-                  text={d.text}
-                  style={[
-                    styles.diffText,
-                    { color: colors.text, fontWeight: i === 0 ? '600' : '400' },
-                  ]}
-                />
-              ))}
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.ink }]} accessibilityRole="header">
+                핵심 차이
+              </Text>
+              <View style={styles.numberedList}>
+                {differences.map((d, i) => (
+                  <View key={`${i}-${d.techniqueId}`} style={styles.numberedRow}>
+                    <Text style={[styles.num, { color: colors.t2 }]}>{i + 1}</Text>
+                    <GlossedText text={d.text} style={[styles.numberedText, { color: colors.ink }]} />
+                  </View>
+                ))}
+              </View>
             </View>
           )}
 
-          {/* 한눈에 비교 (2열 오픈 타이포그래피) */}
-          <View style={[styles.sideRow, { borderTopColor: colors.border }]}>
-            {[activeTech, partnerTech].map((tech, colIdx) => {
+          {/* 한눈에 비교: 두 칸, 상자 없이 */}
+          <View style={styles.sideRow}>
+            {[activeTech, partnerTech].map((tech) => {
               const g = guideFor(tech.id);
               const summary = g?.glance ?? glanceFromTechnique(tech);
               return (
-                <View
-                  key={tech.id}
-                  style={[
-                    styles.sideCol,
-                    colIdx === 1 && {
-                      borderLeftColor: colors.border,
-                      borderLeftWidth: StyleSheet.hairlineWidth,
-                      paddingLeft: SPACE.md,
-                    },
-                    colIdx === 0 && { paddingRight: SPACE.md },
-                  ]}
-                >
-                  <Text style={[styles.sideCat, { color: colors.textTertiary }]}>
-                    {CATEGORY_LABEL[tech.category]}
+                <View key={tech.id} style={styles.sideCol}>
+                  <Text style={[styles.sideTitle, { color: colors.ink }]}>{tech.ko}</Text>
+                  <Text style={[styles.sideJp, { color: colors.t2 }]}>
+                    {[tech.jp, CATEGORY_LABEL[tech.category]].join(' · ')}
                   </Text>
-                  <Text style={[styles.sideTitle, { color: colors.text }]}>{tech.ko}</Text>
-                  <Text style={[styles.sideJp, { color: colors.textSecondary }]}>{tech.jp}</Text>
                   {summary && (
                     <Text
-                      style={[styles.sideSummary, { color: colors.textSecondary }]}
+                      style={[styles.sideSummary, { color: colors.ink }]}
                       lineBreakStrategyIOS="hangul-word"
                     >
                       {hideHanjaInParens(summary)}
@@ -222,24 +191,15 @@ export default function CompareDetailScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${tech.ko} 상세 보기`}
-                    hitSlop={6}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={() => router.push(`/technique/${tech.id}`)}
-                    style={({ pressed }) => [
-                      styles.detailLink,
-                      { opacity: pressed ? 0.6 : 1 },
-                    ]}
+                    style={({ pressed }) => [styles.detailLink, { opacity: pressed ? 0.6 : 1 }]}
                   >
-                    <Text
-                      style={[styles.detailLinkText, { color: colors.accent }]}
-                      maxFontSizeMultiplier={1.2}
-                    >
-                      상세 보기
-                    </Text>
+                    <Text style={[styles.detailLinkText, { color: colors.ink }]}>상세 보기</Text>
                     <Ionicons
                       name="chevron-forward"
-                      size={13}
-                      color={colors.accent}
+                      size={14}
+                      color={colors.ink}
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
                     />
@@ -251,99 +211,82 @@ export default function CompareDetailScreen() {
 
           {/* 3번째 이상 기술 (예: 업어치기 3종) 즉시 상대 전환 */}
           {extraItems.length > 0 && (
-            <View style={[styles.extraSection, { borderTopColor: colors.border }]}>
-              <Text style={[styles.overline, { color: colors.textSecondary }]}>
+            <View style={styles.section}>
+              <Text style={[styles.overline, { color: colors.t2 }]} accessibilityRole="header">
                 함께 묶인 기술
               </Text>
-              {extraItems.map((tech) => (
-                <Pressable
-                  key={tech.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tech.ko}로 비교 상대 전환`}
-                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setPartnerId(tech.id);
-                  }}
-                  style={({ pressed }) => [
-                    styles.extraRow,
-                    { opacity: pressed ? 0.65 : 1 },
-                  ]}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.extraTitle, { color: colors.text }]}>
-                      {tech.ko} · {tech.jp}
-                    </Text>
-                    <Text
-                      style={[styles.extraSub, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {hideHanjaInParens(guideFor(tech.id)?.glance ?? glanceFromTechnique(tech) ?? '')}
-                    </Text>
-                  </View>
-                  <Text style={[styles.extraActionText, { color: colors.accent }]}>대조</Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={14}
-                    color={colors.textTertiary}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                  />
-                </Pressable>
-              ))}
+              <View>
+                {extraItems.map((tech) => (
+                  <Pressable
+                    key={tech.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tech.ko}로 비교 상대 전환`}
+                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setPartnerId(tech.id);
+                    }}
+                    style={({ pressed }) => [styles.extraRow, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <View style={styles.extraBody}>
+                      <Text style={[styles.extraTitle, { color: colors.ink }]}>
+                        {tech.ko} · {tech.jp}
+                      </Text>
+                      <Text
+                        style={[styles.extraSub, { color: colors.t2 }]}
+                        numberOfLines={2}
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {hideHanjaInParens(guideFor(tech.id)?.glance ?? glanceFromTechnique(tech) ?? '')}
+                      </Text>
+                    </View>
+                    <Text style={[styles.extraActionText, { color: colors.ink }]}>대조</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           )}
 
-          {/* 단계 나란히 대조 */}
+          {/* 단계 나란히 대조: 칸 없이 두 열 */}
           {stepRows.length > 0 && (
-            <View style={[styles.stepTableSection, { borderTopColor: colors.border }]}>
+            <View style={styles.section}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableTitle, { color: colors.text }]}>단계 나란히 보기</Text>
+                <Text style={[styles.sectionTitle, styles.flexShrink, { color: colors.ink }]} accessibilityRole="header">
+                  단계 나란히 보기
+                </Text>
                 {items.length >= 3 && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="비교 상대 바꾸기"
-                    hitSlop={8}
+                    accessibilityLabel={`비교 상대 바꾸기, 지금 ${partnerTech.ko}`}
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
                     onPress={handleCyclePartner}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    style={({ pressed }) => [styles.partnerSwitch, { opacity: pressed ? 0.6 : 1 }]}
                   >
-                    <Text
-                      style={[styles.partnerSwitchText, { color: colors.accent }]}
-                      maxFontSizeMultiplier={1.15}
-                    >
-                      상대: {partnerTech.ko} ↻
-                    </Text>
+                    <Text style={[styles.partnerSwitchText, { color: colors.ink }]}>상대: {partnerTech.ko}</Text>
+                    <Ionicons
+                      name="repeat"
+                      size={16}
+                      color={colors.ink}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
                   </Pressable>
                 )}
               </View>
               <View style={styles.colHeads}>
-                <Text style={[styles.colHeadText, { color: colors.accent }]}>{activeTech.ko}</Text>
-                <Text style={[styles.colHeadText, { color: colors.accent }]}>{partnerTech.ko}</Text>
+                <Text style={[styles.colHeadText, { color: colors.ink }]}>{activeTech.ko}</Text>
+                <Text style={[styles.colHeadText, { color: colors.ink }]}>{partnerTech.ko}</Text>
               </View>
               {stepRows.map((row) => (
-                <View key={row.label} style={[styles.stepRow, { borderTopColor: colors.border }]}>
-                  <Text style={[styles.stepRowLabel, { color: colors.textTertiary }]}>
-                    {row.label}
-                  </Text>
+                <View key={row.label} style={styles.stepRow}>
+                  <Text style={[styles.stepRowLabel, { color: colors.t2 }]}>{row.label}</Text>
                   <View style={styles.stepSideRow}>
-                    <View style={[styles.stepCell, { backgroundColor: colors.surfaceSecondary }]}>
-                      <Text
-                        style={[styles.stepCellText, { color: colors.text }]}
-                        lineBreakStrategyIOS="hangul-word"
-                      >
-                        {row.aText ? hideHanjaInParens(row.aText) : '-'}
-                      </Text>
-                    </View>
-                    <View style={[styles.stepCell, { backgroundColor: colors.surfaceSecondary }]}>
-                      <Text
-                        style={[styles.stepCellText, { color: colors.text }]}
-                        lineBreakStrategyIOS="hangul-word"
-                      >
-                        {row.bText ? hideHanjaInParens(row.bText) : '-'}
-                      </Text>
-                    </View>
+                    <Text style={[styles.stepCellText, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
+                      {row.aText ? hideHanjaInParens(row.aText) : '-'}
+                    </Text>
+                    <Text style={[styles.stepCellText, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
+                      {row.bText ? hideHanjaInParens(row.bText) : '-'}
+                    </Text>
                   </View>
                 </View>
               ))}
@@ -351,31 +294,17 @@ export default function CompareDetailScreen() {
           )}
 
           <ScalePressable
-            scaleTo={0.97}
             accessibilityRole="button"
             accessibilityLabel={`${activeTech.ko}, ${partnerTech.ko}로 연결 세트 만들기`}
             onPress={handleMakePlaylist}
-            contentStyle={[styles.makeSetBtn, { backgroundColor: colors.surfaceSecondary }]}
+            contentStyle={[styles.makeSetBtn, { backgroundColor: colors.ink }]}
           >
-            <Ionicons
-              name="albums-outline"
-              size={18}
-              color={colors.accent}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-            <Text
-              style={[styles.makeSetText, { color: colors.text }]}
-              maxFontSizeMultiplier={1.3}
-            >
+            <Text style={[styles.makeSetText, { color: colors.bg }]} lineBreakStrategyIOS="hangul-word">
               이 기술들로 연결 세트 만들기
             </Text>
           </ScalePressable>
 
-          <Text
-            style={[styles.attributionNote, { color: colors.textTertiary }]}
-            lineBreakStrategyIOS="hangul-word"
-          >
+          <Text style={[styles.attributionNote, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
             시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 재생합니다. 본 앱은 비공식 유도 학습 도감입니다.
           </Text>
         </View>
@@ -395,188 +324,177 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   switchWrap: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingBottom: SPACE.sm,
   },
   noVideo: {
     height: 140,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    marginHorizontal: SPACE.lg,
+    gap: SPACE.xs,
+    marginHorizontal: PAGE_MARGIN,
     marginBottom: SPACE.sm,
   },
   noVideoTitle: {
-    fontSize: 30,
-    fontWeight: '800',
+    ...TYPE.title,
   },
   noVideoSub: {
-    fontSize: 13,
+    ...TYPE.small,
   },
   scrollBody: {
-    padding: SPACE.lg,
-    gap: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.xl,
+    gap: SPACE.xxl + SPACE.xs,
+  },
+  section: {
+    gap: SPACE.md,
+  },
+  sectionTitle: {
+    ...TYPE.head,
+  },
+  flexShrink: {
+    flexShrink: 1,
   },
   overline: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
   },
-  diffBlock: {
-    borderLeftWidth: 2.5,
-    paddingLeft: SPACE.md + 2,
-    paddingVertical: 2,
-    gap: 6,
+  numberedList: {
+    gap: SPACE.lg,
   },
-  diffText: {
-    fontSize: 15.5,
-    lineHeight: 23,
+  numberedRow: {
+    flexDirection: 'row',
+    gap: SPACE.md,
+  },
+  num: {
+    ...TYPE.body,
+    width: 24,
+    fontVariant: ['tabular-nums'],
+  },
+  numberedText: {
+    ...TYPE.body,
+    flex: 1,
   },
   sideRow: {
     flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: SPACE.lg,
+    gap: SPACE.xl,
   },
   sideCol: {
     flex: 1,
-    gap: 4,
-  },
-  sideCat: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    gap: SPACE.xs,
   },
   sideTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    ...TYPE.head,
   },
   sideJp: {
-    fontSize: 13.5,
+    ...TYPE.small,
   },
   sideSummary: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 4,
+    ...TYPE.small,
+    marginTop: SPACE.xs,
     flex: 1,
   },
   detailLink: {
-    marginTop: SPACE.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    minHeight: 32,
+    minHeight: TAP_MIN,
   },
   detailLinkText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  extraSection: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: SPACE.lg,
-    gap: SPACE.md,
+    ...TYPE.small,
+    fontWeight: '600',
   },
   extraRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.sm,
+    gap: SPACE.md,
+    minHeight: TAP_MIN,
+    paddingVertical: SPACE.sm,
+  },
+  extraBody: {
+    flex: 1,
+    gap: 2,
   },
   extraTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
   extraSub: {
-    fontSize: 15,
-    lineHeight: 22,
+    ...TYPE.small,
   },
   extraActionText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  stepTableSection: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: SPACE.lg,
-    gap: SPACE.md,
+    ...TYPE.small,
+    fontWeight: '600',
   },
   tableHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACE.sm,
+    flexWrap: 'wrap',
+    columnGap: SPACE.sm,
   },
-  tableTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: -0.25,
+  partnerSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.xs,
+    minHeight: TAP_MIN,
   },
   partnerSwitchText: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...TYPE.small,
+    fontWeight: '600',
   },
   colHeads: {
     flexDirection: 'row',
-    gap: SPACE.sm,
+    gap: SPACE.xl,
   },
   colHeadText: {
-    flex: 1,
-    fontSize: 14,
+    ...TYPE.small,
     fontWeight: '700',
+    flex: 1,
   },
   stepRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: SPACE.md,
-    gap: 6,
+    gap: SPACE.xs,
+    paddingTop: SPACE.sm,
   },
   stepRowLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.1,
+    ...TYPE.cap,
   },
   stepSideRow: {
     flexDirection: 'row',
-    gap: SPACE.sm,
-  },
-  stepCell: {
-    flex: 1,
-    borderRadius: RADIUS.sm,
-    borderCurve: 'continuous',
-    padding: SPACE.md,
+    gap: SPACE.xl,
   },
   stepCellText: {
-    fontSize: 15.5,
-    lineHeight: 23,
+    ...TYPE.small,
+    flex: 1,
   },
   makeSetBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    flexDirection: 'row',
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: SPACE.sm,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.sm + 2,
   },
   makeSetText: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   attributionNote: {
-    fontSize: 11,
-    lineHeight: 16,
+    ...TYPE.cap,
+    fontWeight: '400',
     textAlign: 'center',
-    paddingHorizontal: SPACE.md,
-    paddingTop: SPACE.xs,
   },
   missing: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: PAGE_MARGIN,
   },
   missingText: {
-    fontSize: 15,
+    ...TYPE.body,
+    textAlign: 'center',
   },
 });

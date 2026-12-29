@@ -17,7 +17,8 @@ import { TERMS } from '@/data/terms';
 import { TERM_CATEGORY_LABEL, type Term, type TermCategory } from '@/data/glossary-types';
 import { searchTerms } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import { usePreferences } from '@/context/PreferencesContext';
 
 const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
@@ -35,7 +36,6 @@ const TERM_CAT_FILTER: Array<{ value: 'all' | TermCategory; label: string }> = [
 export default function GlossaryScreen() {
   const colors = useThemeColors();
   const { hasNowPlaying } = usePreferences();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const [termQuery, setTermQuery] = useState('');
   const [termCat, setTermCat] = useState<'all' | TermCategory>('all');
 
@@ -57,137 +57,71 @@ export default function GlossaryScreen() {
           Keyboard.dismiss();
           router.push(`/term/${term.id}`);
         }}
-        style={({ pressed }) => [
-          styles.termRow,
-          { backgroundColor: pressed ? colors.surfaceSecondary : canvas },
-        ]}
+        style={({ pressed }) => [styles.termRow, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <View style={styles.termMain}>
-          <View style={styles.termTop}>
-            <Text
-              style={[styles.termName, { color: colors.text }]}
-              numberOfLines={2}
-              lineBreakStrategyIOS="hangul-word"
-            >
-              {term.term}
+        <Text style={styles.termTop} lineBreakStrategyIOS="hangul-word">
+          <Text style={[styles.termName, { color: colors.ink }]}>{term.term}</Text>
+          {term.japanese || term.romaji ? (
+            <Text style={[styles.termMeta, { color: colors.t2 }]}>
+              {`  ${[term.japanese, term.romaji].filter(Boolean).join(' · ')}`}
             </Text>
-            {(term.japanese || term.romaji) && (
-              <Text
-                style={[styles.termMeta, { color: colors.textTertiary }]}
-                numberOfLines={1}
-              >
-                {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
-              </Text>
-            )}
-          </View>
-          <Text
-            style={[styles.termDef, { color: colors.textSecondary }]}
-            numberOfLines={1}
-            lineBreakStrategyIOS="hangul-word"
-          >
-            {term.shortDefinition}
-          </Text>
-          <Text style={[styles.termCat, { color: colors.textTertiary }]}>
-            {TERM_CATEGORY_LABEL[term.category]}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
+          ) : null}
+        </Text>
+        <Text
+          style={[styles.termDef, { color: colors.t2 }]}
+          numberOfLines={2}
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {term.shortDefinition}
+        </Text>
       </Pressable>
     ),
-    [colors, canvas],
-  );
-
-  const renderSeparator = useCallback(
-    () => (
-      <View
-        style={[
-          styles.rule,
-          { backgroundColor: colors.border, marginLeft: SPACE.lg },
-        ]}
-      />
-    ),
-    [colors.border],
+    [colors],
   );
 
   const renderEmpty = useCallback(
     () => (
       <View style={styles.emptyBox}>
-        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-          조건에 맞는 용어가 없어요
-        </Text>
+        <Text style={[styles.emptyText, { color: colors.t2 }]}>조건에 맞는 용어가 없어요</Text>
       </View>
     ),
-    [colors.textSecondary],
+    [colors.t2],
   );
 
   return (
-    <View style={[styles.safe, { backgroundColor: canvas }]}>
+    <View style={[styles.safe, { backgroundColor: colors.bg }]}>
       <View style={styles.controls}>
-        <View style={[styles.searchBox, { backgroundColor: colors.surfaceSecondary }]}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Ionicons name="search" size={16} color={colors.textTertiary} />
-          </View>
-          <TextInput
-            value={termQuery}
-            onChangeText={setTermQuery}
-            placeholder={`${TERMS.length}개 용어 검색`}
-            placeholderTextColor={colors.textTertiary}
-            style={[styles.searchInput, { color: colors.text }]}
-            returnKeyType="search"
-            autoCorrect={false}
-            autoCapitalize="none"
-          />
-          {termQuery.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="검색어 지우기"
-              onPress={() => {
-                void Haptics.selectionAsync();
-                setTermQuery('');
-              }}
-              hitSlop={8}
-            >
-              <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
-            </Pressable>
-          )}
-        </View>
-
-        {/* 홈과 같은 플랫 채움 필 */}
+        {/* 분류는 글자 탭: 켜진 것은 먹색 700, 나머지는 t2 500 (상자 없음) */}
         <ScrollView
           horizontal
           keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pillRow}
+          contentContainerStyle={styles.wordTabs}
+          accessibilityRole="tablist"
         >
           {TERM_CAT_FILTER.map((item) => {
             const active = item.value === termCat;
             return (
               <Pressable
                 key={item.value}
-                accessibilityRole="button"
+                accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => {
                   if (active) return;
                   void Haptics.selectionAsync();
                   setTermCat(item.value);
                 }}
-                style={({ pressed }) => [
-                  styles.pill,
-                  {
-                    backgroundColor: active ? colors.accent : colors.surfaceSecondary,
-                    opacity: pressed ? 0.76 : 1,
-                  },
-                ]}
+                style={({ pressed }) => [styles.wordTab, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <Text
                   style={[
-                    styles.pillText,
-                    { color: active ? colors.onAccent : colors.textSecondary },
+                    styles.wordTabText,
+                    active
+                      ? { color: colors.ink, fontWeight: '700' }
+                      : { color: colors.t2, fontWeight: '500' },
                   ]}
                   numberOfLines={1}
-                  maxFontSizeMultiplier={1.2}
                 >
                   {item.label}
                 </Text>
@@ -195,13 +129,49 @@ export default function GlossaryScreen() {
             );
           })}
         </ScrollView>
+
+        <View style={[styles.searchBox, { backgroundColor: colors.fill }]}>
+          <Ionicons
+            name="search"
+            size={18}
+            color={colors.t2}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+          <TextInput
+            value={termQuery}
+            onChangeText={setTermQuery}
+            placeholder={`${TERMS.length}개 용어 검색`}
+            placeholderTextColor={colors.t2}
+            style={[styles.searchInput, { color: colors.ink }]}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+            accessibilityLabel="용어 검색"
+          />
+          {termQuery.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+              onPress={() => setTermQuery('')}
+              style={styles.clearBtn}
+            >
+              <Ionicons
+                name="close-circle"
+                size={18}
+                color={colors.t2}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            </Pressable>
+          )}
+        </View>
       </View>
 
       <FlatList
         data={filteredTerms}
         keyExtractor={keyExtractor}
         renderItem={renderTerm}
-        ItemSeparatorComponent={renderSeparator}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
         contentInsetAdjustmentBehavior="automatic"
@@ -221,89 +191,69 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   controls: {
-    gap: SPACE.md,
-    paddingTop: SPACE.sm,
-    paddingBottom: SPACE.sm,
+    gap: SPACE.sm,
+    paddingBottom: SPACE.md,
+  },
+  wordTabs: {
+    paddingHorizontal: PAGE_MARGIN - SPACE.sm,
+  },
+  wordTab: {
+    minHeight: TAP_MIN,
+    minWidth: TAP_MIN,
+    paddingHorizontal: SPACE.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wordTabText: {
+    ...TYPE.body,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: SPACE.lg,
-    minHeight: 40,
-    paddingVertical: SPACE.sm,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    paddingHorizontal: SPACE.md,
+    marginHorizontal: PAGE_MARGIN,
+    minHeight: TAP_MIN,
+    borderRadius: RADIUS.pill,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.xs,
     gap: SPACE.sm,
   },
   searchInput: {
+    ...TYPE.body,
     flex: 1,
-    fontSize: 16,
-    paddingVertical: 0,
+    paddingVertical: SPACE.sm,
   },
-  pillRow: {
-    paddingHorizontal: SPACE.lg,
-    gap: 6,
-  },
-  pill: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
+  clearBtn: {
+    width: TAP_MIN,
+    height: TAP_MIN,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
   scroll: {
-    paddingBottom: 40,
+    paddingTop: SPACE.xs,
   },
   termRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md + 2,
-    gap: SPACE.sm,
-  },
-  termMain: {
-    flex: 1,
-    gap: 3,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingVertical: SPACE.md,
+    gap: 2,
   },
   termTop: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    gap: 6,
+    flexShrink: 1,
   },
   termName: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    flexShrink: 1,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   termMeta: {
-    fontSize: 13.5,
-    flexShrink: 1,
+    ...TYPE.small,
   },
   termDef: {
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  termCat: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  rule: {
-    height: StyleSheet.hairlineWidth,
+    ...TYPE.small,
   },
   emptyBox: {
     padding: SPACE.xxl,
     alignItems: 'center',
   },
   emptyText: {
-    fontSize: 14,
+    ...TYPE.small,
   },
 });

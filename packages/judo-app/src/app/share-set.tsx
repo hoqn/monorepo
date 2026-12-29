@@ -12,7 +12,6 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +20,8 @@ import { ScalePressable } from '@/components/ScalePressable';
 import { ComboShareCard, SHARE_CARD_ASPECT, SHARE_CARD_EXPORT } from '@/components/ComboShareCard';
 import { buildComboShareMessage } from '@/lib/playlist-share';
 import { buildShareCardModel } from '@/lib/share-card';
-import { DARK_COLORS, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { LIGHT_COLORS, PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 /** iOS만 Share.share({ url })로 파일을 보낸다. Android는 url을 무시하므로 글 공유만 둔다. */
 const CAN_SHARE_IMAGE = Platform.OS === 'ios';
@@ -33,7 +33,6 @@ const CAN_SHARE_IMAGE = Platform.OS === 'ios';
 export default function ShareSetScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const insets = useSafeAreaInsets();
   const { playlistById } = usePreferences();
   const playlist = id ? playlistById(id) : undefined;
@@ -61,17 +60,16 @@ export default function ShareSetScreen() {
 
   if (!playlist || !model) {
     return (
-      <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Text style={[styles.missingText, { color: colors.textSecondary }]}>
+      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.missingText, { color: colors.t2 }]}>
           세트를 찾을 수 없어요.
         </Text>
         <Pressable
           accessibilityRole="button"
-          hitSlop={10}
           onPress={() => router.dismissTo('/')}
           style={({ pressed }) => [styles.missingBtn, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.missingBtnText, { color: colors.accent }]}>도감으로</Text>
+          <Text style={[styles.missingBtnText, { color: colors.ink }]}>도감으로</Text>
         </Pressable>
       </View>
     );
@@ -80,8 +78,8 @@ export default function ShareSetScreen() {
   // 빈 세트는 세트 화면에서 공유 버튼이 숨는다. 링크로 들어와도 공유하지 않는다.
   if (model.total === 0) {
     return (
-      <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Text style={[styles.missingText, { color: colors.textSecondary }]}>
+      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.missingText, { color: colors.t2 }]}>
           세트에 기술을 담으면 공유할 수 있어요.
         </Text>
       </View>
@@ -90,10 +88,8 @@ export default function ShareSetScreen() {
 
   const shareLink = async () => {
     try {
-      const result = await Share.share({ message });
-      if (result.action === Share.sharedAction) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
+      // 공유는 세트를 저장 · 만들기 · 받기가 아니므로 성공 진동을 내지 않는다 (v3 햅틱 규칙)
+      await Share.share({ message });
     } catch {
       // 공유 시트를 띄우지 못했으면 조용히 넘어간다 (기존 동작과 같다).
     }
@@ -116,11 +112,8 @@ export default function ShareSetScreen() {
       }
       const url = uri.startsWith('file://') ? uri : `file://${uri}`;
       try {
-        const result = await Share.share({ url, message });
         // 공유 시트를 그냥 닫은 것(dismissedAction)은 오류가 아니다.
-        if (result.action === Share.sharedAction) {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }
+        await Share.share({ url, message });
       } catch {
         // 공유 시트 오류는 조용히 넘어간다.
       }
@@ -142,7 +135,7 @@ export default function ShareSetScreen() {
     <View
       style={[
         styles.root,
-        { backgroundColor: canvas, paddingBottom: Math.max(insets.bottom, SPACE.lg) },
+        { backgroundColor: colors.bg, paddingBottom: Math.max(insets.bottom, SPACE.lg) },
       ]}
     >
       <Stack.Screen options={{ title: '공유' }} />
@@ -155,7 +148,7 @@ export default function ShareSetScreen() {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <ComboShareCard ref={exportRef} model={model} width={exportW} palette={DARK_COLORS} />
+          <ComboShareCard ref={exportRef} model={model} width={exportW} palette={LIGHT_COLORS} />
         </View>
       )}
 
@@ -165,9 +158,9 @@ export default function ShareSetScreen() {
             accessible
             accessibilityRole="image"
             accessibilityLabel={`공유 이미지 미리보기, ${summary}`}
-            style={[styles.previewFrame, { borderColor: colors.border }]}
+            style={[styles.previewFrame, { borderColor: colors.line }]}
           >
-            <ComboShareCard model={model} width={previewW} palette={DARK_COLORS} />
+            <ComboShareCard model={model} width={previewW} palette={LIGHT_COLORS} />
           </View>
         )}
       </View>
@@ -175,55 +168,51 @@ export default function ShareSetScreen() {
       <View style={styles.actions}>
         {CAN_SHARE_IMAGE && (
           <ScalePressable
-            scaleTo={0.97}
             accessibilityRole="button"
             accessibilityLabel="이미지로 공유"
             accessibilityState={{ disabled: busy, busy }}
             disabled={busy}
             onPress={() => void shareImage()}
-            contentStyle={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+            contentStyle={[styles.primaryBtn, { backgroundColor: colors.ink }]}
           >
             {busy ? (
-              <ActivityIndicator color={colors.onAccent} />
+              <ActivityIndicator color={colors.bg} />
             ) : (
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Ionicons name="image-outline" size={19} color={colors.onAccent} />
+                <Ionicons name="image-outline" size={19} color={colors.bg} />
               </View>
             )}
             <Text
-              style={[styles.primaryText, { color: colors.onAccent }]}
+              style={[styles.primaryText, { color: colors.bg }]}
               numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
             >
               이미지로 공유
             </Text>
           </ScalePressable>
         )}
         <ScalePressable
-          scaleTo={0.97}
           accessibilityRole="button"
           accessibilityLabel="링크만 공유"
           disabled={busy}
           onPress={() => void shareLink()}
           contentStyle={[
             CAN_SHARE_IMAGE ? styles.secondaryBtn : styles.primaryBtn,
-            { backgroundColor: CAN_SHARE_IMAGE ? colors.surfaceSecondary : colors.accent },
+            { backgroundColor: CAN_SHARE_IMAGE ? colors.fill : colors.ink },
           ]}
         >
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Ionicons
               name="link-outline"
               size={18}
-              color={CAN_SHARE_IMAGE ? colors.text : colors.onAccent}
+              color={CAN_SHARE_IMAGE ? colors.ink : colors.bg}
             />
           </View>
           <Text
             style={[
               CAN_SHARE_IMAGE ? styles.secondaryText : styles.primaryText,
-              { color: CAN_SHARE_IMAGE ? colors.text : colors.onAccent },
+              { color: CAN_SHARE_IMAGE ? colors.ink : colors.bg },
             ]}
             numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
           >
             링크만 공유
           </Text>
@@ -236,7 +225,7 @@ export default function ShareSetScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.lg,
     gap: SPACE.lg,
   },
@@ -250,59 +239,59 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewFrame: {
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.photo,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   actions: {
-    gap: SPACE.sm + 2,
+    gap: SPACE.sm,
   },
   primaryBtn: {
-    minHeight: 52,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACE.md,
-    gap: 6,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.sm,
   },
   primaryText: {
-    fontSize: 16.5,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
   secondaryBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACE.md,
-    gap: 6,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.sm,
   },
   secondaryText: {
-    fontSize: 16,
+    ...TYPE.body,
     fontWeight: '600',
   },
   missing: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
     gap: SPACE.sm,
   },
   missingText: {
-    fontSize: 15.5,
+    ...TYPE.body,
     textAlign: 'center',
   },
   missingBtn: {
-    minHeight: 44,
+    minHeight: TAP_MIN,
     justifyContent: 'center',
   },
   missingBtnText: {
-    fontSize: 16,
+    ...TYPE.body,
     fontWeight: '600',
   },
 });

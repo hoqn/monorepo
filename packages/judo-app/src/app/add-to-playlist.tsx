@@ -22,7 +22,8 @@ import {
   MAX_PLAYLIST_NAME_LENGTH,
 } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { DISABLED_OPACITY, PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 /**
  * 연결 세트 시트 (formSheet, 그래버, 네이티브 헤더 없음).
@@ -32,7 +33,6 @@ import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 export default function AddToPlaylistScreen() {
   const { techniqueId, mode } = useLocalSearchParams<{ techniqueId?: string; mode?: string }>();
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const { playlists, createPlaylist, toggleTechniqueInPlaylist } = usePreferences();
 
   const technique = techniqueId ? byId(techniqueId) : undefined;
@@ -77,7 +77,7 @@ export default function AddToPlaylistScreen() {
     router.replace(`/playlist/${created.id}`);
   };
 
-  // 칩은 입력란에 실제 텍스트(일반 colors.text)로 채운다. 같은 칩을 다시 누르면 비운다.
+  // 칩은 입력란에 실제 텍스트(일반 colors.ink)로 채운다. 같은 칩을 다시 누르면 비운다.
   const handlePickPreset = (preset: string) => {
     void Haptics.selectionAsync();
     setName((prev) => (prev.trim() === preset ? '' : preset));
@@ -124,7 +124,7 @@ export default function AddToPlaylistScreen() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: canvas }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.scroll}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -133,11 +133,11 @@ export default function AddToPlaylistScreen() {
     >
       <View style={styles.titleRow}>
         <View style={styles.titleCol}>
-          <Text style={[styles.title, { color: colors.text }]}>
+          <Text style={[styles.title, { color: colors.ink }]} accessibilityRole="header">
             {createOnly ? '새 연결 세트' : '연결 세트에 담기'}
           </Text>
           <Text
-            style={[styles.subtitle, { color: colors.textSecondary }]}
+            style={[styles.subtitle, { color: colors.t2 }]}
             numberOfLines={2}
             lineBreakStrategyIOS="hangul-word"
           >
@@ -147,17 +147,15 @@ export default function AddToPlaylistScreen() {
           </Text>
         </View>
         <ScalePressable
-          scaleTo={0.88}
           accessibilityRole="button"
           accessibilityLabel="닫기"
           onPress={() => router.back()}
-          hitSlop={10}
-          contentStyle={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
+          contentStyle={styles.closeBtn}
         >
           <Ionicons
             name="close"
-            size={18}
-            color={colors.textSecondary}
+            size={24}
+            color={colors.ink}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
@@ -166,7 +164,7 @@ export default function AddToPlaylistScreen() {
 
       {!createOnly && technique && playlists.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>내 세트</Text>
+          <Text style={[styles.sectionLabel, { color: colors.t2 }]}>내 세트</Text>
           <View style={styles.rowList}>
             {playlists.map((p) => {
               const included = p.techniqueIds.includes(technique.id);
@@ -181,27 +179,24 @@ export default function AddToPlaylistScreen() {
                   onPress={() => handleToggle(p.id)}
                   style={({ pressed }) => [
                     styles.playlistRow,
-                    {
-                      backgroundColor: colors.surfaceSecondary,
-                      opacity: full ? 0.5 : pressed ? 0.76 : 1,
-                    },
+                    { opacity: full ? DISABLED_OPACITY : pressed ? 0.6 : 1 },
                   ]}
                 >
                   <View style={styles.playlistBody}>
                     <Text
-                      style={[styles.playlistName, { color: colors.text }]}
+                      style={[styles.playlistName, { color: colors.ink }]}
                       numberOfLines={1}
                     >
                       {p.name}
                     </Text>
-                    <Text style={[styles.playlistMeta, { color: colors.textSecondary }]}>
+                    <Text style={[styles.playlistMeta, { color: colors.t2 }]}>
                       {full ? `${p.techniqueIds.length}개 · 가득 참` : `${p.techniqueIds.length}개`}
                     </Text>
                   </View>
                   <Ionicons
                     name={included ? 'checkmark-circle' : 'ellipse-outline'}
                     size={24}
-                    color={included ? colors.accent : colors.textTertiary}
+                    color={included ? colors.ink : colors.t2}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -213,12 +208,12 @@ export default function AddToPlaylistScreen() {
       )}
 
       <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+        <Text style={[styles.sectionLabel, { color: colors.t2 }]}>
           {createOnly ? '이름 고르기' : '+ 새 세트 만들기'}
         </Text>
         {atLimit ? (
           <Text
-            style={[styles.limitNote, { color: colors.textSecondary }]}
+            style={[styles.limitNote, { color: colors.t2 }]}
             lineBreakStrategyIOS="hangul-word"
           >
             세트는 최대 {MAX_PLAYLISTS}개까지 만들 수 있어요. 안 쓰는 세트를 지우고 다시 만들어 보세요.
@@ -232,24 +227,21 @@ export default function AddToPlaylistScreen() {
                 return (
                   <ScalePressable
                     key={preset}
-                    scaleTo={0.95}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={preset}
-                    hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
                     onPress={() => handlePickPreset(preset)}
                     contentStyle={[
                       styles.presetChip,
-                      { backgroundColor: active ? colors.accent : colors.surfaceSecondary },
+                      { backgroundColor: active ? colors.ink : colors.fill },
                     ]}
                   >
                     <Text
                       style={[
                         styles.presetText,
-                        { color: active ? colors.onAccent : colors.textSecondary },
+                        { color: active ? colors.bg : colors.t2 },
                       ]}
                       numberOfLines={1}
-                      maxFontSizeMultiplier={1.2}
                     >
                       {preset}
                     </Text>
@@ -258,29 +250,28 @@ export default function AddToPlaylistScreen() {
               })}
             </View>
             )}
-            <View style={[styles.inputBox, { backgroundColor: colors.surfaceSecondary }]}>
+            <View style={[styles.inputBox, { backgroundColor: colors.fill }]}>
               <TextInput
                 value={name}
                 onChangeText={setName}
                 placeholder="직접 이름 짓기"
-                placeholderTextColor={colors.textTertiary}
+                placeholderTextColor={colors.t2}
                 maxLength={MAX_PLAYLIST_NAME_LENGTH}
                 returnKeyType="done"
                 onSubmitEditing={handleCreate}
-                style={[styles.input, { color: colors.text }]}
+                style={[styles.input, { color: colors.ink }]}
                 accessibilityLabel="세트 이름"
               />
             </View>
             <ScalePressable
-              scaleTo={0.97}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canCreate }}
               disabled={!canCreate}
               onPress={handleCreate}
-              style={{ opacity: !canCreate ? 0.4 : 1 }}
-              contentStyle={[styles.createBtn, { backgroundColor: colors.accent }]}
+              style={{ opacity: !canCreate ? DISABLED_OPACITY : 1 }}
+              contentStyle={[styles.createBtn, { backgroundColor: colors.ink }]}
             >
-              <Text style={[styles.createText, { color: colors.onAccent }]}>
+              <Text style={[styles.createText, { color: colors.bg }]}>
                 {createOnly ? '만들기' : '만들고 담기'}
               </Text>
             </ScalePressable>
@@ -290,48 +281,43 @@ export default function AddToPlaylistScreen() {
 
       {createOnly && !atLimit && availableStarters.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+          <Text style={[styles.sectionLabel, { color: colors.t2 }]}>
             추천 세트로 바로 시작
           </Text>
           <View style={styles.rowList}>
             {availableStarters.map(({ set, flow }) => (
               <ScalePressable
                 key={set.id}
-                scaleTo={0.985}
                 accessibilityRole="button"
                 accessibilityLabel={`${set.name}, ${set.techniqueIds.length}개 기술, ${set.subtitle}`}
                 accessibilityHint="이 기술들로 세트를 바로 만들어요"
                 onPress={() => handleStarter(set)}
-                contentStyle={[styles.starterCard, { backgroundColor: colors.surfaceSecondary }]}
+                contentStyle={styles.starterCard}
               >
                 <View style={styles.starterHead}>
                   <Text
-                    style={[styles.playlistName, styles.starterName, { color: colors.text }]}
+                    style={[styles.playlistName, styles.starterName, { color: colors.ink }]}
                     numberOfLines={1}
-                    maxFontSizeMultiplier={1.25}
-                  >
+                                      >
                     {set.name}
                   </Text>
                   <Text
-                    style={[styles.playlistMeta, { color: colors.textTertiary }]}
-                    maxFontSizeMultiplier={1.2}
-                  >
+                    style={[styles.playlistMeta, { color: colors.t2 }]}
+                                      >
                     {set.techniqueIds.length}개
                   </Text>
                 </View>
                 <Text
-                  style={[styles.starterSubtitle, { color: colors.textSecondary }]}
+                  style={[styles.starterSubtitle, { color: colors.t2 }]}
                   numberOfLines={1}
-                  maxFontSizeMultiplier={1.2}
-                  lineBreakStrategyIOS="hangul-word"
+                                    lineBreakStrategyIOS="hangul-word"
                 >
                   {set.subtitle}
                 </Text>
                 <Text
-                  style={[styles.starterFlow, { color: colors.text }]}
+                  style={[styles.starterFlow, { color: colors.ink }]}
                   numberOfLines={2}
-                  maxFontSizeMultiplier={1.2}
-                  lineBreakStrategyIOS="hangul-word"
+                                    lineBreakStrategyIOS="hangul-word"
                 >
                   {flow}
                 </Text>
@@ -346,34 +332,31 @@ export default function AddToPlaylistScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.xl,
     paddingBottom: 40,
-    gap: SPACE.xl,
+    gap: SPACE.xxl,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACE.md,
+    marginRight: -SPACE.md,
   },
   titleCol: {
     flex: 1,
-    gap: 4,
+    gap: SPACE.xs,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.35,
+    ...TYPE.head,
   },
   subtitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    ...TYPE.small,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: TAP_MIN,
+    height: TAP_MIN,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -381,21 +364,17 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   sectionLabel: {
-    fontSize: 13,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
   },
   rowList: {
-    gap: 6,
+    gap: SPACE.xs,
   },
   playlistRow: {
     minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACE.md + 2,
     paddingVertical: SPACE.sm,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
     gap: SPACE.md,
   },
   playlistBody: {
@@ -403,60 +382,55 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   playlistName: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   playlistMeta: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    ...TYPE.small,
     fontVariant: ['tabular-nums'],
   },
   presetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: SPACE.sm,
   },
   presetChip: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: TAP_MIN,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.xs,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   presetText: {
-    fontSize: 14,
+    ...TYPE.small,
     fontWeight: '600',
   },
   inputBox: {
-    minHeight: 44,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    paddingHorizontal: SPACE.md,
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACE.xl,
     justifyContent: 'center',
   },
   input: {
-    fontSize: 16,
-    paddingVertical: 10,
+    ...TYPE.body,
+    paddingVertical: SPACE.sm,
   },
   createBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.sm,
   },
   createText: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
   starterCard: {
-    paddingHorizontal: SPACE.md + 2,
-    paddingVertical: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    gap: 3,
+    paddingVertical: SPACE.sm,
+    gap: 2,
   },
   starterHead: {
     flexDirection: 'row',
@@ -467,17 +441,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   starterSubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
+    ...TYPE.small,
   },
   starterFlow: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '600',
-    marginTop: 3,
+    ...TYPE.small,
   },
   limitNote: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...TYPE.small,
   },
 });

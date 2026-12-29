@@ -476,3 +476,110 @@ describe('Quiet language v7 (design system revision)', () => {
     expect(src).toContain('const showTodayButton = !technique.isForbidden || loggedToday;');
   });
 });
+
+describe('Quiet language v7 part 2 (every screen and component)', () => {
+  const UI_FILES = () =>
+    [...listTsFiles(path.join(SRC_ROOT, 'app')), ...listTsFiles(path.join(SRC_ROOT, 'components'))].map((f) =>
+      path.relative(APP_ROOT, f),
+    );
+
+  it('uses no legacy colour aliases or legacy radii anywhere in src/app and src/components', () => {
+    const legacy =
+      /\bcolors\.(surface|surfaceSecondary|text|textSecondary|textTertiary|border|accent|onAccent|danger|dangerSoft)\b|\bRADIUS\.(sm|md|lg|xl)\b/;
+    const offenders: string[] = [];
+    for (const rel of UI_FILES()) {
+      readText(rel)
+        .split('\n')
+        .forEach((line, idx) => {
+          if (legacy.test(line)) offenders.push(`${rel}:${idx + 1}: ${line.trim()}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+    // 별칭 자체도 팔레트에서 지웠다
+    const colorsSrc = readText('src/theme/colors.ts');
+    expect(colorsSrc).not.toMatch(/^\s+(surface|surfaceSecondary|text|textSecondary|textTertiary|border|accent|onAccent|danger|dangerSoft):/m);
+    const radiusBlock = colorsSrc.slice(colorsSrc.indexOf('export const RADIUS'));
+    expect(radiusBlock).not.toMatch(/^\s+(sm|md|lg|xl): \d+,/m);
+    const radiusKeys = [...radiusBlock.slice(0, radiusBlock.indexOf('} as const')).matchAll(/^\s+(\w+): \d+,/gm)].map((m) => m[1]);
+    expect(radiusKeys).toEqual(['mark', 'photo', 'sheet', 'pill']);
+  });
+
+  it('keeps every spring number in src/lib/motion.ts (no stiffness/damping elsewhere)', () => {
+    const offenders: string[] = [];
+    for (const file of nonTestSrc()) {
+      const rel = path.relative(APP_ROOT, file);
+      if (rel === 'src/lib/motion.ts') continue;
+      fs.readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, idx) => {
+          if (/\b(stiffness|damping)\s*:/.test(line)) offenders.push(`${rel}:${idx + 1}: ${line.trim()}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('uses red only in safety UI (never for delete or remove)', () => {
+    const SAFETY = ['src/app/technique/[id].tsx', 'src/app/technique-info.tsx', 'src/components/TechniqueRow.tsx'];
+    const redUsers = UI_FILES().filter((rel) => /\b(colors|palette)\.red\b/.test(readText(rel)));
+    expect(redUsers.filter((rel) => !SAFETY.includes(rel))).toEqual([]);
+    // 삭제 · 빼기 줄은 먹색 또는 t2
+    for (const rel of ['src/app/playlist/[id].tsx', 'src/app/settings.tsx', 'src/app/log-day.tsx', 'src/components/DraggableComboList.tsx']) {
+      expect(readText(rel), rel).not.toMatch(/colors\.red\b/);
+    }
+  });
+
+  it('uses only the six type sizes (no raw fontSize literals outside the documented scaled exceptions)', () => {
+    // 공유 카드는 폭에 비례해 그리고(1080 × 1350 내보내기), 썸네일 한자는 높이에 비례하며, 탭 막대 이름은 10.5pt다.
+    const EXCEPTIONS = new Set([
+      'src/components/ComboShareCard.tsx',
+      'src/components/TechniqueThumb.tsx',
+      'src/components/GlassTabBar.tsx',
+    ]);
+    const offenders: string[] = [];
+    for (const rel of UI_FILES()) {
+      if (EXCEPTIONS.has(rel)) continue;
+      readText(rel)
+        .split('\n')
+        .forEach((line, idx) => {
+          if (/fontSize:\s*\d/.test(line)) offenders.push(`${rel}:${idx + 1}: ${line.trim()}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+    expect(readText('src/components/GlassTabBar.tsx').match(/fontSize:\s*[\d.]+/g)).toEqual(['fontSize: 10.5']);
+  });
+
+  it('follows the three haptic meanings: warning before destructive alerts, no lift or post-delete buzz', () => {
+    for (const rel of ['src/app/playlist/[id].tsx', 'src/app/settings.tsx', 'src/app/log-day.tsx']) {
+      const src = readText(rel);
+      // 경고 진동이 확인창보다 먼저
+      const warn = src.indexOf('NotificationFeedbackType.Warning');
+      const alert = src.indexOf('Alert.alert(');
+      expect(warn, rel).toBeGreaterThan(-1);
+      expect(warn, rel).toBeLessThan(alert);
+    }
+    expect(readText('src/app/settings.tsx')).not.toContain('NotificationFeedbackType.Success');
+    expect(readText('src/app/playlist/[id].tsx')).not.toContain('NotificationFeedbackType.Success');
+    for (const rel of UI_FILES()) {
+      expect(readText(rel), rel).not.toContain('impactAsync');
+    }
+    // 지우기 · 화면 이동에는 진동이 없다
+    expect(readText('src/app/glossary.tsx')).not.toMatch(/setTermQuery\(''\);\s*\n?\s*\}\s*\)/);
+  });
+
+  it('bolds search matches only (no underline or tint) and keeps the shared share card ink-on-white', () => {
+    const hl = readText('src/components/HighlightText.tsx');
+    expect(hl).toContain("fontWeight: '700'");
+    expect(hl).not.toMatch(/textDecoration|backgroundColor/);
+    expect(readText('src/app/(tabs)/search/index.tsx')).toContain('highlightQuery={query}');
+    const card = readText('src/components/ComboShareCard.tsx');
+    expect(card).toContain('palette = LIGHT_COLORS');
+    expect(card).toContain('allowFontScaling={false}');
+    expect(readText('src/app/share-set.tsx')).not.toContain('DARK_COLORS');
+    expect(fs.existsSync(path.join(SRC_ROOT, 'components/GroupedList.tsx'))).toBe(false);
+  });
+});
+
+function nonTestSrc(): string[] {
+  return listTsFiles(SRC_ROOT).filter((file) => !file.includes(`${path.sep}__tests__${path.sep}`));
+}
+

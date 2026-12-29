@@ -69,14 +69,14 @@ export function MiniPlayerRow({
         </View>
         <View style={styles.textCol}>
           <Text
-            style={[styles.title, { color: ink.text }]}
+            style={[styles.title, { color: ink.ink }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.2}
           >
             {technique.ko}
           </Text>
           <Text
-            style={[styles.subtitle, { color: ink.textSecondary }]}
+            style={[styles.subtitle, { color: ink.t2 }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.2}
           >
@@ -93,7 +93,7 @@ export function MiniPlayerRow({
           onPress={guard(model.open)}
           style={styles.iconBtn}
         >
-          <Ionicons name="play" size={22} color={ink.accent} {...HIDDEN_FROM_A11Y} />
+          <Ionicons name="play" size={22} color={ink.ink} {...HIDDEN_FROM_A11Y} />
         </ScalePressable>
         {nextTechnique && (
           <ScalePressable
@@ -107,7 +107,7 @@ export function MiniPlayerRow({
             <Ionicons
               name="play-skip-forward"
               size={19}
-              color={ink.accent}
+              color={ink.ink}
               {...HIDDEN_FROM_A11Y}
             />
           </ScalePressable>
@@ -119,7 +119,7 @@ export function MiniPlayerRow({
           onPress={guard(model.dismiss)}
           style={styles.iconBtn}
         >
-          <Ionicons name="close" size={20} color={ink.textSecondary} {...HIDDEN_FROM_A11Y} />
+          <Ionicons name="close" size={20} color={ink.t2} {...HIDDEN_FROM_A11Y} />
         </ScalePressable>
       </View>
     </View>

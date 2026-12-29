@@ -93,8 +93,8 @@ interface PlayerEvent {
 }
 
 const YT_BASE_URL = 'https://www.youtube-nocookie.com';
-// 오류 대체 카드(colors.scrim 어두운 배경) 위 고정 밝은 전경색 (YouTube RMF: 활성 WebView 위에는 사용하지 않음)
-const ERROR_SCRIM_FG = LIGHT_COLORS.onAccent;
+// 오류 대체 카드(colors.scrim 어두운 배경) 위 고정 흰 전경색 (onBlue는 양쪽 테마 모두 흰색) (YouTube RMF: 활성 WebView 위에는 사용하지 않음)
+const ERROR_SCRIM_FG = LIGHT_COLORS.onBlue;
 const A11Y_SCRUB_STEP_SECONDS = 5;
 /** 이어보기 seek 후 재생이 시작되지 않았는지 한 번 확인하는 시점 */
 const RESUME_RECOVERY_MS = 1500;
@@ -828,16 +828,16 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
       >
         {errorCode !== null && collapsedError ? (
           // 접힌 오프라인 줄: WebView가 없는 상태이므로 RMF 플레이어 크기 규칙과 무관하다.
-          <View style={[styles.offlineBar, { backgroundColor: colors.surfaceSecondary }]}>
+          <View style={[styles.offlineBar, { backgroundColor: colors.fill }]}>
             <Ionicons
               name="cloud-offline-outline"
               size={18}
-              color={colors.textSecondary}
+              color={colors.t2}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
             <Text
-              style={[styles.offlineBarText, { color: colors.textSecondary }]}
+              style={[styles.offlineBarText, { color: colors.t2 }]}
               numberOfLines={1}
               maxFontSizeMultiplier={1.2}
             >
@@ -849,10 +849,10 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               accessibilityLabel="영상 다시 시도"
               hitSlop={6}
               onPress={handleRetry}
-              contentStyle={[styles.offlineRetryPill, { backgroundColor: colors.accent }]}
+              contentStyle={[styles.offlineRetryPill, { backgroundColor: colors.ink }]}
             >
               <Text
-                style={[styles.openYtBtnText, { color: colors.onAccent }]}
+                style={[styles.openYtBtnText, { color: colors.bg }]}
                 maxFontSizeMultiplier={1.2}
               >
                 다시 시도
@@ -926,11 +926,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                     accessibilityRole="button"
                     accessibilityLabel="영상 다시 시도"
                     onPress={handleRetry}
-                    contentStyle={[styles.openYtBtn, { backgroundColor: colors.accent }]}
+                    contentStyle={[styles.openYtBtn, { backgroundColor: colors.ink }]}
                   >
-                    <Ionicons name="refresh" size={15} color={colors.onAccent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <Ionicons name="refresh" size={15} color={colors.bg} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text
-                      style={[styles.openYtBtnText, { color: colors.onAccent }]}
+                      style={[styles.openYtBtnText, { color: colors.bg }]}
                       maxFontSizeMultiplier={1.2}
                     >
                       다시 시도
@@ -943,12 +943,12 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                     onPress={() => void Linking.openURL(youtubeWatchUrl(videoId, currentTime))}
                     contentStyle={[
                       styles.openYtBtn,
-                      { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+                      { backgroundColor: colors.bg, borderColor: colors.line, borderWidth: 1 },
                     ]}
                   >
-                    <Ionicons name="logo-youtube" size={16} color={colors.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                    <Ionicons name="logo-youtube" size={16} color={colors.ink} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     <Text
-                      style={[styles.openYtBtnText, { color: colors.text }]}
+                      style={[styles.openYtBtnText, { color: colors.ink }]}
                       maxFontSizeMultiplier={1.2}
                     >
                       YouTube에서 열기

@@ -13,13 +13,13 @@ import { defenseFor, defenseSources } from '@/data/defense-guides';
 import type { PublicSource } from '@/data/guide-types';
 import { GlossedText } from '@/components/GlossedText';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 /** 기술 상세의 「안전 · 참고 출처」 한 줄에서 여는 모달. 본문을 가볍게 두려고 여기로 모았다. */
 export default function TechniqueInfoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const technique = id ? byId(id) : undefined;
   const guide = id ? guideFor(id) : undefined;
   const defense = id ? defenseFor(id) : undefined;
@@ -45,8 +45,8 @@ export default function TechniqueInfoScreen() {
 
   if (!technique) {
     return (
-      <View style={[styles.missing, { backgroundColor: canvas }]}>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>기술을 찾을 수 없어요.</Text>
+      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.body, { color: colors.t2 }]}>기술을 찾을 수 없어요.</Text>
       </View>
     );
   }
@@ -57,66 +57,65 @@ export default function TechniqueInfoScreen() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: canvas }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.scroll}
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
-      <Text style={[styles.techName, { color: colors.text }]}>{technique.ko}</Text>
+      <Text style={[styles.techName, { color: colors.ink }]} accessibilityRole="header">
+        {technique.ko}
+      </Text>
 
       {forUke.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>받는 쪽 안전</Text>
+          <Text style={[styles.safetyHead, { color: colors.red }]} accessibilityRole="header">
+            받는 쪽 안전
+          </Text>
           {forUke.map((line, i) => (
-            <GlossedText key={`u-${i}`} text={`• ${line}`} style={[styles.body, { color: colors.text }]} />
+            <GlossedText key={`u-${i}`} text={`• ${line}`} style={[styles.body, { color: colors.ink }]} />
           ))}
         </View>
       )}
 
       {forTori.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>거는 쪽 안전</Text>
+          <Text style={[styles.safetyHead, { color: colors.red }]} accessibilityRole="header">
+            거는 쪽 안전
+          </Text>
           {forTori.map((line, i) => (
-            <GlossedText key={`t-${i}`} text={`• ${line}`} style={[styles.body, { color: colors.text }]} />
+            <GlossedText key={`t-${i}`} text={`• ${line}`} style={[styles.body, { color: colors.ink }]} />
           ))}
         </View>
       )}
 
       {keyPoints.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>핵심 포인트</Text>
+          <Text style={[styles.label, { color: colors.t2 }]}>핵심 포인트</Text>
           {keyPoints.map((kp, i) => (
-            <GlossedText key={`k-${i}`} text={`• ${kp}`} style={[styles.body, { color: colors.text }]} />
+            <GlossedText key={`k-${i}`} text={`• ${kp}`} style={[styles.body, { color: colors.ink }]} />
           ))}
         </View>
       )}
 
       {sources.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>참고 자료</Text>
+          <Text style={[styles.label, { color: colors.t2 }]}>참고 자료</Text>
           <View>
-            {sources.map((s, idx) => (
+            {sources.map((s) => (
               <Pressable
                 key={s.id}
                 accessibilityRole="link"
                 accessibilityLabel={`${sourceShortName(s)}, ${s.title} 열기`}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => void Linking.openURL(s.url)}
-                style={({ pressed }) => [
-                  styles.sourceRow,
-                  idx < sources.length - 1 && {
-                    borderBottomColor: colors.border,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                  },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
+                style={({ pressed }) => [styles.sourceRow, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <View style={styles.sourceBody}>
-                  <Text style={[styles.sourceTitle, { color: colors.accent }]} numberOfLines={1}>
+                  <Text style={[styles.sourceTitle, { color: colors.ink }]} numberOfLines={1}>
                     {sourceShortName(s)}
                   </Text>
                   <Text
-                    style={[styles.sourceSub, { color: colors.textSecondary }]}
+                    style={[styles.sourceSub, { color: colors.t2 }]}
                     numberOfLines={2}
                     lineBreakStrategyIOS="hangul-word"
                   >
@@ -124,7 +123,7 @@ export default function TechniqueInfoScreen() {
                   </Text>
                 </View>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="open-outline" size={16} color={colors.textTertiary} />
+                  <Ionicons name="open-outline" size={18} color={colors.t2} />
                 </View>
               </Pressable>
             ))}
@@ -133,7 +132,7 @@ export default function TechniqueInfoScreen() {
       )}
 
       {forUke.length === 0 && forTori.length === 0 && keyPoints.length === 0 && sources.length === 0 && (
-        <Text style={[styles.body, { color: colors.textSecondary }]} lineBreakStrategyIOS="hangul-word">
+        <Text style={[styles.body, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
           아직 정리된 안전 안내와 출처가 없어요. 도장에서 사범님께 확인해 보세요.
         </Text>
       )}
@@ -143,51 +142,49 @@ export default function TechniqueInfoScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: SPACE.md,
     paddingBottom: 40,
     gap: SPACE.xxl,
   },
   techName: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...TYPE.title,
   },
   section: {
     gap: SPACE.sm,
   },
+  safetyHead: {
+    ...TYPE.head,
+  },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.15,
+    ...TYPE.small,
+    fontWeight: '600',
   },
   body: {
-    fontSize: 15.5,
-    lineHeight: 23,
+    ...TYPE.body,
   },
   sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-    minHeight: 52,
-    paddingVertical: SPACE.md,
+    minHeight: TAP_MIN,
+    paddingVertical: SPACE.sm,
   },
   sourceBody: {
     flex: 1,
     gap: 2,
   },
   sourceTitle: {
-    fontSize: 15.5,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
   sourceSub: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...TYPE.small,
   },
   missing: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: PAGE_MARGIN,
   },
 });

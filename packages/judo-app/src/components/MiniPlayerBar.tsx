@@ -272,9 +272,9 @@ export function MiniPlayerBar() {
         {
           bottom,
           // 떠 있는 재질: 밝은 면 + 가는 테두리 + 토큰 색 그림자 (스크롤되는 회색 카드와 섞이지 않게)
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          shadowColor: colors.text,
+          backgroundColor: colors.bg,
+          borderColor: colors.line,
+          shadowColor: colors.ink,
           shadowOpacity: colors.isDark ? 0.42 : 0.1,
           opacity: fade,
           transform,

@@ -7,7 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PreferencesProvider } from '@/context/PreferencesContext';
 import { MiniPlayerBar } from '@/components/MiniPlayerBar';
-import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
+import { DARK_COLORS, LIGHT_COLORS, TAP_MIN } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 /**
  * v5 루트 스택. 맨 아래에 2+1 네이티브 탭 `(tabs)`(도감 · 기록 · 검색)이 있고,
@@ -15,23 +16,25 @@ import { DARK_COLORS, LIGHT_COLORS } from '@/theme/colors';
  * 주의: formSheet + sheetAllowedDetents + headerShown: true 조합은 iOS 26에서 본문이 비어 보인다.
  * 네이티브 헤더가 필요한 모달은 presentation: 'modal'로, 그래버 시트는 headerShown: false로 띄운다.
  */
+/** 헤더 글자 버튼: 누르는 영역 44pt */
+const HEADER_BTN = { minWidth: TAP_MIN, minHeight: TAP_MIN, alignItems: 'center', justifyContent: 'center' } as const;
+
 export default function RootLayout() {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
-  const canvas = colors.isDark ? colors.bg : colors.surface;
 
   useEffect(() => {
-    void SystemUI.setBackgroundColorAsync(canvas);
-  }, [canvas]);
+    void SystemUI.setBackgroundColorAsync(colors.bg);
+  }, [colors.bg]);
 
   const doneButton = () => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="완료"
-      hitSlop={10}
       onPress={() => router.back()}
+      style={HEADER_BTN}
     >
-      <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>완료</Text>
+      <Text style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}>완료</Text>
     </Pressable>
   );
 
@@ -39,32 +42,32 @@ export default function RootLayout() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="닫기"
-      hitSlop={10}
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      style={HEADER_BTN}
     >
-      <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>닫기</Text>
+      <Text style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}>닫기</Text>
     </Pressable>
   );
 
   const solidHeader = {
     headerTransparent: false,
-    headerStyle: { backgroundColor: canvas },
+    headerStyle: { backgroundColor: colors.bg },
     headerShadowVisible: false,
   } as const;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: canvas }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <PreferencesProvider>
           <StatusBar style={colors.isDark ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               headerTransparent: true,
-              headerTintColor: colors.accent,
-              headerTitleStyle: { color: colors.text, fontWeight: '700' },
-              headerLargeTitleStyle: { color: colors.text, fontWeight: '800' },
+              headerTintColor: colors.ink,
+              headerTitleStyle: { color: colors.ink, fontWeight: '700' },
+              headerLargeTitleStyle: { color: colors.ink, fontWeight: '700' },
               headerShadowVisible: false,
-              contentStyle: { backgroundColor: canvas },
+              contentStyle: { backgroundColor: colors.bg },
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -83,8 +86,8 @@ export default function RootLayout() {
                 headerShown: true,
                 headerTransparent: false,
                 headerShadowVisible: false,
-                headerStyle: { backgroundColor: canvas },
-                contentStyle: { backgroundColor: canvas },
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 title: '',
               }}
             />
@@ -137,8 +140,8 @@ export default function RootLayout() {
                 headerShown: true,
                 headerTransparent: false,
                 headerShadowVisible: false,
-                headerStyle: { backgroundColor: canvas },
-                contentStyle: { backgroundColor: canvas },
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 title: '도장 기록',
               }}
             />
@@ -159,8 +162,8 @@ export default function RootLayout() {
                 headerTransparent: false,
                 headerShadowVisible: false,
                 title: '안전 · 참고 출처',
-                headerStyle: { backgroundColor: canvas },
-                contentStyle: { backgroundColor: canvas },
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 headerRight: doneButton,
               }}
             />
@@ -172,8 +175,8 @@ export default function RootLayout() {
                 headerTransparent: false,
                 headerShadowVisible: false,
                 title: '연결 세트 받기',
-                headerStyle: { backgroundColor: canvas },
-                contentStyle: { backgroundColor: canvas },
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 headerRight: closeButton,
               }}
             />
@@ -185,8 +188,8 @@ export default function RootLayout() {
                 headerTransparent: false,
                 headerShadowVisible: false,
                 title: '공유',
-                headerStyle: { backgroundColor: canvas },
-                contentStyle: { backgroundColor: canvas },
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
                 headerRight: closeButton,
               }}
             />

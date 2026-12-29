@@ -89,42 +89,9 @@ const THEMES: ReadonlyArray<{ name: string; colors: ThemeColors }> = [
 describe('WCAG 2.1 AA theme color contrast', () => {
   for (const { name, colors } of THEMES) {
     describe(name, () => {
-      it('ensures primary, secondary, and tertiary text meet AA on surface, bg, and surfaceSecondary', () => {
-        const textTokens: ReadonlyArray<keyof ThemeColors> = [
-          'text',
-          'textSecondary',
-          'textTertiary',
-        ];
-        const bgTokens: ReadonlyArray<keyof ThemeColors> = ['surface', 'bg', 'surfaceSecondary'];
-
-        for (const fgKey of textTokens) {
-          for (const bgKey of bgTokens) {
-            const ratio = contrastRatio(colors[fgKey] as string, colors[bgKey] as string);
-            expect(
-              ratio,
-              `${name}.${fgKey} on ${bgKey} should be >= ${WCAG_AA}:1 (got ${ratio.toFixed(2)}:1)`,
-            ).toBeGreaterThanOrEqual(WCAG_AA);
-          }
-        }
-      });
-
-      it('ensures accent and onAccent meet AA on all solid and soft surfaces', () => {
-        const onAccentRatio = contrastRatio(colors.onAccent, colors.accent);
-        expect(
-          onAccentRatio,
-          `${name}.onAccent on accent should be >= ${WCAG_AA}:1 (got ${onAccentRatio.toFixed(2)}:1)`,
-        ).toBeGreaterThanOrEqual(WCAG_AA);
-
-        for (const base of [colors.surface, colors.bg, colors.surfaceSecondary]) {
-          expect(contrastRatio(colors.accent, base)).toBeGreaterThanOrEqual(WCAG_AA);
-        }
-        for (const backdrop of [colors.surface, colors.bg]) {
-          const ratio = contrastRatio(colors.accent, colors.accentSoft, backdrop);
-          expect(
-            ratio,
-            `${name}.accent on accentSoft over ${backdrop} (got ${ratio.toFixed(2)}:1)`,
-          ).toBeGreaterThanOrEqual(WCAG_AA);
-        }
+      it('ink on the accentSoft tab-bar pill meets AA over bg', () => {
+        const ratio = contrastRatio(colors.ink, colors.accentSoft, colors.bg);
+        expect(ratio, `${name}.ink on accentSoft over bg (got ${ratio.toFixed(2)}:1)`).toBeGreaterThanOrEqual(WCAG_AA);
       });
 
       it('quiet v7 roles: ink and t2 meet AA on bg and on the fill ground of controls', () => {
@@ -150,16 +117,32 @@ describe('WCAG 2.1 AA theme color contrast', () => {
         expect(contrastRatio(colors.blueMark, colors.dot)).toBeGreaterThanOrEqual(NON_TEXT);
       });
 
-      it('quiet v7 safety red meets AA on bg; the legacy danger pair stays readable', () => {
+      it('quiet v7 safety red meets AA on bg', () => {
         expect(contrastRatio(colors.red, colors.bg)).toBeGreaterThanOrEqual(WCAG_AA);
-        for (const backdrop of [colors.surface, colors.bg]) {
-          expect(contrastRatio(colors.danger, colors.dangerSoft, backdrop)).toBeGreaterThanOrEqual(WCAG_AA);
-        }
       });
 
       it('has no category colours or extra accent hues left in the palette', () => {
         const keys = Object.keys(colors);
-        for (const removed of ['throwTint', 'grappleTint', 'throwSoft', 'grappleSoft', 'amber', 'green', 't3']) {
+        for (const removed of [
+          'throwTint',
+          'grappleTint',
+          'throwSoft',
+          'grappleSoft',
+          'amber',
+          'green',
+          't3',
+          // v7 2부에서 지운 예전 별칭
+          'surface',
+          'surfaceSecondary',
+          'text',
+          'textSecondary',
+          'textTertiary',
+          'border',
+          'accent',
+          'onAccent',
+          'danger',
+          'dangerSoft',
+        ]) {
           expect(keys, removed).not.toContain(removed);
         }
       });
@@ -168,10 +151,10 @@ describe('WCAG 2.1 AA theme color contrast', () => {
 
   it('ensures OVERLAY_PILL foreground meets AA on badgeBg and playBg even over light backgrounds', () => {
     expect(
-      contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.badgeBg, LIGHT_COLORS.surface),
+      contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.badgeBg, LIGHT_COLORS.bg),
     ).toBeGreaterThanOrEqual(WCAG_AA);
     expect(
-      contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.playBg, LIGHT_COLORS.surface),
+      contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.playBg, LIGHT_COLORS.bg),
     ).toBeGreaterThanOrEqual(WCAG_AA);
     expect(
       contrastRatio(OVERLAY_PILL.fg, OVERLAY_PILL.badgeBg, DARK_COLORS.mediaBg),

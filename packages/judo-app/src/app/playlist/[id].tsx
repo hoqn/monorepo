@@ -20,14 +20,14 @@ import { DraggableComboList } from '@/components/DraggableComboList';
 import { MAX_PLAYLIST_ITEMS, MAX_PLAYLIST_NAME_LENGTH } from '@/lib/storage';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { suggestNextForPlaylist } from '@/lib/combo-suggestions';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { DISABLED_OPACITY, PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 import type { Technique } from '@/types';
 
 export default function PlaylistDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const headerBackTitle = from === 'log' ? '기록' : '도감';
   const colors = useThemeColors();
-  const canvas = colors.isDark ? colors.bg : colors.surface;
   const {
     playlistById,
     renamePlaylist,
@@ -73,7 +73,6 @@ export default function PlaylistDetailScreen() {
   };
 
   const toggleEditing = () => {
-    void Haptics.selectionAsync();
     if (editing) {
       commitName();
       Keyboard.dismiss();
@@ -83,18 +82,17 @@ export default function PlaylistDetailScreen() {
 
   if (!playlist) {
     return (
-      <View style={[styles.missing, { backgroundColor: canvas }]}>
+      <View style={[styles.missing, { backgroundColor: colors.bg }]}>
         <Stack.Screen options={{ title: '연결 세트', headerBackTitle, headerRight: () => null }} />
-        <Text style={[styles.missingText, { color: colors.textSecondary }]}>
+        <Text style={[styles.missingText, { color: colors.t2 }]}>
           세트를 찾을 수 없어요.
         </Text>
         <Pressable
           accessibilityRole="button"
-          hitSlop={10}
           onPress={() => router.dismissTo('/')}
           style={({ pressed }) => [styles.missingBtn, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.headerBtn, { color: colors.accent }]}>도감으로</Text>
+          <Text style={[styles.headerBtn, { color: colors.ink }]}>도감으로</Text>
         </Pressable>
       </View>
     );
@@ -122,19 +120,20 @@ export default function PlaylistDetailScreen() {
     moveTechniqueInPlaylist(playlist.id, from, to);
   };
 
+  // 빼기는 편집 중 바로 보이는 되돌릴 수 있는 변화라 햅틱을 내지 않는다 (v3 햅틱 규칙)
   const handleRemove = (techniqueId: string) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     removeTechniqueFromPlaylist(playlist.id, techniqueId);
   };
 
+  // 되돌릴 수 없는 삭제: 경고 진동을 먼저 주고 확인창으로 묻는다. 지운 뒤에는 성공 진동을 내지 않는다.
   const handleDelete = () => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert(`「${playlist.name}」 세트를 지울까요?`, '담긴 기술 정보는 그대로 남아요.', [
       { text: '취소', style: 'cancel' },
       {
         text: '세트 삭제',
         style: 'destructive',
         onPress: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           setEditing(false);
           deletePlaylist(playlist.id);
           // 기술 화면의 세트 줄에서 들어왔어도 지운 세트 화면이 뒤로 가기에 남지 않게 홈까지 닫는다.
@@ -161,8 +160,8 @@ export default function PlaylistDetailScreen() {
     router.push({ pathname: '/share-set', params: { id: playlist.id } });
   };
 
+  // 담기는 목록에 바로 보이므로 햅틱 없음 (세 가지 뜻 밖)
   const handleAddSuggestion = (techniqueId: string) => {
-    void Haptics.selectionAsync();
     addTechniqueToPlaylist(playlist.id, techniqueId);
   };
 
@@ -170,23 +169,21 @@ export default function PlaylistDetailScreen() {
     <>
       <Stack.Screen
         options={{
-          title: playlist.name,
+          title: '',
           headerBackTitle,
           headerRight: () => (
             <View style={styles.headerActions}>
               {!editing && items.length > 0 && (
                 <ScalePressable
-                  scaleTo={0.9}
                   accessibilityRole="button"
                   accessibilityLabel="연결 세트 공유"
-                  hitSlop={10}
                   onPress={handleShare}
                   contentStyle={styles.headerIconBtn}
                 >
                   <Ionicons
                     name="share-outline"
-                    size={21}
-                    color={colors.accent}
+                    size={22}
+                    color={colors.ink}
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                   />
@@ -195,21 +192,18 @@ export default function PlaylistDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={editing ? '편집 완료' : '세트 편집'}
-                hitSlop={10}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={toggleEditing}
-                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                style={({ pressed }) => [styles.headerTextBtn, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={[styles.headerBtn, { color: colors.accent }]}>
-                  {editing ? '완료' : '편집'}
-                </Text>
+                <Text style={[styles.headerBtn, { color: colors.ink }]}>{editing ? '완료' : '편집'}</Text>
               </Pressable>
             </View>
           ),
         }}
       />
       <ScrollView
-        style={{ flex: 1, backgroundColor: canvas }}
+        style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={[styles.scroll, { paddingBottom: hasNowPlaying ? 104 : 40 }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -218,10 +212,10 @@ export default function PlaylistDetailScreen() {
         showsVerticalScrollIndicator={false}
         scrollEnabled={!dragging}
       >
-        {/* 히어로: 연결 흐름 + 순서대로 보기 */}
+        {/* 제목 · 연결 흐름 · 두 버튼 */}
         <View style={styles.hero}>
-          {editing && (
-            <View style={[styles.inputBox, { backgroundColor: colors.surfaceSecondary }]}>
+          {editing ? (
+            <View style={[styles.inputBox, { backgroundColor: colors.fill }]}>
               <TextInput
                 value={draftName}
                 onChangeText={setDraftName}
@@ -230,116 +224,114 @@ export default function PlaylistDetailScreen() {
                 maxLength={MAX_PLAYLIST_NAME_LENGTH}
                 returnKeyType="done"
                 placeholder="세트 이름"
-                placeholderTextColor={colors.textTertiary}
-                style={[styles.input, { color: colors.text }]}
+                placeholderTextColor={colors.t2}
+                style={[styles.input, { color: colors.ink }]}
                 accessibilityLabel="세트 이름"
               />
             </View>
-          )}
-          {items.length > 0 ? (
-            <Text
-              style={[styles.flow, { color: colors.textSecondary }]}
-              lineBreakStrategyIOS="hangul-word"
-            >
-              {flow}
-            </Text>
           ) : (
-            <Text
-              style={[styles.flow, { color: colors.textSecondary }]}
-              lineBreakStrategyIOS="hangul-word"
-            >
-              아직 담긴 기술이 없어요. 이어서 걸 기술을 순서대로 추가해 보세요.
+            <Text style={[styles.title, { color: colors.ink }]} accessibilityRole="header">
+              {playlist.name}
             </Text>
           )}
-          <Text style={[styles.count, { color: colors.textTertiary }]}>
-            {items.length}개 기술
-          </Text>
+          <View style={styles.flowBlock}>
+            <Text style={[styles.flow, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
+              {items.length > 0 ? flow : '아직 담긴 기술이 없어요. 이어서 걸 기술을 순서대로 추가해 보세요.'}
+            </Text>
+            <Text style={[styles.count, { color: colors.t2 }]}>{items.length}개 기술</Text>
+          </View>
 
-          <ScalePressable
-            scaleTo={0.97}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !first }}
-            disabled={!first}
-            onPress={handlePlayAll}
-            style={{ opacity: !first ? 0.4 : 1 }}
-            contentStyle={[styles.primaryBtn, { backgroundColor: colors.accent }]}
-          >
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Ionicons name="play" size={17} color={colors.onAccent} />
-            </View>
-            <Text
-              style={[styles.primaryText, { color: colors.onAccent }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
+          <View style={styles.btnRow}>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !first }}
+              disabled={!first}
+              onPress={handlePlayAll}
+              style={{ opacity: !first ? DISABLED_OPACITY : 1 }}
+              contentStyle={[styles.pillBtn, { backgroundColor: colors.ink }]}
             >
-              순서대로 보기
-            </Text>
-          </ScalePressable>
+              <Ionicons
+                name="play"
+                size={16}
+                color={colors.bg}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+              <Text style={[styles.pillText, { color: colors.bg }]}>순서대로 보기</Text>
+            </ScalePressable>
 
-          <ScalePressable
-            scaleTo={0.97}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canAdd }}
-            accessibilityLabel={canAdd ? '기술 추가' : `기술 추가, 최대 ${MAX_PLAYLIST_ITEMS}개까지`}
-            disabled={!canAdd}
-            onPress={handleAdd}
-            style={{ opacity: !canAdd ? 0.45 : 1 }}
-            contentStyle={[styles.secondaryBtn, { backgroundColor: colors.surfaceSecondary }]}
-          >
-            <Text style={[styles.secondaryText, { color: colors.text }]}>
-              {canAdd ? '+ 기술 추가' : `최대 ${MAX_PLAYLIST_ITEMS}개까지 담을 수 있어요`}
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canAdd }}
+              accessibilityLabel={canAdd ? '기술 추가' : `기술 추가, 최대 ${MAX_PLAYLIST_ITEMS}개까지`}
+              disabled={!canAdd}
+              onPress={handleAdd}
+              style={{ opacity: !canAdd ? DISABLED_OPACITY : 1 }}
+              contentStyle={[styles.pillBtn, { backgroundColor: colors.fill }]}
+            >
+              <Ionicons
+                name="add"
+                size={18}
+                color={colors.ink}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+              <Text style={[styles.pillText, { color: colors.ink }]}>기술 추가</Text>
+            </ScalePressable>
+          </View>
+          {!canAdd && (
+            <Text style={[styles.count, { color: colors.t2 }]}>
+              최대 {MAX_PLAYLIST_ITEMS}개까지 담을 수 있어요
             </Text>
-          </ScalePressable>
+          )}
         </View>
 
-        {/* 순서 트랙 목록 (편집 중에는 ≡ 손잡이로 끌어 순서 바꾸기) */}
+        {/* 순서 목록 (편집 중에는 ≡ 손잡이로 끌어 순서 바꾸기) */}
         {editing ? (
-          <DraggableComboList
-            items={items}
-            onReorder={handleMove}
-            onRemove={handleRemove}
-            onDragStateChange={setDragging}
-          />
+          <View style={styles.editList}>
+            <DraggableComboList
+              items={items}
+              onReorder={handleMove}
+              onRemove={handleRemove}
+              onDragStateChange={setDragging}
+            />
+          </View>
         ) : (
           <View style={styles.trackList}>
             {items.map(({ technique, index }) => (
-              <ScalePressable
+              <Pressable
                 key={technique.id}
-                scaleTo={0.98}
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}번째, ${technique.ko}, ${CATEGORY_LABEL[technique.category]}`}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() =>
                   router.push({
                     pathname: '/technique/[id]',
                     params: { id: technique.id, playlistId: playlist.id },
                   })
                 }
-                contentStyle={[styles.trackRow, { backgroundColor: colors.surfaceSecondary }]}
+                style={({ pressed }) => [styles.trackRow, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={[styles.trackNum, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
-                  {String(index + 1).padStart(2, '0')}
+                <Text style={[styles.trackNum, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+                  {index + 1}
                 </Text>
-                <TechniqueThumb technique={technique} width={72} height={45} />
+                <TechniqueThumb technique={technique} width={104} height={66} />
                 <View style={styles.trackBody}>
-                  <Text
-                    style={[styles.trackTitle, { color: colors.text }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.25}
-                  >
+                  <Text style={[styles.trackTitle, { color: colors.ink }]} numberOfLines={2}>
                     {technique.ko}
                   </Text>
-                  <Text
-                    style={[styles.trackMeta, { color: colors.textSecondary }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.2}
-                  >
+                  <Text style={[styles.trackMeta, { color: colors.t2 }]} numberOfLines={1}>
                     {CATEGORY_LABEL[technique.category]}
                   </Text>
                 </View>
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-                </View>
-              </ScalePressable>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.t2}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              </Pressable>
             ))}
           </View>
         )}
@@ -347,70 +339,43 @@ export default function PlaylistDetailScreen() {
         {showSuggestions && (
           <View style={styles.suggestSection}>
             <View style={styles.suggestHeader} accessibilityRole="header">
-              <Text
-                style={[styles.suggestTitle, { color: colors.text }]}
-                maxFontSizeMultiplier={1.25}
-              >
-                이어서 걸기 좋은 기술
-              </Text>
-              <Text
-                style={[styles.suggestMeta, { color: colors.textTertiary }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.2}
-              >
-                {suggestionMeta}
-              </Text>
+              <Text style={[styles.suggestTitle, { color: colors.ink }]}>이어서 걸기 좋은 기술</Text>
+              <Text style={[styles.suggestMeta, { color: colors.t2 }]}>{suggestionMeta}</Text>
             </View>
-            {suggestions.map((s) => {
-              const tech = byId(s.techniqueId);
+            {suggestions.map((sg) => {
+              const tech = byId(sg.techniqueId);
               if (!tech) return null;
               return (
-                <View
-                  key={s.techniqueId}
-                  style={[styles.suggestCard, { backgroundColor: colors.surfaceSecondary }]}
-                >
+                <View key={sg.techniqueId} style={styles.suggestRow}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${tech.ko}, ${s.how}`}
+                    accessibilityLabel={`${tech.ko}, ${sg.how}`}
                     accessibilityHint="기술 화면에서 미리 봐요"
                     pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() =>
-                      router.push({ pathname: '/technique/[id]', params: { id: tech.id } })
-                    }
-                    style={({ pressed }) => [styles.suggestMain, { opacity: pressed ? 0.76 : 1 }]}
+                    onPress={() => router.push({ pathname: '/technique/[id]', params: { id: tech.id } })}
+                    style={({ pressed }) => [styles.suggestMain, { opacity: pressed ? 0.6 : 1 }]}
                   >
-                    <TechniqueThumb technique={tech} width={56} height={36} radius={6} />
+                    <TechniqueThumb technique={tech} width={88} height={56} />
                     <View style={styles.suggestBody}>
-                      <Text
-                        style={[styles.suggestName, { color: colors.text }]}
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.25}
-                      >
+                      <Text style={[styles.suggestName, { color: colors.ink }]} numberOfLines={2}>
                         {tech.ko}
                       </Text>
                       <Text
-                        style={[styles.suggestHow, { color: colors.textSecondary }]}
-                        numberOfLines={2}
+                        style={[styles.suggestHow, { color: colors.t2 }]}
+                        numberOfLines={3}
                         lineBreakStrategyIOS="hangul-word"
-                        maxFontSizeMultiplier={1.2}
                       >
-                        {s.how}
+                        {sg.how}
                       </Text>
                     </View>
                   </Pressable>
                   <ScalePressable
-                    scaleTo={0.93}
-                    hitSlop={6}
                     accessibilityRole="button"
                     accessibilityLabel={`${tech.ko} 세트에 담기`}
                     onPress={() => handleAddSuggestion(tech.id)}
-                    contentStyle={[styles.suggestAddBtn, { backgroundColor: colors.accent }]}
+                    contentStyle={[styles.suggestAddBtn, { backgroundColor: colors.fill }]}
                   >
-                    <Text
-                      style={[styles.suggestAddText, { color: colors.onAccent }]}
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={1.2}
-                    >
+                    <Text style={[styles.suggestAddText, { color: colors.ink }]} numberOfLines={1}>
                       + 담기
                     </Text>
                   </ScalePressable>
@@ -421,14 +386,16 @@ export default function PlaylistDetailScreen() {
         )}
 
         {editing && (
-          <ScalePressable
-            scaleTo={0.97}
+          <Pressable
             accessibilityRole="button"
+            accessibilityHint="확인창이 열려요"
             onPress={handleDelete}
-            contentStyle={[styles.deleteBtn, { backgroundColor: colors.dangerSoft }]}
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+            style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <Text style={[styles.deleteText, { color: colors.danger }]}>세트 삭제</Text>
-          </ScalePressable>
+            {/* 삭제는 빨강이 아니다 (빨강은 안전 안내에만): 평범한 보조색 글자 */}
+            <Text style={[styles.deleteText, { color: colors.t2 }]}>세트 삭제</Text>
+          </Pressable>
         )}
       </ScrollView>
     </>
@@ -440,149 +407,139 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: PAGE_MARGIN,
   },
   missingText: {
-    fontSize: 15,
+    ...TYPE.body,
   },
   missingBtn: {
     marginTop: SPACE.md,
-    minHeight: 44,
+    minHeight: TAP_MIN,
     justifyContent: 'center',
   },
   headerBtn: {
-    fontSize: 16,
+    ...TYPE.body,
     fontWeight: '600',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: SPACE.xs,
     // iOS 26 헤더 유리 알약 안에서 양옆 여백이 고르게 보이도록
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
   },
   headerIconBtn: {
-    width: 32,
-    height: 32,
+    width: TAP_MIN,
+    height: TAP_MIN,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTextBtn: {
+    minWidth: TAP_MIN,
+    minHeight: TAP_MIN,
+    paddingHorizontal: SPACE.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scroll: {
-    paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.md,
-    gap: SPACE.xl,
+    paddingTop: SPACE.sm,
+    gap: SPACE.xxl,
   },
   hero: {
-    gap: SPACE.sm,
+    paddingHorizontal: PAGE_MARGIN,
+    gap: SPACE.md,
+  },
+  title: {
+    ...TYPE.title,
+  },
+  flowBlock: {
+    gap: 2,
   },
   flow: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
+    ...TYPE.body,
   },
   count: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...TYPE.small,
     fontVariant: ['tabular-nums'],
-    marginBottom: SPACE.xs,
   },
-  primaryBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+  btnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACE.sm,
+    marginTop: SPACE.sm,
+  },
+  pillBtn: {
+    minHeight: TAP_MIN,
+    borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACE.sm,
-    gap: 6,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.sm,
   },
-  primaryText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  secondaryBtn: {
-    minHeight: 44,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: SPACE.md,
-  },
-  secondaryText: {
-    fontSize: 15,
+  pillText: {
+    ...TYPE.body,
     fontWeight: '600',
   },
   inputBox: {
-    minHeight: 44,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    paddingHorizontal: SPACE.md,
+    minHeight: TAP_MIN + 4,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACE.xl,
     justifyContent: 'center',
-    marginBottom: SPACE.xs,
   },
   input: {
-    fontSize: 17,
-    fontWeight: '700',
-    paddingVertical: 10,
+    ...TYPE.head,
+    paddingVertical: SPACE.sm,
+  },
+  editList: {
+    paddingLeft: PAGE_MARGIN - SPACE.md,
+    paddingRight: PAGE_MARGIN - SPACE.md,
   },
   trackList: {
-    gap: 8,
+    paddingHorizontal: PAGE_MARGIN - SPACE.xs,
+    gap: SPACE.xs,
   },
   trackRow: {
-    minHeight: 68,
+    minHeight: 82,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.sm + 2,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    gap: SPACE.md,
+    paddingHorizontal: SPACE.xs,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.lg,
   },
   trackNum: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...TYPE.body,
     fontVariant: ['tabular-nums'],
-    minWidth: 24,
+    minWidth: 16,
   },
   trackBody: {
     flex: 1,
     gap: 2,
   },
   trackTitle: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   trackMeta: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    ...TYPE.small,
   },
   suggestSection: {
-    gap: 8,
+    paddingHorizontal: PAGE_MARGIN,
+    gap: SPACE.md,
   },
   suggestHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: SPACE.sm,
-    marginBottom: 2,
+    gap: 2,
   },
   suggestTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.head,
   },
   suggestMeta: {
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    ...TYPE.small,
   },
-  suggestCard: {
+  suggestRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: SPACE.md,
-    borderRadius: 16,
-    borderCurve: 'continuous',
     gap: SPACE.sm,
   },
   suggestMain: {
@@ -590,41 +547,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
+    minHeight: TAP_MIN,
   },
   suggestBody: {
     flex: 1,
     gap: 2,
   },
   suggestName: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...TYPE.body,
+    fontWeight: '600',
   },
   suggestHow: {
-    fontSize: 13.5,
-    lineHeight: 19,
+    ...TYPE.small,
   },
   suggestAddBtn: {
-    minHeight: 36,
-    minWidth: 64,
-    paddingHorizontal: 12,
+    minHeight: TAP_MIN,
+    minWidth: TAP_MIN + 20,
+    paddingHorizontal: SPACE.lg,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   suggestAddText: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...TYPE.small,
+    fontWeight: '600',
   },
   deleteBtn: {
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: TAP_MIN,
+    marginHorizontal: PAGE_MARGIN,
     justifyContent: 'center',
   },
   deleteText: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
   },
 });

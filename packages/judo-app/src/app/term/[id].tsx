@@ -7,7 +7,9 @@ import { TERM_CATEGORY_LABEL } from '@/data/glossary-types';
 import { CATEGORY_LABEL } from '@/data/techniques';
 import { relatedTechniquesForTerm } from '@/lib/unified-search';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
-import { RADIUS, SPACE, useThemeColors } from '@/theme/colors';
+import { ScalePressable } from '@/components/ScalePressable';
+import { PAGE_MARGIN, RADIUS, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { TYPE } from '@/theme/type';
 
 export default function TermSheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,220 +54,204 @@ export default function TermSheetScreen() {
 
   if (!term) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.surface }]}>
-        <Text style={[styles.missing, { color: colors.textSecondary }]}>용어를 찾지 못했어요.</Text>
+      <View style={[styles.container, { flex: 1, backgroundColor: colors.bg }]}>
+        <Text style={[styles.missing, { color: colors.t2 }]}>용어를 찾지 못했어요.</Text>
       </View>
     );
   }
 
+  const subParts = [term.japanese, term.romaji].filter(Boolean).join(' · ');
+
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.surface }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.container}
     >
       <View style={styles.topRow}>
-        <Text
-          style={[styles.catKicker, { color: colors.textSecondary }]}
-          maxFontSizeMultiplier={1.15}
-        >
+        <Text style={[styles.catKicker, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
           {TERM_CATEGORY_LABEL[term.category]}
         </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="닫기"
           onPress={() => router.back()}
-          hitSlop={10}
-          style={[styles.closeBtn, { backgroundColor: colors.surfaceSecondary }]}
+          style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Ionicons name="close" size={18} color={colors.textSecondary} />
+          <Ionicons
+            name="close"
+            size={24}
+            color={colors.ink}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
         </Pressable>
       </View>
 
-      <Text style={[styles.title, { color: colors.text }]}>{term.term}</Text>
-      {(term.japanese || term.romaji) && (
-        <Text style={[styles.sub, { color: colors.textSecondary }]}>
-          {[term.japanese, term.romaji].filter(Boolean).join(' · ')}
+      <View style={styles.titleBlock}>
+        <Text style={[styles.title, { color: colors.ink }]} accessibilityRole="header">
+          {term.term}
         </Text>
-      )}
-
-      <View style={[styles.shortRule, { borderLeftColor: colors.accent }]}>
-        <Text
-          style={[styles.shortText, { color: colors.text }]}
-          lineBreakStrategyIOS="hangul-word"
-        >
-          {term.shortDefinition}
-        </Text>
+        {subParts ? <Text style={[styles.sub, { color: colors.t2 }]}>{subParts}</Text> : null}
       </View>
 
-      <Text
-        style={[styles.longText, { color: colors.textSecondary }]}
-        lineBreakStrategyIOS="hangul-word"
-      >
+      <Text style={[styles.shortText, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
+        {term.shortDefinition}
+      </Text>
+
+      <Text style={[styles.longText, { color: colors.ink }]} lineBreakStrategyIOS="hangul-word">
         {term.longDefinition}
       </Text>
 
       {term.aliases && term.aliases.length > 0 && (
-        <Text style={[styles.aliasText, { color: colors.textTertiary }]}>
-          다른 말: {term.aliases.join(', ')}
-        </Text>
+        <Text style={[styles.aliasText, { color: colors.t2 }]}>다른 말: {term.aliases.join(', ')}</Text>
       )}
 
       {relatedTechs.length > 0 && (
-        <View style={[styles.relatedSection, { borderTopColor: colors.border }]}>
-          <Text style={[styles.relatedLabel, { color: colors.textSecondary }]}>
+        <View style={styles.relatedSection}>
+          <Text style={[styles.relatedLabel, { color: colors.t2 }]} accessibilityRole="header">
             이 용어가 쓰인 기술
           </Text>
-          <View style={styles.relatedList}>
-            {relatedTechs.map((tech, idx) => (
+          <View>
+            {relatedTechs.map((tech) => (
               <Pressable
                 key={tech.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${tech.ko}, ${CATEGORY_LABEL[tech.category]} 상세 보기`}
-                hitSlop={4}
                 pressRetentionOffset={PRESS_RETENTION_OFFSET}
                 onPress={() => dismissAndNavigate(() => router.push(`/technique/${tech.id}`))}
-                style={({ pressed }) => [
-                  styles.relatedRow,
-                  idx < relatedTechs.length - 1 && {
-                    borderBottomColor: colors.border,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                  },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
+                style={({ pressed }) => [styles.relatedRow, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={[styles.relatedTitle, { color: colors.text }]}>{tech.ko}</Text>
-                <Text style={[styles.relatedMeta, { color: colors.textTertiary }]}>
+                <Text style={[styles.relatedTitle, { color: colors.ink }]}>{tech.ko}</Text>
+                <Text style={[styles.relatedMeta, { color: colors.t2 }]}>
                   {CATEGORY_LABEL[tech.category]}
                 </Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={colors.t2}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
               </Pressable>
             ))}
           </View>
         </View>
       )}
 
-      <Pressable
+      <ScalePressable
         accessibilityRole="button"
         accessibilityLabel={`통합검색에서 ${term.term} 찾기`}
-        pressRetentionOffset={PRESS_RETENTION_OFFSET}
         onPress={() =>
           dismissAndNavigate(() =>
             router.dismissTo({ pathname: '/(tabs)/search', params: { q: term.term, qt: String(Date.now()) } }),
           )
         }
-        style={({ pressed }) => [
-          styles.searchBtn,
-          {
-            backgroundColor: colors.surfaceSecondary,
-            opacity: pressed ? 0.72 : 1,
-          },
-        ]}
+        style={styles.searchBtnWrap}
+        contentStyle={[styles.searchBtn, { backgroundColor: colors.fill }]}
       >
-        <Text style={[styles.searchBtnText, { color: colors.accent }]}>
+        <Ionicons
+          name="search"
+          size={18}
+          color={colors.ink}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+        <Text style={[styles.searchBtnText, { color: colors.ink }]} numberOfLines={2}>
           통합검색에서 「{term.term}」 찾기
         </Text>
-      </Pressable>
+      </ScalePressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: SPACE.xl,
+    paddingHorizontal: PAGE_MARGIN,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xxl + SPACE.sm,
     gap: SPACE.md,
-    paddingBottom: 36,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginRight: -SPACE.md,
   },
   catKicker: {
-    fontSize: 12.5,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: TAP_MIN,
+    height: TAP_MIN,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  titleBlock: {
+    gap: SPACE.xs,
+  },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...TYPE.title,
   },
   sub: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginTop: -6,
-  },
-  shortRule: {
-    borderLeftWidth: 2.5,
-    paddingLeft: SPACE.md,
-    paddingVertical: 2,
-    marginTop: 4,
+    ...TYPE.small,
   },
   shortText: {
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 23,
+    ...TYPE.body,
+    fontWeight: '600',
+    marginTop: SPACE.xs,
   },
   longText: {
-    fontSize: 15,
-    lineHeight: 23,
+    ...TYPE.body,
   },
   aliasText: {
-    fontSize: 13,
-    marginTop: 2,
+    ...TYPE.small,
   },
   relatedSection: {
-    marginTop: SPACE.sm,
-    paddingTop: SPACE.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: SPACE.md,
     gap: SPACE.xs,
   },
   relatedLabel: {
-    fontSize: 12.5,
+    ...TYPE.small,
     fontWeight: '600',
-    letterSpacing: 0.15,
-  },
-  relatedList: {
-    gap: 0,
   },
   relatedRow: {
-    minHeight: 42,
+    minHeight: TAP_MIN,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
-    paddingVertical: SPACE.sm,
+    paddingVertical: SPACE.xs,
   },
   relatedTitle: {
-    fontSize: 15,
+    ...TYPE.body,
     fontWeight: '600',
+    flexShrink: 1,
   },
   relatedMeta: {
+    ...TYPE.small,
     flex: 1,
-    fontSize: 12.5,
+  },
+  searchBtnWrap: {
+    marginTop: SPACE.md,
   },
   searchBtn: {
-    marginTop: SPACE.xs,
-    minHeight: 44,
-    paddingVertical: 10,
-    paddingHorizontal: SPACE.md,
-    borderRadius: RADIUS.md,
-    borderCurve: 'continuous',
+    minHeight: TAP_MIN + 4,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.xl,
+    borderRadius: RADIUS.pill,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: SPACE.sm,
   },
   searchBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...TYPE.body,
+    fontWeight: '600',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   missing: {
-    fontSize: 15,
+    ...TYPE.body,
     textAlign: 'center',
     marginTop: 40,
   },

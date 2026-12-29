@@ -10,6 +10,7 @@ import { usePreferences } from '@/context/PreferencesContext';
 import { glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { learnedCounts } from '@/lib/training-logs';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
+import { HighlightText } from '@/components/HighlightText';
 import { PAGE_MARGIN, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
 
@@ -25,6 +26,8 @@ interface TechniqueRowProps {
   useAppleZoom?: boolean;
   extraMeta?: string;
   noteLine?: string;
+  /** 검색 결과에서 이름 중 검색어와 맞는 부분을 굵게 (밑줄 · 바탕색 없음) */
+  highlightQuery?: string;
 }
 
 /**
@@ -41,6 +44,7 @@ export function TechniqueRow({
   useAppleZoom = false,
   extraMeta,
   noteLine,
+  highlightQuery,
 }: TechniqueRowProps) {
   const colors = useThemeColors();
   const { trainingLogs } = usePreferences();
@@ -117,13 +121,14 @@ export function TechniqueRow({
       {renderThumbBox()}
 
       <View style={styles.content}>
-        <Text
+        <HighlightText
           style={[styles.title, { color: colors.ink }]}
           numberOfLines={1}
           maxFontSizeMultiplier={1.4}
+          query={highlightQuery}
         >
           {technique.ko}
-        </Text>
+        </HighlightText>
         <Text style={[styles.meta, { color: colors.t2 }]} numberOfLines={2} maxFontSizeMultiplier={1.4}>
           {metaParts.join(' · ')}
           {technique.isForbidden ? (
