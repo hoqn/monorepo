@@ -1,9 +1,11 @@
-import { byId, groupOf } from '@/data/techniques';
+import { CATEGORY_ORDER } from '@/data/categories';
+import { CATEGORY_LABEL, TECHNIQUES, byId, groupOf } from '@/data/techniques';
 import { FUNDAMENTALS } from '@/data/fundamentals';
+import type { TechniqueCategory, TechniqueGroup } from '@/types';
 
 /**
- * 「기록」: 그날 도장에 갔는지와, 배운 기술·기초 태그만 남긴다.
- * 메모·연속 기록·알림은 두지 않는다. 날짜를 누르고 태그를 누르면 끝.
+ * 「기록」: 그날 도장에 갔는지와, 배운 기술·기초 태그, 선택으로 한 줄 메모만 남긴다.
+ * 연속 기록·알림은 두지 않는다. 날짜를 누르고 태그를 누르면 끝.
  */
 export interface TrainingLog {
   /** 로컬 기준 'YYYY-MM-DD' */
@@ -12,10 +14,23 @@ export interface TrainingLog {
   techniqueIds: string[];
   /** 유효한 기초 id ('ukemi' | 'reiho' | 'basic-movements') */
   fundamentalIds: string[];
+  /** 그날 한 줄 메모. 비면 속성 자체를 두지 않는다. */
+  note?: string;
   updatedAt: number;
 }
 
 export const MAX_LOG_TECHNIQUES = 12;
+export const MAX_DAY_NOTE_LENGTH = 120;
+
+/** 한 줄 메모: 줄바꿈·연속 공백을 한 칸으로, 앞뒤 공백 제거, 최대 120자(코드 포인트). */
+export function normalizeDayNote(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const collapsed = raw.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(collapsed);
+  return chars.length <= MAX_DAY_NOTE_LENGTH
+    ? collapsed
+    : chars.slice(0, MAX_DAY_NOTE_LENGTH).join('').trim();
+}
 export const MAX_STORED_LOGS = 1000;
 
 /** 기록 화면에서 쓰는 기초 짧은 이름 */
@@ -124,10 +139,12 @@ export function sanitizeTrainingLogs(raw: unknown): Record<string, TrainingLog> 
       typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) && item.updatedAt >= 0
         ? item.updatedAt
         : 0;
+    const note = normalizeDayNote(item.note);
     out[key] = {
       date: key,
       techniqueIds: sanitizeLogTechniqueIds(item.techniqueIds),
       fundamentalIds: sanitizeLogFundamentalIds(item.fundamentalIds),
+      ...(note ? { note } : {}),
       updatedAt,
     };
   }
@@ -219,7 +236,14 @@ export function monthSummary(
 
 /** 기록 변경 연산. 저장소 복원 전(콜드 스타트)에 받은 연산을 기록했다가 복원 후 다시 적용한다. */
 export type TrainingLogOp =
-  | { type: 'upsert'; date: string; techniqueIds: string[]; fundamentalIds: string[]; at: number }
+  | {
+      type: 'upsert';
+      date: string;
+      techniqueIds: string[];
+      fundamentalIds: string[];
+      at: number;
+      note?: string;
+    }
   | { type: 'delete'; date: string };
 
 /** 그날 기록을 넣거나 바꾼다. 날짜가 틀리면 그대로 돌려준다. */
@@ -229,14 +253,17 @@ export function upsertTrainingLogOp(
   techniqueIds: string[],
   fundamentalIds: string[] = [],
   at: number = Date.now(),
+  note?: string,
 ): Record<string, TrainingLog> {
   if (!isValidDateKey(date)) return logs;
+  const cleanNote = normalizeDayNote(note);
   const next: Record<string, TrainingLog> = {
     ...logs,
     [date]: {
       date,
       techniqueIds: sanitizeLogTechniqueIds(techniqueIds),
       fundamentalIds: sanitizeLogFundamentalIds(fundamentalIds),
+      ...(cleanNote ? { note: cleanNote } : {}),
       updatedAt: at,
     },
   };
@@ -259,7 +286,7 @@ export function applyTrainingLogOp(
   op: TrainingLogOp,
 ): Record<string, TrainingLog> {
   return op.type === 'upsert'
-    ? upsertTrainingLogOp(logs, op.date, op.techniqueIds, op.fundamentalIds, op.at)
+    ? upsertTrainingLogOp(logs, op.date, op.techniqueIds, op.fundamentalIds, op.at, op.note)
     : deleteTrainingLogOp(logs, op.date);
 }
 
@@ -293,6 +320,7 @@ export type ToggleTechniqueStatus = 'added' | 'removed' | 'full' | 'invalid';
 
 /**
  * 그날 기록에 기술 하나를 넣거나 뺀다. 마지막 기술을 빼도 출석 기록은 남긴다.
+ * 그날 한 줄 메모는 그대로 둔다.
  * 이미 MAX_LOG_TECHNIQUES개면 'full'로 그대로 돌려준다.
  */
 export function toggleTechniqueInDateLogOp(
@@ -309,7 +337,7 @@ export function toggleTechniqueInDateLogOp(
   if (existing.techniqueIds.includes(techniqueId)) {
     const nextIds = existing.techniqueIds.filter((id) => id !== techniqueId);
     return {
-      logs: upsertTrainingLogOp(logs, dateKey, nextIds, existing.fundamentalIds, at),
+      logs: upsertTrainingLogOp(logs, dateKey, nextIds, existing.fundamentalIds, at, existing.note),
       status: 'removed',
     };
   }
@@ -321,6 +349,7 @@ export function toggleTechniqueInDateLogOp(
       [...existing.techniqueIds, techniqueId],
       existing.fundamentalIds,
       at,
+      existing.note,
     ),
     status: 'added',
   };
@@ -452,4 +481,112 @@ export function learnedCounts(logs: Record<string, TrainingLog>): Map<string, nu
   }
   learnedCountCache.set(logs, counts);
   return counts;
+}
+
+// ── v8: 수련 통계 ─────────────────────────────────────────────────────
+
+/** 날짜 키가 맞고 모양이 온전한 기록만 돈다. */
+function forEachValidLog(
+  logs: Record<string, TrainingLog>,
+  visit: (key: string, log: TrainingLog) => void,
+): void {
+  for (const key of Object.keys(logs)) {
+    if (!isValidDateKey(key)) continue;
+    const log = logs[key];
+    if (!log || !Array.isArray(log.techniqueIds)) continue;
+    visit(key, log);
+  }
+}
+
+export interface CategoryCoverageRow {
+  slug: TechniqueCategory;
+  label: string;
+  group: TechniqueGroup;
+  /** 한 번이라도 기록한 기술 수 (금지 기술 제외) */
+  learned: number;
+  /** 분류의 기술 수 (금지 기술 제외) */
+  total: number;
+}
+
+/** 분류마다 배운 기술 수 / 전체 기술 수. 시합 금지 기술(다리얽어꺾기)은 양쪽에서 뺀다. */
+export function categoryCoverage(logs: Record<string, TrainingLog>): CategoryCoverageRow[] {
+  const learnedIds = new Set<string>();
+  forEachValidLog(logs, (_key, log) => {
+    for (const id of log.techniqueIds) learnedIds.add(id);
+  });
+  return CATEGORY_ORDER.map((slug) => {
+    const pool = TECHNIQUES.filter((t) => t.category === slug && !t.isForbidden);
+    const learned = pool.filter((t) => learnedIds.has(t.id)).length;
+    return {
+      slug,
+      label: CATEGORY_LABEL[slug],
+      group: groupOf(slug),
+      learned: Math.min(learned, pool.length),
+      total: pool.length,
+    };
+  });
+}
+
+export interface OverallTrainingStats {
+  totalVisits: number;
+  practicedTechniqueCount: number;
+  practicableTechniqueTotal: number;
+  throwTagCount: number;
+  grappleTagCount: number;
+  fundamentalTagCount: number;
+  /** 최근 12주 주 평균 출석 (소수 첫째 자리) */
+  rolling12wWeeklyAvg: number;
+  /** 전체 기간 자주 배운 기술 (횟수 많은 순, 같으면 최근 순) */
+  topTechniques: Array<{ techniqueId: string; count: number; lastDate: string }>;
+}
+
+/** 전체 기간 수련 통계 */
+export function overallTrainingStats(
+  logs: Record<string, TrainingLog>,
+  today: Date,
+): OverallTrainingStats {
+  let totalVisits = 0;
+  let throwTagCount = 0;
+  let grappleTagCount = 0;
+  let fundamentalTagCount = 0;
+  const tally = new Map<string, { count: number; last: string }>();
+  forEachValidLog(logs, (key, log) => {
+    totalVisits += 1;
+    for (const id of new Set(log.techniqueIds)) {
+      const t = byId(id);
+      if (!t) continue;
+      if (groupOf(t.category) === '메치기') throwTagCount += 1;
+      else grappleTagCount += 1;
+      const prev = tally.get(id);
+      if (prev) {
+        prev.count += 1;
+        if (key > prev.last) prev.last = key;
+      } else {
+        tally.set(id, { count: 1, last: key });
+      }
+    }
+    if (Array.isArray(log.fundamentalIds)) {
+      fundamentalTagCount += log.fundamentalIds.filter((id) => FUNDAMENTAL_IDS.has(id)).length;
+    }
+  });
+  let practicedTechniqueCount = 0;
+  for (const id of tally.keys()) if (!byId(id)?.isForbidden) practicedTechniqueCount += 1;
+  const visits12w = buildRollingWeeksGrid(logs, today, 12).visitCount;
+  return {
+    totalVisits,
+    practicedTechniqueCount,
+    practicableTechniqueTotal: TECHNIQUES.filter((t) => !t.isForbidden).length,
+    throwTagCount,
+    grappleTagCount,
+    fundamentalTagCount,
+    rolling12wWeeklyAvg: Math.round((visits12w / 12) * 10) / 10,
+    topTechniques: [...tally.entries()]
+      .sort(
+        (a, b) =>
+          b[1].count - a[1].count ||
+          (a[1].last < b[1].last ? 1 : a[1].last > b[1].last ? -1 : 0) ||
+          (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+      )
+      .map(([techniqueId, { count, last }]) => ({ techniqueId, count, lastDate: last })),
+  };
 }

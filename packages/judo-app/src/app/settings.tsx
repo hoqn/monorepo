@@ -98,9 +98,18 @@ function ClearRow({
 
 export default function SettingsScreen() {
   const colors = useThemeColors();
-  const { videoPrefs, updateVideoPrefs, recentIds, clearRecent, trainingLogs, clearTrainingLogs } =
-    usePreferences();
+  const {
+    videoPrefs,
+    updateVideoPrefs,
+    recentIds,
+    clearRecent,
+    trainingLogs,
+    clearTrainingLogs,
+    techniqueNotes,
+    clearTechniqueNotes,
+  } = usePreferences();
   const logCount = Object.keys(trainingLogs).length;
+  const noteCount = Object.keys(techniqueNotes).length;
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -120,6 +129,15 @@ export default function SettingsScreen() {
     Alert.alert('수련 기록 지우기', `저장된 수련 기록 ${logCount}일을 모두 지울까요?`, [
       { text: '취소', style: 'cancel' },
       { text: '지우기', style: 'destructive', onPress: () => clearTrainingLogs() },
+    ]);
+  };
+
+  const handleClearNotes = () => {
+    if (noteCount === 0) return;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Alert.alert('기술 메모 지우기', `저장된 기술 메모 ${noteCount}개를 모두 지울까요?`, [
+      { text: '취소', style: 'cancel' },
+      { text: '지우기', style: 'destructive', onPress: () => clearTechniqueNotes() },
     ]);
   };
 
@@ -182,8 +200,8 @@ export default function SettingsScreen() {
 
       <Section title="개인정보 · 기기 저장">
         <Text style={[styles.infoText, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
-          계정, 회원가입, 서버 전송 없이 개인정보를 수집하지 않습니다. 최근 본 기술, 즐겨찾기, 연결 세트, 수련 기록, 영상
-          설정은 기기 내부에만 저장됩니다.
+          계정, 회원가입, 서버 전송 없이 개인정보를 수집하지 않습니다. 최근 본 기술, 즐겨찾기, 연결 세트, 수련 기록, 기술
+          메모, 영상 설정은 기기 내부에만 저장됩니다.
         </Text>
         <View>
           <ClearRow
@@ -192,6 +210,7 @@ export default function SettingsScreen() {
             onPress={handleClearRecent}
           />
           <ClearRow label="수련 기록 지우기" count={{ n: logCount, unit: '일' }} onPress={handleClearLogs} />
+          <ClearRow label="기술 메모 지우기" count={{ n: noteCount, unit: '개' }} onPress={handleClearNotes} />
         </View>
       </Section>
 

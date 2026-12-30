@@ -13,7 +13,11 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 import { TECHNIQUES } from '@/data/techniques';
 import { DEFAULT_PREFS, STORAGE_KEY, loadPrefs } from '@/lib/storage';
 import {
+  MAX_DAY_NOTE_LENGTH,
   MAX_LOG_TECHNIQUES,
+  categoryCoverage,
+  normalizeDayNote,
+  overallTrainingStats,
   MAX_STORED_LOGS,
   applyTrainingLogOp,
   buildMonthGrid,
@@ -412,5 +416,176 @@ describe('v6.0 latestLoggedDateInMonth', () => {
     expect(latestLoggedDateInMonth(logs, 2026, 11)).toBe('2026-11-21');
     expect(latestLoggedDateInMonth(logs, 2026, 12)).toBe('2026-12-01');
     expect(latestLoggedDateInMonth(logs, 2026, 10)).toBeNull();
+  });
+});
+
+describe('v8 day note', () => {
+  it('normalizeDayNote collapses whitespace and newlines into one line', () => {
+    expect(normalizeDayNote('  스파링 5판\n\n 오른쪽   잡기\t집중  ')).toBe('스파링 5판 오른쪽 잡기 집중');
+    expect(normalizeDayNote('\r\n')).toBe('');
+    expect(normalizeDayNote(42)).toBe('');
+    expect(normalizeDayNote(undefined)).toBe('');
+  });
+
+  it('normalizeDayNote caps at MAX_DAY_NOTE_LENGTH code points (emoji safe)', () => {
+    const long = '🥋'.repeat(MAX_DAY_NOTE_LENGTH + 10);
+    const out = normalizeDayNote(long);
+    expect(Array.from(out)).toHaveLength(MAX_DAY_NOTE_LENGTH);
+    expect(out.endsWith('🥋')).toBe(true);
+    expect(Array.from(normalizeDayNote('가'.repeat(200)))).toHaveLength(120);
+  });
+
+  it('sanitizeTrainingLogs keeps a note only when non-empty', () => {
+    const out = sanitizeTrainingLogs({
+      '2026-12-01': { techniqueIds: [], fundamentalIds: [], note: ' 오른쪽 잡기 ', updatedAt: 1 },
+      '2026-12-02': { techniqueIds: [], fundamentalIds: [], note: '   ', updatedAt: 1 },
+      '2026-12-03': { techniqueIds: [], fundamentalIds: [], note: 7, updatedAt: 1 },
+      '2026-12-04': { techniqueIds: [], fundamentalIds: [], updatedAt: 1 },
+    });
+    expect(out['2026-12-01'].note).toBe('오른쪽 잡기');
+    for (const key of ['2026-12-02', '2026-12-03', '2026-12-04']) {
+      expect(out[key]).not.toHaveProperty('note');
+    }
+  });
+
+  it('upsertTrainingLogOp omits note when empty and stores the normalized note otherwise', () => {
+    const empty = upsertTrainingLogOp({}, '2026-12-05', ['seoi-nage'], [], 1, '  ');
+    expect(empty['2026-12-05']).not.toHaveProperty('note');
+    const none = upsertTrainingLogOp({}, '2026-12-05', ['seoi-nage'], [], 1);
+    expect(none['2026-12-05']).not.toHaveProperty('note');
+    const withNote = upsertTrainingLogOp({}, '2026-12-05', [], [], 1, '스파링\n5판');
+    expect(withNote['2026-12-05'].note).toBe('스파링 5판');
+    const viaOp = applyTrainingLogOp({}, {
+      type: 'upsert',
+      date: '2026-12-05',
+      techniqueIds: [],
+      fundamentalIds: [],
+      at: 1,
+      note: '메모',
+    });
+    expect(viaOp['2026-12-05'].note).toBe('메모');
+  });
+
+  it('toggleTechniqueInDateLogOp preserves the day note on add and on remove', () => {
+    const day = '2026-12-06';
+    const base = { [day]: { ...log(day, ['o-soto-gari'], ['ukemi']), note: '오른쪽 잡기 집중' } };
+    const added = toggleTechniqueInDateLogOp(base, day, 'seoi-nage', 2);
+    expect(added.status).toBe('added');
+    expect(added.logs[day].note).toBe('오른쪽 잡기 집중');
+    expect(added.logs[day].fundamentalIds).toEqual(['ukemi']);
+    const removed = toggleTechniqueInDateLogOp(added.logs, day, 'seoi-nage', 3);
+    expect(removed.status).toBe('removed');
+    expect(removed.logs[day].note).toBe('오른쪽 잡기 집중');
+    const removedLast = toggleTechniqueInDateLogOp(removed.logs, day, 'o-soto-gari', 4);
+    expect(removedLast.logs[day].techniqueIds).toEqual([]);
+    expect(removedLast.logs[day].note).toBe('오른쪽 잡기 집중');
+  });
+
+  it('toggleTechniqueInDateLogOp leaves no note on a log that had none', () => {
+    const day = '2026-12-07';
+    const { logs } = toggleTechniqueInDateLogOp({ [day]: log(day, ['o-soto-gari']) }, day, 'seoi-nage');
+    expect(logs[day]).not.toHaveProperty('note');
+  });
+});
+
+describe('v8 categoryCoverage', () => {
+  it('excludes the forbidden technique from totals (kansetsu 10 - 1 = 9, sum 48)', () => {
+    const rows = categoryCoverage({});
+    expect(rows.map((r) => r.slug)).toEqual([
+      'te-waza',
+      'koshi-waza',
+      'ashi-waza',
+      'ma-sutemi-waza',
+      'yoko-sutemi-waza',
+      'osaekomi-waza',
+      'shime-waza',
+      'kansetsu-waza',
+    ]);
+    const kansetsuAll = TECHNIQUES.filter((t) => t.category === 'kansetsu-waza').length;
+    expect(kansetsuAll).toBe(10);
+    expect(rows.find((r) => r.slug === 'kansetsu-waza')?.total).toBe(kansetsuAll - 1);
+    expect(rows.reduce((sum, r) => sum + r.total, 0)).toBe(48);
+    expect(rows.every((r) => r.learned === 0)).toBe(true);
+    expect(rows.find((r) => r.slug === 'te-waza')).toMatchObject({ label: '손기술', group: '메치기' });
+    expect(rows.find((r) => r.slug === 'shime-waza')?.group).toBe('굳히기');
+  });
+
+  it('counts unique techniques across days and ignores forbidden or unknown ids', () => {
+    const logs = {
+      '2026-12-01': log('2026-12-01', ['seoi-nage', 'ashi-garami']),
+      '2026-12-02': log('2026-12-02', ['seoi-nage', 'tai-otoshi']),
+      '2026-12-03': log('2026-12-03', ['ude-hishigi-juji-gatame', 'ghost-waza']),
+      'bad-key': log('bad-key', ['uchi-mata']),
+    };
+    const rows = categoryCoverage(logs);
+    expect(rows.find((r) => r.slug === 'te-waza')?.learned).toBe(2);
+    expect(rows.find((r) => r.slug === 'kansetsu-waza')?.learned).toBe(1);
+    expect(rows.find((r) => r.slug === 'ashi-waza')?.learned).toBe(0);
+    for (const row of rows) expect(row.learned).toBeLessThanOrEqual(row.total);
+  });
+
+  it('clamps learned to total when every technique is logged', () => {
+    const all = TECHNIQUES.map((t) => t.id);
+    const logs: Record<string, TrainingLog> = {};
+    for (let i = 0; i < all.length; i += MAX_LOG_TECHNIQUES) {
+      const key = `2026-11-${String(i / MAX_LOG_TECHNIQUES + 1).padStart(2, '0')}`;
+      logs[key] = log(key, all.slice(i, i + MAX_LOG_TECHNIQUES));
+    }
+    const rows = categoryCoverage(logs);
+    for (const row of rows) expect(row.learned).toBe(row.total);
+  });
+});
+
+describe('v8 overallTrainingStats', () => {
+  const today = new Date(2026, 11, 30, 12);
+
+  it('returns zeros for empty logs with a practicable total of 48', () => {
+    expect(overallTrainingStats({}, today)).toEqual({
+      totalVisits: 0,
+      practicedTechniqueCount: 0,
+      practicableTechniqueTotal: 48,
+      throwTagCount: 0,
+      grappleTagCount: 0,
+      fundamentalTagCount: 0,
+      rolling12wWeeklyAvg: 0,
+      topTechniques: [],
+    });
+  });
+
+  it('counts visits, unique practiced techniques, all-time tags and ranks techniques', () => {
+    const logs: Record<string, TrainingLog> = {
+      '2025-06-01': log('2025-06-01', ['seoi-nage', 'kesa-gatame'], ['ukemi']),
+      '2026-12-01': log('2026-12-01', ['o-soto-gari', 'ashi-garami'], ['ukemi', 'reiho']),
+      '2026-12-10': log('2026-12-10', ['seoi-nage']),
+      '2026-12-20': log('2026-12-20', ['o-soto-gari']),
+      '2026-12-29': log('2026-12-29', [], []),
+      'nope': log('nope', ['uchi-mata']),
+    };
+    const stats = overallTrainingStats(logs, today);
+    expect(stats.totalVisits).toBe(5);
+    // seoi-nage, kesa-gatame, o-soto-gari (ashi-garami is forbidden)
+    expect(stats.practicedTechniqueCount).toBe(3);
+    expect(stats.practicableTechniqueTotal).toBe(48);
+    expect(stats.throwTagCount).toBe(4);
+    expect(stats.grappleTagCount).toBe(2);
+    expect(stats.fundamentalTagCount).toBe(3);
+    // 4 visits inside the last 12 weeks → 4 / 12 = 0.333 → 0.3
+    expect(stats.rolling12wWeeklyAvg).toBe(0.3);
+    // seoi-nage and o-soto-gari both 2; o-soto-gari is more recent (12-20 > 12-10)
+    expect(stats.topTechniques.slice(0, 2)).toEqual([
+      { techniqueId: 'o-soto-gari', count: 2, lastDate: '2026-12-20' },
+      { techniqueId: 'seoi-nage', count: 2, lastDate: '2026-12-10' },
+    ]);
+    expect(stats.topTechniques.map((t) => t.techniqueId)).not.toContain('uchi-mata');
+  });
+
+  it('rounds the rolling weekly average to one decimal', () => {
+    const logs: Record<string, TrainingLog> = {};
+    for (let d = 1; d <= 20; d++) {
+      const key = `2026-12-${String(d).padStart(2, '0')}`;
+      logs[key] = log(key);
+    }
+    // 20 / 12 = 1.666… → 1.7
+    expect(overallTrainingStats(logs, today).rolling12wWeeklyAvg).toBe(1.7);
   });
 });

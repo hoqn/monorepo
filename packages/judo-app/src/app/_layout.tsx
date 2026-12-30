@@ -146,6 +146,18 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="technique-note"
+              options={{
+                presentation: 'modal',
+                headerShown: true,
+                headerTransparent: false,
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: colors.bg },
+                contentStyle: { backgroundColor: colors.bg },
+                title: '기술 메모',
+              }}
+            />
+            <Stack.Screen
               name="pick-technique"
               options={{
                 presentation: 'formSheet',

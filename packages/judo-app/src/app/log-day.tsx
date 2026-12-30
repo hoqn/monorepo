@@ -21,6 +21,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { searchAll } from '@/lib/unified-search';
 import {
   FUNDAMENTAL_SHORT_LABEL,
+  MAX_DAY_NOTE_LENGTH,
   MAX_LOG_TECHNIQUES,
   formatDateHeading,
   isValidDateKey,
@@ -41,7 +42,8 @@ const HIDDEN_FROM_A11Y = {
 
 /**
  * 그날 도장 기록 모달 (presentation: 'modal', 네이티브 헤더 `취소` · 날짜 · `저장`).
- * 글자 입력 없이 배운 기술·기초 태그만 누른다. 태그 0개로 저장하면 출석만 남는다.
+ * 배운 기술·기초 태그만 누르면 끝. 한 줄 메모는 접혀 있다가 원할 때만 연다.
+ * 태그 0개로 저장하면 출석만 남는다.
  */
 export default function LogDayScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
@@ -57,6 +59,17 @@ export default function LogDayScreen() {
   const [techIds, setTechIds] = useState<string[]>(() => existing?.techniqueIds ?? []);
   const [fundIds, setFundIds] = useState<string[]>(() => existing?.fundamentalIds ?? []);
   const [query, setQuery] = useState('');
+  const [dayNote, setDayNote] = useState<string>(() => existing?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(() => Boolean(existing?.note));
+  /** 직접 눌러 연 경우에만 바로 입력 (저장된 메모로 열린 경우에는 키보드를 올리지 않는다) */
+  const noteInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [focusNoteNonce, setFocusNoteNonce] = useState(0);
+  useEffect(() => {
+    if (focusNoteNonce === 0) return;
+    // FlatList 머리글 안에서는 autoFocus가 먹지 않아, 그려진 다음 프레임에 직접 포커스한다.
+    const frame = requestAnimationFrame(() => noteInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusNoteNonce]);
   const touchedRef = useRef(false);
 
   // 저장소 복원 전에 열렸다면, 복원된 기록을 한 번만 채운다 (사용자가 이미 눌렀으면 건드리지 않음).
@@ -65,7 +78,20 @@ export default function LogDayScreen() {
     const log = logByDate(dateKey);
     setTechIds(log?.techniqueIds ?? []);
     setFundIds(log?.fundamentalIds ?? []);
+    setDayNote(log?.note ?? '');
+    if (log?.note) setNoteOpen(true);
   }, [loaded, dateKey, logByDate]);
+
+  const changeDayNote = useCallback((text: string) => {
+    touchedRef.current = true;
+    setDayNote(text);
+  }, []);
+
+  const openNote = useCallback(() => {
+    touchedRef.current = true;
+    setNoteOpen(true);
+    setFocusNoteNonce((n) => n + 1);
+  }, []);
 
   const quickPicks = useMemo(() => {
     const ids: string[] = [];
@@ -116,7 +142,7 @@ export default function LogDayScreen() {
   };
 
   const save = () => {
-    saveTrainingLog(dateKey, techIds, fundIds);
+    saveTrainingLog(dateKey, techIds, fundIds, dayNote);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     close();
   };
@@ -124,7 +150,7 @@ export default function LogDayScreen() {
   // 되돌릴 수 없는 삭제: 경고 진동 뒤 확인창 (지운 뒤에는 진동 없음)
   const confirmDelete = () => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    Alert.alert(`${formatDateHeading(dateKey)} 기록을 지울까요?`, '태그와 출석 표시가 함께 지워져요.', [
+    Alert.alert(`${formatDateHeading(dateKey)} 기록을 지울까요?`, '태그·메모와 출석 표시가 함께 지워져요.', [
       { text: '취소', style: 'cancel' },
       {
         text: '지우기',
@@ -231,6 +257,48 @@ export default function LogDayScreen() {
           </View>
         </View>
       )}
+      {!trimmed &&
+        (noteOpen ? (
+          <View style={styles.section}>
+            <View style={styles.noteHeader}>
+              <Text style={[styles.overline, { color: colors.t2 }]}>한 줄 메모</Text>
+              <Text
+                style={[styles.countText, { color: colors.t2 }]}
+                accessibilityLabel={`${Array.from(dayNote).length}자, 최대 ${MAX_DAY_NOTE_LENGTH}자`}
+                maxFontSizeMultiplier={1.2}
+              >
+                {`${Array.from(dayNote).length}/${MAX_DAY_NOTE_LENGTH}`}
+              </Text>
+            </View>
+            <TextInput
+              ref={noteInputRef}
+              value={dayNote}
+              onChangeText={changeDayNote}
+              placeholder="예: 스파링 5판, 오른쪽 잡기 집중"
+              placeholderTextColor={colors.t2}
+              style={[styles.noteInput, { backgroundColor: colors.fill, color: colors.ink }]}
+              maxLength={MAX_DAY_NOTE_LENGTH}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              autoCorrect={false}
+              maxFontSizeMultiplier={1.4}
+              accessibilityLabel="한 줄 메모"
+            />
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="한 줄 메모 추가"
+            pressRetentionOffset={PRESS_RETENTION_OFFSET}
+            onPress={openNote}
+            style={({ pressed }) => [styles.addNoteBtn, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="add" size={18} color={colors.t2} {...HIDDEN_FROM_A11Y} />
+            <Text style={[styles.addNoteText, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+              한 줄 메모 추가
+            </Text>
+          </Pressable>
+        ))}
       <Text style={[styles.overline, styles.listTitle, { color: colors.t2 }]}>
         {trimmed ? `찾은 기술 ${listData.length}` : '전체 기술'}
       </Text>
@@ -488,6 +556,35 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     paddingHorizontal: PAGE_MARGIN,
+  },
+  noteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+  },
+  noteInput: {
+    ...TYPE.body,
+    // 고정 줄 높이는 글자 배율을 따라가지 않아 한 줄 입력칸에서 글자가 아래로 밀린다
+    lineHeight: undefined,
+    minHeight: TAP_MIN,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    borderRadius: RADIUS.photo,
+  },
+  addNoteBtn: {
+    minHeight: TAP_MIN,
+    marginTop: -SPACE.sm,
+    marginBottom: -SPACE.sm,
+    paddingHorizontal: PAGE_MARGIN,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: SPACE.xs,
+  },
+  addNoteText: {
+    ...TYPE.body,
+    fontWeight: '600',
   },
   pillWrap: {
     flexDirection: 'row',

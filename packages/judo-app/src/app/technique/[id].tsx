@@ -35,7 +35,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { EASE_OUT, FADE_MS } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { PAGE_MARGIN, SPACE, useThemeColors } from '@/theme/colors';
+import { PAGE_MARGIN, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
 import { PracticeButton } from '@/components/PracticeButton';
 import { TechniqueThumb } from '@/components/TechniqueThumb';
@@ -82,6 +82,7 @@ export function TechniqueDetailView({
     playlists,
     trainingLogs,
     toggleTechniqueToday,
+    noteForTechnique,
   } = usePreferences();
   const { setNowPlaying, updateNowPlayingPosition } = useNowPlaying();
   const isFocused = useIsFocused();
@@ -302,6 +303,10 @@ export function TechniqueDetailView({
   const safetyCard = safetyCardModel(technique, guide);
   const openInfo = () =>
     router.push({ pathname: '/technique-info', params: { id: technique.id } });
+  // 내 메모: 푸시 화면 · 플레이어 모달 어디서든 같은 메모 모달을 띄운다.
+  const note = noteForTechnique(technique.id);
+  const openNote = () =>
+    router.push({ pathname: '/technique-note', params: { id: technique.id } });
   const hasInfo =
     Boolean(
       guide &&
@@ -1178,6 +1183,47 @@ export function TechniqueDetailView({
               </View>
             )}
 
+            {/* 내 메모 (있을 때만, 상자 없이 두 가는 선 사이. 청색 · 빨강 없이 먹과 회색만) */}
+            {note && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`내 메모, ${[note.focus, note.memo].filter(Boolean).join(', ')}`}
+                accessibilityHint="메모를 고쳐요"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={openNote}
+                style={({ pressed }) => [
+                  styles.noteBlock,
+                  { borderColor: colors.line, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <View style={styles.noteHeader}>
+                  <Text style={[styles.noteLabel, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+                    내 메모
+                  </Text>
+                  <Text style={[styles.noteEdit, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+                    편집
+                  </Text>
+                </View>
+                {note.focus.length > 0 && (
+                  <Text
+                    style={[styles.noteFocus, { color: colors.ink }]}
+                    lineBreakStrategyIOS="hangul-word"
+                  >
+                    {note.focus}
+                  </Text>
+                )}
+                {note.memo.length > 0 && (
+                  <Text
+                    style={[styles.bodyText, { color: colors.t2 }]}
+                    numberOfLines={3}
+                    lineBreakStrategyIOS="hangul-word"
+                  >
+                    {note.memo}
+                  </Text>
+                )}
+              </Pressable>
+            )}
+
             {/* 내용 탭 (내용이 있는 탭만) */}
             {tabOptions.length > 1 && (
               <SegmentedControl options={tabOptions} value={effectiveTab} onChange={setTab} />
@@ -1186,6 +1232,28 @@ export function TechniqueDetailView({
             {effectiveTab === 'steps' && renderStepsTab()}
             {effectiveTab === 'tips' && renderTipsTab()}
             {effectiveTab === 'links' && renderLinksTab()}
+
+            {/* 메모가 없을 때: 조용한 한 줄 (메모가 있으면 위의 내 메모 블록이 대신한다) */}
+            {!note && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="내 메모, 집중 포인트 남기기"
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={openNote}
+                style={({ pressed }) => [styles.infoRow, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.itemTitle, { color: colors.ink }]} maxFontSizeMultiplier={1.4}>
+                  내 메모 · 집중 포인트 남기기
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.t2}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              </Pressable>
+            )}
 
             {/* 안전 · 참고 출처 (모달 한 줄) */}
             {hasInfo && (
@@ -1463,6 +1531,32 @@ const styles = StyleSheet.create({
   },
   linkDesc: {
     ...TYPE.small,
+  },
+  noteBlock: {
+    minHeight: TAP_MIN,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.lg,
+    gap: SPACE.xs,
+  },
+  noteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+  },
+  noteLabel: {
+    ...TYPE.small,
+    fontWeight: '600',
+  },
+  noteEdit: {
+    ...TYPE.small,
+    fontWeight: '600',
+  },
+  noteFocus: {
+    ...TYPE.body,
+    fontWeight: '700',
   },
   infoRow: {
     minHeight: 48,

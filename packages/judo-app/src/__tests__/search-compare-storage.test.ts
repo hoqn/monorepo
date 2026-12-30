@@ -220,8 +220,12 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
           date: '2026-12-28',
           techniqueIds: ['seoi-nage'],
           fundamentalIds: ['ukemi'],
+          note: '스파링 5판',
           updatedAt: 3,
         },
+      },
+      techniqueNotes: {
+        'seoi-nage': { focus: '소매 먼저 당기기', memo: '무릎을 더 굽힌다', updatedAt: 4 },
       },
     };
     await savePrefs(sample);
@@ -246,8 +250,70 @@ describe('storage.ts loadPrefs and savePrefs resilience', () => {
       videoPrefs: { muted: false, halfSpeed: false, introSkip: true },
       playlists: [],
       trainingLogs: {},
+      techniqueNotes: {},
     });
     expect(loaded).not.toHaveProperty('personal');
+  });
+
+  it('loads legacy JSON without techniqueNotes or day notes cleanly', async () => {
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({
+        recentIds: [],
+        bookmarkIds: [],
+        videoPrefs: { muted: true, halfSpeed: false, introSkip: true },
+        playlists: [],
+        trainingLogs: {
+          '2026-12-01': { date: '2026-12-01', techniqueIds: ['seoi-nage'], fundamentalIds: [], updatedAt: 1 },
+        },
+      }),
+    );
+    const loaded = await loadPrefs();
+    expect(loaded.techniqueNotes).toEqual({});
+    expect(loaded.trainingLogs['2026-12-01']).toEqual({
+      date: '2026-12-01',
+      techniqueIds: ['seoi-nage'],
+      fundamentalIds: [],
+      updatedAt: 1,
+    });
+    expect(loaded.trainingLogs['2026-12-01']).not.toHaveProperty('note');
+  });
+
+  it('sanitizes invalid techniqueNotes and keeps valid notes and day notes', async () => {
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({
+        trainingLogs: {
+          '2026-12-02': {
+            date: '2026-12-02',
+            techniqueIds: [],
+            fundamentalIds: [],
+            note: '  오른쪽\n잡기   집중 ',
+            updatedAt: 2,
+          },
+          '2026-12-03': { techniqueIds: [], fundamentalIds: [], note: '   ', updatedAt: 3 },
+        },
+        techniqueNotes: {
+          'seoi-nage': { focus: ' 소매   먼저 ', memo: '메모', updatedAt: 5 },
+          'not-a-technique': { focus: 'x', memo: 'y', updatedAt: 1 },
+          'uchi-mata': { focus: '', memo: '   ', updatedAt: 1 },
+          'o-soto-gari': 'broken',
+          'tai-otoshi': { focus: '체중', memo: 42, updatedAt: -1 },
+        },
+      }),
+    );
+    const loaded = await loadPrefs();
+    expect(loaded.trainingLogs['2026-12-02']?.note).toBe('오른쪽 잡기 집중');
+    expect(loaded.trainingLogs['2026-12-03']).not.toHaveProperty('note');
+    expect(loaded.techniqueNotes).toEqual({
+      'seoi-nage': { focus: '소매 먼저', memo: '메모', updatedAt: 5 },
+      'tai-otoshi': { focus: '체중', memo: '', updatedAt: 0 },
+    });
+  });
+
+  it('falls back to an empty note map when techniqueNotes is not an object', async () => {
+    store.set(STORAGE_KEY, JSON.stringify({ techniqueNotes: ['seoi-nage'] }));
+    expect((await loadPrefs()).techniqueNotes).toEqual({});
   });
 
   it('recovers cleanly with DEFAULT_PREFS on corrupt JSON', async () => {

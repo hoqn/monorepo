@@ -226,7 +226,7 @@ describe('v5 2+1 NativeTabs invariants', () => {
     ]) {
       expect(fs.existsSync(path.join(SRC_ROOT, removed)), `${removed} must be removed`).toBe(false);
     }
-    for (const route of ['basics', 'confusables', 'glossary', 'settings', 'technique-info', 'log-day']) {
+    for (const route of ['basics', 'confusables', 'glossary', 'settings', 'technique-info', 'log-day', 'technique-note']) {
       expect(fs.existsSync(path.join(SRC_ROOT, `app/${route}.tsx`)), `missing ${route}.tsx`).toBe(true);
     }
   });
@@ -254,10 +254,22 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(searchSrc).toContain('contentInsetAdjustmentBehavior="automatic"');
   });
 
-  it('keeps the tag sheet typing-free apart from the optional filter', () => {
+  it('keeps the tag sheet tap-first: optional filter plus one collapsed day note, no streaks or reminders', () => {
     const sheetSrc = readText('src/app/log-day.tsx');
-    expect(sheetSrc.match(/<TextInput\b/g) ?? []).toHaveLength(1);
+    // 거르기 칸 + 접혀 있는 한 줄 메모 (열기 전에는 입력칸이 없다)
+    expect((sheetSrc.match(/<TextInput\b/g) ?? []).length).toBeLessThanOrEqual(2);
+    expect(sheetSrc).toContain('noteOpen ?');
+    expect(sheetSrc).toContain('useState(() => Boolean(existing?.note))');
+    expect(sheetSrc).toContain('maxLength={MAX_DAY_NOTE_LENGTH}');
     expect(sheetSrc).not.toMatch(/\bmemo\b|\bstreak\b|Notifications/i);
+    // 기술별 메모 모달도 연속 기록 · 알림이 없다
+    expect(readText('src/app/technique-note.tsx')).not.toMatch(/\bstreak\b|Notifications|fetch\(/i);
+  });
+
+  it('keeps 오늘 배움 from wiping the day note', () => {
+    const ctx = readText('src/context/PreferencesContext.tsx');
+    expect(ctx).toContain('updated.note');
+    expect(readText('src/lib/training-logs.ts')).toContain('existing.note');
   });
 
   it('registers every root stack screen and keeps grabber sheets headerless', () => {
@@ -278,6 +290,7 @@ describe('v5 2+1 NativeTabs invariants', () => {
       'import-set',
       'player/[id]',
       'log-day',
+      'technique-note',
     ]) {
       expect(layoutSrc, `Missing Stack.Screen name="${name}"`).toContain(`name="${name}"`);
     }
@@ -302,6 +315,14 @@ describe('v5 2+1 NativeTabs invariants', () => {
     expect(logDaySrc).toContain('headerLeft');
     expect(logDaySrc).toContain('headerRight');
     expect(logDaySrc).toContain('contentInsetAdjustmentBehavior="automatic"');
+    const noteBlock = screens.find((b) => b.includes('name="technique-note"')) ?? '';
+    expect(noteBlock).toContain("presentation: 'modal'");
+    expect(noteBlock).toContain('headerShown: true');
+    expect(noteBlock).toContain('headerTransparent: false');
+    const noteSrc = readText('src/app/technique-note.tsx');
+    expect(noteSrc).toContain('headerLeft');
+    expect(noteSrc).toContain('headerRight');
+    expect(noteSrc).toContain('contentInsetAdjustmentBehavior="automatic"');
 
     const miniSrc = readText('src/components/MiniPlayerBar.tsx');
     // 세 탭에서는 탭 막대 바로 위, 같은 여백 · 같은 알약 모서리
@@ -406,6 +427,7 @@ describe('Quiet language v7 (design system revision)', () => {
     'src/app/(tabs)/index.tsx',
     'src/app/(tabs)/log.tsx',
     'src/app/technique/[id].tsx',
+    'src/app/technique-note.tsx',
     'src/components/YoutubeVideoPlayer.tsx',
     'src/components/TechniqueRow.tsx',
     'src/components/MiniPlayerRow.tsx',
@@ -523,7 +545,13 @@ describe('Quiet language v7 part 2 (every screen and component)', () => {
     const redUsers = UI_FILES().filter((rel) => /\b(colors|palette)\.red\b/.test(readText(rel)));
     expect(redUsers.filter((rel) => !SAFETY.includes(rel))).toEqual([]);
     // 삭제 · 빼기 줄은 먹색 또는 t2
-    for (const rel of ['src/app/playlist/[id].tsx', 'src/app/settings.tsx', 'src/app/log-day.tsx', 'src/components/DraggableComboList.tsx']) {
+    for (const rel of [
+      'src/app/playlist/[id].tsx',
+      'src/app/settings.tsx',
+      'src/app/log-day.tsx',
+      'src/app/technique-note.tsx',
+      'src/components/DraggableComboList.tsx',
+    ]) {
       expect(readText(rel), rel).not.toMatch(/colors\.red\b/);
     }
   });
@@ -549,7 +577,7 @@ describe('Quiet language v7 part 2 (every screen and component)', () => {
   });
 
   it('follows the three haptic meanings: warning before destructive alerts, no lift or post-delete buzz', () => {
-    for (const rel of ['src/app/playlist/[id].tsx', 'src/app/settings.tsx', 'src/app/log-day.tsx']) {
+    for (const rel of ['src/app/playlist/[id].tsx', 'src/app/settings.tsx', 'src/app/log-day.tsx', 'src/app/technique-note.tsx']) {
       const src = readText(rel);
       // 경고 진동이 확인창보다 먼저
       const warn = src.indexOf('NotificationFeedbackType.Warning');
@@ -558,6 +586,16 @@ describe('Quiet language v7 part 2 (every screen and component)', () => {
       expect(warn, rel).toBeLessThan(alert);
     }
     expect(readText('src/app/settings.tsx')).not.toContain('NotificationFeedbackType.Success');
+    // settings: 지우기마다 경고 진동이 확인창보다 먼저 (기술 메모 포함)
+    const settingsSrc = readText('src/app/settings.tsx');
+    expect(settingsSrc.match(/NotificationFeedbackType\.Warning/g)?.length).toBe(
+      settingsSrc.match(/Alert\.alert\(/g)?.length,
+    );
+    expect(settingsSrc).toContain('clearTechniqueNotes()');
+    // 메모를 지운 뒤에는 진동이 없다: Success는 저장에만
+    const noteSrc = readText('src/app/technique-note.tsx');
+    const deleteBlock = noteSrc.slice(noteSrc.indexOf('deleteTechniqueNote(technique.id)'), noteSrc.indexOf('deleteTechniqueNote(technique.id)') + 80);
+    expect(deleteBlock).not.toContain('Haptics');
     expect(readText('src/app/playlist/[id].tsx')).not.toContain('NotificationFeedbackType.Success');
     for (const rel of UI_FILES()) {
       expect(readText(rel), rel).not.toContain('impactAsync');

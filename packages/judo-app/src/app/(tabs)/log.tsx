@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,11 +21,14 @@ import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { EASE_OUT, FADE_MS, FILL_MS, PRESS, SETTLE, releaseVelocity } from '@/lib/motion';
 import { takeFirstRecordFill } from '@/lib/practice-fill';
 import { PracticeButton } from '@/components/PracticeButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-bar';
 import {
   buildMonthGrid,
   buildRollingWeeksGrid,
+  categoryCoverage,
+  overallTrainingStats,
   formatDateHeading,
   FUNDAMENTAL_SHORT_LABEL,
   latestLoggedDateInMonth,
@@ -33,12 +37,25 @@ import {
   toDateKey,
 } from '@/lib/training-logs';
 import { MAX_PLAYLISTS } from '@/lib/storage';
+import { sortedTechniqueNotes, type TechniqueNote } from '@/lib/technique-notes';
 import { DISABLED_OPACITY, PAGE_MARGIN, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
 import type { Technique } from '@/types';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const SET_MAX_TECHNIQUES = 6;
+/** 전체 기간 자주 배운 기술: 처음에는 이만큼만, 「더 보기」로 나머지 */
+const ALL_TIME_PREVIEW = 8;
+/** 수련 통계 분류 이름 칸 (기본 글자 크기). 큰 글자에서는 글자 배율만큼 넓혀 「누워메치기 · 뒤」가 잘리지 않게 */
+const COVERAGE_LABEL_WIDTH = 104;
+const COVERAGE_COUNT_WIDTH = 40;
+const COVERAGE_MAX_FONT_SCALE = 1.4;
+
+type SummaryMode = 'month' | 'all';
+const SUMMARY_MODES = [
+  { value: 'month', label: '이번 달' },
+  { value: 'all', label: '전체' },
+] as const;
 /** 가로 스와이프로 인정하기 시작하는 이동량(pt). 세로 스크롤과 겹치지 않게 기울기도 함께 본다. */
 const SWIPE_CAPTURE_DX = 16;
 const SWIPE_DOMINANCE = 1.4;
@@ -131,13 +148,13 @@ function DayDisc({
 }
 
 /**
- * 「기록」 탭: 한 달 달력 + 고른 날의 태그 + 이번 달 배운 기술.
- * 메모·연속 기록·알림 없이, 날짜를 누르고 태그를 누르면 끝.
+ * 「기록」 탭: 한 달 달력 + 고른 날의 태그 · 한 줄 메모 + 배운 기술(이번 달 · 전체)
+ * + 최근 12주 + 수련 통계 + 내 메모. 연속 기록 · 알림 없이, 날짜를 누르고 태그를 누르면 끝.
  */
 export default function LogScreen() {
   const colors = useThemeColors();
   const isFocused = useIsFocused();
-  const { trainingLogs, createPlaylist } = usePreferences();
+  const { trainingLogs, techniqueNotes, createPlaylist } = usePreferences();
   const bottomPadding = useTabContentBottomPadding();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollToTop = useScrollToTopOnReselect('log', scrollRef);
@@ -183,6 +200,22 @@ export default function LogScreen() {
     [trainingLogs, filterTechId],
   );
   const heatmap = useMemo(() => buildRollingWeeksGrid(trainingLogs, today, 12), [trainingLogs, today]);
+  const overall = useMemo(() => overallTrainingStats(trainingLogs, today), [trainingLogs, today]);
+  const coverage = useMemo(() => categoryCoverage(trainingLogs), [trainingLogs]);
+  const notedTechniques = useMemo(
+    () =>
+      sortedTechniqueNotes(techniqueNotes)
+        .map(({ techniqueId, note }) => ({ technique: byId(techniqueId), note }))
+        .filter((x): x is { technique: Technique; note: TechniqueNote } => x.technique !== undefined),
+    [techniqueNotes],
+  );
+  const { fontScale } = useWindowDimensions();
+  const coverageScale = Math.min(Math.max(fontScale, 1), COVERAGE_MAX_FONT_SCALE);
+  const coverageLabelWidth = Math.ceil(COVERAGE_LABEL_WIDTH * coverageScale);
+  // 「6/11」처럼 넓은 수에서도 막대 끝이 줄마다 같은 자리에 오도록
+  const coverageCountWidth = Math.ceil(COVERAGE_COUNT_WIDTH * coverageScale);
+  const [summaryMode, setSummaryMode] = useState<SummaryMode>('month');
+  const [allExpanded, setAllExpanded] = useState(false);
 
   // 도감의 「도장에서 N번 · 11/14 ›」에서 왔으면 그 기술로 거르고 마지막으로 배운 날로 간다.
   const trainingLogsRef = useRef(trainingLogs);
@@ -333,8 +366,17 @@ export default function LogScreen() {
     setSelectedKey(todayKey);
   };
 
-  const toggleFilter = (techniqueId: string) => {
+  const toggleFilter = (techniqueId: string, jumpToDate?: string) => {
     const turningOn = filterTechId !== techniqueId;
+    // 전체 목록에서 켰는데 마지막으로 배운 날이 보던 달 밖이면 그 달 · 그날로 간다.
+    if (turningOn && jumpToDate) {
+      const [y, m] = jumpToDate.split('-').map(Number);
+      if (y !== view.year || m !== view.month) {
+        enterGrid(jumpToDate < `${view.year}-${String(view.month).padStart(2, '0')}` ? -1 : 1);
+        setView({ year: y, month: m });
+        setSelectedKey(jumpToDate);
+      }
+    }
     if (!turningOn && scrollYRef.current > bannerRef.current.bottom) {
       compensateRef.current = bannerRef.current.height;
     }
@@ -393,9 +435,25 @@ export default function LogScreen() {
     [summary.topTechniques],
   );
 
+  const allTimeTechniques = useMemo(
+    () =>
+      overall.topTechniques
+        .map(({ techniqueId, count, lastDate }) => ({ technique: byId(techniqueId), count, lastDate }))
+        .filter(
+          (x): x is { technique: Technique; count: number; lastDate: string } => x.technique !== undefined,
+        ),
+    [overall.topTechniques],
+  );
+  const allMode = summaryMode === 'all' && overall.totalVisits > 0;
+  const summaryList: Array<{ technique: Technique; count: number; lastDate?: string }> = allMode
+    ? allTimeTechniques
+    : topTechniques;
+  const visibleSummary =
+    allMode && !allExpanded ? summaryList.slice(0, ALL_TIME_PREVIEW) : summaryList;
+
   const makeSet = () => {
-    const ids = topTechniques.slice(0, SET_MAX_TECHNIQUES).map((x) => x.technique.id);
-    const created = createPlaylist(`${view.month}월 배운 기술`, ids);
+    const ids = summaryList.slice(0, SET_MAX_TECHNIQUES).map((x) => x.technique.id);
+    const created = createPlaylist(allMode ? '자주 배운 기술' : `${view.month}월 배운 기술`, ids);
     if (!created) {
       Alert.alert(
         '세트가 가득 찼어요',
@@ -413,7 +471,12 @@ export default function LogScreen() {
   const selectedFundamentals = selectedLog?.fundamentalIds ?? [];
   const selectedTagCount = selectedTechniques.length + selectedFundamentals.length;
   const todayLogged = Object.prototype.hasOwnProperty.call(trainingLogs, todayKey);
-  const summaryTitle = isCurrentMonth ? '이번 달 배운 기술' : `${view.month}월 배운 기술`;
+  const summaryTitle = allMode
+    ? '자주 배운 기술'
+    : isCurrentMonth
+      ? '이번 달 배운 기술'
+      : `${view.month}월 배운 기술`;
+  const monthModeLabel = isCurrentMonth ? '이번 달' : `${view.month}월`;
   const monthLabel = view.year === todayYear ? `${view.month}월` : `${view.year}년 ${view.month}월`;
   // 이번 달이 통째로 비어 있으면 고른 날 대신 달 안내 한 줄만 (처음 쓰는 사람의 출발점)
   const monthIsEmpty = summary.visitCount === 0;
@@ -680,6 +743,16 @@ export default function LogScreen() {
               )}
             </View>
 
+            {selectedLog?.note ? (
+              <Text
+                style={[styles.bodyText, styles.dayNote, { color: colors.t2 }]}
+                lineBreakStrategyIOS="hangul-word"
+                accessibilityLabel={`한 줄 메모, ${selectedLog.note}`}
+              >
+                {selectedLog.note}
+              </Text>
+            ) : null}
+
             {selectedLog && selectedTagCount > 0 && (
               <View>
                 {selectedTechniques.map((t) => (
@@ -759,17 +832,17 @@ export default function LogScreen() {
           </View>
         ) : null}
 
-        {/* 3. 이번 달 배운 기술 (줄을 누르면 달력에서 그 기술만) */}
-        {topTechniques.length > 0 && (
+        {/* 3. 배운 기술: 이번 달 · 전체 (줄을 누르면 달력에서 그 기술만) */}
+        {(topTechniques.length > 0 || overall.totalVisits > 0) && (
           <View style={styles.summary}>
             <View style={styles.summaryHeader}>
               <Text style={[styles.head, { color: colors.ink }]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>
                 {summaryTitle}
               </Text>
-              {topTechniques.length >= 2 && (
+              {summaryList.length >= 2 && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${view.month}월 배운 기술로 연결 세트 만들기`}
+                  accessibilityLabel={`${allMode ? '자주' : `${view.month}월`} 배운 기술로 연결 세트 만들기`}
                   pressRetentionOffset={PRESS_RETENTION_OFFSET}
                   style={({ pressed }) => [styles.textBtn, { opacity: pressed ? 0.6 : 1 }]}
                   onPress={makeSet}
@@ -780,32 +853,60 @@ export default function LogScreen() {
                 </Pressable>
               )}
             </View>
-            <View>
-              {topTechniques.map(({ technique, count }) => {
-                const active = filterTechId === technique.id;
-                return (
-                  <Pressable
-                    key={technique.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${technique.ko}, ${count}번, ${active ? '필터 지우기' : '달력에서 이 기술만 보기'}`}
-                    accessibilityState={{ selected: active }}
-                    pressRetentionOffset={PRESS_RETENTION_OFFSET}
-                    onPress={() => toggleFilter(technique.id)}
-                    style={({ pressed }) => [styles.listRow, { opacity: pressed ? 0.6 : 1 }]}
-                  >
-                    <Text style={[styles.rowText, { color: colors.ink }]} numberOfLines={2} maxFontSizeMultiplier={1.4}>
-                      <Text style={[styles.rowName, active ? styles.rowNameActive : null]}>{technique.ko}</Text>
-                      <Text style={[styles.rowMeta, { color: colors.t2 }]}>
-                        {`  ${active ? '달력에서 보는 중' : CATEGORY_LABEL[technique.category]}`}
+            {overall.totalVisits > 0 && (
+              <SegmentedControl
+                options={SUMMARY_MODES.map((o) =>
+                  o.value === 'month' ? { ...o, label: monthModeLabel } : o,
+                )}
+                value={summaryMode}
+                onChange={setSummaryMode}
+              />
+            )}
+            {visibleSummary.length === 0 ? (
+              <Text style={[styles.bodyText, styles.summaryEmpty, { color: colors.t2 }]} lineBreakStrategyIOS="hangul-word">
+                {`${monthModeLabel}에 기록한 기술이 없어요`}
+              </Text>
+            ) : (
+              <View>
+                {visibleSummary.map(({ technique, count, lastDate }) => {
+                  const active = filterTechId === technique.id;
+                  return (
+                    <Pressable
+                      key={technique.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${technique.ko}, ${count}번, ${active ? '필터 지우기' : '달력에서 이 기술만 보기'}`}
+                      accessibilityState={{ selected: active }}
+                      pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                      onPress={() => toggleFilter(technique.id, allMode ? lastDate : undefined)}
+                      style={({ pressed }) => [styles.listRow, { opacity: pressed ? 0.6 : 1 }]}
+                    >
+                      <Text style={[styles.rowText, { color: colors.ink }]} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+                        <Text style={[styles.rowName, active ? styles.rowNameActive : null]}>{technique.ko}</Text>
+                        <Text style={[styles.rowMeta, { color: colors.t2 }]}>
+                          {`  ${active ? '달력에서 보는 중' : CATEGORY_LABEL[technique.category]}`}
+                        </Text>
                       </Text>
-                    </Text>
-                    <Text style={[styles.rowCount, { color: colors.blueText }]} maxFontSizeMultiplier={1.4}>
-                      {`${count}번`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      <Text style={[styles.rowCount, { color: colors.blueText }]} maxFontSizeMultiplier={1.4}>
+                        {`${count}번`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+            {allMode && summaryList.length > ALL_TIME_PREVIEW && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={allExpanded ? '자주 배운 기술 접기' : `자주 배운 기술 ${summaryList.length - ALL_TIME_PREVIEW}개 더 보기`}
+                pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                onPress={() => setAllExpanded((v) => !v)}
+                style={({ pressed }) => [styles.textBtn, styles.alignStart, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.textBtnText, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+                  {allExpanded ? '접기' : `더 보기 ${summaryList.length - ALL_TIME_PREVIEW}`}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -816,8 +917,17 @@ export default function LogScreen() {
               최근 12주
             </Text>
             {heatmap.visitCount > 0 && (
-              <Text style={[styles.smallText, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
-                총 <Text style={[styles.strong, { color: colors.ink }]}>{`${heatmap.visitCount}회`}</Text>
+              <Text
+                style={[styles.smallText, styles.tabular, { color: colors.t2 }]}
+                accessibilityLabel={`최근 12주 총 ${heatmap.visitCount}회, 주 평균 ${overall.rolling12wWeeklyAvg.toFixed(1)}회`}
+                maxFontSizeMultiplier={1.4}
+              >
+                {'총 '}
+                <Text style={[styles.strong, { color: colors.ink }]}>{`${heatmap.visitCount}회`}</Text>
+                {' · 주 '}
+                <Text style={[styles.strong, { color: colors.ink }]}>
+                  {`${overall.rolling12wWeeklyAvg.toFixed(1)}회`}
+                </Text>
               </Text>
             )}
           </View>
@@ -893,6 +1003,103 @@ export default function LogScreen() {
             )
           )}
         </View>
+
+        {/* 5. 수련 통계: 분류마다 배운 기술 수 (시합 금지 기술은 빼고 센다) */}
+        {overall.totalVisits > 0 && (
+          <View style={styles.summary}>
+            <View style={styles.summaryHeader}>
+              <Text style={[styles.head, { color: colors.ink }]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>
+                수련 통계
+              </Text>
+              <Text
+                style={[styles.smallText, styles.tabular, styles.headerMeta, { color: colors.t2 }]}
+                accessibilityLabel={`누적 ${overall.totalVisits}일, 기술 ${overall.practicableTechniqueTotal}개 중 ${overall.practicedTechniqueCount}개 배움`}
+                maxFontSizeMultiplier={1.4}
+              >
+                {`누적 ${overall.totalVisits}일 · ${overall.practicedTechniqueCount}/${overall.practicableTechniqueTotal}`}
+              </Text>
+            </View>
+            <View style={styles.coverageList}>
+              {coverage.map((row) => (
+                <View
+                  key={row.slug}
+                  style={styles.coverageRow}
+                  accessible
+                  accessibilityLabel={`${row.label}, ${row.total}개 중 ${row.learned}개`}
+                >
+                  <Text
+                    style={[styles.coverageLabel, { color: colors.ink, width: coverageLabelWidth }]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={COVERAGE_MAX_FONT_SCALE}
+                  >
+                    {row.label}
+                  </Text>
+                  <View style={[styles.coverageTrack, { backgroundColor: colors.dot }]}>
+                    {row.learned > 0 && (
+                      <View
+                        style={[
+                          styles.coverageFill,
+                          {
+                            backgroundColor: colors.blueMark,
+                            width: `${Math.round((row.learned / row.total) * 100)}%`,
+                          },
+                        ]}
+                      />
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.smallText,
+                      styles.tabular,
+                      styles.coverageCount,
+                      { color: colors.t2, width: coverageCountWidth },
+                    ]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={COVERAGE_MAX_FONT_SCALE}
+                  >
+                    {`${row.learned}/${row.total}`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* 6. 내 메모: 메모를 남긴 기술 (최근에 고친 순) */}
+        {notedTechniques.length > 0 && (
+          <View style={styles.summary}>
+            <View style={styles.summaryHeader}>
+              <Text style={[styles.head, { color: colors.ink }]} accessibilityRole="header" maxFontSizeMultiplier={1.4}>
+                내 메모
+              </Text>
+              <Text style={[styles.smallText, styles.tabular, { color: colors.t2 }]} maxFontSizeMultiplier={1.4}>
+                {`${notedTechniques.length}개`}
+              </Text>
+            </View>
+            <View>
+              {notedTechniques.map(({ technique, note }) => (
+                <Pressable
+                  key={technique.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${technique.ko}, ${note.focus || note.memo}, 기술 보기`}
+                  pressRetentionOffset={PRESS_RETENTION_OFFSET}
+                  onPress={() => openTechnique(technique.id)}
+                  style={({ pressed }) => [styles.listRow, styles.noteRow, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <View style={styles.noteBody}>
+                    <Text style={[styles.rowName, { color: colors.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+                      {technique.ko}
+                    </Text>
+                    <Text style={[styles.smallText, { color: colors.t2 }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+                      {(note.focus || note.memo).replace(/\s+/g, ' ')}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.t2} {...HIDDEN_FROM_A11Y} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -1067,6 +1274,51 @@ const styles = StyleSheet.create({
   },
   quietBlock: {
     gap: SPACE.xs,
+  },
+  dayNote: {
+    marginBottom: SPACE.xs,
+  },
+  summaryEmpty: {
+    paddingVertical: SPACE.sm,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
+  headerMeta: {
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  coverageList: {
+    gap: SPACE.md,
+    paddingTop: SPACE.xs,
+  },
+  coverageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  coverageLabel: {
+    ...TYPE.small,
+  },
+  coverageTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: RADIUS.mark,
+    overflow: 'hidden',
+  },
+  coverageFill: {
+    height: 4,
+    borderRadius: RADIUS.mark,
+  },
+  coverageCount: {
+    textAlign: 'right',
+  },
+  noteRow: {
+    paddingVertical: SPACE.xs,
+  },
+  noteBody: {
+    flex: 1,
+    gap: 2,
   },
   summary: {
     gap: SPACE.sm,

@@ -13,6 +13,11 @@ import {
 } from '@/lib/storage';
 import { applyPlaylistOp, buildPlaylist, type PlaylistOp } from '@/lib/playlists';
 import {
+  applyTechniqueNoteOp,
+  type TechniqueNote,
+  type TechniqueNoteOp,
+} from '@/lib/technique-notes';
+import {
   applyTrainingLogOp,
   toDateKey,
   toggleTechniqueInDateLogOp,
@@ -72,13 +77,26 @@ interface PreferencesContextValue {
   // 도장 기록 (날짜 + 기술·기초 태그만)
   trainingLogs: Record<string, TrainingLog>;
   logByDate: (dateKey: string) => TrainingLog | undefined;
-  /** 태그 0개로 저장하면 출석만 남긴다 */
-  saveTrainingLog: (dateKey: string, techniqueIds: string[], fundamentalIds?: string[]) => void;
+  /** 태그 0개로 저장하면 출석만 남긴다. `note`가 비면 그날 메모를 두지 않는다 */
+  saveTrainingLog: (
+    dateKey: string,
+    techniqueIds: string[],
+    fundamentalIds?: string[],
+    note?: string,
+  ) => void;
   deleteTrainingLog: (dateKey: string) => void;
   /** 오늘 기록에 기술을 넣거나 뺀다. 마지막 기술을 빼도 출석은 남는다. 12개가 차 있으면 'full' */
   toggleTechniqueToday: (techniqueId: string) => 'added' | 'removed' | 'full';
   /** 저장된 수련 기록을 모두 지운다 (복원 전에 불려도 복원 뒤 그대로 반영) */
   clearTrainingLogs: () => void;
+  // 기술별 내 메모 (집중 포인트 + 수련 메모)
+  techniqueNotes: Record<string, TechniqueNote>;
+  noteForTechnique: (techniqueId: string) => TechniqueNote | undefined;
+  /** 둘 다 비면 메모를 지운다 */
+  saveTechniqueNote: (techniqueId: string, focus: string, memo: string) => void;
+  deleteTechniqueNote: (techniqueId: string) => void;
+  /** 저장된 기술 메모를 모두 지운다 (복원 전에 불려도 복원 뒤 그대로 반영) */
+  clearTechniqueNotes: () => void;
   /** 미니 플레이어가 떠 있을 수 있는지 (하단 여백 계산용, 재생 위치 갱신으로는 바뀌지 않음) */
   hasNowPlaying: boolean;
 }
@@ -97,20 +115,24 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     dirty: boolean;
     clearedRecent: boolean;
     clearedLogs: boolean;
+    clearedNotes: boolean;
     addedRecent: string[];
     toggledBookmarks: Map<string, boolean>;
     videoPrefsPatch: Partial<VideoPrefs>;
     playlistOps: PlaylistOp[];
     logOps: TrainingLogOp[];
+    noteOps: TechniqueNoteOp[];
   }>({
     dirty: false,
     clearedRecent: false,
     clearedLogs: false,
+    clearedNotes: false,
     addedRecent: [],
     toggledBookmarks: new Map(),
     videoPrefsPatch: {},
     playlistOps: [],
     logOps: [],
+    noteOps: [],
   });
   const [nowPlaying, setNowPlayingState] = useState<NowPlayingSession | null>(null);
 
@@ -148,6 +170,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       const mergedPlaylists = pending.playlistOps.reduce(applyPlaylistOp, stored.playlists);
       const baseLogs = pending.clearedLogs ? {} : stored.trainingLogs;
       const mergedLogs = pending.logOps.reduce(applyTrainingLogOp, baseLogs);
+      const baseNotes = pending.clearedNotes ? {} : stored.techniqueNotes;
+      const mergedNotes = pending.noteOps.reduce(applyTechniqueNoteOp, baseNotes);
 
       const merged: LoadedPrefs = {
         recentIds: mergedRecent,
@@ -155,17 +179,20 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         videoPrefs: { ...stored.videoPrefs, ...pending.videoPrefsPatch },
         playlists: mergedPlaylists,
         trainingLogs: mergedLogs,
+        techniqueNotes: mergedNotes,
       };
 
       pendingRef.current = {
         dirty: false,
         clearedRecent: false,
         clearedLogs: false,
+        clearedNotes: false,
         addedRecent: [],
         toggledBookmarks: new Map(),
         videoPrefsPatch: {},
         playlistOps: [],
         logOps: [],
+        noteOps: [],
       };
       prefsRef.current = merged;
       setPrefs(merged);
@@ -367,12 +394,19 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   );
 
   const saveTrainingLog = useCallback(
-    (dateKey: string, techniqueIds: string[], fundamentalIds: string[] = []) => {
+    (dateKey: string, techniqueIds: string[], fundamentalIds: string[] = [], note?: string) => {
       // 그날의 첫 기록이면 기록 탭으로 돌아왔을 때 그 칸만 한 번 물들인다 (저장 데이터는 그대로).
       if (!Object.prototype.hasOwnProperty.call(prefsRef.current.trainingLogs, dateKey)) {
         markFirstRecord(dateKey);
       }
-      commitLogOp({ type: 'upsert', date: dateKey, techniqueIds, fundamentalIds, at: Date.now() });
+      commitLogOp({
+        type: 'upsert',
+        date: dateKey,
+        techniqueIds,
+        fundamentalIds,
+        at: Date.now(),
+        ...(note !== undefined ? { note } : {}),
+      });
     },
     [commitLogOp],
   );
@@ -387,7 +421,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       );
       if (status === 'added' || status === 'removed') {
         const updated = logs[todayKey];
-        if (updated) saveTrainingLog(todayKey, updated.techniqueIds, updated.fundamentalIds);
+        // 그날 한 줄 메모를 그대로 넘겨야 「오늘 배움」을 눌러도 메모가 지워지지 않는다.
+        if (updated) {
+          saveTrainingLog(todayKey, updated.techniqueIds, updated.fundamentalIds, updated.note);
+        }
         return status;
       }
       return 'full';
@@ -422,6 +459,53 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         ? prefs.trainingLogs[dateKey]
         : undefined,
     [prefs.trainingLogs],
+  );
+
+  const commitNoteOp = useCallback(
+    (op: TechniqueNoteOp) => {
+      if (!hydratedRef.current) {
+        pendingRef.current.dirty = true;
+        pendingRef.current.noteOps.push(op);
+      }
+      commit((prev) => {
+        const techniqueNotes = applyTechniqueNoteOp(prev.techniqueNotes, op);
+        return techniqueNotes === prev.techniqueNotes ? prev : { ...prev, techniqueNotes };
+      });
+    },
+    [commit],
+  );
+
+  const saveTechniqueNote = useCallback(
+    (techniqueId: string, focus: string, memo: string) => {
+      commitNoteOp({ type: 'upsert', techniqueId, focus, memo, at: Date.now() });
+    },
+    [commitNoteOp],
+  );
+
+  const deleteTechniqueNote = useCallback(
+    (techniqueId: string) => {
+      commitNoteOp({ type: 'delete', techniqueId });
+    },
+    [commitNoteOp],
+  );
+
+  const clearTechniqueNotes = useCallback(() => {
+    if (!hydratedRef.current) {
+      pendingRef.current.dirty = true;
+      pendingRef.current.clearedNotes = true;
+      pendingRef.current.noteOps = [];
+    }
+    commit((prev) =>
+      Object.keys(prev.techniqueNotes).length === 0 ? prev : { ...prev, techniqueNotes: {} },
+    );
+  }, [commit]);
+
+  const noteForTechnique = useCallback(
+    (techniqueId: string) =>
+      Object.prototype.hasOwnProperty.call(prefs.techniqueNotes, techniqueId)
+        ? prefs.techniqueNotes[techniqueId]
+        : undefined,
+    [prefs.techniqueNotes],
   );
 
   const setNowPlaying = useCallback((session: NowPlayingSession | null) => {
@@ -500,6 +584,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       deleteTrainingLog,
       toggleTechniqueToday,
       clearTrainingLogs,
+      techniqueNotes: prefs.techniqueNotes,
+      noteForTechnique,
+      saveTechniqueNote,
+      deleteTechniqueNote,
+      clearTechniqueNotes,
       hasNowPlaying,
     }),
     [
@@ -527,6 +616,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       deleteTrainingLog,
       toggleTechniqueToday,
       clearTrainingLogs,
+      noteForTechnique,
+      saveTechniqueNote,
+      deleteTechniqueNote,
+      clearTechniqueNotes,
       hasNowPlaying,
     ],
   );
