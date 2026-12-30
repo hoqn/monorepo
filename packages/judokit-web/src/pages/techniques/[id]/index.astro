@@ -368,7 +368,7 @@ const toc = [
                   <span class="source-n">{s.n}</span>
                   <span class="source-body">
                     <a href={s.url} rel="noopener noreferrer">{s.title}</a>
-                    <span class="source-meta">{s.publisher}{s.kind === 'document' ? ' · 문서' : ''} · {s.accessed} 확인</span>
+                    <span class="source-meta">{s.publisher}{s.kind === 'document' ? ' · 문서' : ''}{s.pageLabel ? ` · ${s.pageLabel}` : ''} · {s.accessed} 확인</span>
                   </span>
                 </li>
               ))}
@@ -386,7 +386,10 @@ const toc = [
         </p>
         <p class="term-pop-short">{t.shortDefinition}</p>
         <p>{t.longDefinition}</p>
-        <button type="button" class="term-pop-close" popovertarget={`term-${t.id}`} popovertargetaction="hide">닫기</button>
+        <div class="term-pop-foot">
+          <a class="term-pop-more" href={`/glossary/#term-${t.id}`}>용어 사전에서 보기</a>
+          <button type="button" class="term-pop-close" popovertarget={`term-${t.id}`} popovertargetaction="hide">닫기</button>
+        </div>
       </div>
     ))}
   </main>

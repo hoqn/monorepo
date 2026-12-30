@@ -1,0 +1,75 @@
+---
+/**
+ * 용어 사전: 앱 용어 47개를 분류별로. 낱말마다 `#term-<id>` 앵커가 있어 검색·기술 페이지 풀이에서 바로 온다.
+ * 관련 기술은 앱 통합 검색과 같은 함수(relatedTechniquesForTerm)로 고른다.
+ */
+import Base from '../../layouts/Base.astro';
+import { TERMS } from '@/data/terms';
+import { TERM_CATEGORY_LABEL, type TermCategory } from '@/data/glossary-types';
+import { relatedTechniquesForTerm } from '@/lib/unified-search';
+import { techniquePath } from '../../lib/technique-page';
+
+const order = Object.keys(TERM_CATEGORY_LABEL) as TermCategory[];
+const groups = order
+  .map((category) => ({
+    category,
+    label: TERM_CATEGORY_LABEL[category],
+    terms: TERMS.filter((t) => t.category === category).map((term) => ({
+      term,
+      related: relatedTechniquesForTerm(term, 3),
+    })),
+  }))
+  .filter((g) => g.terms.length > 0);
+---
+<Base
+  title="유도 용어 사전 | JudoKit"
+  description={`유도 용어 ${TERMS.length}개를 분류별로 일본어 이름, 짧은 풀이, 자세한 풀이와 함께 정리했어요.`}
+  path="/glossary/"
+>
+  <main id="main" class="wrap">
+    <header class="index-head">
+      <h1>용어</h1>
+      <p>유도 용어 {TERMS.length}개. 기술 설명에 나오는 낱말을 분류별로 모았어요.</p>
+    </header>
+
+    <nav class="page-toc" aria-label="용어 분류">
+      <ul>
+        {groups.map((g) => <li><a href={`#cat-${g.category}`}>{g.label}<span>{g.terms.length}</span></a></li>)}
+      </ul>
+    </nav>
+
+    <div class="reading">
+      {groups.map((g) => (
+        <section class="index-section" id={`cat-${g.category}`} aria-labelledby={`cat-${g.category}-h`}>
+          <h2 id={`cat-${g.category}-h`}>{g.label}</h2>
+          <dl class="terms">
+            {g.terms.map(({ term, related }) => (
+              <div class="term-entry" id={`term-${term.id}`}>
+                <dt>
+                  <span class="term-name">{term.term}</span>
+                  {(term.japanese || term.romaji) && (
+                    <span class="term-origin">
+                      {term.japanese && <span lang="ja">{term.japanese}</span>}
+                      {term.japanese && term.romaji && <span aria-hidden="true"> · </span>}
+                      {term.romaji && <span lang="ja-Latn">{term.romaji}</span>}
+                    </span>
+                  )}
+                </dt>
+                <dd>
+                  <p class="term-short">{term.shortDefinition}</p>
+                  <p class="term-long">{term.longDefinition}</p>
+                  {related.length > 0 && (
+                    <p class="term-related">
+                      <span class="term-related-label">관련 기술</span>
+                      {related.map((t) => <a class="tech-link" href={techniquePath(t.id)}>{t.ko}</a>)}
+                    </p>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  </main>
+</Base>

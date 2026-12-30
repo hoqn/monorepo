@@ -69,3 +69,35 @@ describe('기술 페이지 모델', () => {
     expect(p.steps.map((s) => s.mark?.at ?? null)).toEqual([null, 12.5, 13, null]);
   });
 });
+
+describe('출처 주소와 PDF 쪽', () => {
+  it('모든 출처 주소는 ASCII로 인코딩되어 있고, 쪽 표시가 있으면 #page=N도 있다', () => {
+    for (const t of TECHNIQUES) {
+      for (const s of buildTechniquePage(t).sources) {
+        expect(s.url, `${t.id} ${s.anchor}`).toMatch(/^https?:\/\/[\x21-\x7e]+$/);
+        expect(s.url, `${t.id} ${s.anchor}`).not.toMatch(/%25[0-9A-Fa-f]{2}/);
+        if (s.pageLabel) {
+          expect(s.url, `${t.id} ${s.anchor}`).toMatch(/#page=\d+$/);
+          expect(s.pageLabel).toMatch(/^\d+쪽$/);
+        }
+      }
+    }
+  });
+
+  it('확인한 쪽: ashi-garami IJF 규정 191쪽, seoi-nage 학습지도요령 해설 157쪽', () => {
+    const ijf = page('ashi-garami').sources.find((s) => s.anchor === 'source-ijf-sor-2026');
+    expect(ijf?.pageLabel).toBe('191쪽');
+    expect(ijf?.url).toMatch(/#page=191$/);
+    const mext = page('seoi-nage').sources.find((s) => s.anchor === 'source-mext-cos-commentary');
+    expect(mext?.pageLabel).toBe('157쪽');
+    expect(mext?.url).toMatch(/#page=163$/);
+  });
+
+  it('PDF가 아닌 출처에는 쪽이 없다', () => {
+    for (const t of TECHNIQUES) {
+      for (const s of buildTechniquePage(t).sources) {
+        if (!s.url.toLowerCase().includes('.pdf')) expect(s.pageLabel, `${t.id} ${s.anchor}`).toBeUndefined();
+      }
+    }
+  });
+});

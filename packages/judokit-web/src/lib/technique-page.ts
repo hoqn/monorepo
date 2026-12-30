@@ -20,6 +20,7 @@ import type { Term } from '@/data/glossary-types';
 import type { GuideSource, PublicSource } from '@/data/guide-types';
 import { createTermMarker, glanceFromTechnique, hideHanjaInParens } from '@/lib/glance';
 import { isGrappleLock } from '@/lib/safety-card';
+import { resolveSources } from '@/lib/source-links';
 import {
   firstPlayStart,
   formatVideoTime,
@@ -63,7 +64,10 @@ export interface SourceRef {
 export interface SourceEntry extends SourceRef {
   title: string;
   publisher: string;
+  /** 열 주소: 한글·일본어·괄호를 안전하게 인코딩하고, 확인한 PDF 쪽이면 `#page=N`을 붙인 것(앱 lib/source-links) */
   url: string;
+  /** 확인한 PDF 쪽 표기. 예: '191쪽' */
+  pageLabel?: string;
   accessed: string;
   kind: PublicSource['kind'];
 }
@@ -173,6 +177,11 @@ function video(playerId: string, videoId: string, label: string, withMarks: bool
   return { playerId, videoId, start, watchUrl: youtubeWatchUrl(videoId, start), marks, label };
 }
 
+/** 기초 영상(낙법·예법·기본 움직임). 기술 영상과 같은 시작 시각 규칙 */
+export function fundamentalVideo(id: string, videoId: string): VideoView {
+  return video(`player-${id}`, videoId, '강도관 시연 영상', true);
+}
+
 /** 받침 있으면 「을」, 없으면 「를」 */
 function objectParticle(word: string): string {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -216,16 +225,21 @@ export function buildTechniquePage(technique: Technique): TechniquePage {
 
   const sources: SourceEntry[] = sourceList
     .filter((s): s is PublicSource => s.kind !== 'instructor')
-    .map((s, i) => ({
-      n: i + 1,
-      anchor: `source-${s.id}`,
-      label: sourceShortName(s),
-      title: s.title,
-      publisher: s.publisher,
-      url: s.url,
-      accessed: s.accessed,
-      kind: s.kind,
-    }));
+    .map((s, i) => {
+      // 주소 인코딩과 PDF 쪽은 앱과 같은 함수로(쪽은 이 기술에서 확인한 것만)
+      const resolved = resolveSources([s.id], { techniqueId: technique.id })[0];
+      return {
+        n: i + 1,
+        anchor: `source-${s.id}`,
+        label: sourceShortName(s),
+        title: s.title,
+        publisher: s.publisher,
+        url: resolved?.url ?? s.url,
+        ...(resolved?.pageLabel ? { pageLabel: resolved.pageLabel } : {}),
+        accessed: s.accessed,
+        kind: s.kind,
+      };
+    });
   const byAnchor = new Map(sources.map((s) => [s.anchor.slice('source-'.length), s]));
   const refs = (ids: string[]): SourceRef[] =>
     [...new Set(ids)]

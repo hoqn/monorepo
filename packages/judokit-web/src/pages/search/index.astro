@@ -1,0 +1,39 @@
+---
+/**
+ * 통합 검색: 기술 · 용어 · 기초 · 비슷한 이름. 검색은 앱과 같은 함수(lib/unified-search)를 브라우저에서 돌린다.
+ * 검색 스크립트는 이 페이지에만 있다(기술 페이지 49개에는 없다). JS가 없으면 홈·용어 사전으로 안내한다.
+ */
+import Base from '../../layouts/Base.astro';
+const SUGGESTIONS = ['ㅇㄷㄹ', '업어치기', '구즈시', '낙법', '안뒤축'];
+---
+<Base
+  title="검색 | JudoKit"
+  description="유도 기술 이름, 초성, 일본어, 로마자, 용어로 기술과 용어, 기초를 한 번에 찾아요."
+  path="/search/"
+>
+  <main id="main" class="wrap">
+    <header class="index-head">
+      <h1>검색</h1>
+      <form class="search-form" action="/search/" method="get" role="search" data-search-form>
+        <label class="visually-hidden" for="search-q">기술·용어 검색</label>
+        <input id="search-q" class="search-input" type="search" name="q" placeholder="기술 이름, 초성, 용어로 찾기" autocomplete="off" enterkeyhint="search" data-search-input />
+        <button class="search-submit" type="submit">검색</button>
+      </form>
+      <p class="suggest">
+        <span class="suggest-label">이렇게 찾아 보세요</span>
+        {SUGGESTIONS.map((q) => <a class="chip chip-sm" href={`/search/?q=${encodeURIComponent(q)}`} data-suggest={q}>{q}</a>)}
+      </p>
+    </header>
+
+    <div class="reading">
+      <p class="search-status muted" data-search-status aria-live="polite"></p>
+      <div data-search-results></div>
+      <noscript>
+        <p class="search-status muted">검색은 브라우저의 JavaScript로 동작해요. JavaScript를 켤 수 없으면 <a class="tech-link" href="/">도감</a>이나 <a class="tech-link" href="/glossary/">용어 사전</a>에서 찾아 보세요.</p>
+      </noscript>
+    </div>
+  </main>
+  <script>
+    import '../../scripts/search';
+  </script>
+</Base>

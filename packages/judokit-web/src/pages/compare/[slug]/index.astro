@@ -1,0 +1,105 @@
+---
+/**
+ * 두 기술 맞대 보기. 차이 문장(출처 있음)과 무너뜨리기·짓기·걸기·마무리 단계 표.
+ * 넓은 화면은 두 칸 표, 좁은 화면은 단계마다 두 기술을 위아래로 쌓는다.
+ */
+import Base from '../../../layouts/Base.astro';
+import { ALL_COMPARE_PAIRS, buildCompare, type CompareView } from '../../../lib/compare';
+import { techniquePath } from '../../../lib/technique-page';
+
+export function getStaticPaths() {
+  return ALL_COMPARE_PAIRS.map((pair) => ({ params: { slug: pair.slug }, props: { view: buildCompare(pair) } }));
+}
+
+interface Props { view: CompareView }
+const { view } = Astro.props;
+const { a, b } = view.pair;
+const path = `/compare/${view.pair.slug}/`;
+const lead = view.differences[0]?.text ?? null;
+---
+<Base
+  title={`${a.ko}와 ${b.ko} 비교 | JudoKit`}
+  description={`${a.ko}(${a.romaji})와 ${b.ko}(${b.romaji})의 차이를 출처 있는 문장과 단계 비교로 정리했어요.`}
+  path={path}
+>
+  <main id="main" class="wrap">
+    <header class="index-head compare-head">
+      <p class="kicker"><a href="/confusables/">헷갈리는 기술</a></p>
+      <h1>{a.ko} · {b.ko}</h1>
+      <p class="origin"><span lang="ja-Latn">{a.romaji}</span><span aria-hidden="true">·</span><span lang="ja-Latn">{b.romaji}</span></p>
+    </header>
+
+    <div class="compare-pair">
+      {[a, b].map((t) => (
+        <a class="core-card" href={techniquePath(t.id)}>
+          <span class="core-photo">
+            {t.videoId
+              ? <img src={`https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`} alt="" width="480" height="360" loading="eager" decoding="async" referrerpolicy="no-referrer" />
+              : <span class="photo-none">시연 영상 없음</span>}
+          </span>
+          <span class="core-name">{t.ko} 페이지로</span>
+        </a>
+      ))}
+    </div>
+
+    <div class="reading">
+      {view.differences.length > 0 && (
+        <section class="block" aria-labelledby="diff-h">
+          <h2 id="diff-h">무엇이 다른지</h2>
+          <ul class="pairs">
+            {view.differences.map((d, i) => (
+              <li>
+                <p class:list={{ 'pair-head': i === 0 && d.text === lead }}>{d.text}</p>
+                {d.sources.length > 0 && (
+                  <p class="diff-sources">
+                    <span>출처</span>
+                    {d.sources.map((s) => (
+                      <a href={s.url} rel="noopener noreferrer">{s.publisher}{s.pageLabel ? ` · ${s.pageLabel}` : ''}</a>
+                    ))}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {view.rows.length > 0 && (
+        <section class="block" aria-labelledby="steps-h">
+          <h2 id="steps-h">단계 나란히 보기</h2>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">단계</span></th>
+                <th scope="col">{a.ko}</th>
+                <th scope="col">{b.ko}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.rows.map((r) => (
+                <tr>
+                  <th scope="row">{r.label}</th>
+                  <td data-name={a.ko}>{r.aText ?? <span class="muted">해당 단계 없음</span>}</td>
+                  <td data-name={b.ko}>{r.bText ?? <span class="muted">해당 단계 없음</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="status">모든 설명은 오른쪽 맞잡기 기준이에요. 단계 글은 각 기술 페이지와 같은 출처에서 왔어요.</p>
+        </section>
+      )}
+
+      {view.ask && (
+        <section class="block" aria-labelledby="ask-h">
+          <h2 id="ask-h">사범님께 물어볼 것</h2>
+          <ul class="questions"><li>{view.ask}</li></ul>
+        </section>
+      )}
+
+      <p class="chips-line compare-links">
+        <a class="chip" href={techniquePath(a.id)}>{a.ko}</a>
+        <a class="chip" href={techniquePath(b.id)}>{b.ko}</a>
+      </p>
+    </div>
+  </main>
+</Base>

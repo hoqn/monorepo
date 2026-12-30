@@ -19,6 +19,15 @@ const canonical = new URL(path, `${SITE_URL}/`).href;
 const ogUrl = ogImage ? new URL(ogImage, `${SITE_URL}/`).href : undefined;
 const faviconPng = await getImage({ src: faviconPngSrc, width: 48, height: 48, format: 'png' });
 const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format: 'png' });
+
+// 머리 메뉴. 아래 경로에 있으면 그 칸을 「지금 페이지」로(기술 페이지는 도감, 두 기술 비교는 비교)
+const NAV = [
+  { href: '/', label: '도감', match: (p: string) => p === '/' || p.startsWith('/techniques/') },
+  { href: '/search/', label: '검색', match: (p: string) => p.startsWith('/search/') },
+  { href: '/glossary/', label: '용어', match: (p: string) => p.startsWith('/glossary/') },
+  { href: '/basics/', label: '기초', match: (p: string) => p.startsWith('/basics/') },
+  { href: '/confusables/', label: '비교', match: (p: string) => p.startsWith('/confusables/') || p.startsWith('/compare/') },
+];
 ---
 <!doctype html>
 <html lang="ko">
@@ -53,7 +62,7 @@ const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format
       <div class="wrap site-header-inner">
         <a class="brand" href="/">JudoKit</a>
         <nav class="site-nav" aria-label="사이트">
-          <a href="/" aria-current={path === '/' ? 'page' : undefined}>도감</a>
+          {NAV.map((n) => <a href={n.href} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>)}
         </nav>
       </div>
     </header>
@@ -62,6 +71,10 @@ const touchIcon = await getImage({ src: iconSrc, width: 180, height: 180, format
       <div class="wrap">
         <p>시연 영상은 강도관(Kodokan) 공식 YouTube 채널의 임베드 허용 영상을 YouTube 플레이어로 재생해요. JudoKit은 비공식 유도 학습 도감이에요.</p>
         <p>JudoKit은 도장 기록과 연결 세트를 담는 앱으로도 준비하고 있어요.</p>
+        <p class="footer-links">
+          <a href="/set/">연결 세트</a>
+          <a href="/privacy/">개인정보처리방침</a>
+        </p>
       </div>
     </footer>
   </body>

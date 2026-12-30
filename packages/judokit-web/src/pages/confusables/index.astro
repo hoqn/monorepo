@@ -1,0 +1,62 @@
+---
+/**
+ * 헷갈리는 기술: 앱의 네 묶음. 사진은 강도관 시연 썸네일(i.ytimg.com 정적 이미지, 홈과 같은 자르기).
+ * 묶음 안의 두 기술마다 맞대 보는 페이지(/compare/a-vs-b/)로 이어진다.
+ */
+import Base from '../../layouts/Base.astro';
+import { CONFUSABLES } from '@/data/confusables';
+import { byId } from '@/data/techniques';
+import { hideHanjaInParens } from '@/lib/glance';
+import type { Technique } from '@/types';
+import { comparePath, pairsOf } from '../../lib/compare';
+import { techniquePath } from '../../lib/technique-page';
+
+const groups = CONFUSABLES.map((g, i) => {
+  const techniques = g.ids.map((id) => byId(id)).filter((t): t is Technique => t !== undefined);
+  return {
+    key: `group-${i + 1}`,
+    title: techniques.map((t) => t.ko).join(', '),
+    techniques,
+    lead: g.differences[0] ? hideHanjaInParens(g.differences[0].text) : null,
+    ask: g.ask,
+    pairs: pairsOf(g.ids),
+  };
+});
+---
+<Base
+  title="헷갈리는 기술 비교 | JudoKit"
+  description="이름이 비슷해 헷갈리는 유도 기술 네 묶음을 출처 있는 차이 문장과 단계 비교로 정리했어요."
+  path="/confusables/"
+>
+  <main id="main" class="wrap">
+    <header class="index-head">
+      <h1>헷갈리는 기술</h1>
+      <p>이름이 비슷해 헷갈리는 {CONFUSABLES.length}묶음이에요. 두 기술을 골라 나란히 비교해 보세요.</p>
+    </header>
+
+    {groups.map((g) => (
+      <section class="index-section confusable-group" aria-labelledby={`${g.key}-h`}>
+        <h2 id={`${g.key}-h`}>{g.title}</h2>
+        <ul class="core-strip confusable-strip">
+          {g.techniques.map((t) => (
+            <li>
+              <a class="core-card" href={techniquePath(t.id)}>
+                <span class="core-photo">
+                  {t.videoId
+                    ? <img src={`https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`} alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                    : <span class="photo-none">시연 영상 없음</span>}
+                </span>
+                <span class="core-name">{t.ko}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {g.lead && <p class="group-lead">{g.lead}</p>}
+        <p class="group-ask">{g.ask}</p>
+        <p class="chips-line group-pairs">
+          {g.pairs.map((p) => <a class="chip" href={comparePath(p.slug)}>{p.a.ko} · {p.b.ko} 비교</a>)}
+        </p>
+      </section>
+    ))}
+  </main>
+</Base>

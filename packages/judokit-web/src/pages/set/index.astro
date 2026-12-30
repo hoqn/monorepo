@@ -1,0 +1,84 @@
+---
+/**
+ * 앱 없이 여는 연결 세트. `/set/?name=...&ids=a,b,c`(앱 공유 링크와 같은 약속)를 받아 순서대로 기술 카드를 보인다.
+ * 카드는 기술마다 미리 그린 <template>을 복제한다(템플릿 안 사진은 쓰기 전까지 불러오지 않는다).
+ * 링크가 없거나 잘못되면, 그리고 JS가 없으면 추천 연결 세트만 보인다.
+ */
+import Base from '../../layouts/Base.astro';
+import { STARTER_COMBO_SETS } from '@/data/starter-sets';
+import { byId } from '@/data/techniques';
+import type { Technique } from '@/types';
+import { ALL_TECHNIQUES, buildTechniquePage, plain, techniquePath } from '../../lib/technique-page';
+import { buildWebSetUrl } from '../../lib/set-share';
+
+const cards = ALL_TECHNIQUES.map((t) => {
+  const page = buildTechniquePage(t);
+  return { t, glance: page.glance ? plain(page.glance) : null };
+});
+const starters = STARTER_COMBO_SETS.map((s) => ({
+  ...s,
+  techniques: s.techniqueIds.map((id) => byId(id)).filter((t): t is Technique => t !== undefined),
+  href: buildWebSetUrl(s.name, s.techniqueIds),
+}));
+---
+<Base
+  title="연결 세트 | JudoKit"
+  description="공유받은 유도 연결 세트를 앱 없이 열어 기술 순서와 시연 사진을 봐요."
+  path="/set/"
+>
+  <main id="main" class="wrap">
+    <section class="set-view" data-set-view hidden aria-labelledby="set-h">
+      <header class="index-head">
+        <p class="kicker">공유받은 연결 세트</p>
+        <h2 class="set-title" id="set-h" data-set-name>연결 세트</h2>
+        <p class="set-flow" data-set-flow></p>
+        <p class="set-actions">
+          <a class="button-primary" data-set-app href="/set/">JudoKit 앱에서 열기</a>
+        </p>
+        <p class="status">앱이 설치되어 있으면 세트를 바로 받아요. 앱이 없으면 아래 카드로 순서대로 볼 수 있어요.</p>
+      </header>
+      <ol class="set-cards" data-set-cards></ol>
+    </section>
+
+    <section class="set-starters" aria-labelledby="starters-h">
+      <header class="index-head" data-starters-head>
+        <h1 id="starters-h" data-starters-title>연결 세트</h1>
+        <p>앱의 추천 연결 세트예요. 누르면 기술 순서를 펼쳐 봐요. 공유받은 링크로 열면 그 세트가 위에 보여요.</p>
+      </header>
+      <ul class="starter-list">
+        {starters.map((s) => (
+          <li>
+            <a class="starter" href={s.href}>
+              <span class="starter-name">{s.name}</span>
+              <span class="starter-sub">{s.subtitle}</span>
+              <span class="starter-flow">{s.techniques.map((t) => t.ko).join(' → ')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <noscript><p class="status">세트 카드를 펼치려면 JavaScript가 필요해요. 기술은 <a class="tech-link" href="/">도감</a>에서 볼 수 있어요.</p></noscript>
+    </section>
+
+    {cards.map(({ t, glance }) => (
+      <template data-set-card={t.id} data-name={t.ko}>
+        <li class="set-card">
+          <a class="set-card-link" href={techniquePath(t.id)}>
+            <span class="set-card-n" data-n></span>
+            <span class="core-photo">
+              {t.videoId
+                ? <img src={`https://i.ytimg.com/vi/${t.videoId}/hqdefault.jpg`} alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                : <span class="photo-none">시연 영상 없음</span>}
+            </span>
+            <span class="set-card-text">
+              <span class="set-card-name">{t.ko}</span>
+              {glance && <span class="set-card-glance">{glance}</span>}
+            </span>
+          </a>
+        </li>
+      </template>
+    ))}
+  </main>
+  <script>
+    import '../../scripts/set-viewer';
+  </script>
+</Base>

@@ -1,0 +1,66 @@
+---
+/**
+ * 개인정보처리방침(App Store 심사 5.1.1). 앱과 웹이 실제로 하는 일만 적는다.
+ * 문의 연락처는 공개 배포 주소·지원 창구가 정해지면 넣는다(지어낸 메일 주소를 쓰지 않는다).
+ */
+import Base from '../../layouts/Base.astro';
+const EFFECTIVE = '2026-12-30';
+---
+<Base
+  title="개인정보처리방침 | JudoKit"
+  description="JudoKit 앱과 웹은 계정, 분석 도구, 광고 없이 동작하고 개인정보를 서버로 모으지 않아요."
+  path="/privacy/"
+>
+  <main id="main" class="wrap prose-page">
+    <header class="index-head">
+      <h1>개인정보처리방침</h1>
+      <p>시행일 {EFFECTIVE}</p>
+    </header>
+
+    <div class="prose">
+      <p class="prose-lede">JudoKit 앱과 웹은 개인정보를 모으지 않아요. 계정도 회원가입도 없고, 분석 도구(SDK)와 광고도 넣지 않았어요. 서버로 보내 모아 두는 개인정보는 0건이에요.</p>
+
+      <section aria-labelledby="p-collect">
+        <h2 id="p-collect">모으는 정보</h2>
+        <ul class="lines">
+          <li>없어요. 이름, 이메일, 전화번호, 위치, 기기 식별자를 묻거나 모으지 않아요.</li>
+          <li>앱과 웹 모두 사용 기록을 분석 서버로 보내지 않아요.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="p-device">
+        <h2 id="p-device">기기 안에만 남는 것</h2>
+        <p>앱에서 쓰는 아래 내용은 쓰는 사람의 기기 안에만 저장돼요. JudoKit이 따로 받아 보거나 옮기지 않아요.</p>
+        <ul class="lines">
+          <li>최근 본 기술</li>
+          <li>즐겨찾기</li>
+          <li>연결 세트</li>
+          <li>수련 기록</li>
+          <li>기술 메모</li>
+          <li>영상 기본 설정</li>
+        </ul>
+        <p>앱의 <strong>설정</strong> 화면에서 언제든 지울 수 있고, 앱을 지우면 함께 지워져요. 웹은 이런 내용을 저장하지 않아요.</p>
+      </section>
+
+      <section aria-labelledby="p-youtube">
+        <h2 id="p-youtube">YouTube 시연 영상</h2>
+        <p>시연 영상은 강도관(Kodokan) 공식 채널 영상을 YouTube 플레이어로 재생해요. 영상을 재생하면 YouTube(Google LLC)로 요청이 가고, 그 처리는 Google의 개인정보처리방침을 따라요.</p>
+        <p>웹은 재생 전에는 강도관 시연 썸네일 사진만 i.ytimg.com에서 불러와요. 재생 버튼을 누를 때만 youtube-nocookie.com 플레이어를 불러와요.</p>
+      </section>
+
+      <section aria-labelledby="p-photos">
+        <h2 id="p-photos">사진 앱 저장 권한</h2>
+        <p>앱은 연결 세트 공유 카드를 이미지로 저장할 때만 사진 앱에 쓰기 권한을 요청해요. 쓰기만 하고, 이미 있는 사진은 읽지 않아요. 허용하지 않아도 다른 기능은 그대로 써요.</p>
+      </section>
+
+      <section aria-labelledby="p-notice">
+        <h2 id="p-notice">알려 둘 것</h2>
+        <ul class="lines">
+          <li>JudoKit은 비공식 유도 학습 도감이에요. 강도관이나 유도 단체가 만들거나 보증한 앱이 아니에요.</li>
+          <li>이 방침을 바꾸면 이 페이지에 바뀐 내용과 새 시행일을 먼저 알려요.</li>
+          <li>문의 창구는 공개 배포 주소와 지원 채널이 정해지면 이 페이지에 적어 둘게요.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</Base>

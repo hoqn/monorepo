@@ -30,6 +30,11 @@ const groups = (['메치기', '굳히기'] as const).map((group) => ({
     <header class="index-head">
       <h1>유도 기술</h1>
       <p>기술 {ALL_TECHNIQUES.length}개. 이름을 누르면 그 기술 페이지로 가요.</p>
+      <form class="search-form" action="/search/" method="get" role="search">
+        <label class="visually-hidden" for="home-q">기술·용어 검색</label>
+        <input id="home-q" class="search-input" type="search" name="q" placeholder="기술 이름, 초성, 용어로 찾기" autocomplete="off" enterkeyhint="search" />
+        <button class="search-submit" type="submit">검색</button>
+      </form>
     </header>
 
     {core.length > 0 && (

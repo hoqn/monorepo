@@ -1,0 +1,67 @@
+---
+/**
+ * 기초: 낙법 · 예법과 기본자세 · 기본 움직임. 글은 앱 data/fundamentals.ts 그대로.
+ * 영상은 기술 페이지와 같은 플레이어: 처음에는 강도관 썸네일만, 재생을 누를 때 youtube-nocookie 플레이어를 넣는다.
+ */
+import Base from '../../layouts/Base.astro';
+import Player from '../../components/Player.astro';
+import { FUNDAMENTALS } from '@/data/fundamentals';
+import { fundamentalVideo } from '../../lib/technique-page';
+
+const items = FUNDAMENTALS.map((f) => ({ f, video: fundamentalVideo(f.id, f.videoId) }));
+---
+<Base
+  title="유도 기초: 낙법, 예법, 기본 움직임 | JudoKit"
+  description="낙법, 예법과 기본자세, 기본 움직임을 강도관 시연 영상과 세부 동작, 연습할 때 신경 쓸 점으로 정리했어요."
+  path="/basics/"
+>
+  <main id="main" class="wrap">
+    <header class="index-head">
+      <h1>기초</h1>
+      <p>기술을 배우기 전에 먼저 익히는 {FUNDAMENTALS.length}가지예요.</p>
+    </header>
+
+    <nav class="page-toc" aria-label="기초 차례">
+      <ul>
+        {FUNDAMENTALS.map((f) => <li><a href={`#${f.id}`}>{f.koreanName}</a></li>)}
+      </ul>
+    </nav>
+
+    {items.map(({ f, video }, i) => (
+      <section class="basic" id={f.id} aria-labelledby={`${f.id}-h`}>
+        <div class="basic-media">
+          <Player video={video} title={f.koreanName} showMarks={false} eager={i === 0} />
+        </div>
+        <div class="basic-body">
+          <h2 id={`${f.id}-h`}>{f.koreanName}</h2>
+          <p class="origin">
+            {f.japaneseName && (<><span lang="ja">{f.japaneseName}</span><span aria-hidden="true">·</span></>)}
+            <span lang="ja-Latn">{f.romaji}</span>
+          </p>
+          <p class="basic-desc">{f.description}</p>
+          <h3>영상 속 동작</h3>
+          <ol class="basic-segments">
+            {f.segments.map((s, n) => (
+              <li>
+                <span class="step-n" aria-hidden="true">{String(n + 1).padStart(2, '0')}</span>
+                <div>
+                  <p class="pair-head">{s.koreanName}<span class="where" lang="ja-Latn"> · {s.romaji}</span></p>
+                  <p>{s.note}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {f.tips && f.tips.length > 0 && (
+            <>
+              <h3>연습할 때 신경 쓸 점</h3>
+              <ul class="lines">{f.tips.map((tip) => <li>{tip}</li>)}</ul>
+            </>
+          )}
+        </div>
+      </section>
+    ))}
+  </main>
+  <script>
+    import '../../scripts/player';
+  </script>
+</Base>
