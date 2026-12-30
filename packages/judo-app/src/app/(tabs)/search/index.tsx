@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DynamicColorIOS, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import type { SearchBarCommands } from 'react-native-screens';
 import * as Haptics from 'expo-haptics';
@@ -11,8 +11,14 @@ import { useScrollToTopOnReselect, useTabContentBottomPadding } from '@/lib/tab-
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
 import { HighlightText } from '@/components/HighlightText';
 import { TechniqueRow } from '@/components/TechniqueRow';
-import { PAGE_MARGIN, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
+import { DARK_COLORS, LIGHT_COLORS, PAGE_MARGIN, SPACE, TAP_MIN, useThemeColors } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
+
+/** 검색 칸 글자·커서 색: iOS는 검색 칸의 밝기를 따라 스스로 바뀌는 동적 색, 그 밖에는 테마 색으로 대신한다 */
+const SEARCH_TEXT_COLOR: ColorValue | undefined =
+  Platform.OS === 'ios' ? DynamicColorIOS({ light: LIGHT_COLORS.ink, dark: DARK_COLORS.ink }) : undefined;
+const SEARCH_HINT_COLOR: ColorValue | undefined =
+  Platform.OS === 'ios' ? DynamicColorIOS({ light: LIGHT_COLORS.t2, dark: DARK_COLORS.t2 }) : undefined;
 
 const SUGGESTED_QUERIES = ['ㅇㄷㄹ', '업어치기', '구즈시', '낙법', '안뒤축'] as const;
 
@@ -302,9 +308,11 @@ export default function SearchScreen() {
             cancelButtonText: '취소',
             autoCapitalize: 'none',
             hideWhenScrolling: false,
-            // 다크 모드에서 검색 칸 글자가 어두운 칸 위에 묻히지 않게 먹색으로 고정한다
-            textColor: colors.ink,
-            tintColor: colors.ink,
+            // 다크 모드로 앱을 처음 열면 네이티브 검색 칸이 정적 색을 늦게 받아 글자가 어두운 칸에 묻혔다.
+            // iOS는 검색 칸 자신의 밝기(trait)를 따르는 동적 색을 줘서 처음부터 밝기에 맞는 먹색을 쓰게 한다.
+            textColor: SEARCH_TEXT_COLOR ?? colors.ink,
+            tintColor: SEARCH_TEXT_COLOR ?? colors.ink,
+            hintTextColor: SEARCH_HINT_COLOR ?? colors.t2,
             onChangeText: (e) => setQuery(e.nativeEvent.text),
             onCancelButtonPress: () => setQuery(''),
           },

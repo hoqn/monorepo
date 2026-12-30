@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PreferencesProvider } from '@/context/PreferencesContext';
 import { MiniPlayerBar } from '@/components/MiniPlayerBar';
-import { DARK_COLORS, LIGHT_COLORS, TAP_MIN } from '@/theme/colors';
+import { DARK_COLORS, LIGHT_COLORS, SPACE, TAP_MIN } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
 
 /**
@@ -17,7 +17,14 @@ import { TYPE } from '@/theme/type';
  * 네이티브 헤더가 필요한 모달은 presentation: 'modal'로, 그래버 시트는 headerShown: false로 띄운다.
  */
 /** 헤더 글자 버튼: 누르는 영역 44pt */
-const HEADER_BTN = { minWidth: TAP_MIN, minHeight: TAP_MIN, alignItems: 'center', justifyContent: 'center' } as const;
+// AX-XXXL에서도 「완료」·「닫기」가 잘리지 않게 좌우 여백을 두고 글자 확대는 1.3배에서 멈춘다.
+const HEADER_BTN = {
+  minWidth: TAP_MIN,
+  minHeight: TAP_MIN,
+  paddingHorizontal: SPACE.xs,
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
 
 export default function RootLayout() {
   const scheme = useColorScheme();
@@ -34,7 +41,13 @@ export default function RootLayout() {
       onPress={() => router.back()}
       style={HEADER_BTN}
     >
-      <Text style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}>완료</Text>
+      <Text
+        style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+      >
+        완료
+      </Text>
     </Pressable>
   );
 
@@ -45,7 +58,13 @@ export default function RootLayout() {
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       style={HEADER_BTN}
     >
-      <Text style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}>닫기</Text>
+      <Text
+        style={{ ...TYPE.body, color: colors.ink, fontWeight: '600' }}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+      >
+        닫기
+      </Text>
     </Pressable>
   );
 

@@ -305,10 +305,15 @@ export function TechniqueDetailView({
   const openInfo = () =>
     router.push({ pathname: '/technique-info', params: { id: technique.id } });
   // 항목 하나가 인용한 출처가 둘 이상일 때: 그 출처만 모은 목록(같은 모달, 푸시 화면 · 플레이어 모달 공통)
-  const openSources = (sourceIds: string[], context: string) =>
+  const openSources = (sourceIds: string[], context: string, counterName?: string) =>
     router.push({
       pathname: '/technique-info',
-      params: { id: technique.id, sourceIds: sourceIds.join(','), context },
+      params: {
+        id: technique.id,
+        ...(counterName ? { counter: counterName } : {}),
+        sourceIds: sourceIds.join(','),
+        context,
+      },
     });
   // 내 메모: 푸시 화면 · 플레이어 모달 어디서든 같은 메모 모달을 띄운다.
   const note = noteForTechnique(technique.id);
@@ -783,6 +788,8 @@ export function TechniqueDetailView({
     /** 이 연결 · 되치기 항목의 출처. 있으면 누름 영역 바깥 형제로 출처 줄을 단다(겹치지 않게) */
     sourceIds?: readonly string[];
     sourceContext?: string;
+    /** 되치기 항목이면 그 이름. 되치기를 따로 실은 PDF 쪽을 연다 */
+    counterName?: string;
   }) => {
     const target = opts.target;
     const sourceRow =
@@ -791,6 +798,7 @@ export function TechniqueDetailView({
           <SourceLinkRow
             sourceIds={opts.sourceIds}
             techniqueId={technique.id}
+            counterName={opts.counterName}
             contextLabel={opts.sourceContext ?? `${technique.ko} · 연결`}
             onOpenMultiple={openSources}
           />
@@ -893,6 +901,7 @@ export function TechniqueDetailView({
                 ),
                 sourceIds: c.sourceIds,
                 sourceContext: `${technique.ko} · 되치기`,
+                counterName: c.name,
               }),
             )}
           </View>

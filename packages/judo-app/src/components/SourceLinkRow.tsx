@@ -10,9 +10,11 @@ import { TYPE } from '@/theme/type';
 interface SourceLinkRowProps {
   sourceIds: readonly string[];
   techniqueId?: string;
+  /** 되치기 줄이면 그 되치기 이름. 되치기를 따로 실은 쪽이 확인돼 있으면 부모 기술 쪽 대신 그 쪽을 연다. */
+  counterName?: string;
   /** 출처 목록 화면 제목. 예: 「밭다리후리기 · 동작」 */
   contextLabel: string;
-  onOpenMultiple?: (sourceIds: string[], contextLabel: string) => void;
+  onOpenMultiple?: (sourceIds: string[], contextLabel: string, counterName?: string) => void;
 }
 
 /**
@@ -21,9 +23,18 @@ interface SourceLinkRowProps {
  * - 출처 2개 이상: 그 항목이 인용한 출처만 모은 `technique-info` 목록을 연다.
  * 링크 이동이라 진동은 없다. 다른 Pressable 안에 넣지 않는다(겹친 누름 영역은 탭이 어긋난다).
  */
-export function SourceLinkRow({ sourceIds, techniqueId, contextLabel, onOpenMultiple }: SourceLinkRowProps) {
+export function SourceLinkRow({
+  sourceIds,
+  techniqueId,
+  counterName,
+  contextLabel,
+  onOpenMultiple,
+}: SourceLinkRowProps) {
   const colors = useThemeColors();
-  const resolved = useMemo(() => resolveSources(sourceIds, { techniqueId }), [sourceIds, techniqueId]);
+  const resolved = useMemo(
+    () => resolveSources(sourceIds, { techniqueId, counterName }),
+    [sourceIds, techniqueId, counterName],
+  );
   if (resolved.length === 0) return null;
 
   const label = formatInlineSourceLabel(resolved);
@@ -37,12 +48,17 @@ export function SourceLinkRow({ sourceIds, techniqueId, contextLabel, onOpenMult
     }
     const ids = resolved.map((r) => r.id);
     if (onOpenMultiple) {
-      onOpenMultiple(ids, contextLabel);
+      onOpenMultiple(ids, contextLabel, counterName);
       return;
     }
     router.push({
       pathname: '/technique-info',
-      params: { ...(techniqueId ? { id: techniqueId } : {}), sourceIds: ids.join(','), context: contextLabel },
+      params: {
+        ...(techniqueId ? { id: techniqueId } : {}),
+        ...(counterName ? { counter: counterName } : {}),
+        sourceIds: ids.join(','),
+        context: contextLabel,
+      },
     });
   };
 

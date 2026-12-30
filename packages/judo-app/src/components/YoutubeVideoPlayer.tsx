@@ -52,6 +52,14 @@ import { EASE_OUT, PRESS, SETTLE } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { DISABLED_OPACITY, LIGHT_COLORS, PAGE_MARGIN, RADIUS, SPACE, useThemeColors } from '@/theme/colors';
 import { TYPE } from '@/theme/type';
+import {
+  LOAD_TIMEOUT_ERROR_CODE,
+  OFFLINE_SCRIPT_ERROR_CODE,
+  PLAYER_LOAD_TIMEOUT_MS,
+  WEBVIEW_ERROR_CODE,
+  offlineBarMessage,
+  shouldAutoCollapseError,
+} from '@/lib/player-offline';
 
 // react-native-webview v14의 generic index.d.ts가 RN 0.88 타입과 충돌해 명시적 컴포넌트 타입으로 사용한다.
 const TypedWebView = WebView as unknown as React.ComponentType<
@@ -127,15 +135,22 @@ function buildEmbedHtml(videoId: string, start: number, mediaBg: string, pollMs:
 </head>
 <body>
   <div id="player"></div>
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    var player = null;
-    var timer = null;
+    // send는 iframe_api 스크립트의 onerror보다 먼저 있어야 한다.
     function send(payload) {
       if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
         window.ReactNativeWebView.postMessage(JSON.stringify(payload));
       }
     }
+    // 오프라인으로 열리면 빈 16:9 칸에서 기다리지 않고 바로 알린다.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      send({ type: 'error', code: ${OFFLINE_SCRIPT_ERROR_CODE} });
+    }
+  </script>
+  <script src="https://www.youtube.com/iframe_api" onerror="send({type:'error',code:${OFFLINE_SCRIPT_ERROR_CODE}})"></script>
+  <script>
+    var player = null;
+    var timer = null;
     function stopPoll() {
       if (timer) {
         clearInterval(timer);
@@ -585,8 +600,11 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         }
 
         if (data.type === 'error') {
-          setErrorCode(data.code ?? -1);
+          const code = typeof data.code === 'number' ? data.code : -1;
+          setErrorCode(code);
           setPlaying(false);
+          // 연결 오류는 죽은 16:9 칸을 오프라인 줄로 바로 접어 01/02/03 단계를 첫 화면에 보인다.
+          if (shouldAutoCollapseError(code)) setCollapsedError(true);
         }
       },
       [acceptReportedTime, repeatRange, runCmd, seekAndPlayPending, skipAt, videoPrefs.introSkip],
@@ -638,8 +656,27 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
     }, [updateVideoPrefs, videoPrefs.muted]);
 
     const handleRetry = useCallback(() => {
+      setErrorCode(null);
+      setCollapsedError(false);
       setRetryNonce((prev) => prev + 1);
     }, []);
+
+    const handleWebViewError = useCallback(() => {
+      setErrorCode(WEBVIEW_ERROR_CODE);
+      setPlaying(false);
+      setCollapsedError(true);
+    }, []);
+
+    // 느린 연결: 화면이 보이고 앱이 앞에 있을 때만 준비를 기다린다(뒤에 깔린 화면은 잘못 접지 않는다).
+    useEffect(() => {
+      if (!canPlay || ready || errorCode !== null) return;
+      const timer = setTimeout(() => {
+        setErrorCode(LOAD_TIMEOUT_ERROR_CODE);
+        setPlaying(false);
+        setCollapsedError(true);
+      }, PLAYER_LOAD_TIMEOUT_MS);
+      return () => clearTimeout(timer);
+    }, [canPlay, ready, errorCode, videoId, retryNonce]);
 
     const handleSeekbarAccessibilityAction = useCallback(
       (event: AccessibilityActionEvent) => {
@@ -841,7 +878,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               numberOfLines={1}
               maxFontSizeMultiplier={1.2}
             >
-              오프라인 · 단계로 먼저 살펴보세요
+              {offlineBarMessage(errorCode)}
             </Text>
             <ScalePressable
               scaleTo={0.96}
@@ -889,7 +926,7 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
                   bounces={false}
                   allowsFullscreenVideo={false}
                   onMessage={handleMessage}
-                  onError={() => setErrorCode(-2)}
+                  onError={handleWebViewError}
                 />
               </>
             ) : (
@@ -972,6 +1009,8 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
         </View>
         )}
 
+        {!(errorCode !== null && collapsedError) && (
+          <>
         {/* 영상 밖 상태 줄 (장면 이름 · 라벨). 영상 위에는 아무것도 얹지 않는다 */}
         {(activeScene || badgeLabel) && (
           <View style={styles.statusRow}>
@@ -1235,6 +1274,8 @@ export const YoutubeVideoPlayer = forwardRef<YoutubeVideoPlayerHandle, YoutubeVi
               );
             })}
           </ScrollView>
+        )}
+          </>
         )}
       </View>
     );

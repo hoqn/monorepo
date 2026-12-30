@@ -19,7 +19,13 @@ import { TYPE } from '@/theme/type';
  *   아래 조용한 줄로 전체로 넘어갈 수 있다.
  */
 export default function TechniqueInfoScreen() {
-  const { id, sourceIds, context } = useLocalSearchParams<{ id?: string; sourceIds?: string; context?: string }>();
+  const { id, sourceIds, context, counter } = useLocalSearchParams<{
+    id?: string;
+    sourceIds?: string;
+    context?: string;
+    /** 되치기 줄에서 열었으면 그 되치기 이름(되치기를 따로 실은 쪽을 쓴다) */
+    counter?: string;
+  }>();
   const colors = useThemeColors();
   const [showAll, setShowAll] = useState(false);
   const technique = id ? byId(id) : undefined;
@@ -28,8 +34,8 @@ export default function TechniqueInfoScreen() {
 
   const focused = useMemo<ResolvedSource[]>(() => {
     const ids = (sourceIds ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    return ids.length > 0 ? resolveSources(ids, { techniqueId: id }) : [];
-  }, [sourceIds, id]);
+    return ids.length > 0 ? resolveSources(ids, { techniqueId: id, counterName: counter }) : [];
+  }, [sourceIds, id, counter]);
 
   const sources = useMemo<ResolvedSource[]>(() => {
     const ids = [

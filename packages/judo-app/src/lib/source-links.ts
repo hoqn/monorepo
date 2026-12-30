@@ -241,6 +241,49 @@ const BY_SOURCE: Readonly<Record<string, Readonly<Record<string, PdfPageRef>>>> 
   },
 };
 
+/**
+ * 되치기 하나하나를 따로 실은 출처: 출처 → 되치기 이름 → 쪽.
+ * 강도관 정의 문서는 되치기를 걸리는 기술(부모)과 다른 쪽에 싣는다. 예: 밭다리후리기는 3쪽, 밭다리되치기(大外返)는 4쪽.
+ * 이름은 가이드의 되치기 이름에서 괄호 앞 한국어 부분이다(`counterKey`). PDF 글을 뽑아 표제어를 확인한 것만 적는다.
+ */
+const BY_COUNTER: Readonly<Record<string, Readonly<Record<string, PdfPageRef>>>> = {
+  'kodokan-definitions': {
+    // 2쪽: 「内股すかし Uchi-mata-sukashi」 「小内返 Ko-uchi-gaeshi」
+    '허벅다리걸기 피해 던지기': p(2, '2쪽'),
+    '안뒤축되치기': p(2, '2쪽'),
+    // 3쪽: 「燕返 Tsubame-gaeshi」
+    '제비되치기': p(3, '3쪽'),
+    // 4쪽: 「大外返 O-soto-gaeshi」 「大内返 O-uchi-gaeshi」 「跳腰返 Hane-goshi-gaeshi」 「払腰返 Harai-goshi-gaeshi」 「内股返 Uchi-mata-gaeshi」
+    '밭다리되치기': p(4, '4쪽'),
+    '안다리되치기': p(4, '4쪽'),
+    '허리튀기되치기': p(4, '4쪽'),
+    '허리후리기되치기': p(4, '4쪽'),
+    '허벅다리되치기': p(4, '4쪽'),
+  },
+};
+
+/** 가이드 되치기 이름 → 표 열쇠. 「밭다리되치기 (大外返, 오소토가에시)」 → 「밭다리되치기」 */
+export function counterKey(counterName: string): string {
+  const cut = counterName.indexOf('(');
+  return (cut >= 0 ? counterName.slice(0, cut) : counterName).trim();
+}
+
+/** 되치기 → 출처 → 쪽 (확인한 것만) */
+export const COUNTER_SOURCE_PDF_PAGE: Readonly<Record<string, Readonly<Record<string, PdfPageRef>>>> = (() => {
+  const out: Record<string, Record<string, PdfPageRef>> = {};
+  for (const [sourceId, byCounter] of Object.entries(BY_COUNTER)) {
+    for (const [name, ref] of Object.entries(byCounter)) {
+      (out[name] ??= {})[sourceId] = ref;
+    }
+  }
+  return out;
+})();
+
+/** 되치기 이름과 출처로 확인한 쪽을 찾는다. 없으면 undefined(부모 기술 쪽으로 대신하지 않는다). */
+export function counterSourcePage(counterName: string, sourceId: string): PdfPageRef | undefined {
+  return COUNTER_SOURCE_PDF_PAGE[counterKey(counterName)]?.[sourceId];
+}
+
 export const TECHNIQUE_SOURCE_PDF_PAGE: Readonly<Record<string, Readonly<Record<string, PdfPageRef>>>> = (() => {
   const out: Record<string, Record<string, PdfPageRef>> = {};
   for (const [sourceId, byTech] of Object.entries(BY_SOURCE)) {
@@ -298,20 +341,23 @@ export interface ResolvedSource {
 /**
  * 출처 ID 목록을 화면에서 열 수 있는 출처로 바꾼다. 기술 가이드 · 방어 가이드 출처를 함께 찾는다.
  * 중복은 처음 것만 두고, 사범님 지도(instructor)와 없는 ID는 뺀다.
- * 쪽은 (기술, 출처) 표가 있으면 그것을, 없으면 출처 표를 쓴다. PDF 주소일 때만 쪽을 단다.
+ * 쪽은 (되치기, 출처) 표 → (기술, 출처) 표 → 출처 표 순으로 찾는다. PDF 주소일 때만 쪽을 단다.
  */
 export function resolveSources(
   sourceIds: readonly string[],
-  options?: { techniqueId?: string },
+  options?: { techniqueId?: string; counterName?: string },
 ): ResolvedSource[] {
   const techniqueId = options?.techniqueId;
+  const counterName = options?.counterName;
   const out: ResolvedSource[] = [];
   for (const id of new Set(sourceIds)) {
     const source = defenseSources([id])[0];
     if (!source || source.kind === 'instructor') continue;
     const isPdf = source.url.toLowerCase().includes('.pdf');
     const ref = isPdf
-      ? ((techniqueId ? TECHNIQUE_SOURCE_PDF_PAGE[techniqueId]?.[id] : undefined) ?? SOURCE_PDF_PAGE[id])
+      ? ((counterName ? counterSourcePage(counterName, id) : undefined) ??
+        (techniqueId ? TECHNIQUE_SOURCE_PDF_PAGE[techniqueId]?.[id] : undefined) ??
+        SOURCE_PDF_PAGE[id])
       : undefined;
     out.push({
       id,

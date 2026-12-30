@@ -3,8 +3,11 @@ import { DEFENSE_FILE, defenseFor } from '../data/defense-guides';
 import { GUIDE_FILE, guideFor } from '../data/technique-guides';
 import { byId } from '../data/techniques';
 import {
+  COUNTER_SOURCE_PDF_PAGE,
   SOURCE_PDF_PAGE,
   TECHNIQUE_SOURCE_PDF_PAGE,
+  counterKey,
+  counterSourcePage,
   formatInlineSourceLabel,
   normalizeSourceUrl,
   resolveSources,
@@ -63,6 +66,85 @@ describe('PDF page tables', () => {
         expect(cited.has(sourceId), `${techniqueId} does not cite ${sourceId}`).toBe(true);
       }
     }
+  });
+});
+
+describe('counter-level PDF pages', () => {
+  const allCounters = GUIDE_FILE.guides.flatMap((g) =>
+    g.counters.map((c) => ({ techniqueId: g.techniqueId, counter: c })),
+  );
+
+  it('maps only valid integer pages >= 1 with labels, for PDF sources and real counters', () => {
+    expect(Object.keys(COUNTER_SOURCE_PDF_PAGE).length).toBeGreaterThan(0);
+    const keys = new Set(allCounters.map(({ counter }) => counterKey(counter.name)));
+    for (const [name, bySource] of Object.entries(COUNTER_SOURCE_PDF_PAGE)) {
+      expect(keys.has(name), `${name} is not a guide counter`).toBe(true);
+      for (const [sourceId, ref] of Object.entries(bySource)) {
+        const where = `${name} / ${sourceId}`;
+        expect(urlOf(sourceId)?.toLowerCase(), where).toContain('.pdf');
+        expectValidRef(ref, where);
+        expect(ref.label, where).toBe(`${ref.pdfPage}쪽`);
+      }
+    }
+  });
+
+  it('has a verified page for every counter that cites kodokan-definitions, and only for cited sources', () => {
+    const citing = allCounters.filter(({ counter }) => counter.sourceIds.includes('kodokan-definitions'));
+    expect(citing.length).toBe(8);
+    for (const { techniqueId, counter } of citing) {
+      expect(counterSourcePage(counter.name, 'kodokan-definitions'), `${techniqueId} / ${counter.name}`).toBeDefined();
+    }
+    for (const [name, bySource] of Object.entries(COUNTER_SOURCE_PDF_PAGE)) {
+      for (const sourceId of Object.keys(bySource)) {
+        const cites = allCounters.some(
+          ({ counter }) => counterKey(counter.name) === name && counter.sourceIds.includes(sourceId),
+        );
+        expect(cites, `${name} does not cite ${sourceId}`).toBe(true);
+      }
+    }
+  });
+
+  it('extracts the Korean head word as the key', () => {
+    expect(counterKey('밭다리되치기 (大外返, 오소토가에시)')).toBe('밭다리되치기');
+    expect(counterKey('허벅다리걸기 피해 던지기 (内股すかし, 우치마타스카시)')).toBe('허벅다리걸기 피해 던지기');
+    expect(counterKey('  이름만  ')).toBe('이름만');
+  });
+
+  it('resolves the counter page instead of the parent technique page', () => {
+    const name = guideFor('o-soto-gari')!.counters.find((c) => c.name.startsWith('밭다리되치기'))!.name;
+    const parent = resolveSources(['kodokan-definitions'], { techniqueId: 'o-soto-gari' })[0];
+    expect(parent.pdfPage).toBe(3);
+    const counter = resolveSources(['kodokan-definitions'], { techniqueId: 'o-soto-gari', counterName: name })[0];
+    expect(counter.pdfPage).toBe(4);
+    expect(counter.pageLabel).toBe('4쪽');
+    expect(counter.url.endsWith('#page=4')).toBe(true);
+    expect(formatInlineSourceLabel([counter])).toBe('출처 · 강도관 · 4쪽');
+  });
+
+  it('matches the pages read from the Kodokan PDF', () => {
+    const expected: Array<[string, string, number]> = [
+      ['o-soto-gari', '밭다리되치기', 4],
+      ['o-uchi-gari', '안다리되치기', 4],
+      ['de-ashi-harai', '제비되치기', 3],
+      ['ko-uchi-gari', '안뒤축되치기', 2],
+      ['harai-goshi', '허리후리기되치기', 4],
+      ['uchi-mata', '허벅다리되치기', 4],
+      ['uchi-mata', '허벅다리걸기 피해 던지기', 2],
+      ['hane-goshi', '허리튀기되치기', 4],
+    ];
+    for (const [tid, head, page] of expected) {
+      const c = guideFor(tid)!.counters.find((x) => counterKey(x.name) === head);
+      expect(c, `${tid} / ${head}`).toBeDefined();
+      const r = resolveSources(c!.sourceIds, { techniqueId: tid, counterName: c!.name }).find(
+        (x) => x.id === 'kodokan-definitions',
+      );
+      expect(r?.pdfPage, `${tid} / ${head}`).toBe(page);
+    }
+  });
+
+  it('falls back to the technique page when the counter has no entry for that source', () => {
+    const r = resolveSources(['kodokan-definitions'], { techniqueId: 'o-soto-gari', counterName: '없는 되치기' })[0];
+    expect(r.pdfPage).toBe(3);
   });
 });
 
