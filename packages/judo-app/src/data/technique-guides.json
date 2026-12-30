@@ -1,8 +1,8 @@
 {
   "meta": {
     "version": 1,
-    "round": "정식본 1판 (입문 핵심 14개 + 2차 2개) + 3판 (입문 4개: 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기) + 4판 (헷갈리는 기술 묶음 4개: 한팔업어치기·업어떨어뜨리기·밭다리걸기·고쳐곁누르기) + 5판 (도장에서 자주 배우는 메치기 4개: 모두걸기·발뒤축후리기·허리튀기·허리돌리기) + 6판 (도장에서 자주 배우는 굳히기 4개: 어깨누르기·세로누르기·죽지걸어조르기·팔얽어비틀기) + 7판 (강도관 오교 순서로 앞선 메치기 4개: 옆으로떨어뜨리기·어깨로메치기·안오금띄기·오금대떨어뜨리기) + 8판 (빠진 기술 13개: 발뒤축걸기·소매들어허리채기·띄어치기·누우면서던지기·삼각조르기·다리얽어비틀기·팔꺾기 7개, 연결 1쌍 추가)",
-    "accessed": "2026-12-06 ~ 2026-12-29",
+    "round": "정식본 1판 (입문 핵심 14개 + 2차 2개) + 3판 (입문 4개: 배대뒤치기·십자조르기·맨손조르기·팔가로누워꺾기) + 4판 (헷갈리는 기술 묶음 4개: 한팔업어치기·업어떨어뜨리기·밭다리걸기·고쳐곁누르기) + 5판 (도장에서 자주 배우는 메치기 4개: 모두걸기·발뒤축후리기·허리튀기·허리돌리기) + 6판 (도장에서 자주 배우는 굳히기 4개: 어깨누르기·세로누르기·죽지걸어조르기·팔얽어비틀기) + 7판 (강도관 오교 순서로 앞선 메치기 4개: 옆으로떨어뜨리기·어깨로메치기·안오금띄기·오금대떨어뜨리기) + 8판 (빠진 기술 13개: 발뒤축걸기·소매들어허리채기·띄어치기·누우면서던지기·삼각조르기·다리얽어비틀기·팔꺾기 7개, 연결 1쌍 추가) + 9판 (연결 31쌍 추가: 문부과학성 「柔道指導の手引」 제4장 기술의 연결변화 4개 문서·고교 학습지도요령 해설·영국유도협회 급 심사 기준 2025, 새로 이어진 기술 14개)",
+    "accessed": "2026-12-06 ~ 2026-12-30",
     "conventions": [
       "모든 설명은 오른쪽 맞잡기(右組) 기준이다. 왼쪽 맞잡기는 좌우를 바꾼다.",
       "용어는 무너뜨리기·짓기·걸기로 통일한다. 기술마다 처음 한 번만 (구즈시)·(쓰쿠리)·(가케)를 붙인다.",
@@ -681,6 +681,54 @@
       "url": "https://www.britishjudo.org.uk/wp-content/uploads/2026/06/BJA-Amendments-to-IJF-Contest-Rules-2026-June-03_Final.pdf",
       "accessed": "2026-12-29",
       "kind": "document"
+    },
+    {
+      "id": "mext-tebiki-ch4-45",
+      "kind": "document",
+      "title": "学校体育実技指導資料 第2集 柔道指導の手引(二訂版) 第4章 3 技の連絡変化 (1) 投げ技から投げ技への連絡変化 ア 自分の技から自分の技への連絡 (110쪽)",
+      "publisher": "文部科学省 (일본 문부과학성)",
+      "url": "https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-45.pdf",
+      "accessed": "2026-12-30"
+    },
+    {
+      "id": "mext-tebiki-ch4-46",
+      "kind": "document",
+      "title": "学校体育実技指導資料 第2集 柔道指導の手引(二訂版) 第4章 3 技の連絡変化 (1) ア (ｳ) 右攻めから左攻めへ・ウ 指導上の留意点 (111쪽)",
+      "publisher": "文部科学省 (일본 문부과학성)",
+      "url": "https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-46.pdf",
+      "accessed": "2026-12-30"
+    },
+    {
+      "id": "mext-tebiki-ch4-47",
+      "kind": "document",
+      "title": "学校体育実技指導資料 第2集 柔道指導の手引(二訂版) 第4章 3 技の連絡変化 (2) 投げ技から固め技への連絡変化 (112쪽)",
+      "publisher": "文部科学省 (일본 문부과학성)",
+      "url": "https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-47.pdf",
+      "accessed": "2026-12-30"
+    },
+    {
+      "id": "mext-tebiki-ch4-48",
+      "kind": "document",
+      "title": "学校体育実技指導資料 第2集 柔道指導の手引(二訂版) 第4章 3 技の連絡変化 (3) 固め技から固め技への連絡変化 (113~114쪽)",
+      "publisher": "文部科学省 (일본 문부과학성)",
+      "url": "https://www.mext.go.jp/a_menu/sports/jyujitsu/07121717/001/004-48.pdf",
+      "accessed": "2026-12-30"
+    },
+    {
+      "id": "mext-hs-commentary",
+      "kind": "document",
+      "title": "高等学校学習指導要領(平成30年告示)解説 保健体育編 体育編 (令和6年12月一部改訂)",
+      "publisher": "文部科学省 (일본 문부과학성)",
+      "url": "https://www.mext.go.jp/content/20250328-mxt_kyoiku01-100002620_01.pdf",
+      "accessed": "2026-12-30"
+    },
+    {
+      "id": "bja-kyu-syllabus-2025",
+      "kind": "document",
+      "title": "Kyu Grade Promotion Syllabus (Revised edition January 2025)",
+      "publisher": "British Judo Association",
+      "url": "https://britishjudo.org.uk/wp-content/uploads/2025/02/Kyu-Syllabus-January-2025.pdf",
+      "accessed": "2026-12-30"
     }
   ],
   "guides": [
@@ -802,6 +850,42 @@
             "mext-cos-commentary",
             "mext-tebiki-ch3"
           ]
+        },
+        {
+          "toTechniqueId": "hiza-guruma",
+          "direction": "from",
+          "name": "무릎대돌리기 → 밭다리후리기",
+          "how": "무릎대돌리기로 앞을 공격한 뒤 뒤쪽으로 밭다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "harai-goshi",
+          "direction": "to",
+          "name": "밭다리후리기 → 허리후리기 (뒤에서 앞으로)",
+          "how": "밭다리후리기로 뒤를 공격한 뒤, 앞쪽 공격으로 바꿔 허리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "ude-hishigi-juji-gatame",
+          "direction": "to",
+          "name": "밭다리후리기 → 팔가로누워꺾기 (메치기에서 꺾기로)",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요. 연결은 개별 기술을 익힌 뒤에 해요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "ko-uchi-gari",
+          "direction": "from",
+          "name": "안뒤축후리기 → 밭다리후리기",
+          "how": "안뒤축후리기를 걸고 이어서 밭다리후리기로 연결해요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
         }
       ],
       "counters": [
@@ -903,7 +987,6 @@
       "gaps": [
         "되치기(밭다리되치기, 떠메치기)를 피하는 법: 기술 정의만 확인됨",
         "깃·소매 그립 위치, 맞잡기 싸움에서 들어가는 구체적 순간: 출처 없음",
-        "이 기술이 막혔을 때 다른 방향으로 이어 가는 연결: 출처 없음",
         "입문자 흔한 실수 연구(Prieto 외 2013)는 초록만 확인",
         "대한유도회 공식 교본과의 대조: 온라인에서 찾지 못함"
       ],
@@ -1014,6 +1097,35 @@
             "mext-cos-commentary",
             "mext-tebiki-ch3"
           ]
+        },
+        {
+          "toTechniqueId": "tai-otoshi",
+          "direction": "to",
+          "name": "업어치기 → 빗당겨치기 (같은 방향)",
+          "how": "업어치기를 상대가 버티면, 무너진 자세를 타고 같은 앞쪽으로 빗당겨치기를 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-tebiki-ch4-46"
+          ]
+        },
+        {
+          "toTechniqueId": "o-uchi-gari",
+          "direction": "to",
+          "name": "업어치기 → 안다리후리기 (앞에서 뒤로)",
+          "how": "업어치기로 앞을 공격한 뒤, 뒤쪽 공격으로 바꿔 안다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "ko-uchi-gari",
+          "direction": "from",
+          "name": "안뒤축후리기 → 업어치기",
+          "how": "안뒤축후리기로 뒤를 공격한 뒤 앞쪽으로 업어치기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "bja-kyu-syllabus-2025"
+          ]
         }
       ],
       "counters": [],
@@ -1092,7 +1204,6 @@
         "서서 거는 순간 당하는 되치기와 그 대비법: 업어치기에 특정한 공신력 있는 출처 없음",
         "업어치기 실패 후 굳히기 반격: 영국유도협회 자료는 한팔업어치기(ippon-seoi-nage)에 대한 것이라 이번 정식본에서 뺐다",
         "한팔업어치기 ↔ 안뒤축후리기·안뒤축감아치기 연결(영국유도협회): 한팔업어치기 자료라 이번 정식본에서 뺐다. ippon-seoi-nage 가이드를 만들 때 쓸 수 있다",
-        "업어치기가 막혔을 때 이어 가는 연결: 출처 없음",
         "그립 싸움의 실전 상황: 출처 없음",
         "집에서 띠를 묶을 고정물의 안전 기준: 출처 없음"
       ],
@@ -1218,6 +1329,54 @@
           "sourceIds": [
             "mext-tebiki-ch3"
           ]
+        },
+        {
+          "toTechniqueId": "ko-uchi-gari",
+          "direction": "to",
+          "name": "안다리후리기 → 안뒤축후리기 (같은 방향)",
+          "how": "안다리후리기를 상대가 버티면, 무너진 자세를 타고 같은 뒤쪽으로 안뒤축후리기를 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-tebiki-ch4-46",
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "seoi-nage",
+          "direction": "from",
+          "name": "업어치기 → 안다리후리기",
+          "how": "업어치기로 앞을 공격한 뒤 뒤쪽으로 안다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "uchi-mata",
+          "direction": "from",
+          "name": "허벅다리걸기 → 안다리후리기",
+          "how": "허벅다리걸기로 앞을 공격한 뒤 다른 방향인 뒤로 안다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "uchi-mata",
+          "direction": "to",
+          "name": "안다리후리기 → 허벅다리걸기 (뒤에서 앞으로)",
+          "how": "안다리후리기로 뒤를 공격한 뒤, 앞쪽 공격으로 바꿔 허벅다리걸기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "tate-shiho-gatame",
+          "direction": "to",
+          "name": "안다리후리기 → 세로누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 세로누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
         }
       ],
       "counters": [
@@ -1340,7 +1499,26 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "o-soto-gari",
+          "direction": "to",
+          "name": "무릎대돌리기 → 밭다리후리기 (앞에서 뒤로)",
+          "how": "무릎대돌리기로 앞을 공격한 뒤, 뒤쪽 공격으로 바꿔 밭다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "de-ashi-harai",
+          "direction": "to",
+          "name": "무릎대돌리기 → 나오는발차기 (오른쪽 공격에서 왼쪽 공격으로)",
+          "how": "무릎대돌리기로 한쪽을 공격한 뒤, 반대쪽 공격으로 바꿔 나오는발차기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-46"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [
         {
@@ -1378,7 +1556,7 @@
       ],
       "gaps": [
         "대련에서 거는 구체적 순간(오른쪽 앞 무너뜨리기 외): 출처 없음",
-        "연결·되치기: 출처 없음",
+        "되치기: 출처 없음",
         "집에서 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
@@ -1564,7 +1742,17 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "hiza-guruma",
+          "direction": "from",
+          "name": "무릎대돌리기 → 나오는발차기",
+          "how": "무릎대돌리기로 한쪽을 공격한 뒤 반대쪽으로 나오는발차기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-46"
+          ]
+        }
+      ],
       "counters": [
         {
           "byTechniqueId": null,
@@ -1587,7 +1775,7 @@
       "gaps": [
         "손의 작용·쓰는 발의 부위(cue): 출처에 없음",
         "짓기(쓰쿠리) 단계 설명: 출처에 없음",
-        "흔한 실수·연결·혼자 하는 연습: 출처 없음",
+        "흔한 실수·혼자 하는 연습: 출처 없음",
         "제비되치기 대비법: 정의만 확인"
       ],
       "status": "조사됨"
@@ -1666,7 +1854,17 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "kesa-gatame",
+          "direction": "to",
+          "name": "허리껴치기 → 곁누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [
         {
@@ -1697,7 +1895,7 @@
       ],
       "gaps": [
         "대련에서 거는 구체적 순간: 출처 없음",
-        "연결·되치기: 출처 없음",
+        "되치기: 출처 없음",
         "집에서 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
@@ -1764,7 +1962,17 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "kuzure-kesa-gatame",
+          "direction": "to",
+          "name": "허리띄기 → 고쳐곁누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 고쳐곁누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -1777,7 +1985,7 @@
       ],
       "gaps": [
         "학교 교본·안전 자료에 이 기술 항목이 없어 안전 항목은 모든 메치기에 대한 일반 원칙만 넣음",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -1879,6 +2087,43 @@
             "mext-tebiki-ch3",
             "bja-technical-frameworks"
           ]
+        },
+        {
+          "toTechniqueId": "seoi-nage",
+          "direction": "from",
+          "name": "업어치기 → 빗당겨치기",
+          "how": "업어치기를 상대가 버티면 같은 앞쪽으로 빗당겨치기를 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-tebiki-ch4-46"
+          ]
+        },
+        {
+          "toTechniqueId": "uchi-mata",
+          "direction": "from",
+          "name": "허벅다리걸기 → 빗당겨치기",
+          "how": "허벅다리걸기를 상대가 버티면 같은 앞쪽으로 빗당겨치기를 이어요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "ude-hishigi-juji-gatame",
+          "direction": "to",
+          "name": "빗당겨치기 → 팔가로누워꺾기 (메치기에서 꺾기로)",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요. 연결은 개별 기술을 익힌 뒤에 해요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "yoko-shiho-gatame",
+          "direction": "to",
+          "name": "빗당겨치기 → 가로누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 가로누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
         }
       ],
       "counters": [
@@ -1933,7 +2178,6 @@
       ],
       "gaps": [
         "발뒤축후리기·걸기 되치기 대비법: 출처가 '가르치라'고만 함",
-        "이 기술에서 다음 기술로 가는 연결: 출처 없음",
         "집에서 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
@@ -2023,6 +2267,46 @@
           "sourceIds": [
             "mext-tebiki-ch3"
           ]
+        },
+        {
+          "toTechniqueId": "o-uchi-gari",
+          "direction": "from",
+          "name": "안다리후리기 → 안뒤축후리기",
+          "how": "안다리후리기를 상대가 버티면 같은 뒤쪽으로 안뒤축후리기를 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-tebiki-ch4-46",
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "seoi-nage",
+          "direction": "to",
+          "name": "안뒤축후리기 → 업어치기 (뒤에서 앞으로)",
+          "how": "안뒤축후리기로 뒤를 공격한 뒤, 앞쪽 공격으로 바꿔 업어치기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "o-soto-gari",
+          "direction": "to",
+          "name": "안뒤축후리기 → 밭다리후리기 (연결 공격)",
+          "how": "안뒤축후리기를 걸고, 이어서 밭다리후리기로 연결해요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "ippon-seoi-nage",
+          "direction": "from",
+          "name": "한팔업어치기 → 안뒤축후리기",
+          "how": "한팔업어치기로 앞을 공격한 뒤 뒤쪽으로 안뒤축후리기를 이어요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025",
+            "bja-technical-frameworks"
+          ]
         }
       ],
       "counters": [
@@ -2061,7 +2345,6 @@
       ],
       "gaps": [
         "안뒤축되치기 대비법: 받는 쪽 기준 설명만 있음",
-        "이 기술에서 다른 메치기로 가는 연결: 출처 없음(영국유도협회 자료는 한팔업어치기와의 연결이라 쓰지 않음)",
         "집에서 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
@@ -2136,6 +2419,24 @@
           "how": "허리채기를 상대가 막으면 다른 방향인 뒤로 안다리후리기를 걸어요.",
           "sourceIds": [
             "mext-cos-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "harai-goshi",
+          "direction": "to",
+          "name": "허리채기 → 허리후리기 (같은 방향)",
+          "how": "허리채기를 상대가 버티면 같은 앞쪽으로 허리후리기를 이어요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "kami-shiho-gatame",
+          "direction": "to",
+          "name": "허리채기 → 위누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 위누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
           ]
         }
       ],
@@ -2255,6 +2556,52 @@
           "how": "상대 움직임에 맞춰 곁누르기에서 가로누르기로 옮겨 눌러요.",
           "sourceIds": [
             "mext-cos-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "uchi-mata",
+          "direction": "from",
+          "name": "허벅다리걸기 → 곁누르기",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "o-goshi",
+          "direction": "from",
+          "name": "허리껴치기 → 곁누르기",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "kata-gatame",
+          "direction": "to",
+          "name": "곁누르기 → 어깨누르기 (누르기에서 누르기로)",
+          "how": "상대 움직임에 맞춰 곁누르기에서 어깨누르기로 옮겨 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48",
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "okuri-eri-jime",
+          "direction": "to",
+          "name": "곁누르기 → 죽지걸어조르기 (누르기에서 조르기로)",
+          "how": "곁누르기로 누른 자세에서 죽지걸어조르기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        },
+        {
+          "toTechniqueId": "o-soto-otoshi",
+          "direction": "from",
+          "name": "밭다리걸기 → 곁누르기",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
           ]
         }
       ],
@@ -2403,6 +2750,43 @@
           "sourceIds": [
             "mext-tebiki-ch3"
           ]
+        },
+        {
+          "toTechniqueId": "okuri-ashi-harai",
+          "direction": "from",
+          "name": "모두걸기 → 가로누르기",
+          "how": "던진 뒤 곧바로 가로누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "tate-shiho-gatame",
+          "direction": "to",
+          "name": "가로누르기 → 세로누르기 (누르기에서 누르기로)",
+          "how": "상대 움직임에 맞춰 가로누르기에서 세로누르기로 옮겨 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48",
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "ude-garami",
+          "direction": "to",
+          "name": "가로누르기 → 팔얽어비틀기 (누르기에서 꺾기로)",
+          "how": "가로누르기로 누른 자세에서 팔얽어비틀기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        },
+        {
+          "toTechniqueId": "tai-otoshi",
+          "direction": "from",
+          "name": "빗당겨치기 → 가로누르기",
+          "how": "던진 뒤 곧바로 가로누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
         }
       ],
       "counters": [
@@ -2503,6 +2887,24 @@
           "how": "상대 움직임에 맞춰 가로누르기에서 옮겨 눌러요.",
           "sourceIds": [
             "mext-cos-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "tsurikomi-goshi",
+          "direction": "from",
+          "name": "허리채기 → 위누르기",
+          "how": "던진 뒤 곧바로 위누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "ippon-seoi-nage",
+          "direction": "from",
+          "name": "한팔업어치기 → 위누르기",
+          "how": "던진 뒤 곧바로 위누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
           ]
         }
       ],
@@ -2619,7 +3021,26 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "o-soto-gari",
+          "direction": "from",
+          "name": "밭다리후리기 → 허리후리기",
+          "how": "밭다리후리기로 뒤를 공격한 뒤 앞쪽으로 허리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "tsurikomi-goshi",
+          "direction": "from",
+          "name": "허리채기 → 허리후리기",
+          "how": "허리채기를 상대가 버티면 같은 앞쪽으로 허리후리기를 이어요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
+        }
+      ],
       "counters": [
         {
           "byTechniqueId": null,
@@ -2649,7 +3070,6 @@
       ],
       "gaps": [
         "되치기 대비법: 정의만 확인",
-        "연결(이 기술로·이 기술에서): 출처 없음",
         "그립과 맞잡기 싸움에서 들어가는 순간: 출처 없음",
         "혼자 하는 연습: 출처 없음"
       ],
@@ -2735,6 +3155,43 @@
           "sourceIds": [
             "kodokan-kata-guruma"
           ]
+        },
+        {
+          "toTechniqueId": "o-uchi-gari",
+          "direction": "to",
+          "name": "허벅다리걸기 → 안다리후리기 (앞에서 뒤로)",
+          "how": "허벅다리걸기로 앞을 공격한 뒤, 다른 방향인 뒤로 안다리후리기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45",
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "o-uchi-gari",
+          "direction": "from",
+          "name": "안다리후리기 → 허벅다리걸기",
+          "how": "안다리후리기로 뒤를 공격한 뒤 앞쪽으로 허벅다리걸기를 걸어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-45"
+          ]
+        },
+        {
+          "toTechniqueId": "tai-otoshi",
+          "direction": "to",
+          "name": "허벅다리걸기 → 빗당겨치기 (같은 방향)",
+          "how": "허벅다리걸기를 상대가 버티면 같은 앞쪽으로 빗당겨치기를 이어요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "kesa-gatame",
+          "direction": "to",
+          "name": "허벅다리걸기 → 곁누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "mext-hs-commentary"
+          ]
         }
       ],
       "counters": [
@@ -2776,7 +3233,7 @@
       "gaps": [
         "되치기(허벅다리되치기·피해 던지기) 대비법: 받는 쪽 기준 설명만 있음",
         "짓기(쓰쿠리) 단계(발 놓는 법): 출처에 없음",
-        "연결·그립: 출처 없음",
+        "그립: 출처 없음",
         "혼자 하는 연습: 출처 없음",
         "국내 연구(이영철 외 2008)는 초록만 확인"
       ],
@@ -3043,7 +3500,44 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "ippon-seoi-nage",
+          "direction": "from",
+          "name": "한팔업어치기 → 팔가로누워꺾기",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "o-soto-gari",
+          "direction": "from",
+          "name": "밭다리후리기 → 팔가로누워꺾기",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "tai-otoshi",
+          "direction": "from",
+          "name": "빗당겨치기 → 팔가로누워꺾기",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "okuri-eri-jime",
+          "direction": "from",
+          "name": "죽지걸어조르기 → 팔가로누워꺾기",
+          "how": "죽지걸어조르기에서 팔가로누워꺾기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3056,7 +3550,7 @@
       "gaps": [
         "들어가는 자세(누르기에서·아래에서): 출처 없음",
         "강도관 기술 해설 페이지 없음(이름·정의만)",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -3124,7 +3618,36 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "ude-hishigi-juji-gatame",
+          "direction": "to",
+          "name": "한팔업어치기 → 팔가로누워꺾기 (메치기에서 꺾기로)",
+          "how": "던진 뒤 곧바로 팔가로누워꺾기로 이어요. 연결은 개별 기술을 익힌 뒤에 해요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        },
+        {
+          "toTechniqueId": "kami-shiho-gatame",
+          "direction": "to",
+          "name": "한팔업어치기 → 위누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 위누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "ko-uchi-gari",
+          "direction": "to",
+          "name": "한팔업어치기 → 안뒤축후리기 (앞에서 뒤로)",
+          "how": "한팔업어치기로 앞을 공격한 뒤, 뒤쪽으로 안뒤축후리기를 이어요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025",
+            "bja-technical-frameworks"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3221,7 +3744,8 @@
       ],
       "gaps": [
         "연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
-        "받는 쪽 낙법 단계: 출처 없음. 낮은 업어치기를 받는 위험만 확인"
+        "받는 쪽 낙법 단계: 출처 없음. 낮은 업어치기를 받는 위험만 확인",
+        "영국유도협회 급 심사 기준은 「Any technique as a combination with Seoi-otoshi or Kouchi-gari」처럼 짝 기술을 정하지 않아 연결 칸에 넣지 않음 [bja-kyu-syllabus-2025]"
       ],
       "status": "조사됨"
     },
@@ -3285,7 +3809,17 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "kesa-gatame",
+          "direction": "to",
+          "name": "밭다리걸기 → 곁누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 곁누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3298,7 +3832,7 @@
       "gaps": [
         "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(손기술만 있음). 이름·정의와 IJF 설명만 확인",
         "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침만 넣음",
-        "실전 상황(뒤로 무너뜨리는 구체적 순간)·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황(뒤로 무너뜨리는 구체적 순간)·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -3349,7 +3883,26 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "uki-goshi",
+          "direction": "from",
+          "name": "허리띄기 → 고쳐곁누르기",
+          "how": "던진 뒤 곧바로 고쳐곁누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        },
+        {
+          "toTechniqueId": "ude-garami",
+          "direction": "to",
+          "name": "고쳐곁누르기 → 팔얽어비틀기 (누르기에서 꺾기로)",
+          "how": "고쳐곁누르기로 누른 자세에서 팔얽어비틀기로 이어요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3362,7 +3915,7 @@
       "gaps": [
         "IJF 설명의 「특히 무릎을 상대 겨드랑이 밑에 넣는」 변형은 강도관 정의(오른팔을 왼겨드랑이 밑으로)와 달라 단계에 넣지 않음",
         "누르는 쪽 다리·엉덩이 위치, 받는 쪽 빠져나가기와 대비법: 출처 없음",
-        "실전 상황·연결·흔한 실수·혼자 하는 연습: 출처 없음",
+        "실전 상황·흔한 실수·혼자 하는 연습: 출처 없음",
         "안전 항목은 누르기 일반 자료(곁누르기 가이드와 같은 출처)만 넣음"
       ],
       "status": "조사됨"
@@ -3433,7 +3986,17 @@
           ]
         }
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "yoko-shiho-gatame",
+          "direction": "to",
+          "name": "모두걸기 → 가로누르기 (메치기에서 누르기로)",
+          "how": "던진 뒤 곧바로 가로누르기로 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-47"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3448,7 +4011,7 @@
         "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
         "무너뜨리기에서 두 손을 쓰는 법: 출처 없음",
         "쓰는 부위: 강도관 정의는 「왼발로 오른발을」, IJF는 「다리 전체로 두 다리를」이라 본문은 왼발로 오른발을 쓸어 두 발을 모은다로만 씀(.md 5장)",
-        "연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
+        "되치기·흔한 실수·혼자 하는 연습: 출처 없음",
         "이 기술만의 안전 자료: 출처 없음. 나오는발차기와 같은 학교 단계 자료와 메치기 일반 지침만 넣음"
       ],
       "status": "조사됨"
@@ -3547,7 +4110,8 @@
         "짓기(쓰쿠리) 단계(발 놓는 법)·두 손을 쓰는 법: 출처 없음",
         "영국유도협회 자료는 같은 문서 안에서 빗당겨치기 되치기를 발뒤축후리기·걸기(본문)와 안뒤축후리기·걸기(요약표)로 다르게 적음. 빗당겨치기 가이드와 같이 본문 쪽을 씀(.md 5장)",
         "연결·되치기 대비법·흔한 실수·혼자 하는 연습: 출처 없음",
-        "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침과 메치기 일반 지침만 넣음"
+        "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침과 메치기 일반 지침만 넣음",
+        "영국유도협회 급 심사 기준은 발뒤축후리기를 빗당겨치기에 대한 되치기로만 들어 연결 칸에 넣지 않음 [bja-kyu-syllabus-2025]"
       ],
       "status": "조사됨"
     },
@@ -3780,7 +4344,18 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "kesa-gatame",
+          "direction": "from",
+          "name": "곁누르기 → 어깨누르기",
+          "how": "상대 움직임에 맞춰 곁누르기에서 옮겨 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48",
+            "mext-hs-commentary"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3794,7 +4369,7 @@
         "들어가는 순간(상대 목과 팔을 감는 때)·누르는 쪽 다리 위치: 출처 없음",
         "목을 함께 감는 누르기지만 이 기술만의 안전 자료는 없음. 안전 항목은 누르기 일반 자료(곁누르기 가이드와 같은 출처)만 넣음",
         "강도관 기술 해설 페이지 없음(이름·정의만)",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -3847,7 +4422,27 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "yoko-shiho-gatame",
+          "direction": "from",
+          "name": "가로누르기 → 세로누르기",
+          "how": "상대 움직임에 맞춰 가로누르기에서 옮겨 눌러요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48",
+            "mext-hs-commentary"
+          ]
+        },
+        {
+          "toTechniqueId": "o-uchi-gari",
+          "direction": "from",
+          "name": "안다리후리기 → 세로누르기",
+          "how": "던진 뒤 곧바로 세로누르기로 눌러요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3861,7 +4456,7 @@
         "두 다리로 하체를 감싸는 방법(다리 위치): 강도관 정의가 '두 다리로 하체를 감싼다'만 말함",
         "통합 DB 기술 설명의 '양다리로 옆구리를 조이며'는 출처를 찾지 못해 쓰지 않음",
         "강도관 기술 해설 페이지 없음(이름·정의만), 굳히기의 형에도 없음",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
         "안전 항목은 누르기 일반 자료(곁누르기 가이드와 같은 출처)만 넣음"
       ],
       "status": "조사됨"
@@ -3918,7 +4513,26 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "kesa-gatame",
+          "direction": "from",
+          "name": "곁누르기 → 죽지걸어조르기",
+          "how": "곁누르기로 누른 자세에서 죽지걸어조르기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        },
+        {
+          "toTechniqueId": "ude-hishigi-juji-gatame",
+          "direction": "to",
+          "name": "죽지걸어조르기 → 팔가로누워꺾기 (조르기에서 꺾기로)",
+          "how": "죽지걸어조르기에서 팔가로누워꺾기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -3932,7 +4546,7 @@
         "왼손 잡는 법: IJF 설명은 왼손으로 먼저 왼쪽 깃을 잡았다가 오른쪽 깃으로 바꿔 잡는다고 함. 강도관 정의(처음부터 오른쪽 앞깃)와 달라 단계는 강도관 정의로 쓰고 사범님 질문으로 남김",
         "상대 뒤로 가는 방법: 출처 없음",
         "강도관 기술 해설 페이지 없음(이름·정의만)",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -3987,7 +4601,26 @@
       },
       "triggers": [],
       "situations": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "toTechniqueId": "yoko-shiho-gatame",
+          "direction": "from",
+          "name": "가로누르기 → 팔얽어비틀기",
+          "how": "가로누르기로 누른 자세에서 팔얽어비틀기로 이어요.",
+          "sourceIds": [
+            "mext-tebiki-ch4-48"
+          ]
+        },
+        {
+          "toTechniqueId": "kuzure-kesa-gatame",
+          "direction": "from",
+          "name": "고쳐곁누르기 → 팔얽어비틀기",
+          "how": "고쳐곁누르기로 누른 자세에서 팔얽어비틀기로 이어요.",
+          "sourceIds": [
+            "bja-kyu-syllabus-2025"
+          ]
+        }
+      ],
       "counters": [],
       "mistakes": [],
       "soloDrills": [],
@@ -4001,7 +4634,7 @@
         "비트는 방향·각도·세기: 강도관 정의는 한 형태(오른쪽 옆에서 상대 왼팔)만, IJF는 '여러 자세에서 바깥쪽 또는 안쪽으로'만 말함",
         "들어가는 자세(누르기에서·아래에서): 출처 없음",
         "강도관 기술 해설 페이지 없음(이름·정의만)",
-        "실전 상황·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
       ],
       "status": "조사됨"
     },
@@ -4263,7 +4896,8 @@
         "강도관 기술 해설(Nage-waza Digest) 페이지가 없음(주소 404). 이름·정의와 IJF 설명만 확인",
         "다리를 대는 곳: 강도관 정의와 IJF 설명이 달라 본문은 강도관 정의로만 씀(.md 5장). 사범님 질문으로 남김",
         "이 기술만의 안전 자료: 출처 없음. 누우며 던지는 기술 일반(문부과학성 교본 2장, 전일본유도연맹 연습 단계)만 넣음",
-        "실전 상황의 까닭·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음"
+        "실전 상황의 까닭·연결·되치기·흔한 실수·혼자 하는 연습: 출처 없음",
+        "영국유도협회 급 심사 기준에 「Sumi-gaeshi as a combination with Uchi-mata」가 있지만 어느 기술을 먼저 거는지 적혀 있지 않아 연결 칸에 넣지 않음 [bja-kyu-syllabus-2025]"
       ],
       "status": "조사됨"
     },
@@ -4447,7 +5081,8 @@
         "짓기(쓰쿠리) 단계(발 놓는 법)·두 손을 쓰는 법: 출처 없음",
         "영국유도협회 자료는 본문에서 「Kosoto-gari/gake」를 빗당겨치기 되치기로, 요약표에서는 「kouchi-gari/gake」로 적음. 발뒤축후리기 가이드와 같이 본문 쪽을 씀",
         "연결·되치기 대비법·흔한 실수·혼자 하는 연습: 출처 없음",
-        "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침과 메치기 일반 지침만 넣음"
+        "이 기술만의 안전 자료: 출처 없음. 뒤로 넘기는 기술 일반의 전일본유도연맹 지침과 메치기 일반 지침만 넣음",
+        "영국유도협회 급 심사 기준은 발뒤축걸기를 빗당겨치기에 대한 되치기로만 들어 연결 칸에 넣지 않음 [bja-kyu-syllabus-2025]"
       ],
       "status": "조사됨"
     },

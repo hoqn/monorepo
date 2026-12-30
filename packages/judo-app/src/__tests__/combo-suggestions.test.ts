@@ -73,6 +73,63 @@ describe('suggestNextForPlaylist', () => {
     expect(suggestNextForPlaylist(['not-a-technique'])).toEqual([]);
   });
 
+  // 9판: 문부과학성 지도 자료·고교 해설·영국유도협회 급 심사 기준으로 새로 이어진 기술
+  it.each([
+    'uki-goshi',
+    'o-goshi',
+    'harai-goshi',
+    'hiza-guruma',
+    'de-ashi-harai',
+    'okuri-ashi-harai',
+    'ippon-seoi-nage',
+    'o-soto-otoshi',
+    'kuzure-kesa-gatame',
+    'kata-gatame',
+    'tate-shiho-gatame',
+    'okuri-eri-jime',
+    'ude-garami',
+    'ude-hishigi-juji-gatame',
+  ])('newly connected %s gets only verified suggestions', (id) => {
+    const out = suggestNextForPlaylist([id]);
+    expect(out.length).toBeGreaterThan(0);
+    for (const s of out) {
+      expect(byId(s.techniqueId)?.isForbidden).not.toBe(true);
+      expect(s.fromTechniqueId).toBe(id);
+      expect(isVerified(s.fromTechniqueId, s.techniqueId)).toBe(true);
+      if (s.relation === 'next') expect(VERIFIED.has(`${id}>${s.techniqueId}`)).toBe(true);
+    }
+  });
+
+  it('follows the new throw-to-throw and throw-to-hold edges forward', () => {
+    const next = (id: string) =>
+      suggestNextForPlaylist([id], 10)
+        .filter((s) => s.relation === 'next')
+        .map((s) => s.techniqueId);
+    expect(next('hiza-guruma')).toEqual(expect.arrayContaining(['o-soto-gari', 'de-ashi-harai']));
+    expect(next('ippon-seoi-nage')).toEqual(
+      expect.arrayContaining(['ko-uchi-gari', 'kami-shiho-gatame', 'ude-hishigi-juji-gatame']),
+    );
+    expect(next('o-goshi')).toEqual(['kesa-gatame']);
+    expect(next('kuzure-kesa-gatame')).toEqual(['ude-garami']);
+    expect(next('okuri-eri-jime')).toEqual(['ude-hishigi-juji-gatame']);
+  });
+
+  it('keeps the first hold-to-hold edge from kesa-gatame and adds the new ones after it', () => {
+    const out = suggestNextForPlaylist(['kesa-gatame']);
+    expect(out[0]).toMatchObject({ techniqueId: 'yoko-shiho-gatame', relation: 'next' });
+    expect(out.map((s) => s.techniqueId)).toEqual(
+      expect.arrayContaining(['kata-gatame', 'okuri-eri-jime']),
+    );
+  });
+
+  it('offers incoming edges as links for a technique with no outgoing edge', () => {
+    const out = suggestNextForPlaylist(['harai-goshi']);
+    expect(out.map((s) => s.techniqueId)).toEqual(
+      expect.arrayContaining(['o-soto-gari', 'tsurikomi-goshi']),
+    );
+    expect(out.every((s) => s.relation === 'link')).toBe(true);
+  });
+
   it('never shows raw hanja in parentheses', () => {
     for (const t of TECHNIQUES) {
       for (const s of suggestNextForPlaylist([t.id])) {
