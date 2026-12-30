@@ -12,6 +12,7 @@ import { buildStepCompareRows, pairDifferencesFor } from '@/lib/step-compare';
 import { YoutubeVideoPlayer } from '@/components/YoutubeVideoPlayer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { GlossedText } from '@/components/GlossedText';
+import { SourceLinkRow } from '@/components/SourceLinkRow';
 import { ScalePressable } from '@/components/ScalePressable';
 import { usePreferences } from '@/context/PreferencesContext';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
@@ -162,7 +163,14 @@ export default function CompareDetailScreen() {
                 {differences.map((d, i) => (
                   <View key={`${i}-${d.techniqueId}`} style={styles.numberedRow}>
                     <Text style={[styles.num, { color: colors.t2 }]}>{i + 1}</Text>
-                    <GlossedText text={d.text} style={[styles.numberedText, { color: colors.ink }]} />
+                    <View style={styles.numberedBody}>
+                      <GlossedText text={d.text} style={[styles.numberedText, { color: colors.ink }]} />
+                      <SourceLinkRow
+                        sourceIds={d.sourceIds}
+                        techniqueId={d.techniqueId}
+                        contextLabel={`${activeTech.ko} · ${partnerTech.ko} 핵심 차이`}
+                      />
+                    </View>
                   </View>
                 ))}
               </View>
@@ -373,9 +381,12 @@ const styles = StyleSheet.create({
     width: 24,
     fontVariant: ['tabular-nums'],
   },
+  numberedBody: {
+    flex: 1,
+    gap: 2,
+  },
   numberedText: {
     ...TYPE.body,
-    flex: 1,
   },
   sideRow: {
     flexDirection: 'row',

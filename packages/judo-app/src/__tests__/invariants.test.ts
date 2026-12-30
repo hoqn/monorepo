@@ -433,6 +433,7 @@ describe('Quiet language v7 (design system revision)', () => {
     'src/components/MiniPlayerRow.tsx',
     'src/components/PracticeButton.tsx',
     'src/components/SegmentedControl.tsx',
+    'src/components/SourceLinkRow.tsx',
   ];
 
   it('uses only the six type sizes in the v7 screens (no raw fontSize literals)', () => {
@@ -491,6 +492,24 @@ describe('Quiet language v7 (design system revision)', () => {
     expect(log).toMatch(/weekGridRow: \{[^}]*flexDirection: 'row'/);
     expect(log).toMatch(/weekday: \{[^}]*flex: 1/);
     expect(log).toMatch(/cell: \{[^}]*flex: 1/);
+  });
+
+  it('keeps inline source links quiet: t2 text only, no box, no colour, no haptics, never inside another Pressable', () => {
+    const row = readText('src/components/SourceLinkRow.tsx');
+    expect(row).not.toMatch(/colors\.(blue\w*|red)\b/);
+    expect(row).not.toMatch(/Haptics|borderWidth|backgroundColor|textDecoration|RADIUS\./);
+    expect(row).toContain('...TYPE.cap');
+    expect(row).toContain('hitSlop={10}');
+    expect(row).not.toMatch(/[\u2013\u2014]/);
+    for (const rel of ['src/app/technique/[id].tsx', 'src/app/technique-info.tsx', 'src/app/compare/index.tsx']) {
+      expect(readText(rel), rel).toContain('<SourceLinkRow');
+    }
+    // 연결 카드: 기술로 가는 Pressable이 닫힌 뒤에 출처 줄이 형제로 온다
+    const detail = readText('src/app/technique/[id].tsx');
+    expect(detail).toMatch(/<\/Pressable>\s*\{sourceRow\}/);
+    // 출처 목록을 여는 일은 진동 없이 화면 이동만
+    const openSources = detail.slice(detail.indexOf('const openSources'), detail.indexOf('const openSources') + 260);
+    expect(openSources).not.toContain('Haptics');
   });
 
   it('hides 오늘 배움 on prohibited techniques unless today already holds it (so it can be undone)', () => {

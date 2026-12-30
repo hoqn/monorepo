@@ -30,6 +30,7 @@ import { useNowPlaying, usePreferences } from '@/context/PreferencesContext';
 import { playlistNeighbors } from '@/lib/playlists';
 import { YoutubeVideoPlayer, type YoutubeVideoPlayerHandle } from '@/components/YoutubeVideoPlayer';
 import { GlossedText } from '@/components/GlossedText';
+import { SourceLinkRow } from '@/components/SourceLinkRow';
 import { ScalePressable } from '@/components/ScalePressable';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { PRESS_RETENTION_OFFSET } from '@/lib/use-press-scale';
@@ -303,6 +304,12 @@ export function TechniqueDetailView({
   const safetyCard = safetyCardModel(technique, guide);
   const openInfo = () =>
     router.push({ pathname: '/technique-info', params: { id: technique.id } });
+  // 항목 하나가 인용한 출처가 둘 이상일 때: 그 출처만 모은 목록(같은 모달, 푸시 화면 · 플레이어 모달 공통)
+  const openSources = (sourceIds: string[], context: string) =>
+    router.push({
+      pathname: '/technique-info',
+      params: { id: technique.id, sourceIds: sourceIds.join(','), context },
+    });
   // 내 메모: 푸시 화면 · 플레이어 모달 어디서든 같은 메모 모달을 띄운다.
   const note = noteForTechnique(technique.id);
   const openNote = () =>
@@ -653,6 +660,15 @@ export function TechniqueDetailView({
         />
       )}
 
+      {guide && (
+        <SourceLinkRow
+          sourceIds={guide.entry.sourceIds}
+          techniqueId={technique.id}
+          contextLabel={`${technique.ko} · 동작`}
+          onOpenMultiple={openSources}
+        />
+      )}
+
       {renderNextCard()}
     </View>
   );
@@ -670,6 +686,12 @@ export function TechniqueDetailView({
                   <View key={`${i}-${m.mistake}`} style={styles.pairItem}>
                     <GlossedText text={m.mistake} style={[styles.itemTitle, { color: colors.ink }]} />
                     <GlossedText text={`→ ${m.fix}`} style={[styles.bodyText, { color: colors.t2 }]} />
+                    <SourceLinkRow
+                      sourceIds={m.sourceIds}
+                      techniqueId={technique.id}
+                      contextLabel={`${technique.ko} · 흔한 실수`}
+                      onOpenMultiple={openSources}
+                    />
                   </View>
                 ))
               : technique.mistakes.map((m, i) => (
@@ -698,6 +720,12 @@ export function TechniqueDetailView({
                     style={[styles.itemTitle, { color: colors.ink }]}
                   />
                   <GlossedText text={s.detail} style={[styles.bodyText, { color: colors.t2 }]} />
+                  <SourceLinkRow
+                    sourceIds={s.sourceIds}
+                    techniqueId={technique.id}
+                    contextLabel={`${technique.ko} · 미리 알아채는 신호`}
+                    onOpenMultiple={openSources}
+                  />
                 </View>
               ))}
             </View>
@@ -714,6 +742,12 @@ export function TechniqueDetailView({
                       style={[styles.bodyText, { color: colors.t2 }]}
                     />
                   )}
+                  <SourceLinkRow
+                    sourceIds={d.sourceIds}
+                    techniqueId={technique.id}
+                    contextLabel={`${technique.ko} · 막고 피하기`}
+                    onOpenMultiple={openSources}
+                  />
                 </View>
               ))}
             </View>
@@ -728,6 +762,12 @@ export function TechniqueDetailView({
                   style={[styles.bodyText, { color: colors.ink }]}
                 />
               ))}
+              <SourceLinkRow
+                sourceIds={defense.safety.sourceIds}
+                techniqueId={technique.id}
+                contextLabel={`${technique.ko} · 낙법으로 받을 때`}
+                onOpenMultiple={openSources}
+              />
             </View>
           )}
         </View>
@@ -740,8 +780,22 @@ export function TechniqueDetailView({
     target: Technique | undefined;
     title: string;
     desc: React.ReactNode;
+    /** 이 연결 · 되치기 항목의 출처. 있으면 누름 영역 바깥 형제로 출처 줄을 단다(겹치지 않게) */
+    sourceIds?: readonly string[];
+    sourceContext?: string;
   }) => {
     const target = opts.target;
+    const sourceRow =
+      opts.sourceIds && opts.sourceIds.length > 0 ? (
+        <View style={target ? styles.linkSourceIndented : styles.linkSource}>
+          <SourceLinkRow
+            sourceIds={opts.sourceIds}
+            techniqueId={technique.id}
+            contextLabel={opts.sourceContext ?? `${technique.ko} · 연결`}
+            onOpenMultiple={openSources}
+          />
+        </View>
+      ) : null;
     const body = (
       <>
         {target && <LinkThumb technique={target} />}
@@ -769,22 +823,26 @@ export function TechniqueDetailView({
     if (!target) {
       // 이동할 기술이 없으면 누를 수 없는 정보 줄로만 둔다.
       return (
-        <View key={opts.key} style={styles.linkRow}>
-          {body}
+        <View key={opts.key}>
+          <View style={styles.linkRow}>{body}</View>
+          {sourceRow}
         </View>
       );
     }
+    // 기술로 가는 누름 영역과 출처 줄은 형제다(출처 줄을 누름 영역 안에 넣지 않는다).
     return (
-      <Pressable
-        key={opts.key}
-        accessibilityRole="button"
-        accessibilityLabel={`${target.ko} 상세 보기`}
-        pressRetentionOffset={PRESS_RETENTION_OFFSET}
-        onPress={() => navigateOut(`/technique/${target.id}`)}
-        style={({ pressed }) => [styles.linkRow, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        {body}
-      </Pressable>
+      <View key={opts.key}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${target.ko} 상세 보기`}
+          pressRetentionOffset={PRESS_RETENTION_OFFSET}
+          onPress={() => navigateOut(`/technique/${target.id}`)}
+          style={({ pressed }) => [styles.linkRow, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          {body}
+        </Pressable>
+        {sourceRow}
+      </View>
     );
   };
 
@@ -807,6 +865,8 @@ export function TechniqueDetailView({
                     ? `${technique.ko} → ${c.name}`
                     : `${c.name} → ${technique.ko}`,
                 desc: <GlossedText text={c.how} style={[styles.linkDesc, { color: colors.t2 }]} />,
+                sourceIds: c.sourceIds,
+                sourceContext: `${technique.ko} · 이어지는 기술`,
               }),
             )}
           </View>
@@ -831,6 +891,8 @@ export function TechniqueDetailView({
                     피하는 법은 도장에서 사범님께 확인해 보세요.
                   </Text>
                 ),
+                sourceIds: c.sourceIds,
+                sourceContext: `${technique.ko} · 되치기`,
               }),
             )}
           </View>
@@ -1157,6 +1219,14 @@ export function TechniqueDetailView({
                     ))}
                   </View>
                 ))}
+                {guide && (
+                  <SourceLinkRow
+                    sourceIds={guide.safety.sourceIds}
+                    techniqueId={technique.id}
+                    contextLabel={`${technique.ko} · 안전 안내`}
+                    onOpenMultiple={openSources}
+                  />
+                )}
                 {safetyCard.moreLabel && (
                   <Pressable
                     accessibilityRole="button"
@@ -1531,6 +1601,14 @@ const styles = StyleSheet.create({
   },
   linkDesc: {
     ...TYPE.small,
+  },
+  linkSource: {
+    marginTop: -SPACE.xs,
+  },
+  /** 목록 사진(64) + 간격 뒤, 제목 글줄에 맞춘다 */
+  linkSourceIndented: {
+    marginTop: -SPACE.xs,
+    marginLeft: 64 + SPACE.md,
   },
   noteBlock: {
     minHeight: TAP_MIN,
